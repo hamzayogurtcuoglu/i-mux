@@ -36,33 +36,45 @@ Anything else is `404`.
 
 ## The computer's connection
 
-The computer sends, over HTTPS with HTTP/1.1 (it must not negotiate HTTP/2 with the relay for
-this request), through `HTTPS_PROXY` when set:
+The computer opens a **WebSocket** (RFC 6455) to the relay, over HTTPS with HTTP/1.1 (it must
+not negotiate HTTP/2 with the relay for this request), through `HTTPS_PROXY` when set. A
+WebSocket, and not an `Upgrade` of i-mux's own, because CDNs and company proxies pass WebSockets
+and refuse other upgrades (Cloudflare answers `400` to them, found 2026-11-28):
 
 ```
 GET /v1/connect?room=R HTTP/1.1
 Host: relay.example.com
 Authorization: Bearer <secret>
 Connection: Upgrade
-Upgrade: imux-relay.v1
+Upgrade: websocket
+Sec-WebSocket-Version: 13
+Sec-WebSocket-Key: <16 random bytes, base64>
+Sec-WebSocket-Protocol: imux-relay.v1
 User-Agent: imux/<version>
 ```
 
 The relay answers:
 
-- `101 Switching Protocols` with `Upgrade: imux-relay.v1`: the connection is now the room's.
-- `400` the room is not well formed; `401` the secret is wrong; `426` the `Upgrade` is missing or
-  names a version the relay does not speak (its answer's `Upgrade` lists the ones it does);
-  `429` the relay has as many rooms as it allows.
+- `101 Switching Protocols` with `Upgrade: websocket`, the `Sec-WebSocket-Accept` of RFC 6455 and
+  `Sec-WebSocket-Protocol: imux-relay.v1`: the connection is now the room's. The computer checks
+  both headers.
+- `400` the room is not well formed; `401` the secret is wrong; `426` the request is not a
+  WebSocket of version 13 or names no subprotocol the relay speaks (its answer's
+  `Sec-WebSocket-Protocol` lists the ones it does); `429` the relay has as many rooms as it
+  allows.
 
-After `101`, on that same connection, **the relay is an HTTP/2 client and the computer an
-HTTP/2 server**, with prior knowledge (no TLS inside, no `h2c` upgrade: the relay sends the
-HTTP/2 preface first). The computer serves the same handler it serves on the LAN.
+After `101` the WebSocket carries a byte stream: the payloads of its **binary** messages, in
+order (a text message ends the connection). The computer masks its frames and the relay does
+not, as RFC 6455 says; either side answers a ping with a pong and a close with a close. Over
+that stream **the relay is an HTTP/2 client and the computer an HTTP/2 server**, with prior
+knowledge (no TLS inside, no `h2c` upgrade: the relay sends the HTTP/2 preface first). The
+computer serves the same handler it serves on the LAN. A frame's payload is at most 1 MiB.
 
 - One connection per room. A new one for a room that has one replaces it: the relay closes the
   older one (a computer that woke from sleep is the usual case).
-- The relay sends an HTTP/2 PING when nothing came from the computer for 30 s, and drops a
-  connection that does not answer within 15 s. The computer, on any loss, dials again after 1 s, doubling up to 60 s, back to 1 s after
+- The relay sends an HTTP/2 PING when nothing came from the computer for 30 s (which also keeps
+  proxies from closing an idle WebSocket), and drops a connection that does not answer within
+  15 s. The computer, on any loss, dials again after 1 s, doubling up to 60 s, back to 1 s after
   a connection that lasted a minute.
 - A `401` or `426` stops the computer dialing; it reports it (the Phone popup, `imux phone
   relay`) until the relay is set up again.
@@ -96,6 +108,6 @@ which it could change: **use a relay you run or trust.**
 
 ## Versions
 
-The version is in the `Upgrade` token and the paths (`/v1/…`). A relay may speak several; a
+The version is in the WebSocket subprotocol and the paths (`/v1/…`). A relay may speak several; a
 computer asks for the newest it speaks and, on `426`, the newest the relay lists that it also
 speaks. v1 is the only one.
