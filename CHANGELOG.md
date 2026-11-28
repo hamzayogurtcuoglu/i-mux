@@ -6,6 +6,15 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The phone app reads well and manages your agents.** An agent's screen is wrapped to the
+  phone at a readable size instead of shrunk to fit (a double tap shows the whole screen, and
+  back). While an agent asks, only its answers show, with one button for the keys and the message
+  box; ↵ and Ctrl+C come first on the key bar. An agent that needs you is listed once, at the top.
+- **⋯ on an agent** continues it in another CLI, renames it or closes it, and **+ on a project**
+  opens a new agent, from the phone. A phone that only watches cannot.
+
 ## [0.78.1] - 2026-11-27
 
 ### Fixed

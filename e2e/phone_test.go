@@ -1,0 +1,81 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
+)
+
+// TestPhoneActions (D116, T109.9): what the phone asks done to an agent
+// runs the desktop's own commands from outside the workspace, as the phone's
+// server does: rename it, open a new agent beside it, continue it in another
+// CLI, close one.
+func TestPhoneActions(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	agent, _ := h.startWithSidebar()
+	h.run("claude", 1)
+	ctx := context.Background()
+	eng := &phone.TmuxEngine{
+		T:    tmux.New(paths.TmuxConf()),
+		Self: h.Bin,
+		CLIs: []phone.CLI{{ID: "claude", Name: "Claude"}, {ID: "codex", Name: "Codex"}},
+	}
+
+	agents := func() []phone.Agent {
+		ps, err := eng.Projects(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []phone.Agent
+		for _, p := range ps {
+			out = append(out, p.Agents...)
+		}
+		return out
+	}
+	h.waitFor("the agent listed", 10*time.Second, func() bool { return len(agents()) == 1 })
+
+	if err := eng.Act(ctx, phone.Action{Op: "rename", Pane: agent, Name: "api işi"}); err != nil {
+		t.Fatal(err)
+	}
+	h.waitFor("the name", 5*time.Second, func() bool { return h.paneOpt(agent, "#{@imux_name}") == "api işi" })
+
+	if err := eng.Act(ctx, phone.Action{Op: "new", Pane: agent, CLI: "codex"}); err != nil {
+		t.Fatal(err)
+	}
+	h.run("codex", 1)
+	var added string
+	h.waitFor("the new agent listed", 10*time.Second, func() bool {
+		for _, a := range agents() {
+			if a.Pane != agent && a.CLI == "codex" {
+				added = a.Pane
+				return true
+			}
+		}
+		return false
+	})
+
+	if err := eng.Act(ctx, phone.Action{Op: "switch", Pane: agent, CLI: "codex"}); err != nil {
+		t.Fatal(err)
+	}
+	h.run("codex", 2)
+	h.waitFor("the agent continued in Codex", 10*time.Second, func() bool {
+		return h.paneOpt(agent, "#{@imux_agent}") == "codex"
+	})
+
+	if err := eng.Act(ctx, phone.Action{Op: "close", Pane: added}); err != nil {
+		t.Fatal(err)
+	}
+	panes := func() []string { return strings.Fields(h.mustTmux("list-panes", "-a", "-F", "#{pane_id}")) }
+	h.waitFor("the closed agent gone", 10*time.Second, func() bool { return !slices.Contains(panes(), added) })
+	if !slices.Contains(panes(), agent) {
+		t.Fatal("closing one agent took another")
+	}
+}

@@ -2,6 +2,8 @@ package phone
 
 import (
 	"context"
+	"fmt"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -18,7 +20,9 @@ const RoleSidebar = "sidebar"
 
 // TmuxEngine is the workspace on i-mux's engine (D87).
 type TmuxEngine struct {
-	T *tmux.Client
+	T    *tmux.Client
+	Self string // the imux binary the actions run (D116)
+	CLIs []CLI  // the installed agent CLIs, for Continue in and a new agent
 
 	mu       sync.Mutex
 	branches map[string]branch // project folder → its branch, read at most every 30 s
@@ -116,4 +120,37 @@ func (e *TmuxEngine) Send(ctx context.Context, pane, text string, keys []string)
 	}
 	_, err := e.T.Run(ctx, cmds...)
 	return err
+}
+
+// Installed is the installed agent CLIs.
+func (e *TmuxEngine) Installed() []CLI { return e.CLIs }
+
+// Act runs an action on an agent's pane with the desktop's own commands
+// (D116), so it behaves as it does there on every system.
+func (e *TmuxEngine) Act(ctx context.Context, a Action) error {
+	switch a.Op {
+	case "close":
+		_, err := e.T.Run(ctx, tmux.Cmd{"kill-pane", "-t", a.Pane})
+		return err
+	case "switch":
+		return e.imux(ctx, "switch", "--pane", a.Pane, a.CLI)
+	case "new":
+		return e.imux(ctx, "split", "--pane", a.Pane, a.CLI)
+	case "rename":
+		return e.imux(ctx, "rename", "--pane", a.Pane, a.Name)
+	}
+	return fmt.Errorf("phone: no action %q", a.Op)
+}
+
+func (e *TmuxEngine) imux(ctx context.Context, args ...string) error {
+	if e.Self == "" {
+		return fmt.Errorf("phone: no imux to run")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, e.Self, args...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }

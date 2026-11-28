@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Agent is an agent pane as the phone lists it.
@@ -48,6 +50,28 @@ type Engine interface {
 	// Send types text (literally) and then keys (tmux key names) into pane.
 	Send(ctx context.Context, pane, text string, keys []string) error
 }
+
+// CLI is an installed agent CLI, for Continue in and a new agent (D116).
+type CLI struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Action is what the phone asks done to an agent (D116): switch (continue
+// it in CLI), rename (to Name), close, or new (an agent of CLI beside it).
+type Action struct {
+	Op, Pane, CLI, Name string
+}
+
+// Manager is an Engine that can also act on the agents (D116); the phone
+// offers the actions only when its engine is one.
+type Manager interface {
+	Installed() []CLI
+	Act(ctx context.Context, a Action) error
+}
+
+// MaxName is the longest name the phone may give an agent.
+const MaxName = 60
 
 // Keys the phone may send, by the names its buttons use.
 var Keys = map[string]string{
@@ -181,6 +205,10 @@ type Cmd struct {
 	Keys []string `json:"keys,omitempty"` // send: then these keys
 	// Lines is watch's scrollback above the screen (D110), at most MaxLines.
 	Lines int `json:"lines,omitempty"`
+	// Act, CLI and Name are an action's (D116): switch, rename, close, new.
+	Act  string `json:"act,omitempty"`
+	CLI  string `json:"cli,omitempty"`
+	Name string `json:"name,omitempty"`
 }
 
 // watch is what a device watches: a pane, with lines of scrollback.
@@ -243,11 +271,76 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.wake(d.ID)
+	case "act":
+		if code, msg := s.act(ctx, d, c); code != 0 {
+			http.Error(w, msg, code)
+			return
+		}
+		s.wake(d.ID)
 	default:
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// act checks and runs an action (D116): an HTTP status and message when it
+// is refused or fails, else 0.
+func (s *Server) act(ctx context.Context, d *Device, c Cmd) (int, string) {
+	m, ok := s.Engine.(Manager)
+	if !ok {
+		return http.StatusNotImplemented, "no actions here"
+	}
+	if d.ReadOnly {
+		return http.StatusForbidden, "this phone only watches"
+	}
+	if c.Pane == "" {
+		return http.StatusBadRequest, "bad request"
+	}
+	a := Action{Op: c.Act, Pane: c.Pane}
+	switch c.Act {
+	case "close":
+	case "switch", "new":
+		if !installed(m, c.CLI) {
+			return http.StatusBadRequest, "unknown CLI"
+		}
+		a.CLI = c.CLI
+	case "rename":
+		name := strings.TrimSpace(c.Name)
+		if !validName(name) {
+			return http.StatusBadRequest, "bad name"
+		}
+		a.Name = name
+	default:
+		return http.StatusBadRequest, "bad request"
+	}
+	if err := m.Act(ctx, a); err != nil {
+		return http.StatusBadGateway, "could not do it"
+	}
+	return 0, ""
+}
+
+func installed(m Manager, id string) bool {
+	for _, c := range m.Installed() {
+		if c.ID == id && id != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// validName is a name of 1–MaxName printable characters that no command
+// line could take for a flag.
+func validName(name string) bool {
+	if name == "" || utf8.RuneCountInString(name) > MaxName || strings.HasPrefix(name, "-") {
+		return false
+	}
+	for _, r := range name {
+		if !unicode.IsPrint(r) {
+			return false
+		}
+	}
+	return true
 }
 
 // isAgent reports whether pane is an agent pane the phone may see.
@@ -394,6 +487,9 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) []any {
 		hello := map[string]any{"t": "hello", "read_only": d.ReadOnly, "name": d.Name}
 		if s.Look != nil {
 			hello["theme"] = s.Look()
+		}
+		if m, ok := s.Engine.(Manager); ok {
+			hello["clis"] = m.Installed()
 		}
 		out = append(out, hello)
 	}

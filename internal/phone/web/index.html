@@ -21,6 +21,7 @@
     <h1 id="title">i-mux</h1>
     <div id="subtitle" class="subtitle" hidden></div>
   </div>
+  <button id="more" class="icon more" hidden aria-label="More">⋯</button>
   <span id="status" class="dot off" title="offline"></span>
 </header>
 
@@ -44,6 +45,7 @@
   <section id="list" hidden></section>
 
   <section id="pane" hidden>
+    <div id="hint" class="hint" hidden><span></span><button data-t="ok">OK</button></div>
     <div id="screen-wrap">
       <button id="earlier" class="earlier" data-t="earlier">Earlier lines</button>
       <pre id="screen"></pre>
@@ -54,17 +56,18 @@
 
 <footer id="controls" hidden>
   <div id="choices" class="choices" hidden></div>
-  <div class="keys">
+  <button id="expand" class="expand" hidden data-t="keys_open">Keys and message</button>
+  <div id="keys" class="keys">
+    <button data-key="Enter" class="wide">↵</button>
+    <button data-key="C-c" class="danger">^C</button>
     <button data-key="Escape">Esc</button>
-    <button data-key="Tab">Tab</button>
-    <button data-key="BTab">⇧Tab</button>
     <button data-key="Up">↑</button>
     <button data-key="Down">↓</button>
+    <button data-key="Tab">Tab</button>
+    <button data-key="BTab">⇧Tab</button>
     <button data-key="Left">←</button>
     <button data-key="Right">→</button>
     <button data-key="BSpace">⌫</button>
-    <button data-key="C-c" class="danger">^C</button>
-    <button data-key="Enter" class="wide">↵</button>
     <span class="sep"></span>
     <button id="smaller" class="tool" aria-label="Smaller">A−</button>
     <button id="larger" class="tool" aria-label="Larger">A+</button>
@@ -77,5 +80,12 @@
 </footer>
 <div id="watching" class="note" hidden data-t="read_only">This phone only watches.</div>
 <div id="toast" class="toast" hidden></div>
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true">
+    <h3 id="sheet-title"></h3>
+    <div id="sheet-body"></div>
+    <button id="sheet-cancel" class="sheet-cancel" data-t="cancel">Cancel</button>
+  </div>
+</div>
 </body>
 </html>

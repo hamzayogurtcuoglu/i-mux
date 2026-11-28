@@ -211,10 +211,16 @@ GNOME Terminal …). It works with the terminal closed too. Turn it and its soun
 1. **Phone → Pair a phone…** (or `imux phone pair`) turns it on and shows a QR code. Scan it with
    the phone's camera within two minutes; the page that opens is i-mux. Add it to the home screen
    to open it like an app.
-2. The phone lists your projects and agents with their state (working, needs you, idle). Tap one
-   to see its screen live; the buttons answer what it asks (1, 2, 3, Enter, Esc, arrows, Ctrl+C)
-   and the box sends a message.
-3. **At home** the phone reaches i-mux on the same Wi-Fi. **Anywhere**: with
+2. The phone lists your projects and agents with their state (working, needs you, idle); one
+   that needs you is at the top. Tap one to see its screen live, its lines wrapped to the phone at
+   a readable size (A− / A+ change it; a double tap shows the whole screen instead, and back).
+   When it asks something, its answers show as large buttons; **⌨ Keys and message** opens the
+   keys (↵, Ctrl+C, Esc, arrows …) and the box that sends a message. Swipe left or right for the
+   next agent.
+3. **⋯** next to an agent (or at the top of its screen) continues it in another CLI, renames it
+   or closes it; **+** on a project opens a new agent of the CLI you pick, as the sidebar would.
+   A phone that only watches has neither.
+4. **At home** the phone reaches i-mux on the same Wi-Fi. **Anywhere**: with
    [Tailscale](https://tailscale.com) on the computer and the phone, the QR code carries its
    address and the phone reaches i-mux wherever it is, while the computer is on.
 

@@ -538,3 +538,102 @@ func TestPoll(t *testing.T) {
 		t.Errorf("unknown device: %d", c)
 	}
 }
+
+// managingEngine is a fakeEngine that can act on its agents (D116).
+type managingEngine struct {
+	fakeEngine
+	acts []Action
+}
+
+func (m *managingEngine) Installed() []CLI {
+	return []CLI{{ID: "claude", Name: "Claude"}, {ID: "codex", Name: "Codex"}}
+}
+
+func (m *managingEngine) Act(_ context.Context, a Action) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.acts = append(m.acts, a)
+	return nil
+}
+
+// TestActions (D116): hello lists the installed CLIs; act runs switch,
+// rename, close and new on an agent's pane, and refuses what it must.
+func TestActions(t *testing.T) {
+	eng := &managingEngine{}
+	p, st := newPhone(t, eng)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ch, code := p.events(ctx)
+	if code != 200 {
+		t.Fatalf("events: %d", code)
+	}
+	hello := next(t, ch, "hello")
+	if clis, _ := hello["clis"].([]any); len(clis) != 2 {
+		t.Fatalf("hello's clis: %v", hello["clis"])
+	}
+
+	ok := []map[string]any{
+		{"op": "act", "act": "switch", "pane": "%1", "cli": "codex"},
+		{"op": "act", "act": "rename", "pane": "%1", "name": "  api work  "},
+		{"op": "act", "act": "new", "pane": "%2", "cli": "claude"},
+		{"op": "act", "act": "close", "pane": "%2"},
+	}
+	for _, c := range ok {
+		if code := p.cmd(c); code != http.StatusNoContent {
+			t.Fatalf("%v: %d", c, code)
+		}
+	}
+	want := []Action{
+		{Op: "switch", Pane: "%1", CLI: "codex"},
+		{Op: "rename", Pane: "%1", Name: "api work"},
+		{Op: "new", Pane: "%2", CLI: "claude"},
+		{Op: "close", Pane: "%2"},
+	}
+	if fmt.Sprint(eng.acts) != fmt.Sprint(want) {
+		t.Fatalf("acts:\n%v\nwant\n%v", eng.acts, want)
+	}
+
+	bad := map[string]map[string]any{
+		"not an agent":    {"op": "act", "act": "close", "pane": "%9"},
+		"no pane":         {"op": "act", "act": "close"},
+		"unknown act":     {"op": "act", "act": "explode", "pane": "%1"},
+		"CLI not here":    {"op": "act", "act": "switch", "pane": "%1", "cli": "gemini"},
+		"no CLI":          {"op": "act", "act": "new", "pane": "%1"},
+		"empty name":      {"op": "act", "act": "rename", "pane": "%1", "name": "  "},
+		"a flag for name": {"op": "act", "act": "rename", "pane": "%1", "name": "--pane"},
+		"control in name": {"op": "act", "act": "rename", "pane": "%1", "name": "a\x1bb"},
+		"too long a name": {"op": "act", "act": "rename", "pane": "%1", "name": strings.Repeat("ş", MaxName+1)},
+	}
+	for why, c := range bad {
+		if code := p.cmd(c); code < 400 {
+			t.Errorf("%s: %d", why, code)
+		}
+	}
+	if code := p.cmd(map[string]any{"op": "act", "act": "rename", "pane": "%1", "name": strings.Repeat("ş", MaxName)}); code != http.StatusNoContent {
+		t.Errorf("a name of MaxName: %d", code)
+	}
+
+	if err := st.SetReadOnly(p.id, true); err != nil {
+		t.Fatal(err)
+	}
+	if code := p.cmd(map[string]any{"op": "act", "act": "close", "pane": "%1"}); code != http.StatusForbidden {
+		t.Fatalf("read-only close: %d", code)
+	}
+	if len(eng.acts) != 5 {
+		t.Fatalf("acts after the refusals: %v", eng.acts)
+	}
+}
+
+// TestNoActions: an engine that cannot act offers no CLIs and refuses act.
+func TestNoActions(t *testing.T) {
+	p, _ := newPhone(t, &fakeEngine{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ch, _ := p.events(ctx)
+	if hello := next(t, ch, "hello"); hello["clis"] != nil {
+		t.Fatalf("clis without a Manager: %v", hello["clis"])
+	}
+	if code := p.cmd(map[string]any{"op": "act", "act": "close", "pane": "%1"}); code != http.StatusNotImplemented {
+		t.Fatalf("act without a Manager: %d", code)
+	}
+}

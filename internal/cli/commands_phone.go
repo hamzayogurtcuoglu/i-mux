@@ -11,6 +11,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
@@ -193,6 +194,17 @@ func phoneRelayStatus(e *Env, st *phone.Store) {
 // on`).
 func runPhoneServe(_ *Env, _ []string) error {
 	eng := &phone.TmuxEngine{T: tmux.New(paths.TmuxConf())}
+	// What the phone's actions run, and the CLIs it may pick (D116).
+	if self, err := os.Executable(); err == nil {
+		eng.Self = self
+	}
+	if cfg, _, err := config.Load(paths.Config()); err == nil {
+		for _, a := range agent.Ordered(cfg) {
+			if agent.Resolve(cfg, a.ID, nil).Installed {
+				eng.CLIs = append(eng.CLIs, phone.CLI{ID: string(a.ID), Name: a.Short})
+			}
+		}
+	}
 	// The desktop's theme, read at each phone's connection (D110).
 	look := func() phone.Look {
 		cfg, _, err := config.Load(paths.Config())

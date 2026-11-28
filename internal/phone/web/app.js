@@ -40,6 +40,21 @@ const T = {
   tip_other: TR ? "Uygulama gibi açmak için: tarayıcı menüsü → <b>Uygulamayı yükle</b> (ya da Ana ekrana ekle)." : "To open it like an app: the browser's menu → <b>Install app</b> (or Add to Home screen).",
   ok: TR ? "Tamam" : "OK",
   message: TR ? "Mesaj" : "Message",
+  continue_in: TR ? "Şununla devam et" : "Continue in",
+  rename: TR ? "Yeniden adlandır" : "Rename",
+  rename_prompt: TR ? "Yeni ad" : "New name",
+  close: TR ? "Kapat" : "Close",
+  close_confirm: TR ? "“%s” kapatılsın mı? Agent durur." : "Close “%s”? The agent stops.",
+  new_agent: TR ? "Yeni agent" : "New agent",
+  cancel: TR ? "Vazgeç" : "Cancel",
+  doing: TR ? "Yapılıyor…" : "Working on it…",
+  done: TR ? "Tamam" : "Done",
+  act_failed: TR ? "Olmadı" : "That did not work",
+  keys_open: TR ? "⌨  Tuşlar ve mesaj" : "⌨  Keys and message",
+  wrapped: TR ? "Okunur yazı: satırlar ekrana göre" : "Readable: lines wrap to the screen",
+  hint: TR
+    ? "<b>Sağa / sola kaydır:</b> diğer agent · <b>Çift dokun:</b> tüm ekran ↔ okunur yazı · <b>Hazır mesaja basılı tut:</b> sil"
+    : "<b>Swipe left / right:</b> the next agent · <b>Double tap:</b> whole screen ↔ readable · <b>Hold a quick prompt:</b> remove it",
 };
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -144,6 +159,7 @@ matchMedia("(prefers-color-scheme: light)").addEventListener("change", applyThem
 let es = null, retry = null, hold = null, readOnly = false;
 let polling = false, pollGen = 0;
 let projects = [], watching = null, lines = 0;
+let clis = [], manage = false; // the installed CLIs; whether the server acts (D116)
 const states = new Map(); // pane → its last state, to see one start waiting
 function setStatus(on) {
   const d = $("#status");
@@ -154,6 +170,8 @@ function setStatus(on) {
 function handle(m) {
   if (m.t === "hello") {
     readOnly = !!m.read_only;
+    manage = Array.isArray(m.clis);
+    clis = m.clis || [];
     look = m.theme || null;
     applyTheme();
     if (watching) { watch(); showPane(); }
@@ -301,6 +319,7 @@ $("#banner").onclick = () => {
 // --- views --------------------------------------------------------------
 function only(id) {
   for (const s of ["#pair", "#list", "#pane"]) $(s).hidden = s !== id;
+  $("#more").hidden = true;
   $("#controls").hidden = $("#watching").hidden = true;
 }
 function setTitle(title, sub) {
@@ -316,8 +335,10 @@ function showPair(err) {
   setTitle("i-mux");
   if (err) { const p = $("#pair-error"); p.textContent = err; p.hidden = false; }
 }
+function canManage() { return manage && !readOnly; }
 function agentRow(p, a, withProject) {
   const st = stateOf(a);
+  const line = el("div", "agent-line");
   const row = el("button", "agent st-" + st);
   const mark = el("span", "mark " + a.cli, MARK[a.cli] || (a.cli || "?").slice(0, 2));
   const body = el("span", "body");
@@ -325,14 +346,22 @@ function agentRow(p, a, withProject) {
   if (a.name) name.append(el("small", "", CLI[a.cli] || a.cli));
   else if (withProject) name.append(el("small", "", p.name));
   body.append(name, el("span", "sub", stateText(a)));
-  row.append(mark, body, el("span", "chev", "›"));
+  row.append(mark, body);
   row.onclick = () => { tap(); openAgent(p, a); };
-  return row;
+  line.append(row);
+  if (canManage()) {
+    const more = el("button", "row-more", "⋯");
+    more.setAttribute("aria-label", T.rename + ", " + T.close);
+    more.onclick = () => { tap(); agentMenu(p, a); };
+    line.append(more);
+  } else line.append(el("span", "chev", "›"));
+  return line;
 }
 function renderList() {
   const list = $("#list");
   only("#list");
   $("#back").hidden = true;
+  $("#more").hidden = true;
   setTitle("i-mux");
   const scroll = list.scrollTop;
   list.replaceChildren();
@@ -368,8 +397,15 @@ function renderList() {
     h.append(el("span", "pname", p.name));
     if (p.branch) h.append(el("span", "branch", "⎇ " + p.branch));
     h.append(el("span", "count", String(p.agents.length)));
+    if (canManage() && clis.length) {
+      const add = el("button", "padd", "+");
+      add.setAttribute("aria-label", T.new_agent);
+      add.onclick = () => { tap(); newAgentMenu(p); };
+      h.append(add);
+    }
     box.append(h);
-    for (const a of p.agents) box.append(agentRow(p, a, false));
+    // One that needs you is listed once, above (D116).
+    for (const a of p.agents) if (stateOf(a) !== "blocked") box.append(agentRow(p, a, false));
     list.append(box);
   }
   list.scrollTop = scroll;
@@ -379,9 +415,11 @@ function openAgent(p, a) {
   const first = !watching;
   watching = { pane: a.pane };
   lines = 0;
-  lastText = "";
+  lastText = drawn = "";
+  expanded = false;
   $("#screen").replaceChildren();
   $("#choices").hidden = true;
+  compact(false);
   stick = true;
   watch();
   showPane();
@@ -390,6 +428,8 @@ function openAgent(p, a) {
 function showPane() {
   only("#pane");
   $("#back").hidden = false;
+  $("#more").hidden = !canManage();
+  showHint();
   $("#earlier").hidden = lines >= 500;
   $("#controls").hidden = readOnly;
   $("#watching").hidden = !readOnly;
@@ -405,10 +445,15 @@ function updatePaneTitle() {
 function leave() {
   watching = null;
   lines = 0;
+  drawn = "";
   $("#screen").replaceChildren();
   renderList();
 }
 $("#back").onclick = () => history.back();
+$("#more").onclick = () => {
+  const x = watching && find(watching.pane);
+  if (x) { tap(); agentMenu(x.p, x.a); }
+};
 addEventListener("popstate", () => { if (watching) leave(); });
 setInterval(() => { if (!document.hidden && projects.length) { if (watching) updatePaneTitle(); else renderList(); } }, 30000);
 
@@ -423,20 +468,52 @@ function c256(n) {
 }
 const FONT = "imux-phone-font";
 let scale = Math.min(2.5, Math.max(0.5, parseFloat(localStorage.getItem(FONT)) || 1));
-let lastScreen = null, lastText = "", stick = true;
+let lastScreen = null, lastText = "", stick = true, drawn = "";
+// The view (D116): "wrap" keeps the text readable and wraps the lines at
+// the phone's width; "fit" shrinks the whole screen to the width (D110).
+const VIEW = "imux-phone-view";
+let view = (() => { try { return localStorage.getItem(VIEW) === "fit" ? "fit" : "wrap"; } catch { return "wrap"; } })();
 function fontSize(sc) {
+  if (view === "wrap") return Math.max(8, Math.min(24, 12 * scale));
   const wrap = $("#screen-wrap");
   const fit = (wrap.clientWidth - 16) / (Math.max(sc.w, 20) * 0.6);
   return Math.max(6, Math.min(22, fit * scale));
 }
+const SGR = /\x1b\[[0-9;:]*m/g;
+const RULE = /^\s*[╭╮╰╯┌┐└┘├┤┬┴┼─━═╔╗╚╝╌┄┈┅┉▔▁-]{8,}\s*$/u;
+const BOXED = /^\s*[│┃]/u;
+const RIGHT = /(?:[ \t]|\x1b\[[0-9;:]*m)*[│┃](?:[ \t]|\x1b\[[0-9;:]*m)*$/u;
+const TRAIL = /(?:[ \t]|\x1b\[[0-9;:]*m)+$/u;
+// tidy readies a line for wrapping: no trailing blanks, and a box's line
+// without its right border and padding (their colours kept).
+function tidy(line) {
+  const keep = (m) => (m.match(SGR) || []).join("");
+  if (BOXED.test(line.replace(SGR, "")) && RIGHT.test(line)) line = line.replace(RIGHT, keep);
+  return line.replace(TRAIL, keep);
+}
+// A selection on the screen holds it still: the next one waits for it.
+function selecting() {
+  const sel = document.getSelection();
+  return sel && !sel.isCollapsed && $("#screen").contains(sel.anchorNode);
+}
+document.addEventListener("selectionchange", () => {
+  if (!selecting() && lastScreen && watching) renderScreen(lastScreen);
+});
 function renderScreen(sc) {
   lastScreen = sc;
+  if (selecting()) return;
   const pre = $("#screen");
   const wrap = $("#screen-wrap");
-  pre.style.fontSize = fontSize(sc) + "px";
+  const size = fontSize(sc);
+  const key = view + "|" + size + "|" + sc.text;
+  if (key === drawn) return; // nothing changed: keep the DOM (and any selection)
+  drawn = key;
+  pre.style.fontSize = size + "px";
+  pre.className = view;
   const frag = document.createDocumentFragment();
   let st = {};
   let buf = "";
+  let line = null;
   const flush = () => {
     if (!buf) return;
     const s = document.createElement("span");
@@ -449,39 +526,47 @@ function renderScreen(sc) {
     if (st.italic) s.style.fontStyle = "italic";
     if (st.under) s.style.textDecoration = "underline";
     s.textContent = buf;
-    frag.append(s);
+    line.append(s);
     buf = "";
   };
   const re = /\x1b\[([0-9;:]*)m|\x1b\[[0-9;?]*[A-Za-z]|\x1b[()][A-Za-z0-9]|([^\x1b]+)/g;
-  let m;
-  while ((m = re.exec(sc.text))) {
-    if (m[2] !== undefined) { buf += m[2]; continue; }
-    if (m[1] === undefined) continue;
-    flush();
-    const p = m[1] === "" ? [0] : m[1].split(/[;:]/).map((x) => parseInt(x || "0", 10));
-    for (let i = 0; i < p.length; i++) {
-      const c = p[i];
-      if (c === 0) st = {};
-      else if (c === 1) st.bold = true;
-      else if (c === 2) st.dim = true;
-      else if (c === 3) st.italic = true;
-      else if (c === 4) st.under = true;
-      else if (c === 7) st.rev = true;
-      else if (c === 22) st.bold = st.dim = false;
-      else if (c === 23) st.italic = false;
-      else if (c === 24) st.under = false;
-      else if (c === 27) st.rev = false;
-      else if (c >= 30 && c <= 37) st.fg = BASE[c - 30];
-      else if (c >= 90 && c <= 97) st.fg = BASE[c - 82];
-      else if (c >= 40 && c <= 47) st.bg = BASE[c - 40];
-      else if (c >= 100 && c <= 107) st.bg = BASE[c - 92];
-      else if (c === 39) st.fg = undefined;
-      else if (c === 49) st.bg = undefined;
-      else if ((c === 38 || c === 48) && p[i + 1] === 5) { st[c === 38 ? "fg" : "bg"] = c256(p[i + 2] || 0); i += 2; }
-      else if ((c === 38 || c === 48) && p[i + 1] === 2) { st[c === 38 ? "fg" : "bg"] = `rgb(${p[i + 2] | 0},${p[i + 3] | 0},${p[i + 4] | 0})`; i += 4; }
+  for (let text of sc.text.split("\n")) {
+    const plain = text.replace(SGR, "");
+    line = el("div", RULE.test(plain) ? "ln rule" : "ln");
+    if (view === "wrap") text = tidy(text);
+    if (!plain) line.textContent = "\u200b"; // an empty line keeps its height
+    let m;
+    re.lastIndex = 0;
+    while ((m = re.exec(text))) {
+      if (m[2] !== undefined) { buf += m[2]; continue; }
+      if (m[1] === undefined) continue;
+      flush();
+      const p = m[1] === "" ? [0] : m[1].split(/[;:]/).map((x) => parseInt(x || "0", 10));
+      for (let i = 0; i < p.length; i++) {
+        const c = p[i];
+        if (c === 0) st = {};
+        else if (c === 1) st.bold = true;
+        else if (c === 2) st.dim = true;
+        else if (c === 3) st.italic = true;
+        else if (c === 4) st.under = true;
+        else if (c === 7) st.rev = true;
+        else if (c === 22) st.bold = st.dim = false;
+        else if (c === 23) st.italic = false;
+        else if (c === 24) st.under = false;
+        else if (c === 27) st.rev = false;
+        else if (c >= 30 && c <= 37) st.fg = BASE[c - 30];
+        else if (c >= 90 && c <= 97) st.fg = BASE[c - 82];
+        else if (c >= 40 && c <= 47) st.bg = BASE[c - 40];
+        else if (c >= 100 && c <= 107) st.bg = BASE[c - 92];
+        else if (c === 39) st.fg = undefined;
+        else if (c === 49) st.bg = undefined;
+        else if ((c === 38 || c === 48) && p[i + 1] === 5) { st[c === 38 ? "fg" : "bg"] = c256(p[i + 2] || 0); i += 2; }
+        else if ((c === 38 || c === 48) && p[i + 1] === 2) { st[c === 38 ? "fg" : "bg"] = `rgb(${p[i + 2] | 0},${p[i + 3] | 0},${p[i + 4] | 0})`; i += 4; }
+      }
     }
+    flush();
+    frag.append(line);
   }
-  flush();
   pre.replaceChildren(frag);
   if (stick) wrap.scrollTop = wrap.scrollHeight;
   if (sc.text !== lastText) { lastText = sc.text; renderChoices(sc.text); }
@@ -510,11 +595,22 @@ $("#earlier").onclick = () => {
 addEventListener("resize", () => { if (lastScreen && watching) renderScreen(lastScreen); });
 
 // Quick answers: the agent's numbered choices as large buttons.
+// While it asks, only the answers show (D116); a button opens the rest.
+let expanded = false;
+function compact(asking) {
+  const f = $("#controls");
+  f.classList.toggle("asking", asking && !expanded);
+  $("#expand").hidden = !(asking && !expanded);
+  if (!f.classList.contains("asking")) requestAnimationFrame(fadeKeys);
+}
+$("#expand").onclick = () => { tap(); expanded = true; compact(true); };
 function renderChoices(text) {
   const box = $("#choices");
   const cs = readOnly ? [] : choices(text);
   box.replaceChildren();
   box.hidden = !cs.length;
+  if (!cs.length) expanded = false;
+  compact(cs.length > 0);
   for (const c of cs) {
     const b = el("button", c.current ? "current" : "");
     b.append(el("b", "", String(c.n)), el("span", "", c.label));
@@ -532,12 +628,12 @@ async function send(what) {
   toast(code === 0 ? T.send_offline : code === 403 ? T.send_readonly : code === 404 ? T.send_gone : T.send_failed);
 }
 let toastTimer = null;
-function toast(msg) {
+function toast(msg, ms = 2200) {
   const t = $("#toast");
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+  toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
 for (const b of document.querySelectorAll("[data-key]")) {
   b.onclick = () => { tap(); send({ keys: [b.dataset.key] }); };
@@ -633,19 +729,17 @@ for (const t of [$("#pane"), $("header")]) {
   t.addEventListener("touchend", onTouchEnd, { passive: true });
 }
 
-// --- D111: a double tap fits the screen again -------------------------------
+// --- D111, D116: a double tap switches between readable and the whole screen
 let lastTap = 0;
 $("#screen-wrap").addEventListener("touchend", (e) => {
   if (e.changedTouches.length !== 1) return;
   const now = Date.now();
   if (now - lastTap < 300) {
     lastTap = 0;
-    if (scale !== 1) {
-      scale = 1;
-      localStorage.setItem(FONT, "1");
-      if (lastScreen) renderScreen(lastScreen);
-      toast(T.fit);
-    }
+    view = view === "wrap" ? "fit" : "wrap";
+    try { localStorage.setItem(VIEW, view); } catch {}
+    if (lastScreen) renderScreen(lastScreen);
+    toast(view === "wrap" ? T.wrapped : T.fit);
   } else lastTap = now;
 }, { passive: true });
 
@@ -664,6 +758,86 @@ function tip() {
   box.append(s, ok);
   return box;
 }
+
+// --- D116: managing the agents ---------------------------------------------
+function openSheet(title, sections) {
+  $("#sheet-title").textContent = title;
+  const body = $("#sheet-body");
+  body.replaceChildren();
+  for (const sec of sections) {
+    if (sec.title) body.append(el("div", "sheet-sub", sec.title));
+    const box = el("div", "sheet-group" + (sec.row ? " row" : ""));
+    for (const it of sec.items) {
+      const b = el("button", "sheet-item" + (it.danger ? " danger" : ""));
+      if (it.mark) b.append(el("span", "mark small " + it.mark, MARK[it.mark] || it.mark.slice(0, 2)));
+      b.append(el("span", "", it.label));
+      b.onclick = () => { tap(); closeSheet(); it.run(); };
+      box.append(b);
+    }
+    body.append(box);
+  }
+  $("#sheet").hidden = false;
+}
+function closeSheet() { $("#sheet").hidden = true; }
+$("#sheet-cancel").onclick = closeSheet;
+$("#sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
+
+function agentMenu(p, a) {
+  const others = clis.filter((c) => c.id !== a.cli);
+  const sections = [];
+  if (others.length) {
+    sections.push({ title: T.continue_in, row: true, items: others.map((c) => ({
+      label: c.name, mark: c.id, run: () => act({ act: "switch", pane: a.pane, cli: c.id }),
+    })) });
+  }
+  sections.push({ items: [
+    { label: T.rename, run: () => {
+      const name = prompt(T.rename_prompt, a.name || label(a));
+      if (name && name.trim()) act({ act: "rename", pane: a.pane, name: name.trim().slice(0, 60) });
+    } },
+    { label: T.close, danger: true, run: () => {
+      if (!confirm(T.close_confirm.replace("%s", label(a) + " · " + p.name))) return;
+      act({ act: "close", pane: a.pane }).then((ok) => {
+        if (ok && watching && watching.pane === a.pane) history.back();
+      });
+    } },
+  ] });
+  openSheet(label(a) + " · " + p.name, sections);
+}
+function newAgentMenu(p) {
+  openSheet(T.new_agent + " · " + p.name, [{ items: clis.map((c) => ({
+    label: c.name, mark: c.id, run: () => act({ act: "new", pane: p.agents[0].pane, cli: c.id }),
+  })) }]);
+}
+// act asks the server to do it; true when it did.
+async function act(what) {
+  toast(T.doing, 30000);
+  const code = await cmd(Object.assign({ op: "act" }, what));
+  if (code === 204) { toast(T.done); return true; }
+  toast(code === 0 ? T.send_offline : code === 403 ? T.send_readonly : code === 404 ? T.send_gone : T.act_failed);
+  return false;
+}
+
+// --- D116: the hints, once ---------------------------------------------------
+const HINT = "imux-phone-hint";
+function showHint() {
+  const h = $("#hint");
+  try { if (localStorage.getItem(HINT)) { h.hidden = true; return; } } catch {}
+  h.querySelector("span").innerHTML = T.hint; // our own text, with <b>
+  h.hidden = false;
+}
+$("#hint button").onclick = () => {
+  try { localStorage.setItem(HINT, "1"); } catch {}
+  $("#hint").hidden = true;
+};
+
+// --- D116: the key bar fades while more keys are to its right ---------------
+function fadeKeys() {
+  const k = $("#keys");
+  k.classList.toggle("more", k.scrollLeft + k.clientWidth < k.scrollWidth - 4);
+}
+$("#keys").addEventListener("scroll", fadeKeys, { passive: true });
+addEventListener("resize", fadeKeys);
 
 // --- start ----------------------------------------------------------------
 for (const e of document.querySelectorAll("[data-t]")) {
