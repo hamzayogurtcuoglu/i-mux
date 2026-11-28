@@ -81,6 +81,7 @@ type Server struct {
 	mu    sync.Mutex
 	watch map[string]watch         // device → the pane it watches
 	poke  map[string]chan struct{} // device → its streams' wake-up
+	feeds map[string]*feed         // device → its polls' feed (D115)
 	Done  chan struct{}            // closed when the server stops
 }
 
@@ -100,6 +101,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/pair", s.pair)
 	mux.HandleFunc("GET /api/events", s.events)
 	mux.HandleFunc("POST /api/cmd", s.cmd)
+	mux.HandleFunc("GET /api/poll", s.poll)
 	mux.HandleFunc("GET /", s.static)
 	return headers(mux)
 }
@@ -315,11 +317,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	send := func(v any) bool {
-		b, err := json.Marshal(v)
-		if err != nil {
-			return false
-		}
-		sealed, err := Seal(k, d.ID, b)
+		sealed, err := sealJSON(k, d.ID, v)
 		if err != nil {
 			return false
 		}
@@ -329,55 +327,19 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		fl.Flush()
 		return true
 	}
-	hello := map[string]any{"t": "hello", "read_only": d.ReadOnly, "name": d.Name}
-	if s.Look != nil {
-		hello["theme"] = s.Look()
-	}
-	if !send(hello) {
-		return
-	}
-	every, agentsEvery := s.Every, s.AgentsEvery
-	if every <= 0 {
-		every = 250 * time.Millisecond
-	}
-	if agentsEvery <= 0 {
-		agentsEvery = 2 * time.Second
-	}
 	ctx := r.Context()
+	f := &feed{}
+	every := s.every()
 	tick := time.NewTicker(every)
 	defer tick.Stop()
-	var lastAgents, lastScreen [32]byte
-	lastPane := ""
-	nextAgents, nextBeat := time.Time{}, s.now().Add(15*time.Second)
+	nextBeat := s.now().Add(15 * time.Second)
 	for {
-		now := s.now()
-		if !now.Before(nextAgents) {
-			nextAgents = now.Add(agentsEvery)
-			if ps, err := s.Engine.Projects(ctx); err == nil {
-				b, _ := json.Marshal(ps)
-				if sum := sha256.Sum256(b); sum != lastAgents {
-					lastAgents = sum
-					if !send(map[string]any{"t": "agents", "projects": ps}) {
-						return
-					}
-				}
+		for _, m := range s.collect(ctx, f, d) {
+			if !send(m) {
+				return
 			}
 		}
-		s.mu.Lock()
-		wt := s.watch[d.ID]
-		s.mu.Unlock()
-		if pane := wt.pane; pane != "" {
-			if sc, err := s.Engine.Screen(ctx, pane, wt.lines); err == nil {
-				b, _ := json.Marshal(sc)
-				if sum := sha256.Sum256(b); sum != lastScreen || pane != lastPane {
-					lastScreen, lastPane = sum, pane
-					if !send(map[string]any{"t": "screen", "pane": pane, "screen": sc}) {
-						return
-					}
-				}
-			}
-		}
-		if !now.Before(nextBeat) {
+		if now := s.now(); !now.Before(nextBeat) {
 			nextBeat = now.Add(15 * time.Second)
 			if _, err := io.WriteString(w, ": beat\n\n"); err != nil {
 				return
@@ -393,4 +355,163 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		case <-ch:
 		}
 	}
+}
+
+func (s *Server) every() time.Duration {
+	if s.Every > 0 {
+		return s.Every
+	}
+	return 250 * time.Millisecond
+}
+
+func sealJSON(k Key, id string, v any) (string, error) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "", err
+	}
+	return Seal(k, id, b)
+}
+
+// feed is what one device was last sent: its stream's, or its polls'
+// between one poll and the next.
+type feed struct {
+	hello                  bool
+	lastAgents, lastScreen [32]byte
+	lastPane               string
+	nextAgents             time.Time
+	used                   time.Time  // the last poll
+	mu                     sync.Mutex // one poll at a time
+}
+
+// collect is what d has not been sent yet: hello first, then the agents
+// when they changed (looked at every AgentsEvery), then the watched screen
+// when it changed.
+func (s *Server) collect(ctx context.Context, f *feed, d *Device) []any {
+	var out []any
+	now := s.now()
+	if !f.hello {
+		f.hello = true
+		hello := map[string]any{"t": "hello", "read_only": d.ReadOnly, "name": d.Name}
+		if s.Look != nil {
+			hello["theme"] = s.Look()
+		}
+		out = append(out, hello)
+	}
+	if !now.Before(f.nextAgents) {
+		agentsEvery := s.AgentsEvery
+		if agentsEvery <= 0 {
+			agentsEvery = 2 * time.Second
+		}
+		f.nextAgents = now.Add(agentsEvery)
+		if ps, err := s.Engine.Projects(ctx); err == nil {
+			b, _ := json.Marshal(ps)
+			if sum := sha256.Sum256(b); sum != f.lastAgents {
+				f.lastAgents = sum
+				out = append(out, map[string]any{"t": "agents", "projects": ps})
+			}
+		}
+	}
+	s.mu.Lock()
+	wt := s.watch[d.ID]
+	s.mu.Unlock()
+	if pane := wt.pane; pane != "" {
+		if sc, err := s.Engine.Screen(ctx, pane, wt.lines); err == nil {
+			b, _ := json.Marshal(sc)
+			if sum := sha256.Sum256(b); sum != f.lastScreen || pane != f.lastPane {
+				f.lastScreen, f.lastPane = sum, pane
+				out = append(out, map[string]any{"t": "screen", "pane": pane, "screen": sc})
+			}
+		}
+	}
+	return out
+}
+
+// PollWait is the longest a poll waits for something new; FeedFor is how
+// long a polling device's feed is kept after its last poll.
+var (
+	PollWait = 20 * time.Second
+	FeedFor  = 2 * time.Minute
+)
+
+// poll is the stream for where a proxy holds it (D115): the sealed messages
+// the stream would carry, at once when there is something new, else after
+// PollWait with none. The request proves the key with a sealed
+// {"op":"poll"} in a; "first" starts the device's feed over.
+func (s *Server) poll(w http.ResponseWriter, r *http.Request) {
+	d, k, code := s.device(r.URL.Query().Get("d"))
+	if d == nil {
+		http.Error(w, "not paired", code)
+		return
+	}
+	var c struct {
+		Op    string `json:"op"`
+		First bool   `json:"first"`
+	}
+	if err := OpenChecked(k, d.ID, r.URL.Query().Get("a"), &s.guard, s.now(), &c); err != nil || c.Op != "poll" {
+		http.Error(w, "refused", http.StatusUnauthorized)
+		return
+	}
+	s.Store.Touch(d.ID, s.now())
+	s.mu.Lock()
+	if s.feeds == nil {
+		s.feeds = map[string]*feed{}
+	}
+	for id, f := range s.feeds {
+		if s.now().Sub(f.used) > FeedFor {
+			delete(s.feeds, id)
+		}
+	}
+	f := s.feeds[d.ID]
+	if f == nil || c.First {
+		f = &feed{}
+		s.feeds[d.ID] = f
+	}
+	f.used = s.now()
+	ch := s.poke[d.ID]
+	if ch == nil {
+		ch = make(chan struct{}, 1)
+		if s.poke == nil {
+			s.poke = map[string]chan struct{}{}
+		}
+		s.poke[d.ID] = ch
+	}
+	s.mu.Unlock()
+
+	// One poll at a time per device works the feed.
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	ctx := r.Context()
+	tick := time.NewTicker(s.every())
+	defer tick.Stop()
+	deadline := time.NewTimer(PollWait)
+	defer deadline.Stop()
+	var msgs []any
+	for {
+		msgs = s.collect(ctx, f, d)
+		if len(msgs) > 0 {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.Done:
+		case <-deadline.C:
+		case <-tick.C:
+			continue
+		case <-ch:
+			continue
+		}
+		break
+	}
+	out := make([]string, 0, len(msgs))
+	for _, m := range msgs {
+		sealed, err := sealJSON(k, d.ID, m)
+		if err != nil {
+			http.Error(w, "cannot seal", http.StatusInternalServerError)
+			return
+		}
+		out = append(out, sealed)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string][]string{"m": out})
 }

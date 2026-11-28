@@ -139,7 +139,10 @@ function luma(hex) {
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", applyTheme);
 
 // --- the stream ---------------------------------------------------------
-let es = null, retry = null, readOnly = false;
+// The stream (Server-Sent Events) first; where a proxy holds it (a
+// Cloudflare tunnel does: it opens and brings nothing), polls (D115).
+let es = null, retry = null, hold = null, readOnly = false;
+let polling = false, pollGen = 0;
 let projects = [], watching = null, lines = 0;
 const states = new Map(); // pane → its last state, to see one start waiting
 function setStatus(on) {
@@ -148,30 +151,48 @@ function setStatus(on) {
   d.title = on ? "" : T.offline;
   $("#offline").hidden = on || !me;
 }
+function handle(m) {
+  if (m.t === "hello") {
+    readOnly = !!m.read_only;
+    look = m.theme || null;
+    applyTheme();
+    if (watching) { watch(); showPane(); }
+  } else if (m.t === "agents") {
+    projects = m.projects || [];
+    noticeWaiting();
+    if (watching) updatePaneTitle(); else renderList();
+  } else if (m.t === "screen" && watching && m.pane === watching.pane) {
+    renderScreen(m.screen);
+  }
+}
 function connect() {
   clearTimeout(retry);
+  clearTimeout(hold);
+  $("#status").hidden = false;
+  if (polling) return startPolling();
   if (es) es.close();
+  let heard = false;
   const u = "api/events?d=" + encodeURIComponent(me.id) + "&a=" + encodeURIComponent(seal({ op: "events" }));
   es = new EventSource(u);
-  $("#status").hidden = false;
-  es.onopen = () => setStatus(true);
+  es.onopen = () => {
+    setStatus(true);
+    clearTimeout(hold);
+    hold = setTimeout(() => {
+      if (heard) return;
+      es.close();
+      es = null;
+      polling = true; // for as long as the page is open
+      startPolling();
+    }, 4000);
+  };
   es.onmessage = (e) => {
+    heard = true;
     let m;
     try { m = unseal(e.data); } catch { return; }
-    if (m.t === "hello") {
-      readOnly = !!m.read_only;
-      look = m.theme || null;
-      applyTheme();
-      if (watching) { watch(); showPane(); }
-    } else if (m.t === "agents") {
-      projects = m.projects || [];
-      noticeWaiting();
-      if (watching) updatePaneTitle(); else renderList();
-    } else if (m.t === "screen" && watching && m.pane === watching.pane) {
-      renderScreen(m.screen);
-    }
+    handle(m);
   };
   es.onerror = async () => {
+    clearTimeout(hold);
     setStatus(false);
     es.close();
     // A forgotten phone: the server refuses it; anything else, try again.
@@ -181,6 +202,32 @@ function connect() {
     } catch {}
     retry = setTimeout(connect, 2000);
   };
+}
+function startPolling() {
+  const gen = ++pollGen; // a new loop ends the one before it
+  let first = true;
+  const next = async () => {
+    if (gen !== pollGen || !me) return;
+    try {
+      const r = await fetch("api/poll?d=" + encodeURIComponent(me.id) + "&a=" + encodeURIComponent(seal({ op: "poll", first })));
+      if (gen !== pollGen) return;
+      if (r.status === 401 && !(await r.text()).includes("refused")) return forgotten();
+      if (!r.ok) throw new Error(r.status);
+      const { m } = await r.json();
+      first = false;
+      setStatus(true);
+      for (const s of m || []) {
+        try { handle(unseal(s)); } catch {}
+      }
+      next();
+    } catch {
+      if (gen !== pollGen) return;
+      setStatus(false);
+      first = true;
+      retry = setTimeout(next, 2000);
+    }
+  };
+  next();
 }
 function forgotten() {
   localStorage.removeItem(KEY);

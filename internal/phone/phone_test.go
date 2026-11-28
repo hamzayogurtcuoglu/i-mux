@@ -443,3 +443,98 @@ func TestLookOf(t *testing.T) {
 		}
 	}
 }
+
+// pollOnce polls with a sealed {"op":"poll"} (or a, when given) and
+// returns the status and the decrypted messages.
+func (p *phone) pollOnce(first bool, a string) (int, []map[string]any) {
+	p.t.Helper()
+	if a == "" {
+		a = p.seal(map[string]any{"op": "poll", "first": first})
+	}
+	resp, err := http.Get(p.srv.URL + "/api/poll?d=" + url.QueryEscape(p.id) + "&a=" + url.QueryEscape(a))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return resp.StatusCode, nil
+	}
+	var body struct{ M []string }
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		p.t.Fatal(err)
+	}
+	var out []map[string]any
+	for _, s := range body.M {
+		plain, _, err := Open(p.key, p.id, s)
+		if err != nil {
+			p.t.Fatalf("a polled message not sealed for this phone: %v", err)
+		}
+		var m map[string]any
+		_ = json.Unmarshal(plain, &m)
+		out = append(out, m)
+	}
+	return 200, out
+}
+
+func kinds(ms []map[string]any) string {
+	var k []string
+	for _, m := range ms {
+		k = append(k, fmt.Sprint(m["t"]))
+	}
+	return strings.Join(k, ",")
+}
+
+// TestPoll (D115): where a proxy holds the stream, polls carry the same
+// sealed messages: everything on the first, then only what changed, and an
+// empty answer after the wait.
+func TestPoll(t *testing.T) {
+	wait := PollWait
+	PollWait = 150 * time.Millisecond
+	t.Cleanup(func() { PollWait = wait })
+	eng := &fakeEngine{screen: "hello"}
+	p, _ := newPhone(t, eng)
+
+	code, ms := p.pollOnce(true, "")
+	if code != 200 || kinds(ms) != "hello,agents" {
+		t.Fatalf("first poll: %d %s", code, kinds(ms))
+	}
+	start := time.Now()
+	if _, ms := p.pollOnce(false, ""); len(ms) != 0 {
+		t.Errorf("nothing new, yet: %s", kinds(ms))
+	}
+	if time.Since(start) < 100*time.Millisecond {
+		t.Error("an empty poll did not wait")
+	}
+	if c := p.cmd(map[string]any{"op": "watch", "pane": "%2"}); c != 204 {
+		t.Fatalf("watch: %d", c)
+	}
+	_, ms = p.pollOnce(false, "")
+	if kinds(ms) != "screen" || !strings.Contains(fmt.Sprint(ms[0]["screen"]), "hello") {
+		t.Errorf("after watch: %v", ms)
+	}
+	eng.mu.Lock()
+	eng.screen = "changed"
+	eng.mu.Unlock()
+	if _, ms = p.pollOnce(false, ""); kinds(ms) != "screen" || !strings.Contains(fmt.Sprint(ms[0]["screen"]), "changed") {
+		t.Errorf("after a change: %v", ms)
+	}
+	// first starts over: hello, the agents and the screen again.
+	if _, ms = p.pollOnce(true, ""); kinds(ms) != "hello,agents,screen" {
+		t.Errorf("first again: %s", kinds(ms))
+	}
+
+	a := p.seal(map[string]any{"op": "poll"})
+	if c, _ := p.pollOnce(false, a); c != 200 {
+		t.Errorf("poll: %d", c)
+	}
+	if c, _ := p.pollOnce(false, a); c != 401 {
+		t.Errorf("a replayed poll: %d", c)
+	}
+	if c, _ := p.pollOnce(false, p.seal(map[string]any{"op": "events"})); c != 401 {
+		t.Errorf("another op: %d", c)
+	}
+	stranger := &phone{t: t, srv: p.srv, id: "nobody", key: p.key}
+	if c, _ := stranger.pollOnce(false, ""); c != 401 {
+		t.Errorf("unknown device: %d", c)
+	}
+}

@@ -1084,6 +1084,9 @@ T109.5.
     starts the feed over; feeds kept two minutes after the last poll; the app polls when its
     stream brings no hello within 4 s. Unit tests of the poll (first, changes, the wait, a
     replay, an unknown device); checked through the tunnel and on the owner's phone.
+  - Status: written (`Server.poll`, `feed`; the app's `startPolling`); `TestPoll`. Through the
+    Cloudflare tunnel in headless Chromium the stream opened empty, the app polled after 4 s,
+    and the owner's real projects and agents showed. Left: the owner's phone.
 - [ ] **T115.5 i-mux: notifications on the phone** · M · deps: T115.4
   - AC: D115: a service worker and a **Notify me** button in the app (over HTTPS only); the
     subscription reaches the computer sealed (`op: "push"`) and is kept with the device;
