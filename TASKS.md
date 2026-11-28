@@ -1060,7 +1060,7 @@ T109.5.
     the relay**; English and Turkish. Unit tests of the link.
   - Status: done (`phone.ParseRelayLink`, the popup's `c` and `x`). Run here with the real
     `imux-relay` and `imux phone --popup`: the pasted link connected and the state showed.
-- [ ] **T115.9 The computer's connection is a WebSocket** · S · deps: T115.4, T115.2
+- [x] **T115.9 The computer's connection is a WebSocket** · S · deps: T115.4, T115.2
   - AC: D115, RELAY-PROTOCOL v1 as rewritten 2026-11-28: through a Cloudflare quick tunnel the
     relay's own `Upgrade: imux-relay.v1` was refused (`400` from Cloudflare) while the phone's
     requests and streams passed. Both sides speak RFC 6455 (the handshake with its accept and
@@ -1068,6 +1068,9 @@ T109.5.
     ping, pong and close), with no module (standard library in i-mux, D13; the relay too).
     Unit tests of the framing on both sides; the tests of T115.2 and T115.4 pass over it; checked
     again through a Cloudflare quick tunnel.
+  - Status: done (`internal/phone/ws.go`; i-mux-relay `75c9e08`). Through a Cloudflare quick
+    tunnel with the real binaries: the computer connected through it, a phone paired in headless
+    Chromium through it both ways, and the connection held 150 s idle (the relay's HTTP/2 ping).
 - [ ] **T115.5 i-mux: notifications on the phone** · M · deps: T115.4
   - AC: D115: a service worker and a **Notify me** button in the app (over HTTPS only); the
     subscription reaches the computer sealed (`op: "push"`) and is kept with the device;

@@ -19,7 +19,7 @@ import (
 // user runs and serves the phone's handler over that connection, so the
 // phone reaches it from anywhere.
 
-// RelayVersion is the protocol's Upgrade token.
+// RelayVersion is the protocol's version: the WebSocket's subprotocol.
 const RelayVersion = "imux-relay.v1"
 
 // Relay is the relay this computer uses: its address, its secret, and this
@@ -176,27 +176,32 @@ type errRefused struct{ msg string }
 
 func (e errRefused) Error() string { return e.msg }
 
-// dialRelay makes the computer's connection to the relay: the upgraded
-// connection, over which the relay speaks HTTP/2 to this computer.
+// dialRelay makes the computer's connection to the relay: a WebSocket whose
+// byte stream carries HTTP/2 from the relay to this computer.
 func dialRelay(ctx context.Context, c *http.Client, r *Relay, version string) (io.ReadWriteCloser, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.URL+"/v1/connect?room="+url.QueryEscape(r.Room), nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+r.Secret)
+	key := wsKey()
 	req.Header.Set("Connection", "Upgrade")
-	req.Header.Set("Upgrade", RelayVersion)
+	req.Header.Set("Upgrade", "websocket")
+	req.Header.Set("Sec-WebSocket-Version", "13")
+	req.Header.Set("Sec-WebSocket-Key", key)
+	req.Header.Set("Sec-WebSocket-Protocol", RelayVersion)
 	req.Header.Set("User-Agent", "imux/"+version)
 	resp, err := c.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusSwitchingProtocols {
-		if rwc, ok := resp.Body.(io.ReadWriteCloser); ok {
-			return rwc, nil
+		rwc, ok := resp.Body.(io.ReadWriteCloser)
+		if !ok || resp.Header.Get("Sec-WebSocket-Accept") != wsAccept(key) || resp.Header.Get("Sec-WebSocket-Protocol") != RelayVersion {
+			_ = resp.Body.Close()
+			return nil, errRefused{"phone: the relay did not answer as an i-mux relay"}
 		}
-		_ = resp.Body.Close()
-		return nil, errors.New("phone: the relay's connection cannot be written to")
+		return newWS(rwc, rwc, rwc, true), nil
 	}
 	_ = resp.Body.Close()
 	switch resp.StatusCode {

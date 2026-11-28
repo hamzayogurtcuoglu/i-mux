@@ -1,7 +1,6 @@
 package phone
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"io"
@@ -64,7 +63,8 @@ func (fr *fakeRelay) serve(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(401)
 			return
 		}
-		if r.Header.Get("Upgrade") != RelayVersion {
+		key := r.Header.Get("Sec-WebSocket-Key")
+		if r.Header.Get("Upgrade") != "websocket" || r.Header.Get("Sec-WebSocket-Version") != "13" || key == "" || r.Header.Get("Sec-WebSocket-Protocol") != RelayVersion {
 			w.WriteHeader(426)
 			return
 		}
@@ -73,14 +73,14 @@ func (fr *fakeRelay) serve(w http.ResponseWriter, r *http.Request) {
 			fr.t.Error(err)
 			return
 		}
-		_, _ = brw.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: " + RelayVersion + "\r\n\r\n")
+		_, _ = brw.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Accept: " + wsAccept(key) + "\r\nSec-WebSocket-Protocol: " + RelayVersion + "\r\n\r\n")
 		_ = brw.Flush()
 		var p http.Protocols
 		p.SetUnencryptedHTTP2(true)
 		var once sync.Once
 		tr := &http.Transport{Protocols: &p, DialContext: func(context.Context, string, string) (net.Conn, error) {
 			var c net.Conn
-			once.Do(func() { c = &readerConn{Conn: conn, r: brw.Reader} })
+			once.Do(func() { c = &readerConn{Conn: conn, ws: newWS(brw.Reader, conn, conn, false)} })
 			if c == nil {
 				return nil, errors.New("gone")
 			}
@@ -151,12 +151,15 @@ func (fr *fakeRelay) count() int {
 	return fr.connects
 }
 
+// readerConn is the relay's side of the WebSocket, as a net.Conn.
 type readerConn struct {
 	net.Conn
-	r *bufio.Reader
+	ws *wsConn
 }
 
-func (c *readerConn) Read(b []byte) (int, error) { return c.r.Read(b) }
+func (c *readerConn) Read(b []byte) (int, error)  { return c.ws.Read(b) }
+func (c *readerConn) Write(b []byte) (int, error) { return c.ws.Write(b) }
+func (c *readerConn) Close() error                { return c.ws.Close() }
 
 func fastRelay(t *testing.T) {
 	t.Helper()
