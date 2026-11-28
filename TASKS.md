@@ -1033,7 +1033,7 @@ T109.5.
   - Status: done (i-mux-relay `1abae54`): `internal/relay`, `cmd/imux-relay`, `make ci`; tests
     with a fake computer over plain HTTP and TLS (the phone in HTTP/2), a dead computer dropped
     by the ping.
-- [ ] **T115.3 i-mux-relay: one line to install, releases** · M · deps: T115.2
+- [x] **T115.3 i-mux-relay: one line to install, releases** · M · deps: T115.2
   - AC: D115: `install.sh` (`curl … | sudo sh [-s -- <domain>]`): Linux amd64 or arm64, the newest
     release's binary into `/usr/local/bin`, a systemd service (its own user, `StateDirectory`,
     the right to bind 443), started, and the link printed; run again, it updates and keeps the
@@ -1041,6 +1041,11 @@ T109.5.
     takes the server's public IPv4 as `a-b-c-d.sslip.io`. GoReleaser (Linux, macOS, Windows;
     amd64, arm64) on a `vX.Y.Z` tag, a Docker image on GHCR (`docker run` in one line too), the
     README's steps; shellcheck on the script. Tests: the link, the sslip.io name.
+  - Status: done (i-mux-relay v0.1.0: six archives, checksums.txt, the image on GHCR). The one
+    line was run as written in a systemd Ubuntu container: it downloaded v0.1.0, checked its
+    checksum, started the service and printed the link; run again, it kept the domain and secret;
+    behind NAT with no domain it stops the service and says to give one. Let's Encrypt itself
+    (and sslip.io with it) needs a server with a public address: not tried here.
 - [x] **T115.4 i-mux: the computer dials the relay** · M · deps: T115.1
   - AC: `imux phone relay <url> --secret S` (checks it once and saves `~/.imux/phone/relay.json`,
     0600, with a room made then), `imux phone relay off`, `imux phone relay` (its state);
