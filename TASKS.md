@@ -1076,7 +1076,7 @@ T109.5.
   - Status: done (`internal/phone/ws.go`; i-mux-relay `75c9e08`). Through a Cloudflare quick
     tunnel with the real binaries: the computer connected through it, a phone paired in headless
     Chromium through it both ways, and the connection held 150 s idle (the relay's HTTP/2 ping).
-- [ ] **T115.10 Long polling where a stream is held** · S · deps: T115.4
+- [x] **T115.10 Long polling where a stream is held** · S · deps: T115.4
   - AC: D115: with a real phone on mobile data through a Cloudflare quick tunnel the app's dot
     turned green and no project came: Cloudflare held the event stream until it ended (a plain
     SSE server showed the same; the relay is not the cause). `GET api/poll` gives the sealed
@@ -1086,7 +1086,8 @@ T109.5.
     replay, an unknown device); checked through the tunnel and on the owner's phone.
   - Status: written (`Server.poll`, `feed`; the app's `startPolling`); `TestPoll`. Through the
     Cloudflare tunnel in headless Chromium the stream opened empty, the app polled after 4 s,
-    and the owner's real projects and agents showed. Left: the owner's phone.
+    and the owner's real projects and agents showed; then on the owner's Android phone on mobile
+    data through the same tunnel (2026-11-28).
 - [ ] **T115.5 i-mux: notifications on the phone** · M · deps: T115.4
   - AC: D115: a service worker and a **Notify me** button in the app (over HTTPS only); the
     subscription reaches the computer sealed (`op: "push"`) and is kept with the device;
