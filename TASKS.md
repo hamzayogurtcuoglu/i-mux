@@ -1382,6 +1382,16 @@ turn it on and off from the sidebar (D104).
     390×844 against a fake engine: the pairing steps, the tip, a swipe on the header moving
     from 1/3 to 2/3, + saving a prompt. Not yet on a real phone.
 
+- [ ] **T109.9 The phone app reads well and manages the agents** · M · deps: T109.8
+  - AC: D116: wrapped lines at a readable size, a double tap to the fitted screen and back;
+    redrawn only on change and never over a selection; only the answers while an agent asks,
+    with a button for the keys and the message box; ↵ and ^C first on the key bar, which fades
+    while it scrolls on; Earlier right above the lines; an agent that needs you listed once;
+    ⋯ on an agent and in a pane's header (Continue in, Rename, Close), + on a project (a new
+    agent); hints once. The server's `act` (`switch`, `rename`, `close`, `new`) with its checks
+    and the installed CLIs in `hello`; unit tests with a fake engine; the app checked in
+    headless Chromium at a phone's size.
+
 - [ ] ~~**T109.5 Anywhere: relay and notifications** · L · deps: T109.3~~ **Moved to M115
   (2026-11-28):** the relay is one the user runs (D115).
 
