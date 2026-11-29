@@ -1012,6 +1012,13 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M123: Files from the computer to the phone (added 2026-11-29)
+
+User request: download a project's file to the phone, any kind, and open a PDF (D131).
+
+- [ ] **T123.1 Download and open** · S
+  - AC: D131: the `download` op (inside the project, at most `MaxDownload`, 413 above); the file view's Download for every file and Open for a PDF. Unit tests: a file's bytes and type, a folder, `.git`, outside the project, too large; checked at a phone's size.
+
 ## M122: What tools like i-mux have and it lacks (added 2026-11-29, planned)
 
 User request: a list of what similar tools for parallel coding agents offer that i-mux does not,
