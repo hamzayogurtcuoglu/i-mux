@@ -967,7 +967,7 @@ var tr = map[string]string{
 	"ask.refused":       "kullanıcı teslim etmedi",
 	"ask.permission":    "agent kullanıcısının iznini bekliyor; cevabı sonra tekrar iste",
 	"ask.timeout":       "zamanında cevap gelmedi; agent hâlâ çalışıyor olabilir (istek %s)",
-	"panes.header":      "BÖLME\tADRES\tAGENT\tOTURUM\tDURUM\tBOŞTA\tDİZİN",
+	"panes.header":      "BÖLME\tHEDEF\tAGENT\tOTURUM\tDURUM\tBOŞTA\tDİZİN",
 
 	// config command
 	"config.exists":      "%s zaten var (üzerine yazmak için --force kullanın)",

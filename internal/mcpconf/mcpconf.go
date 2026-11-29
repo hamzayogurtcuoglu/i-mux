@@ -268,8 +268,10 @@ func (s *Store) readCodex() []Spec {
 	}
 	var out []Spec
 	for name, r := range doc.MCPServers {
-		out = append(out, Spec{Name: name, Command: r.Command, Args: r.Args, Env: r.Env, URL: r.URL, Scope: ScopeUser,
-			Disabled: r.Enabled != nil && !*r.Enabled})
+		out = append(out, Spec{
+			Name: name, Command: r.Command, Args: r.Args, Env: r.Env, URL: r.URL, Scope: ScopeUser,
+			Disabled: r.Enabled != nil && !*r.Enabled,
+		})
 	}
 	return out
 }
