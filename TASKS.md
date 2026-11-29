@@ -1012,6 +1012,24 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M117: Correct and steady (added 2026-11-29)
+
+User request: first correctness, then reliability: every menu's target its own, failures that
+show, and e2e that neither fails under load nor takes five minutes (D124, D125).
+
+- [ ] **T117.1 Slots: a menu's or a prompt's target is its own** · M
+  - AC: D124: `tmux.Slot`; the explorer's and HTML menus, skills, Source Control and git, the
+    rename, name, machine, worktree and web prompts use one per menu or prompt and name it with
+    `--slot`; without it the global options as before; old slots pruned. Unit tests of the slot
+    and of each menu's commands; e2e of two menus at once not taking each other's target.
+- [ ] **T117.2 Failures show** · S · deps: T117.1
+  - AC: D124: `imux --ui`; a failure logged to `~/.imux/logs/ui.log` (bounded) and shown unless
+    the command already said something; `imux doctor` lists the last ones. Unit tests; e2e of a
+    menu command that fails showing its message.
+- [ ] **T117.3 Steady and faster e2e** · S
+  - AC: D125: waits scaled by `IMUX_E2E_SCALE` (CI 3); `make e2e` in shards (`E2E_SHARDS`);
+    CI's e2e jobs in shards. Every test still runs once.
+
 ## M115: The phone from anywhere, through a relay the user runs (added 2026-11-28)
 
 User request: the phone reaches i-mux away from home without i-mux depending on any service;
