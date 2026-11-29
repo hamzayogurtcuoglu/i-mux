@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-11-29
+
 ### Added
 
 - **Agents ask each other.** An agent asks another live agent a question, or gives it a task, in
