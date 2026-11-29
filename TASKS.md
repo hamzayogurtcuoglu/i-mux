@@ -1027,6 +1027,12 @@ User report: on the phone, an agent's earlier lines never came, and the project'
   - Status: done; and the folder they read: `=<session>:` (phone and closing a project). e2e
     `TestPhoneActions` (the project's folder) and `TestRestoreProject` (a closed project's snapshot
     is not open) fail without it.
+- [ ] **T118.3 Edit a text file on the phone** · M
+  - AC: D127: `file` gives `hash` and `editable` (and `crlf`); `file-save` in parts, written only
+    when the hash still holds (409 otherwise), only an existing file inside the project, never
+    from a watching phone; mode kept; the app's Edit, Save, Cancel, and Reload / Overwrite on a
+    conflict. Unit tests: a save in parts, a stale hash, outside paths and `.git`, a watching
+    phone, CRLF and the mode kept.
 
 ## M117: Correct and steady (added 2026-11-29)
 
