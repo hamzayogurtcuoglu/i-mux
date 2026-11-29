@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.79.1] - 2026-11-29
+
 ### Fixed
 
 - **Text selected in a shell or an SSH session reaches the clipboard** in every terminal. i-mux
