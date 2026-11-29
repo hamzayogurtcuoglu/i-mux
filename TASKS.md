@@ -1016,10 +1016,17 @@ slow (about a second).
 
 User report: on the phone, an agent's earlier lines never came, and the project's files were not to be found (D126).
 
-- [ ] **T118.1 Earlier messages** · M
+- [x] **T118.1 Earlier messages** · M
   - AC: D126: `imux __conversation --pane %N` (JSON: the last 80 entries, capped); the phone's `conversation` op for agent panes, hello's `conversation`; the app's Earlier messages view, falling back to earlier lines. Unit tests of the command's JSON and of the op (only agent panes).
-- [ ] **T118.2 Files at hand** · XS
+  - Status: done (`__conversation`, `cli.ConvOf`; `Conversationer`, the `conversation` op; the
+    app's Conversation view: bubbles, the tools of text-less turns on one line, code blocks, Refresh
+    and the screen's earlier lines). `TestConvOf`, `TestExtras`; e2e `TestPhoneActions` reads the
+    fake Claude's conversation through the engine. Checked at a phone's size in Chrome.
+- [x] **T118.2 Files at hand** · XS
   - AC: D126: Files, Git and Changes in an agent's ⋯ menu; a Files button in a project's header.
+  - Status: done; and the folder they read: `=<session>:` (phone and closing a project). e2e
+    `TestPhoneActions` (the project's folder) and `TestRestoreProject` (a closed project's snapshot
+    is not open) fail without it.
 
 ## M117: Correct and steady (added 2026-11-29)
 

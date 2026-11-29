@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
 // TestRestoreProject (T16.4): a project with two tabs and a named pane is
@@ -27,12 +29,18 @@ func TestRestoreProject(t *testing.T) {
 	h.mustImux("tab", "codex", "--pane", agentPane)
 	h.run("codex", 1)
 	session := strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", agentPane, "#{session_name}"))
+	dir := strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", agentPane, "#{session_path}"))
 
 	h.mustImux("close", "--session", session)
 	h.waitFor("project closed", 5*time.Second, func() bool {
 		_, err := h.tmux("has-session", "-t", "="+session)
 		return err != nil
 	})
+	// Closed, not interrupted: its folder was read with "=name", which
+	// names no pane, so it stayed open in the snapshots (D126).
+	if p := workspace.LoadSnapshots().Find(dir); p == nil || p.Open {
+		t.Fatalf("the closed project's snapshot: %+v", p)
+	}
 
 	h.mustImux("-d")
 	argv = h.run("claude", 2)

@@ -118,6 +118,10 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   border: 1px dashed color-mix(in srgb, var(--accent) 60%, var(--line)); background: transparent;
   color: var(--accent); font: 700 18px/1 inherit; }
 .padd:active { background: var(--row); }
+/* D126: the project's files, at hand. */
+.pfiles { flex: none; height: 28px; margin-left: 4px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.pfiles:active { background: var(--row); }
 header .more { color: var(--muted); font-size: 26px; padding: 0 4px 4px; margin: 0; }
 .empty { margin: 48px 16px; text-align: center; color: var(--muted); }
 .empty .big { display: block; font-size: 40px; margin-bottom: 8px; color: var(--faint); }
@@ -331,3 +335,24 @@ form { display: flex; align-items: flex-end; gap: 8px; margin: 0; }
 .commit .chash { flex: none; font: 600 12px/1.6 var(--mono); color: var(--faint); }
 .commit.out .chash { color: var(--accent); }
 .commit .cpath b { font-weight: 600; white-space: normal; }
+
+/* --- D126: an agent's earlier messages ------------------------------------ */
+.conv { display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 18px; }
+.conv-note { text-align: center; color: var(--faint); font-size: 12.5px; }
+.msg { max-width: 92%; padding: 8px 12px 10px; border-radius: var(--radius); background: var(--panel);
+  border: 1px solid var(--line); overflow-wrap: anywhere; }
+.msg.user { align-self: flex-end; background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.msg.assistant { align-self: flex-start; }
+.msg.notice { align-self: center; background: none; color: var(--muted); font-size: 13px; }
+.msg-head { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; font-size: 12px;
+  font-weight: 650; color: var(--muted); }
+.msg-at { margin-left: auto; font-weight: 500; color: var(--faint); }
+.msg-par { white-space: pre-wrap; }
+.msg-par code { font: 12.5px var(--mono); padding: 1px 4px; border-radius: 5px; background: var(--surface); }
+.msg-code { margin: 6px 0; padding: 8px; border-radius: 8px; background: var(--term-bg); color: var(--term-fg);
+  font: 12px/1.35 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.conv-tools { align-self: flex-start; color: var(--faint); font: 12px var(--mono); padding: 0 4px; }
+.msg .conv-tools { padding: 6px 0 0; }
+.conv-actions { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+.conv-actions .earlier { margin: 0; }

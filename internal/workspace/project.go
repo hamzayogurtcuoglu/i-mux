@@ -162,7 +162,7 @@ func (w *WS) CloseProject(ctx context.Context, s string) error {
 	}
 	// Save it as it is, so that opening it again brings its tabs back.
 	dir := ""
-	if out, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", "=" + s, "#{session_path}"}); err == nil {
+	if out, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", sessionTarget(s), "#{session_path}"}); err == nil {
 		dir = strings.TrimSpace(out)
 	}
 	_ = w.SaveSnapshot(ctx)

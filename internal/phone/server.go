@@ -68,6 +68,12 @@ type Changer interface {
 	Diff(ctx context.Context, session, path string, untracked bool) (string, bool, error)
 }
 
+// Conversationer gives an agent's conversation from its session file
+// (D126), as `imux __conversation --json`.
+type Conversationer interface {
+	Conversation(ctx context.Context, pane string) (json.RawMessage, error)
+}
+
 // Limiter gives the CLIs' limits, as `imux limits --json` (D118).
 type Limiter interface {
 	Limits(ctx context.Context) (json.RawMessage, error)
@@ -257,7 +263,7 @@ func (s *Server) device(id string) (*Device, Key, int) {
 // Cmd is a message from the phone.
 type Cmd struct {
 	TS   int64    `json:"ts"`
-	Op   string   `json:"op"`             // events, watch, send
+	Op   string   `json:"op"`             // events, watch, send, conversation …
 	Pane string   `json:"pane,omitempty"` // watch, send
 	Text string   `json:"text,omitempty"` // send: typed first
 	Keys []string `json:"keys,omitempty"` // send: then these keys
@@ -446,6 +452,20 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		return
 	case "files", "file", "git", "branches", "git-do":
 		s.folder(w, r, k, d, c)
+		return
+	case "conversation":
+		// Only an agent's: the check above refused other panes (D126).
+		cv, ok := s.Engine.(Conversationer)
+		if !ok || c.Pane == "" {
+			http.Error(w, "no conversation here", http.StatusNotImplemented)
+			return
+		}
+		raw, err := cv.Conversation(ctx, c.Pane)
+		if err != nil {
+			http.Error(w, "no conversation found", http.StatusNotFound)
+			return
+		}
+		s.reply(w, k, d.ID, map[string]any{"conversation": raw})
 		return
 	case "limits":
 		l, ok := s.Engine.(Limiter)
@@ -844,6 +864,7 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) []any {
 		_, hello["changes"] = s.Engine.(Changer)
 		_, hello["limits"] = s.Engine.(Limiter)
 		_, hello["folders"] = s.Engine.(Folders)
+		_, hello["conversation"] = s.Engine.(Conversationer)
 		out = append(out, hello)
 	}
 	if !now.Before(f.nextAgents) {

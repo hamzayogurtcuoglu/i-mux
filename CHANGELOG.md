@@ -6,7 +6,18 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The phone shows an agent's earlier messages.** Claude Code and other CLIs draw on the
+  alternate screen, where no earlier lines are kept, so Earlier lines showed nothing; on an agent
+  the button is now Earlier messages, the conversation read from the agent's own session file.
+- **The project's files at hand on the phone:** a Files button on each project, and Files, Git and
+  Changes in an agent's ⋯ menu.
+
 ### Fixed
+
+- **The phone's Files and Git showed an empty folder**, and a closed project could be offered
+  back as interrupted: the project's folder was read with a target that names no pane.
 
 - **A menu acts on what it is about.** The explorer's, skill, Source Control and git menus and
   the rename, name, machine, worktree and web prompts kept their target in one option shared by

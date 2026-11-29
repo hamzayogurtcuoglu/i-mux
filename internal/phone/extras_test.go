@@ -43,6 +43,10 @@ func (e *extraEngine) Limits(context.Context) (json.RawMessage, error) {
 	return json.RawMessage(`{"agents":[{"agent":"claude","status":"ok"}]}`), nil
 }
 
+func (e *extraEngine) Conversation(_ context.Context, pane string) (json.RawMessage, error) {
+	return json.RawMessage(`{"agent":"claude","entries":[{"role":"user","text":"hi ` + pane + `"}]}`), nil
+}
+
 func (e *extraEngine) Approving() bool { return e.approve }
 
 func (e *extraEngine) SetApprove(_ context.Context, on bool) error {
@@ -60,7 +64,7 @@ func TestExtras(t *testing.T) {
 	defer cancel()
 	ch, _ := p.events(ctx)
 	hello := next(t, ch, "hello")
-	if hello["approve"] != false || hello["changes"] != true || hello["limits"] != true {
+	if hello["approve"] != false || hello["changes"] != true || hello["limits"] != true || hello["conversation"] != true {
 		t.Fatalf("hello: %v", hello)
 	}
 
@@ -86,6 +90,16 @@ func TestExtras(t *testing.T) {
 
 	if code, m := p.reply(map[string]any{"op": "limits"}); code != 200 || !strings.Contains(string(mustJSON(t, m["limits"])), `"claude"`) {
 		t.Fatalf("limits: %d %v", code, m)
+	}
+
+	// An agent's conversation (D126); never a project's other pane's.
+	if code, m := p.reply(map[string]any{"op": "conversation", "pane": "%2"}); code != 200 || !strings.Contains(string(mustJSON(t, m["conversation"])), "hi %2") {
+		t.Fatalf("conversation: %d %v", code, m)
+	}
+	for _, pane := range []string{"%7", "%99", ""} {
+		if code, _ := p.reply(map[string]any{"op": "conversation", "pane": pane}); code == 200 {
+			t.Errorf("conversation of %q given", pane)
+		}
 	}
 
 	on := true

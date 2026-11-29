@@ -25,6 +25,13 @@ const T = {
   hour: TR ? "sa" : "h",
   day: TR ? "g" : "d",
   earlier: TR ? "Önceki satırlar" : "Earlier lines",
+  earlier_msgs: TR ? "Önceki mesajlar" : "Earlier messages",
+  conversation: TR ? "Konuşma" : "Conversation",
+  no_conversation: TR ? "Bu ajanın konuşması bulunamadı." : "No conversation found for this agent.",
+  conv_omitted: TR ? "Daha önceki %s mesaj gösterilmiyor" : "%s earlier messages not shown",
+  screen_lines: TR ? "Ekranın önceki satırları" : "The screen's earlier lines",
+  you: TR ? "Sen" : "You",
+  refresh: TR ? "Yenile" : "Refresh",
   paired_failed: TR ? "Eşleştirme olmadı: " : "Pairing failed: ",
   forgotten: TR ? "Bu telefon artık eşli değil. Yeniden eşleştirin." : "This phone is not paired any more. Pair it again.",
   offline: TR ? "Bağlantı yok, yeniden deneniyor…" : "Offline, trying again…",
@@ -217,7 +224,7 @@ let projects = [], watching = null, lines = 0;
 let clis = [], manage = false; // the installed CLIs; whether the server acts (D116)
 // D117, D118: notifications, the lock, and what else the server offers.
 let vapid = "", pushOn = false, hasLock = false, locked = false;
-let approveOn = null, canChanges = false, canLimits = false, canFolders = false;
+let approveOn = null, canChanges = false, canLimits = false, canFolders = false, canConv = false;
 // The views over the list or a pane (changes, a diff, files, a file, git):
 // each a step back (D118, D119).
 const views = [];
@@ -244,6 +251,7 @@ function handle(m) {
     canChanges = !!m.changes;
     canLimits = !!m.limits;
     canFolders = !!m.folders;
+    canConv = !!m.conversation;
     look = m.theme || null;
     applyTheme();
     if (views.length) return;
@@ -490,6 +498,11 @@ function renderList() {
     h.append(pn);
     if (p.branch) h.append(el("span", "branch", "⎇ " + p.branch));
     h.append(el("span", "count", String(p.agents.length)));
+    if (canFolders && p.session) {
+      const files = el("button", "pfiles", T.files);
+      files.onclick = () => { tap(); openFiles(p); };
+      h.append(files);
+    }
     if (canManage() && clis.length) {
       const add = el("button", "padd", "+");
       add.setAttribute("aria-label", T.new_agent);
@@ -543,14 +556,17 @@ function openAgent(p, a) {
 function showPane() {
   only("#pane");
   $("#back").hidden = false;
-  $("#more").hidden = !(canManage() || canChanges);
+  $("#more").hidden = !(canManage() || canChanges || canFolders);
   const x = watching && find(watching.pane);
   const shell = !!(x && x.a.cli === "shell");
+  // An agent's earlier messages come from its conversation (D126): on the
+  // alternate screen the engine keeps no lines.
+  $("#earlier").textContent = convOf() ? T.earlier_msgs : T.earlier;
   $("#attach").hidden = shell; // photos go to agents
   $("#prompts").hidden = shell; // so do the quick prompts
   text.placeholder = shell ? T.command : T.message;
   showHint();
-  $("#earlier").hidden = lines >= 500;
+  $("#earlier").hidden = !convOf() && lines >= 500;
   $("#controls").hidden = readOnly;
   $("#watching").hidden = !readOnly;
   updatePaneTitle();
@@ -720,6 +736,16 @@ $("#smaller").onclick = () => rescale(1 / 1.15);
 $("#larger").onclick = () => rescale(1.15);
 $("#earlier").onclick = () => {
   tap();
+  const x = convOf();
+  if (x) return openConversation(x.p, x.a);
+  earlierLines();
+};
+// convOf is the agent watched, when its conversation can be read (D126).
+function convOf() {
+  const x = canConv && watching && find(watching.pane);
+  return x && x.a.cli !== "shell" ? x : null;
+}
+function earlierLines() {
   lines = Math.min(500, lines + 200);
   $("#earlier").hidden = lines >= 500;
   stick = false;
@@ -923,7 +949,11 @@ $("#sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") clos
 function agentMenu(p, a) {
   const others = canManage() && a.cli !== "shell" ? clis.filter((c) => c.id !== a.cli) : [];
   const sections = [];
-  if (canChanges && p.session) sections.push({ items: [{ label: "± " + T.changes, run: () => openChanges(p) }] });
+  // The project's files at hand from its agent (D126).
+  const look = [];
+  if (canFolders && p.session) look.push({ label: "▤  " + T.files, run: () => openFiles(p) }, { label: "⎇  " + T.git, run: () => openGit(p) });
+  if (canChanges && p.session) look.push({ label: "±  " + T.changes, run: () => openChanges(p) });
+  if (look.length) sections.push({ items: look });
   if (!canManage()) return openSheet(label(a) + " · " + p.name, sections);
   if (others.length) {
     sections.push({ title: T.continue_in, row: true, items: others.map((c) => ({
@@ -1273,6 +1303,74 @@ function openDiff(p, path) {
       box.append(pre);
     },
   });
+}
+
+// Earlier messages (D126): the agent's conversation from its session file,
+// newest at the bottom; the tools of turns with no text on one line.
+function openConversation(p, a) {
+  openView({
+    p, a, conv: null,
+    load: (v) => load(v, { op: "conversation", pane: a.pane }, (code, m) => { v.conv = code === 200 && m.conversation ? m.conversation : { entries: [] }; }),
+    render: (v, box) => {
+      setTitle(T.conversation, label(a) + " · " + p.name);
+      if (!v.conv) return loading(box);
+      const list = v.conv.entries || [];
+      const wrap = el("div", "conv");
+      if (v.conv.omitted) wrap.append(el("div", "conv-note", T.conv_omitted.replace("%s", v.conv.omitted)));
+      let tools = null;
+      for (const e of list) {
+        if (!e.text) {
+          if (!tools) { tools = el("div", "conv-tools", "⚙ "); tools.names = []; wrap.append(tools); }
+          tools.names.push(...(e.tools || []));
+          tools.textContent = "⚙ " + toolSummary(tools.names);
+          continue;
+        }
+        tools = null;
+        const msg = el("div", "msg " + e.role);
+        const head = el("div", "msg-head", e.role === "user" ? T.you : e.role === "assistant" ? label(a) : "i");
+        if (e.at) head.append(el("span", "msg-at", ago(e.at)));
+        msg.append(head, richText(e.text + (e.cut ? " …" : "")));
+        if (e.tools && e.tools.length) msg.append(el("div", "conv-tools", "⚙ " + toolSummary(e.tools)));
+        wrap.append(msg);
+      }
+      if (!list.length) wrap.append(el("div", "empty", T.no_conversation));
+      const row = el("div", "conv-actions");
+      const again = el("button", "earlier", T.refresh);
+      again.onclick = () => { tap(); v.conv = null; renderView(); v.load(v); };
+      const screen = el("button", "earlier", T.screen_lines);
+      screen.onclick = () => { tap(); history.back(); earlierLines(); };
+      row.append(again, screen);
+      wrap.append(row);
+      box.append(wrap);
+      box.scrollTop = box.scrollHeight;
+    },
+  });
+}
+// toolSummary names tools once each, with a count: "Bash ×3, Edit".
+function toolSummary(names) {
+  const n = new Map();
+  for (const x of names) n.set(x, (n.get(x) || 0) + 1);
+  return [...n].map(([x, c]) => (c > 1 ? x + " ×" + c : x)).join(", ");
+}
+// richText is a message's text with code blocks, `code` and **bold**, made
+// of nodes (never HTML from the transcript).
+function richText(text) {
+  const box = el("div", "msg-text");
+  text.split(/```/).forEach((part, i) => {
+    if (i % 2) {
+      box.append(el("pre", "msg-code", part.replace(/^[\w+-]*\n/, "").replace(/\n$/, "")));
+      return;
+    }
+    const p = el("div", "msg-par");
+    for (const bit of part.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/)) {
+      if (!bit) continue;
+      if (bit.startsWith("`") && bit.endsWith("`") && bit.length > 1) p.append(el("code", "", bit.slice(1, -1)));
+      else if (bit.startsWith("**") && bit.endsWith("**") && bit.length > 4) p.append(el("b", "", bit.slice(2, -2)));
+      else p.append(document.createTextNode(bit));
+    }
+    box.append(p);
+  });
+  return box;
 }
 
 // Files (D119): the project folder, read only.

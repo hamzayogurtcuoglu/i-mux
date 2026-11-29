@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -41,6 +42,28 @@ func TestPhoneActions(t *testing.T) {
 		return out
 	}
 	h.waitFor("the agent listed", 10*time.Second, func() bool { return len(agents()) == 1 })
+
+	// The project's folder (D119; "=name" alone named no pane: D126) and
+	// the agent's conversation from its session file (D126).
+	ps, err := eng.Projects(ctx)
+	if err != nil || len(ps) != 1 {
+		t.Fatalf("projects: %v %v", ps, err)
+	}
+	pdir, err := eng.ProjectDir(ctx, ps[0].Session)
+	if want := h.paneOpt(agent, "#{session_path}"); err != nil || pdir != want || pdir == "" {
+		t.Fatalf("project dir: %q %v, want %q", pdir, err, want)
+	}
+	var conv struct {
+		Agent   string `json:"agent"`
+		Entries []struct{ Role, Text string }
+	}
+	h.waitFor("the conversation", 10*time.Second, func() bool {
+		raw, err := eng.Conversation(ctx, agent)
+		return err == nil && json.Unmarshal(raw, &conv) == nil && len(conv.Entries) >= 2
+	})
+	if last := conv.Entries[len(conv.Entries)-1]; conv.Agent != "claude" || last.Role != "assistant" || !strings.Contains(last.Text, "fake claude reply") {
+		t.Fatalf("conversation: %+v", conv)
+	}
 
 	if err := eng.Act(ctx, phone.Action{Op: "rename", Pane: agent, Name: "api işi"}); err != nil {
 		t.Fatal(err)

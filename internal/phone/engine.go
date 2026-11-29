@@ -178,7 +178,7 @@ func (e *TmuxEngine) ProjectDir(ctx context.Context, session string) (string, er
 
 // dir is session's project folder.
 func (e *TmuxEngine) dir(ctx context.Context, session string) (string, error) {
-	out, err := e.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", "=" + session, "#{session_path}"})
+	out, err := e.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", "=" + session + ":", "#{session_path}"})
 	if err != nil {
 		return "", err
 	}
@@ -221,21 +221,32 @@ func (e *TmuxEngine) Diff(ctx context.Context, session, path string, untracked b
 	return gitops.FileDiff(ctx, d, path, untracked)
 }
 
-// Limits is `imux limits --json` (D118).
-func (e *TmuxEngine) Limits(ctx context.Context) (json.RawMessage, error) {
+// Conversation is pane's agent's conversation, read from its session file
+// by `imux __conversation` (D126).
+func (e *TmuxEngine) Conversation(ctx context.Context, pane string) (json.RawMessage, error) {
+	return e.imuxJSON(ctx, "__conversation", "--pane", pane)
+}
+
+// imuxJSON runs imux with args and gives its JSON output.
+func (e *TmuxEngine) imuxJSON(ctx context.Context, args ...string) (json.RawMessage, error) {
 	if e.Self == "" {
 		return nil, fmt.Errorf("phone: no imux to run")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, e.Self, "limits", "--json").Output()
+	out, err := exec.CommandContext(ctx, e.Self, args...).Output()
 	if err != nil {
 		return nil, err
 	}
 	if !json.Valid(out) {
-		return nil, fmt.Errorf("phone: imux limits gave no JSON")
+		return nil, fmt.Errorf("phone: imux %s gave no JSON", args[0])
 	}
 	return out, nil
+}
+
+// Limits is `imux limits --json` (D118).
+func (e *TmuxEngine) Limits(ctx context.Context) (json.RawMessage, error) {
+	return e.imuxJSON(ctx, "limits", "--json")
 }
 
 // Approving reports whether Auto-approve is on.
