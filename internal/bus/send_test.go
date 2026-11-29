@@ -8,17 +8,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
-func (f *fakeTmux) Spawn(bin string, args []string) error {
+func (f *fakeEngine) Spawn(bin string, args []string) error {
 	_, _, err := f.Run(context.Background(), bin, args)
 	return err
 }
 
-func (f *fakeTmux) has(sub string) bool {
+func (f *fakeEngine) has(sub string) bool {
 	for _, c := range f.calls {
 		if strings.Contains(strings.Join(c, " "), sub) {
 			return true
@@ -29,7 +29,7 @@ func (f *fakeTmux) has(sub string) bool {
 
 func TestSendGuards(t *testing.T) {
 	now := testutil.FrozenTime
-	f := &fakeTmux{panes: row("%1", "claude", "proj", false, now) + row("%2", "antigravity", "proj", false, now)}
+	f := &fakeEngine{panes: row("%1", "claude", "proj", false, now) + row("%2", "antigravity", "proj", false, now)}
 	b, _ := newBus(t, f)
 	b.W.Cfg.Bus.RatePerMinute = 2
 	ctx := context.Background()
@@ -71,7 +71,7 @@ func TestSendGuards(t *testing.T) {
 
 func TestSendConfirmAndDeliver(t *testing.T) {
 	now := testutil.FrozenTime
-	f := &fakeTmux{panes: row("%1", "claude", "proj", false, now) + row("%2", "antigravity", "proj", false, now)}
+	f := &fakeEngine{panes: row("%1", "claude", "proj", false, now) + row("%2", "antigravity", "proj", false, now)}
 	b, _ := newBus(t, f)
 	b.W.Cfg.Bus.Confirm = true
 	ctx := context.Background()
@@ -105,8 +105,8 @@ func TestSendConfirmAndDeliver(t *testing.T) {
 	if err != nil || !strings.Contains(res.Pending, "my home") {
 		t.Fatalf("confirm in a home with a space: %+v %v", res, err)
 	}
-	q := tmux.ShQuote(res.Pending)
-	if !f.has(tmux.RunShell("/opt/imux", "__deliver", q, "--pane", "%2")) || !f.has(tmux.RunShell("/opt/imux", "__deliver", q, "--discard")) {
+	q := engine.ShQuote(res.Pending)
+	if !f.has(engine.RunShell("/opt/imux", "__deliver", q, "--pane", "%2")) || !f.has(engine.RunShell("/opt/imux", "__deliver", q, "--discard")) {
 		t.Fatalf("path not quoted for sh: %q", f.calls)
 	}
 	// Only files in ~/.imux/bus can be delivered.

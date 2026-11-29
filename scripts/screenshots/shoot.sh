@@ -1,8 +1,9 @@
 #!/bin/sh
 # Regenerates the README screenshots in docs/images from a real imux session
 # with demo agents (demo-agent.sh), with the sidebar's Nerd Font icons. Needs
-# Linux or macOS, tmux (only as the outer terminal that is captured) and
-# python3. Nothing outside a temp dir is touched; no real agent is started.
+# Linux or macOS and python3; the engine (imux-core) also serves as the outer
+# terminal that is captured. Nothing outside a temp dir is touched; no real
+# agent is started.
 #
 #   scripts/screenshots/shoot.sh [out-dir]
 #
@@ -31,11 +32,11 @@ title="~/code/acme-api — imux"
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/imux-shot.XXXXXX")
 outer="imux-shot-outer-$$"
-export HOME="$tmp/home" IMUX_HOME="$tmp/home/.imux" IMUX_TMUX_SOCKET="imux-shot-$$"
+export HOME="$tmp/home" IMUX_HOME="$tmp/home/.imux" IMUX_ENGINE_SOCKET="imux-shot-$$"
 export TZ=UTC LANG=C.UTF-8 LC_ALL=C.UTF-8 TERM=xterm-256color IMUX_LANG=en
 cleanup() {
-	tmux -L "$outer" kill-server 2>/dev/null || true
-	"$core" -L "$IMUX_TMUX_SOCKET" kill-server 2>/dev/null || true
+	"$core" -L "$outer" kill-server 2>/dev/null || true
+	"$core" -L "$IMUX_ENGINE_SOCKET" kill-server 2>/dev/null || true
 	"$bin" __watch stop >/dev/null 2>&1 || true
 	rm -rf "$tmp"
 }
@@ -48,7 +49,7 @@ for a in claude agy codex; do
 	chmod +x "$tmp/bin/$a"
 done
 cat >"$IMUX_HOME/config.toml" <<EOF
-[tmux]
+[workspace]
 icons = "nerd"
 [limits]
 poll_interval = "0.5s"
@@ -76,7 +77,7 @@ mkdir -p "$proj/src/auth" "$proj/test/auth"
 	printf 'test("keeps next", () => {})\n' >test/auth/redirect.test.ts
 )
 
-cap() { tmux -L "$outer" capture-pane -p -e -N -t shot; }
+cap() { "$core" -L "$outer" capture-pane -p -e -N -t shot; }
 waitfor() { # waitfor TEXT
 	i=0
 	until cap | grep -qF -- "$1"; do
@@ -93,23 +94,23 @@ shot() { # shot NAME TITLE
 	echo "wrote $out/$1.svg"
 }
 
-# The terminal: an outer tmux without a status line, running imux.
-tmux -L "$outer" -f /dev/null new-session -d -s shot -x "$COLS" -y "$ROWS" -c "$proj" \
+# The terminal: an outer engine server without a status line, running imux.
+"$core" -L "$outer" -f /dev/null new-session -d -s shot -x "$COLS" -y "$ROWS" -c "$proj" \
 	"env -u TMUX -u TMUX_PANE DEMO_LIMIT_AFTER=4 '$bin' claude"
-tmux -L "$outer" set -g status off
-tmux -L "$outer" set -g default-terminal tmux-256color 2>/dev/null || true
+"$core" -L "$outer" set -g status off
+"$core" -L "$outer" set -g default-terminal tmux-256color 2>/dev/null || true
 
 # 1. Claude hits its limit; the watcher asks where to continue.
 waitfor "hit its limit"
 shot limit "$title"
 
 # 2. Press a: the pane continues in Antigravity, which gets the handoff.
-tmux -L "$outer" send-keys -t shot a
+"$core" -L "$outer" send-keys -t shot a
 waitfor "Picking up from Claude"
 shot switched "$title"
 
 # 3. The pane menu (Ctrl+\).
-tmux -L "$outer" send-keys -t shot "C-\\"
+"$core" -L "$outer" send-keys -t shot "C-\\"
 waitfor "Preview handoff"
 shot menu "$title"
-tmux -L "$outer" send-keys -t shot Escape
+"$core" -L "$outer" send-keys -t shot Escape

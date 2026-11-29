@@ -6,9 +6,9 @@ import (
 	"os"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // ShellItem is the "Terminal" choice of the "No agents" pane (imux split's
@@ -18,9 +18,9 @@ const ShellItem = "shell"
 // EmptyOptions configure the "No agents" pane (§9.3 "A project without
 // agents").
 type EmptyOptions struct {
-	T       *tmux.Client
+	T       *engine.Client
 	Self    string     // the imux binary
-	Pane    string     // this pane ($TMUX_PANE)
+	Pane    string     // this pane (from the environment)
 	Project string     // the project folder's name
 	Agents  []AgentRow // in config order, with Installed
 	In      *os.File
@@ -128,7 +128,7 @@ func (sc EmptyScreen) move(sel, d int) int {
 
 // RunEmpty draws the "No agents" pane until it is replaced: a key (the
 // item's letter, ↑↓ and Enter) or a click starts an agent or a terminal in
-// this pane through `imux split`, run by tmux (respawning this pane ends
+// this pane through `imux split`, run by the engine (respawning this pane ends
 // this process).
 func RunEmpty(ctx context.Context, o EmptyOptions) error {
 	restore, err := rawMode(int(o.In.Fd()))
@@ -175,7 +175,7 @@ func RunEmpty(ctx context.Context, o EmptyOptions) error {
 		it := sc.items[i]
 		sel, starting = i, it.name
 		draw()
-		_, _ = o.T.Run(ctx, tmux.Cmd{"run-shell", "-b", tmux.UICommand(o.Self, "split", it.id, "-h", "--pane", o.Pane)})
+		_, _ = o.T.Run(ctx, engine.Cmd{"run-shell", "-b", engine.UICommand(o.Self, "split", it.id, "-h", "--pane", o.Pane)})
 	}
 	draw()
 	var pending []byte

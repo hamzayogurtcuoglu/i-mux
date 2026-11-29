@@ -10,11 +10,11 @@ import (
 	"strings"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/fileops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/webview"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
@@ -101,21 +101,21 @@ func webStatus(ctx context.Context, e *Env, cfg *config.Config) {
 // webOpen opens a page: a file (or folder) is served from its project with
 // live reload, and an open page of that server shows it; else, as an
 // address, the browser opens it.
-func webOpen(ctx context.Context, w *workspace.WS, what, pane, client, as string, fromOpt bool, slot tmux.Slot) error {
+func webOpen(ctx context.Context, w *workspace.WS, what, pane, client, as string, fromOpt bool, slot engine.Slot) error {
 	if fromOpt {
 		out, err := w.T.Run(ctx,
-			tmux.DelimCmd("url"), tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptWebURL)},
-			tmux.DelimCmd("pane"), tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptWebPane)},
-			tmux.DelimCmd("client"), tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptWebClient)})
+			engine.DelimCmd("url"), engine.Cmd{"show-options", "-gqv", slot.Name(workspace.OptWebURL)},
+			engine.DelimCmd("pane"), engine.Cmd{"show-options", "-gqv", slot.Name(workspace.OptWebPane)},
+			engine.DelimCmd("client"), engine.Cmd{"show-options", "-gqv", slot.Name(workspace.OptWebClient)})
 		if err != nil {
 			return err
 		}
-		sec := tmux.Sections(out)
+		sec := engine.Sections(out)
 		val := func(k string) string { return strings.TrimSpace(sec[k]) }
 		what, pane, client = val("url"), val("pane"), val("client")
 		if slot != "" && what != "" {
 			// The page typed last stays the next prompt's start.
-			_, _ = w.T.Run(ctx, tmux.Cmd{"set-option", "-g", workspace.OptWebURL, what})
+			_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-g", workspace.OptWebURL, what})
 		}
 	}
 	if pane == "" && client == "" {
@@ -125,7 +125,7 @@ func webOpen(ctx context.Context, w *workspace.WS, what, pane, client, as string
 	}
 	dir, project := "", ""
 	if pane != "" {
-		if out, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", pane, "#{pane_current_path}\t#{session_path}"}); err == nil {
+		if out, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", pane, "#{pane_current_path}\t#{session_path}"}); err == nil {
 			if f := strings.SplitN(strings.TrimSpace(out), "\t", 2); len(f) == 2 {
 				dir, project = f[0], f[1]
 			}
@@ -170,7 +170,7 @@ func webOpen(ctx context.Context, w *workspace.WS, what, pane, client, as string
 	switch {
 	case errors.Is(err, fileops.ErrNoBrowser):
 		// Nowhere to show it here (SSH): the address, to open elsewhere.
-		_, _ = w.T.Run(ctx, tmux.Cmd{"set-buffer", "-w", "--", u})
+		_, _ = w.T.Run(ctx, engine.Cmd{"set-buffer", "-w", "--", u})
 		say(i18n.T("web.no_browser", u))
 		return nil
 	case err != nil:
@@ -201,9 +201,9 @@ func openPage(ctx context.Context, w *workspace.WS, u string, window bool) (stri
 		return filepath.Base(f[0]), nil
 	}
 	out, _ := w.T.Run(ctx,
-		tmux.DelimCmd("b"), tmux.Cmd{"show-options", "-gqv", workspace.OptBrowser},
-		tmux.DelimCmd("i"), tmux.Cmd{"show-options", "-gqv", workspace.OptVSCodeIPC})
-	sec := tmux.Sections(out)
+		engine.DelimCmd("b"), engine.Cmd{"show-options", "-gqv", workspace.OptBrowser},
+		engine.DelimCmd("i"), engine.Cmd{"show-options", "-gqv", workspace.OptVSCodeIPC})
+	sec := engine.Sections(out)
 	helper, ipc := strings.TrimSpace(sec["b"]), strings.TrimSpace(sec["i"])
 	if helper != "" && ipc != "" && exists(helper) && exists(ipc) {
 		cmd := exec.CommandContext(ctx, helper, u)
@@ -236,9 +236,9 @@ func runWebServe(e *Env, args []string) error {
 
 // promptSlot is a --slot value, "" (the global options) when it is not one
 // (D124).
-func promptSlot(v string) tmux.Slot {
-	if tmux.ValidSlot(v) {
-		return tmux.Slot(v)
+func promptSlot(v string) engine.Slot {
+	if engine.ValidSlot(v) {
+		return engine.Slot(v)
 	}
 	return ""
 }

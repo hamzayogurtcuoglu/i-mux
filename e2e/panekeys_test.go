@@ -17,10 +17,10 @@ func TestPaneKeys(t *testing.T) {
 	h := newH(t, sidebarConfig)
 	claude, bar := h.startWithSidebar()
 	h.run("claude", 1)
-	h.mustTmux("split-window", "-h", "-d", "-t", claude, "sleep 600")
+	h.mustEngine("split-window", "-h", "-d", "-t", claude, "sleep 600")
 	other := ""
 	order := func() string {
-		return strings.Join(strings.Fields(h.mustTmux("list-panes", "-t", claude, "-F", "#{pane_id}")), " ")
+		return strings.Join(strings.Fields(h.mustEngine("list-panes", "-t", claude, "-F", "#{pane_id}")), " ")
 	}
 	for _, p := range strings.Fields(order()) {
 		if p != claude && p != bar {
@@ -29,17 +29,17 @@ func TestPaneKeys(t *testing.T) {
 	}
 	c, client := h.attach(140, 40)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
-	h.mustTmux("select-pane", "-t", claude)
+	h.mustEngine("select-pane", "-t", claude)
 	if got := order(); got != bar+" "+claude+" "+other {
 		t.Fatalf("panes %q", got)
 	}
 	// prefix L: Claude goes right of the other pane, and keeps the focus.
 	c.Write(keyPrefix + "L")
 	h.waitFor("claude swapped right", 5*time.Second, func() bool { return order() == bar+" "+other+" "+claude })
-	if a := strings.TrimSpace(h.mustTmux("display-message", "-p", "-c", client, "#{pane_id}")); a != claude {
+	if a := strings.TrimSpace(h.mustEngine("display-message", "-p", "-c", client, "#{pane_id}")); a != claude {
 		t.Fatalf("focus on %s, want the moved pane %s", a, claude)
 	}
-	// prefix L at the window's edge: nothing (tmux's {right-of} would go
+	// prefix L at the window's edge: nothing (the engine's {right-of} would go
 	// around); prefix H twice: back, then not past the sidebar.
 	c.Write(keyPrefix + "L")
 	c.Write(keyPrefix + "H")
@@ -53,11 +53,11 @@ func TestPaneKeys(t *testing.T) {
 	// prefix r: l grows Claude by 2, L by 10; Esc leaves the mode, and an l
 	// then goes to Claude, not to the size.
 	width := func() int {
-		n, _ := strconv.Atoi(strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", claude, "#{pane_width}")))
+		n, _ := strconv.Atoi(strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", claude, "#{pane_width}")))
 		return n
 	}
 	table := func() string {
-		return strings.TrimSpace(h.mustTmux("display-message", "-p", "-c", client, "#{client_key_table}"))
+		return strings.TrimSpace(h.mustEngine("display-message", "-p", "-c", client, "#{client_key_table}"))
 	}
 	w0 := width()
 	mark := c.Mark()

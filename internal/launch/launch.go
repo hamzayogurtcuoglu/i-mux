@@ -3,7 +3,7 @@
 // A spec is written to ~/.imux/launch/<rand>.json (0600) and consumed by
 // `imux __exec <spec>`, which deletes it, sets PATH/IMUX_PANE/IMUX_AGENT,
 // changes directory and replaces itself with the agent via execve. argv is
-// never passed through a shell, and the prompt never touches a tmux command
+// never passed through a shell, and the prompt never touches an engine command
 // line (no quoting, no size limit there).
 package launch
 

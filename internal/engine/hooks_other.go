@@ -1,6 +1,6 @@
 //go:build !windows
 
-package tmux
+package engine
 
 // SidebarHooks are the hooks that wake the sidebars (`imux __sidebar-refresh`):
 // a pane focused, split, killed or exited, and a window's active pane changed.

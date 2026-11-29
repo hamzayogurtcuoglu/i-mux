@@ -1,4 +1,4 @@
-package tmux
+package engine
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/oldnames"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
@@ -45,8 +46,8 @@ func TestRunClassifiesErrors(t *testing.T) {
 		stderr string
 		want   error
 	}{
-		{"no server running on /tmp/tmux-501/imux\n", ErrNoServer},
-		{"error connecting to /tmp/tmux-1000/imux (No such file or directory)\n", ErrNoServer},
+		{"no server running on /tmp/imux-core-501/imux\n", ErrNoServer},
+		{"error connecting to /tmp/imux-core-1000/imux (No such file or directory)\n", ErrNoServer},
 		{"can't find session: proj-1a2b\n", ErrNoSession},
 		{"can't find pane: %99\n", ErrNoPane},
 		{"can't find client: /dev/pts/9\n", ErrNoClient},
@@ -54,7 +55,7 @@ func TestRunClassifiesErrors(t *testing.T) {
 	}
 	for _, cs := range cases {
 		f := &fakeRunner{stderr: cs.stderr, err: errors.New("exit status 1")}
-		c := &Client{Bin: "tmux", Socket: "s", Runner: f}
+		c := &Client{Bin: "imux-core", Socket: "s", Runner: f}
 		_, err := c.Do(Cmd{"x"})
 		var te *Error
 		if !errors.As(err, &te) {
@@ -73,7 +74,7 @@ func TestRunClassifiesErrors(t *testing.T) {
 }
 
 func TestMissingBinary(t *testing.T) {
-	c := &Client{Bin: "/nonexistent/tmux-xyz", Socket: "s"}
+	c := &Client{Bin: "/nonexistent/imux-core-xyz", Socket: "s"}
 	if _, err := c.Do(Cmd{"ls"}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("got %v", err)
 	}
@@ -85,7 +86,7 @@ func TestMissingBinary(t *testing.T) {
 func TestRecorder(t *testing.T) {
 	rec := filepath.Join(t.TempDir(), "rec.jsonl")
 	f := &fakeRunner{}
-	c := &Client{Bin: "tmux", Socket: "s", Runner: f, Record: rec}
+	c := &Client{Bin: "imux-core", Socket: "s", Runner: f, Record: rec}
 	_, _ = c.Do(Cmd{"list-panes", "-a"})
 	_, _ = c.Do(Cmd{"display", "-p", "x"}, Cmd{"set", "-g", "@y", "1"})
 	got, err := ReadRecord(rec)
@@ -171,23 +172,23 @@ func TestParseVersion(t *testing.T) {
 		t.Fatalf("String = %q", v.String())
 	}
 	if v, _ := ParseVersion("tmux 3.8"); v.Engine != "" || v.EngineVersion() != "" {
-		t.Fatalf("plain tmux has an engine: %+v", v)
+		t.Fatalf("plain engine has an engine: %+v", v)
 	}
 }
 
-// TestEngineBin (D87): the engine is i-mux-core, whether tmux is installed or
+// TestEngineBin (D87): the engine is i-mux-core, whatever else is installed or
 // not: the imux-core next to the running binary, else the one on the PATH.
 func TestEngineBin(t *testing.T) {
 	testutil.SkipOnWindows(t, "sh scripts as the fake engines")
 	dir := t.TempDir()
-	for _, name := range []string{"tmux", "imux-core"} {
+	for _, name := range []string{oldnames.Multiplexer, "imux-core"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("PATH", dir) // tmux there too: it is never taken
+	t.Setenv("PATH", dir) // the old multiplexer there too: it is never taken
 	if b := EngineBin(); b != filepath.Join(dir, "imux-core") {
-		t.Fatalf("on the PATH, tmux beside it: %q", b)
+		t.Fatalf("on the PATH, the old multiplexer beside it: %q", b)
 	}
 	// The imux-core next to the running binary wins over the PATH.
 	self, err := os.Executable()
@@ -204,41 +205,41 @@ func TestEngineBin(t *testing.T) {
 	}
 }
 
-// TestNewResolvesEngine (D87): IMUX_TMUX_BIN wins; else the engine is
-// i-mux-core, a config's backend = "tmux" from earlier versions included.
+// TestNewResolvesEngine (D87): IMUX_ENGINE_BIN wins; else the engine is
+// i-mux-core, a config's old backend from earlier versions included.
 func TestNewResolvesEngine(t *testing.T) {
 	testutil.SkipOnWindows(t, "sh scripts as the fake engines")
 	t.Setenv("IMUX_HOME", t.TempDir()) // never the real ~/.imux
-	t.Setenv("IMUX_TMUX_BIN", "/somewhere/engine")
+	t.Setenv("IMUX_ENGINE_BIN", "/somewhere/engine")
 	if c := New(""); c.Bin != "/somewhere/engine" {
-		t.Fatalf("IMUX_TMUX_BIN: %q", c.Bin)
+		t.Fatalf("IMUX_ENGINE_BIN: %q", c.Bin)
 	}
-	t.Setenv("IMUX_TMUX_BIN", "")
+	t.Setenv("IMUX_ENGINE_BIN", "")
 	dir := t.TempDir()
-	for _, name := range []string{"tmux", "imux-core"} {
+	for _, name := range []string{oldnames.Multiplexer, "imux-core"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(os.Getenv("IMUX_HOME"), "config.toml"), []byte("[engine]\nbackend = \"tmux\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(os.Getenv("IMUX_HOME"), "config.toml"), []byte("[engine]\nbackend = \""+oldnames.Multiplexer+"\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
 	if c := New(""); c.Bin != filepath.Join(dir, "imux-core") {
-		t.Fatalf("backend = \"tmux\", tmux installed: %q", c.Bin)
+		t.Fatalf("the old backend, the old multiplexer installed: %q", c.Bin)
 	}
 }
 
 func TestInside(t *testing.T) {
 	c := &Client{Socket: "imux"}
-	if !c.Inside("/tmp/tmux-501/imux,1234,0") {
+	if !c.Inside("/tmp/imux-core-501/imux,1234,0") {
 		t.Fatal("should be inside")
 	}
 	// A comma in the socket's path (a Windows profile's name).
 	if !c.Inside("/Users/Doe, Jane/AppData/Local/Temp/imux-core/imux,1234,0") {
 		t.Fatal("should be inside (a comma in the path)")
 	}
-	if c.Inside("/tmp/tmux-501/default,1234,0") || c.Inside("") {
+	if c.Inside("/tmp/imux-core-501/default,1234,0") || c.Inside("") {
 		t.Fatal("should not be inside")
 	}
 }
@@ -319,7 +320,7 @@ func TestIntegrationEngine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("tmux %v", v)
+	t.Logf("engine %v", v)
 	if c.Running(ctx) {
 		t.Fatal("server should not be running yet")
 	}
@@ -360,7 +361,7 @@ func TestIntegrationEngine(t *testing.T) {
 	if _, err := c.Do(Cmd{"has-session", "-t", "=nosuch"}); !errors.Is(err, ErrNoSession) {
 		t.Fatalf("want ErrNoSession, got %v", err)
 	}
-	// Quote produces strings tmux's own parser reads back verbatim.
+	// Quote produces strings the engine's own parser reads back verbatim.
 	conf := filepath.Join(t.TempDir(), "q.conf")
 	tricky := `it's "x" $HOME ~ \n`
 	if err := os.WriteFile(conf, []byte("set -g @q "+Quote(tricky)+"\nset -g @d "+QuoteDouble(tricky)+"\n"), 0o600); err != nil {
@@ -371,7 +372,7 @@ func TestIntegrationEngine(t *testing.T) {
 	}
 	for _, opt := range []string{"@q", "@d"} {
 		out, err = c.Do(Cmd{"show-options", "-gv", opt})
-		// tmux ≥ 3.4 reports an unexpanded $ as \$ (3.2 as $). Either way
+		// From version 3.4 the engine reports an unexpanded $ as \$ (3.2 as $). Either way
 		// $HOME must not have been expanded to a path.
 		got := strings.ReplaceAll(strings.TrimSuffix(out, "\n"), `\$`, `$`)
 		if err != nil || got != tricky {
@@ -411,7 +412,7 @@ func TestShowMenu(t *testing.T) {
 	// SpawnEnv hands the environment to a Spawner that takes it.
 	sp = &envSpawner{}
 	cl = &Client{Bin: "imux-core", Socket: "s", Spawner: sp}
-	if err := cl.SpawnEnv([]string{"TMUX_PANE=%3"}, Cmd{"source-file", "-q", "/x"}); err != nil || !reflect.DeepEqual(sp.env, []string{"TMUX_PANE=%3"}) {
+	if err := cl.SpawnEnv([]string{EnvPane + "=%3"}, Cmd{"source-file", "-q", "/x"}); err != nil || !reflect.DeepEqual(sp.env, []string{EnvPane + "=%3"}) {
 		t.Fatalf("env %q, %v", sp.env, err)
 	}
 }

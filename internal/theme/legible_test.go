@@ -52,7 +52,7 @@ func TestLegible(t *testing.T) {
 			{"the pointer's row against the panel", hover, p.PanelBg, 1.08},
 		} {
 			if r := Contrast(c.fg, c.bg); r < c.min {
-				t.Errorf("%s: %s %.2f:1 < %.1f (%s on %s)", n, c.what, r, c.min, c.fg.Tmux(), c.bg.Tmux())
+				t.Errorf("%s: %s %.2f:1 < %.1f (%s on %s)", n, c.what, r, c.min, c.fg.Engine(), c.bg.Engine())
 			}
 		}
 	}
@@ -62,10 +62,10 @@ func TestLegible(t *testing.T) {
 // (Catppuccin Mocha's text and accent; Gruvbox's yellow).
 func TestLegibleKeepsSchemes(t *testing.T) {
 	for _, c := range []struct{ got, want string }{
-		{Builtin("catppuccin").Text.Tmux(), "#cdd6f4"},
-		{Builtin("catppuccin").Accent.Tmux(), "#89b4fa"},
-		{Builtin("gruvbox").Yellow.Tmux(), "#fabd2f"},
-		{Builtin("tokyo-night").PanelBg.Tmux(), "#1a1b26"},
+		{Builtin("catppuccin").Text.Engine(), "#cdd6f4"},
+		{Builtin("catppuccin").Accent.Engine(), "#89b4fa"},
+		{Builtin("gruvbox").Yellow.Engine(), "#fabd2f"},
+		{Builtin("tokyo-night").PanelBg.Engine(), "#1a1b26"},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s, want %s", c.got, c.want)

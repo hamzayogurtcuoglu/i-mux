@@ -10,13 +10,13 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/auto"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/fileops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/skilldialog"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/skills"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -41,14 +41,14 @@ type skillCtx struct {
 	e        *Env
 	w        *workspace.WS
 	client   string
-	dir      string    // sidebar.OptSkill (the skill's folder, absolute)
-	root     string    // sidebar.OptSkillRoot (the project root)
-	pane     string    // sidebar.OptSkillPane (the target agent pane)
-	text     string    // sidebar.OptSkillText (what the dialog was told)
-	agent    string    // --agent: who writes the skill in a new pane
-	here     bool      // --here: the target pane's agent writes it
-	template bool      // --template: the dialog opens at the blank template
-	slot     tmux.Slot // the menu's own options (D124); "" the global ones
+	dir      string      // sidebar.OptSkill (the skill's folder, absolute)
+	root     string      // sidebar.OptSkillRoot (the project root)
+	pane     string      // sidebar.OptSkillPane (the target agent pane)
+	text     string      // sidebar.OptSkillText (what the dialog was told)
+	agent    string      // --agent: who writes the skill in a new pane
+	here     bool        // --here: the target pane's agent writes it
+	template bool        // --template: the dialog opens at the blank template
+	slot     engine.Slot // the menu's own options (D124); "" the global ones
 	sys      *fileops.System
 }
 
@@ -78,18 +78,18 @@ func runSkill(e *Env, args []string) error {
 		return err
 	}
 	s := &skillCtx{ctx: context.Background(), e: e, w: w, client: *clientF, agent: *agentF, here: *hereF, template: *templateF, sys: &fileops.System{}}
-	if tmux.ValidSlot(*slotF) {
-		s.slot = tmux.Slot(*slotF)
+	if engine.ValidSlot(*slotF) {
+		s.slot = engine.Slot(*slotF)
 	}
 	out, err := w.T.Run(s.ctx,
-		tmux.DelimCmd("dir"), tmux.Cmd{"show-options", "-gqv", s.slot.Name(sidebar.OptSkill)},
-		tmux.DelimCmd("root"), tmux.Cmd{"show-options", "-gqv", s.slot.Name(sidebar.OptSkillRoot)},
-		tmux.DelimCmd("pane"), tmux.Cmd{"show-options", "-gqv", s.slot.Name(sidebar.OptSkillPane)},
-		tmux.DelimCmd("text"), tmux.Cmd{"show-options", "-gqv", s.slot.Name(sidebar.OptSkillText)})
+		engine.DelimCmd("dir"), engine.Cmd{"show-options", "-gqv", s.slot.Name(sidebar.OptSkill)},
+		engine.DelimCmd("root"), engine.Cmd{"show-options", "-gqv", s.slot.Name(sidebar.OptSkillRoot)},
+		engine.DelimCmd("pane"), engine.Cmd{"show-options", "-gqv", s.slot.Name(sidebar.OptSkillPane)},
+		engine.DelimCmd("text"), engine.Cmd{"show-options", "-gqv", s.slot.Name(sidebar.OptSkillText)})
 	if err != nil {
 		return err
 	}
-	sec := tmux.Sections(out)
+	sec := engine.Sections(out)
 	val := func(k string) string { return strings.TrimRight(sec[k], "\n") }
 	s.dir, s.root, s.pane, s.text = val("dir"), val("root"), val("pane"), val("text")
 	if *dirF != "" {
@@ -123,7 +123,7 @@ func (s *skillCtx) again(op string) []string {
 // arguments: what a confirmation acts on is the skill it asked about.
 func (s *skillCtx) named(op string) []string {
 	// UICommand joins its words for sh: the paths are quoted (a space).
-	return append(s.again(op), "--dir", tmux.ShQuote(s.dir), "--root", tmux.ShQuote(s.root))
+	return append(s.again(op), "--dir", engine.ShQuote(s.dir), "--root", engine.ShQuote(s.root))
 }
 
 func (s *skillCtx) rel(p string) string {
@@ -135,12 +135,12 @@ func (s *skillCtx) rel(p string) string {
 
 // popup runs an imux command in a popup in the project root.
 func (s *skillCtx) popup(args ...string) error {
-	c := tmux.Cmd{"display-popup"}
+	c := engine.Cmd{"display-popup"}
 	if s.client != "" {
 		c = append(c, "-c", s.client)
 	}
-	c = append(c, "-E", "-w", "90%", "-h", "90%", "-d", tmux.EscapeFormat(s.root))
-	return s.w.T.Spawn(append(c, tmux.Program(append([]string{s.w.Self}, args...)...)...))
+	c = append(c, "-E", "-w", "90%", "-h", "90%", "-d", engine.EscapeFormat(s.root))
+	return s.w.T.Spawn(append(c, engine.Program(append([]string{s.w.Self}, args...)...)...))
 }
 
 // dialog opens the New skill dialog (`__skill new`) in a popup sized to the
@@ -148,7 +148,7 @@ func (s *skillCtx) popup(args ...string) error {
 func (s *skillCtx) dialog() error {
 	w, h := "80%", "70%"
 	if s.client != "" {
-		out, err := s.w.T.Run(s.ctx, tmux.Cmd{"display-message", "-p", "-c", s.client, "#{client_width}\t#{client_height}"})
+		out, err := s.w.T.Run(s.ctx, engine.Cmd{"display-message", "-p", "-c", s.client, "#{client_width}\t#{client_height}"})
 		if f := strings.Split(strings.TrimSpace(out), "\t"); err == nil && len(f) == 2 {
 			cw, _ := strconv.Atoi(f[0])
 			ch, _ := strconv.Atoi(f[1])
@@ -161,17 +161,17 @@ func (s *skillCtx) dialog() error {
 	if s.template {
 		args = append(args, "--template")
 	}
-	c := tmux.Cmd{"display-popup"}
+	c := engine.Cmd{"display-popup"}
 	if s.client != "" {
 		c = append(c, "-c", s.client)
 	}
-	c = append(c, "-E", "-w", w, "-h", h, "-d", tmux.EscapeFormat(s.root))
-	return s.w.T.Spawn(append(c, tmux.Program(args...)...))
+	c = append(c, "-E", "-w", w, "-h", h, "-d", engine.EscapeFormat(s.root))
+	return s.w.T.Spawn(append(c, engine.Program(args...)...))
 }
 
 // newSkill runs the New skill dialog on this terminal (the popup) and acts
 // on its answer: a template is created and edited right here; an agent's
-// answer goes to `__skill write`, which tmux runs once the popup is closed.
+// answer goes to `__skill write`, which the engine runs once the popup is closed.
 func (s *skillCtx) newSkill() error {
 	ctx := s.ctx
 	var cur session.AgentID
@@ -200,7 +200,7 @@ func (s *skillCtx) newSkill() error {
 		if err != nil {
 			return err
 		}
-		_, _ = s.w.T.Run(ctx, tmux.Cmd{"set-option", "-g", s.slot.Name(sidebar.OptSkill), filepath.Dir(p)})
+		_, _ = s.w.T.Run(ctx, engine.Cmd{"set-option", "-g", s.slot.Name(sidebar.OptSkill), filepath.Dir(p)})
 		sidebar.RefreshAll(ctx, s.w.T)
 		return runEdit(s.e, []string{s.rel(p)})
 	case skilldialog.NewPane, skilldialog.Here:
@@ -211,8 +211,8 @@ func (s *skillCtx) newSkill() error {
 			args = append(args, "--agent", string(res.Agent))
 		}
 		_, err := s.w.T.Run(ctx,
-			tmux.Cmd{"set-option", "-g", s.slot.Name(sidebar.OptSkillText), res.Text},
-			tmux.Cmd{"run-shell", "-b", tmux.UICommand(s.w.Self, args...)})
+			engine.Cmd{"set-option", "-g", s.slot.Name(sidebar.OptSkillText), res.Text},
+			engine.Cmd{"run-shell", "-b", engine.UICommand(s.w.Self, args...)})
 		return err
 	}
 	return nil
@@ -233,7 +233,7 @@ func (s *skillCtx) write() error {
 		if err := s.w.Paste(ctx, p.ID, prompt, true); err != nil {
 			return err
 		}
-		_, _ = s.w.T.Run(ctx, tmux.Cmd{"select-pane", "-t", p.ID})
+		_, _ = s.w.T.Run(ctx, engine.Cmd{"select-pane", "-t", p.ID})
 		s.say(i18n.T("skills.writing", session.ShortName(p.Agent)))
 		return nil
 	}
@@ -299,9 +299,9 @@ func (s *skillCtx) do(op string) error {
 		}
 		text := ImageText(p.Agent, []string{s.file()})
 		_, err = s.w.T.Run(ctx,
-			tmux.Cmd{"set-buffer", "-b", "imux-skill", "--", text},
-			tmux.Cmd{"paste-buffer", "-p", "-d", "-b", "imux-skill", "-t", p.ID},
-			tmux.Cmd{"select-pane", "-t", p.ID})
+			engine.Cmd{"set-buffer", "-b", "imux-skill", "--", text},
+			engine.Cmd{"paste-buffer", "-p", "-d", "-b", "imux-skill", "-t", p.ID},
+			engine.Cmd{"select-pane", "-t", p.ID})
 		return err
 	case "improve":
 		p, err := s.agentPane()
@@ -312,7 +312,7 @@ func (s *skillCtx) do(op string) error {
 		if err := s.w.Paste(ctx, p.ID, skills.ImprovePrompt(s.file()), true); err != nil {
 			return err
 		}
-		_, _ = s.w.T.Run(ctx, tmux.Cmd{"select-pane", "-t", p.ID})
+		_, _ = s.w.T.Run(ctx, engine.Cmd{"select-pane", "-t", p.ID})
 		s.say(i18n.T("skills.improving", session.ShortName(p.Agent)))
 		return nil
 	case "share":
@@ -328,7 +328,7 @@ func (s *skillCtx) do(op string) error {
 		if err := auto.Move(s.root, s.file(), filepath.Join(dst, skills.File)); err != nil {
 			s.say(i18n.T("file.failed", err.Error()))
 		}
-		_, _ = s.w.T.Run(ctx, tmux.Cmd{"set-option", "-g", s.slot.Name(sidebar.OptSkill), dst})
+		_, _ = s.w.T.Run(ctx, engine.Cmd{"set-option", "-g", s.slot.Name(sidebar.OptSkill), dst})
 		sidebar.RefreshAll(ctx, s.w.T)
 		s.say(i18n.T("skills.shared", filepath.Base(dst)))
 		return nil
@@ -339,7 +339,7 @@ func (s *skillCtx) do(op string) error {
 			Items: []workspace.MenuItem{
 				{Name: i18n.T("file.delete_text"), Disabled: true},
 				workspace.Separator(),
-				{Name: i18n.T("file.trash"), Key: "y", Cmd: tmux.RunShell(s.w.Self, s.named("trash")...)},
+				{Name: i18n.T("file.trash"), Key: "y", Cmd: engine.RunShell(s.w.Self, s.named("trash")...)},
 				{Name: i18n.T("click.cancel"), Key: "n"},
 			},
 		}
@@ -354,7 +354,7 @@ func (s *skillCtx) do(op string) error {
 				Items: []workspace.MenuItem{
 					{Name: i18n.T("file.trash_failed", firstLine(err.Error())), Disabled: true},
 					workspace.Separator(),
-					{Name: i18n.T("file.delete_permanently"), Key: "d", Cmd: tmux.RunShell(s.w.Self, s.named("delete-permanently")...)},
+					{Name: i18n.T("file.delete_permanently"), Key: "d", Cmd: engine.RunShell(s.w.Self, s.named("delete-permanently")...)},
 					{Name: i18n.T("click.cancel"), Key: "n"},
 				},
 			}

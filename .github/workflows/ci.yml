@@ -73,7 +73,7 @@ jobs:
         run: go test -race -count=1 ./...
 
   # The e2e suite on the engine, i-mux-core (D87), built from go.mod's pin
-  # by make build; no tmux is installed.
+  # by make build; no other multiplexer is installed.
   e2e:
     strategy:
       fail-fast: false
@@ -114,7 +114,7 @@ jobs:
         run: |
           $env:IMUX_E2E_SCALE = "3"
           $env:IMUX_E2E_BIN = "$PWD\bin\imux.exe"
-          $env:IMUX_TMUX_BIN = "$PWD\bin\imux-core.exe"
+          $env:IMUX_ENGINE_BIN = "$PWD\bin\imux-core.exe"
           go test -tags e2e -count=1 -timeout 45m ./e2e/...
 
   size:

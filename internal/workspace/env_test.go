@@ -19,7 +19,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
-// secret is a fake value: no tmux command may ever carry it (D84).
+// secret is a fake value: no engine command may ever carry it (D84).
 const secret = "fake-secret-value-123"
 
 // envPaneRow is a pane row with the command it runs and its environment.
@@ -36,18 +36,18 @@ func writeEnv(t *testing.T, name, text string) {
 	testutil.WriteFile(t, envfile.Path(name), []byte(text))
 }
 
-// noSecret fails when a tmux command carries a value.
-func noSecret(t *testing.T, f *fakeTmux) {
+// noSecret fails when an engine command carries a value.
+func noSecret(t *testing.T, f *fakeEngine) {
 	t.Helper()
 	for _, c := range f.calls {
 		if strings.Contains(strings.Join(c, " "), secret) {
-			t.Fatalf("a value on a tmux command line: %q", c)
+			t.Fatalf("a value on an engine command line: %q", c)
 		}
 	}
 }
 
 // specOf reads the launch spec of the last respawn-pane.
-func specOf(t *testing.T, f *fakeTmux) *launch.Spec {
+func specOf(t *testing.T, f *fakeEngine) *launch.Spec {
 	t.Helper()
 	var respawn []string
 	for _, c := range f.calls {
@@ -179,7 +179,7 @@ func TestApplyEnvFish(t *testing.T) {
 }
 
 // typedLine is the text typed into a pane (send-keys -l).
-func typedLine(f *fakeTmux) string {
+func typedLine(f *fakeEngine) string {
 	for _, c := range f.calls {
 		for i := 1; i+1 < len(c); i++ {
 			if c[i] == "-l" && slices.Contains(c[:i], "send-keys") {
@@ -304,7 +304,7 @@ func TestEnvRowMenu(t *testing.T) {
 	}
 }
 
-// execSpec reads the launch spec that a tmux exec runs (imux __exec).
+// execSpec reads the launch spec that an engine exec runs (imux __exec).
 func execSpec(t *testing.T, call []string) *launch.Spec {
 	t.Helper()
 	i := slices.Index(call, "__exec")
@@ -321,7 +321,7 @@ func execSpec(t *testing.T, call []string) *launch.Spec {
 // A new agent or terminal asked for with an environment starts with it
 // (D101): the launch spec has its variables and @imux_env is set in the
 // exec that makes the pane. Without one a terminal is the plain shell, as
-// before. No value is ever on a tmux command line.
+// before. No value is ever on an engine command line.
 func TestNewPanesWithEnv(t *testing.T) {
 	testutil.SkipOnWindows(t, "POSIX agent paths and login shell; Windows starts them in the e2e suite")
 	w, f, h := testWS(t)

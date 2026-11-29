@@ -10,13 +10,13 @@ import (
 	"unicode/utf8"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/handoff/clean"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/textfmt"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Picker limits (§9.3): rows per page and candidate files read.
@@ -145,9 +145,9 @@ func (w *WS) picker(ctx context.Context, f *sources.Finder, p *Pane, client stri
 		// Search their text: a popup that lists them all (§9.3 "Search in History").
 		c := "display-popup"
 		if client != "" {
-			c += " -c " + tmux.Quote(client)
+			c += " -c " + engine.Quote(client)
 		}
-		c += " -E -w 90% -h 80% -d " + tmux.Quote(tmux.EscapeFormat(p.CWD)) + " " + tmux.QuoteProgram(append([]string{w.Self, "__history"}, tgt...)...)
+		c += " -E -w 90% -h 80% -d " + engine.Quote(engine.EscapeFormat(p.CWD)) + " " + engine.QuoteProgram(append([]string{w.Self, "__history"}, tgt...)...)
 		tail = append(tail, MenuItem{Name: i18n.T("history.search"), Key: "/", Cmd: c})
 	}
 	if len(tail) > 0 {
@@ -273,7 +273,7 @@ func (w *WS) SessionMenu(ref session.Ref, p *Pane, client string) *Menu {
 	return m
 }
 
-// tmux options the conversation-name prompt leaves for imux __name-session:
+// engine options the conversation-name prompt leaves for imux __name-session:
 // the conversation, the pane and client to reopen History for, the answer.
 const (
 	OptNameKey    = "@imux_name_key"
@@ -286,15 +286,15 @@ const (
 // one). Nothing but the answer goes through the prompt's template, which
 // would turn a pane id's %1 into the answer.
 func (w *WS) NamePrompt(key, cur, pane, client string) string {
-	slot := tmux.NewSlot() // the prompt's own options (D124)
-	c := slot.StampLine(time.Now()) + " ; set-option -g " + slot.Name(OptNameKey) + " " + tmux.Quote(key) +
-		" ; set-option -g " + slot.Name(OptNamePane) + " " + tmux.Quote(pane) +
-		" ; set-option -g " + slot.Name(OptNameClient) + " " + tmux.Quote(client) + " ; command-prompt"
+	slot := engine.NewSlot() // the prompt's own options (D124)
+	c := slot.StampLine(time.Now()) + " ; set-option -g " + slot.Name(OptNameKey) + " " + engine.Quote(key) +
+		" ; set-option -g " + slot.Name(OptNamePane) + " " + engine.Quote(pane) +
+		" ; set-option -g " + slot.Name(OptNameClient) + " " + engine.Quote(client) + " ; command-prompt"
 	if client != "" {
-		c += " -t " + tmux.Quote(client)
+		c += " -t " + engine.Quote(client)
 	}
-	tmpl := "set-option -g " + slot.Name(OptNameValue) + " \"%%%\" ; " + tmux.RunShell(w.Self, append([]string{"__name-session", "--from-option"}, slot.Flag()...)...)
-	return c + " -I " + tmux.Quote(cur) + " -p " + tmux.Quote(i18n.T("prompt.name_session")) + " " + tmux.Quote(tmpl)
+	tmpl := "set-option -g " + slot.Name(OptNameValue) + " \"%%%\" ; " + engine.RunShell(w.Self, append([]string{"__name-session", "--from-option"}, slot.Flag()...)...)
+	return c + " -I " + engine.Quote(cur) + " -p " + engine.Quote(i18n.T("prompt.name_session")) + " " + engine.Quote(tmpl)
 }
 
 // pad right-pads s with spaces to n runes (menus use a monospace font).
@@ -308,12 +308,12 @@ func pad(s string, n int) string {
 // ClientFor returns the client to show a menu for pane on: the most recently
 // active client attached to the pane's session, else any client.
 func (w *WS) ClientFor(ctx context.Context, p *Pane) string {
-	out, err := w.T.Run(ctx, tmux.Cmd{"list-clients", "-F", "#{client_name}\t#{client_session}\t#{client_activity}\t#{client_control_mode}"})
+	out, err := w.T.Run(ctx, engine.Cmd{"list-clients", "-F", "#{client_name}\t#{client_session}\t#{client_activity}\t#{client_control_mode}"})
 	if err != nil {
 		return ""
 	}
 	best, bestAct, any := "", int64(-1), ""
-	for _, r := range tmux.Rows(out, 4) {
+	for _, r := range engine.Rows(out, 4) {
 		if r[3] == "1" {
 			continue // control-mode clients cannot show menus
 		}

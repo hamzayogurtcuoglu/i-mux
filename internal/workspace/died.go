@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/launch"
@@ -17,7 +18,6 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // FastFail is how soon after its start an agent must die (with a non-zero
@@ -37,7 +37,7 @@ const FastFail = 10 * time.Second
 func (w *WS) PaneDied(ctx context.Context, pane string, status int) error {
 	defer w.RefreshSidebars(ctx)
 	p, err := w.Pane(ctx, pane)
-	if errors.Is(err, tmux.ErrNoPane) {
+	if errors.Is(err, engine.ErrNoPane) {
 		return nil
 	}
 	if err != nil {
@@ -56,7 +56,7 @@ func (w *WS) PaneDied(ctx context.Context, pane string, status int) error {
 	}
 	if p.Agent == "" && p.Trail.Last() == nil {
 		// Not an imux run (a shell that kept remain-on-exit): close it.
-		_, err := w.T.Run(ctx, tmux.Cmd{"kill-pane", "-t", p.ID})
+		_, err := w.T.Run(ctx, engine.Cmd{"kill-pane", "-t", p.ID})
 		return err
 	}
 	trail := p.Trail.Close(now)
@@ -69,20 +69,20 @@ func (w *WS) PaneDied(ctx context.Context, pane string, status int) error {
 	}
 	if w.Cfg.OnExit == "close" {
 		w.RememberNames(ctx, sources.New(w.Cfg), func(q *Pane) bool { return q.ID == p.ID })
-		_, err := w.T.Run(ctx, tmux.Cmd{"kill-pane", "-t", p.ID})
+		_, err := w.T.Run(ctx, engine.Cmd{"kill-pane", "-t", p.ID})
 		return err
 	}
 	// respawn-pane without a command would re-run the pane's original
 	// command (imux __exec with a consumed spec): start the login shell.
 	_, err = w.T.Run(ctx,
-		append(tmux.Cmd{"respawn-pane", "-k", "-t", p.ID, "-c", p.CWD}, w.shellCmd(ctx, p.ID, p.CWD, p.Env)...),
-		tmux.Cmd{"set-option", "-p", "-t", p.ID, "remain-on-exit", "off"},
-		tmux.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptAgent},
-		tmux.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptStart},
-		tmux.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptLabel},
-		tmux.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptFlag},
-		tmux.Cmd{"set-option", "-p", "-t", p.ID, OptCWD, p.CWD},
-		tmux.Cmd{"set-option", "-p", "-t", p.ID, OptTrail, trail.String()},
+		append(engine.Cmd{"respawn-pane", "-k", "-t", p.ID, "-c", p.CWD}, w.shellCmd(ctx, p.ID, p.CWD, p.Env)...),
+		engine.Cmd{"set-option", "-p", "-t", p.ID, "remain-on-exit", "off"},
+		engine.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptAgent},
+		engine.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptStart},
+		engine.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptLabel},
+		engine.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptFlag},
+		engine.Cmd{"set-option", "-p", "-t", p.ID, OptCWD, p.CWD},
+		engine.Cmd{"set-option", "-p", "-t", p.ID, OptTrail, trail.String()},
 	)
 	if err != nil {
 		return err
@@ -97,7 +97,7 @@ func (w *WS) PaneDied(ctx context.Context, pane string, status int) error {
 // fast; the spec file is removed either way.
 func (w *WS) useFallback(ctx context.Context, p *Pane, fast bool) (bool, error) {
 	fb := p.Fallback
-	clear := tmux.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptFallback}
+	clear := engine.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptFallback}
 	if !fast {
 		os.Remove(fb)
 		_, err := w.T.Run(ctx, clear)
@@ -120,7 +120,7 @@ func (w *WS) useFallback(ctx context.Context, p *Pane, fast bool) (bool, error) 
 	if err != nil {
 		return false, err
 	}
-	cmds := []tmux.Cmd{append(tmux.Cmd{"respawn-pane", "-k", "-t", p.ID, "-c", spec.Dir}, w.execCmd(specPath)...)}
+	cmds := []engine.Cmd{append(engine.Cmd{"respawn-pane", "-k", "-t", p.ID, "-c", spec.Dir}, w.execCmd(specPath)...)}
 	cmds = append(cmds, optCmds(p.ID, te, trail, p.CWD, w.Label(spec.Agent))...)
 	cmds = append(cmds, clear)
 	if _, err := w.T.Run(ctx, cmds...); err != nil {
@@ -166,9 +166,9 @@ func (w *WS) shellSpec(argv []string, pane, dir, env string) ([]string, string, 
 	return w.execCmd(path), path, nil
 }
 
-// loginShell returns tmux's default-shell (else $SHELL, else /bin/sh).
+// loginShell returns the engine's default-shell (else $SHELL, else /bin/sh).
 func (w *WS) loginShell(ctx context.Context) string {
-	if out, err := w.T.Run(ctx, tmux.Cmd{"show-options", "-gv", "default-shell"}); err == nil {
+	if out, err := w.T.Run(ctx, engine.Cmd{"show-options", "-gv", "default-shell"}); err == nil {
 		if sh := strings.TrimSpace(out); sh != "" {
 			return sh
 		}
@@ -185,7 +185,7 @@ func (w *WS) SetFallback(ctx context.Context, pane string, spec *launch.Spec) er
 	if err != nil {
 		return err
 	}
-	_, err = w.T.Run(ctx, tmux.Cmd{"set-option", "-p", "-t", pane, OptFallback, p})
+	_, err = w.T.Run(ctx, engine.Cmd{"set-option", "-p", "-t", pane, OptFallback, p})
 	if err != nil {
 		os.Remove(p)
 	}

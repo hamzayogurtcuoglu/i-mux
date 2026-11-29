@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // PaneBox is a pane's place in its window: its cells, inclusive, and its
@@ -33,7 +33,7 @@ func ValidDir(d string) bool {
 // Neighbor is the pane next to cur on side dir: the one across the border
 // on that side sharing the most rows (or columns) with it, the upper (or
 // left) one of two that share as many. "" past the window's edge, where
-// tmux's {left-of} would go around to the other side.
+// the engine's {left-of} would go around to the other side.
 func Neighbor(panes []PaneBox, cur, dir string) string {
 	var c *PaneBox
 	for i := range panes {
@@ -80,7 +80,7 @@ func Neighbor(panes []PaneBox, cur, dir string) string {
 // paneBoxes lists the panes of pane's window with their places, and
 // whether the window is zoomed.
 func (w *WS) paneBoxes(ctx context.Context, pane string) ([]PaneBox, bool, error) {
-	out, err := w.T.Run(ctx, tmux.Cmd{
+	out, err := w.T.Run(ctx, engine.Cmd{
 		"list-panes", "-t", pane, "-F",
 		"#{pane_id}\t#{pane_left}\t#{pane_top}\t#{pane_right}\t#{pane_bottom}\t#{" + sidebar.OptRole + "}\t#{window_zoomed_flag}",
 	})
@@ -89,7 +89,7 @@ func (w *WS) paneBoxes(ctx context.Context, pane string) ([]PaneBox, bool, error
 	}
 	var boxes []PaneBox
 	zoomed := false
-	for _, r := range tmux.Rows(out, 7) {
+	for _, r := range engine.Rows(out, 7) {
 		n := make([]int, 4)
 		for i := range n {
 			n[i], _ = strconv.Atoi(r[1+i])
@@ -118,7 +118,7 @@ func (w *WS) SwapPane(ctx context.Context, pane, dir string) (bool, error) {
 			return false, nil
 		}
 	}
-	if _, err := w.T.Run(ctx, tmux.Cmd{"swap-pane", "-d", "-s", pane, "-t", nb}); err != nil {
+	if _, err := w.T.Run(ctx, engine.Cmd{"swap-pane", "-d", "-s", pane, "-t", nb}); err != nil {
 		return false, err
 	}
 	w.RefreshSidebars(ctx)

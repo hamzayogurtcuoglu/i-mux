@@ -11,12 +11,12 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/folders"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -87,7 +87,7 @@ func startPick(cwd, home string, open map[string]bool, restorable int) (here str
 // openProjects are the folders of the projects open now.
 func openProjects(ctx context.Context, w *workspace.WS) map[string]bool {
 	open := map[string]bool{}
-	if out, err := w.T.Run(ctx, tmux.Cmd{"list-sessions", "-F", "#{session_path}"}); err == nil {
+	if out, err := w.T.Run(ctx, engine.Cmd{"list-sessions", "-F", "#{session_path}"}); err == nil {
 		for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
 			if l = strings.TrimSpace(l); l != "" {
 				open[filepath.Clean(l)] = true
@@ -97,12 +97,12 @@ func openProjects(ctx context.Context, w *workspace.WS) map[string]bool {
 	return open
 }
 
-// attachExec replaces the process with `tmux attach`; tests replace it.
+// attachExec replaces the process with `attach-session`; tests replace it.
 var attachExec = func(w *workspace.WS, name string) error { return w.ExecAttach(name) }
 
 // newWorkspace loads the workspace for an interactive command: it refreshes
 // the bin cache (this process has the user's interactive PATH) and makes sure
-// tmux.conf is current.
+// engine.conf is current.
 func newWorkspace(e *Env, interactive bool) (*workspace.WS, *config.Config, error) {
 	cfg, err := loadConfig(e)
 	if err != nil {
@@ -122,7 +122,7 @@ func newWorkspace(e *Env, interactive bool) (*workspace.WS, *config.Config, erro
 	return w, cfg, nil
 }
 
-// defaultAction handles `imux [agent] [-d]`: outside tmux it attaches to this
+// defaultAction handles `imux [agent] [-d]`: outside the engine it attaches to this
 // directory's session or creates it; inside the workspace it opens a window.
 func defaultAction(e *Env, args []string) error {
 	fs := newFlags(e, "")
@@ -156,17 +156,18 @@ func defaultAction(e *Env, args []string) error {
 	if err := w.EnsureConf(ctx); err != nil {
 		return err
 	}
-	// Projects an earlier i-mux left open on tmux move to the engine (D87):
+	// Projects an earlier i-mux left open on the old multiplexer move to the
+	// engine (D87):
 	// Restore last session, offered below, brings them back. Not from inside
 	// a pane of that server, which closing it would close.
-	if os.Getenv("TMUX") == "" {
-		if n := w.MoveFromTmux(ctx); n > 0 {
-			fmt.Fprintln(e.Stderr, i18n.T("start.moved_from_tmux", n))
+	if engine.SocketOfEnv() == "" {
+		if n := w.MoveFromLegacy(ctx); n > 0 {
+			fmt.Fprintln(e.Stderr, i18n.T("start.moved_from_legacy", n))
 		}
 	}
 	// The Nerd Font comes with i-mux (D90): the first start in a terminal
 	// puts it in place when no installer did.
-	if !*detach && os.Getenv("TMUX") == "" && isTerminal(os.Stdin) {
+	if !*detach && engine.SocketOfEnv() == "" && isTerminal(os.Stdin) {
 		autoFont(e, cfg)
 		EnsurePhone() // the phone server, when it was left on (D104)
 	}
@@ -174,7 +175,7 @@ func defaultAction(e *Env, args []string) error {
 	// there is a workspace to go back to, and in the home folder (a
 	// terminal's default, D22): Restore last session, this folder, the
 	// open and recent projects (D49).
-	if len(pos) == 0 && !*detach && os.Getenv("TMUX") == "" && isTerminal(os.Stdin) {
+	if len(pos) == 0 && !*detach && engine.SocketOfEnv() == "" && isTerminal(os.Stdin) {
 		open := openProjects(ctx, w)
 		restorable := len(workspace.LoadSnapshots().Interrupted(w.ServerID(ctx), open))
 		if here, ask := startPick(cwd, paths.UserHome(), open, restorable); ask {
@@ -188,7 +189,7 @@ func defaultAction(e *Env, args []string) error {
 			cwd = c.Path
 		}
 	}
-	if pane := os.Getenv("TMUX_PANE"); pane != "" && w.T.Inside(os.Getenv("TMUX")) {
+	if pane := engine.PaneOfEnv(); pane != "" && w.T.Inside(engine.SocketOfEnv()) {
 		p, err := w.NewWindow(ctx, pane, id, cwd, "")
 		if err != nil {
 			return err
@@ -314,8 +315,8 @@ func runSplit(e *Env, args []string) error {
 	horiz := fs.Bool("h", false, "split side by side")
 	vert := fs.Bool("v", false, "split one above the other (default)")
 	before := fs.Bool("before", false, "the new pane left of (-h) or above (-v) the pane")
-	paneF := fs.String("pane", "", "pane to split (default: this pane, $TMUX_PANE)")
-	clientF := fs.String("client", "", "tmux client to show messages on")
+	paneF := fs.String("pane", "", "pane to split (default: this pane)")
+	clientF := fs.String("client", "", "engine client to show messages on")
 	fromF := fs.String("from-session", "", "continue this conversation (<agent>:<id>) in the new pane")
 	envF := fs.String("env", "", "start it with this environment (imux env ls)")
 	pos, err := parseFlags(fs, args)

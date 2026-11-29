@@ -1,12 +1,12 @@
-// Package tmux runs tmux commands on imux's private socket (`tmux -L imux`).
+// Package the engine runs engine commands on imux's private socket (`the engine -L imux`).
 //
 // Several commands are batched into one exec with `;` separators, and their
 // output is split with delimiter lines (Sections). Failures are classified
 // into typed errors (no server, no session, no pane, no client).
 //
-// Setting IMUX_TMUX_RECORD=<file> appends every invocation to that file as one
-// JSON line; tests use it to assert which tmux commands imux ran.
-package tmux
+// Setting IMUX_ENGINE_RECORD=<file> appends every invocation to that file as one
+// JSON line; tests use it to assert which engine commands imux ran.
+package engine
 
 import (
 	"bytes"
@@ -24,22 +24,23 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/oldnames"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 )
 
-// DefaultSocket is the socket name used with `tmux -L`.
+// DefaultSocket is the socket name used with `the engine -L`.
 const DefaultSocket = "imux"
 
 // Typed errors. Use errors.Is.
 var (
-	ErrNoServer  = errors.New("tmux: no server running")
-	ErrNoSession = errors.New("tmux: session not found")
-	ErrNoPane    = errors.New("tmux: pane not found")
-	ErrNoClient  = errors.New("tmux: client not found")
+	ErrNoServer  = errors.New("engine: no server running")
+	ErrNoSession = errors.New("engine: session not found")
+	ErrNoPane    = errors.New("engine: pane not found")
+	ErrNoClient  = errors.New("engine: client not found")
 	ErrNotFound  = errors.New("imux-core: binary not found")
 )
 
-// Error is a failed tmux invocation.
+// Error is a failed the engine invocation.
 type Error struct {
 	Args   []string
 	Stderr string
@@ -55,13 +56,13 @@ func (e *Error) Error() string {
 	if e.Kind != nil && msg == "" {
 		return e.Kind.Error()
 	}
-	return "tmux: " + msg
+	return "engine: " + msg
 }
 
 // Unwrap returns the typed error, so errors.Is works.
 func (e *Error) Unwrap() error { return e.Kind }
 
-// classify maps tmux's stderr to a typed error.
+// classify maps the engine's stderr to a typed error.
 func classify(stderr string) error {
 	s := strings.ToLower(stderr)
 	switch {
@@ -82,12 +83,12 @@ func classify(stderr string) error {
 	return nil
 }
 
-// Runner executes the tmux binary with args. Tests use a fake.
+// Runner executes the engine binary with args. Tests use a fake.
 type Runner interface {
 	Run(ctx context.Context, bin string, args []string) (stdout, stderr []byte, err error)
 }
 
-// ExecRunner runs tmux as a child process.
+// ExecRunner runs the engine as a child process.
 type ExecRunner struct{}
 
 // Run implements Runner.
@@ -154,34 +155,34 @@ func inProcess(bin string, args []string) bool {
 	return err == nil && st.Mode().IsRegular()
 }
 
-// Cmd is one tmux command with its arguments, e.g. {"set", "-p", "@x", "1"}.
+// Cmd is one engine command with its arguments, e.g. {"set", "-p", "@x", "1"}.
 type Cmd []string
 
-// Client talks to one tmux server.
+// Client talks to one engine server.
 type Client struct {
-	Bin     string // tmux binary ("tmux")
+	Bin     string // the engine binary (imux-core)
 	Socket  string // -L name
-	Config  string // -f file used when the server starts; "" = tmux's default
+	Config  string // -f file used when the server starts; "" = the engine's default
 	Runner  Runner
 	Spawner Spawner       // for Spawn; nil = the Runner if it can, else exec
-	Record  string        // IMUX_TMUX_RECORD file; "" = off
+	Record  string        // IMUX_ENGINE_RECORD file; "" = off
 	Timeout time.Duration // per exec; 0 = 5 s
 
 	recMu sync.Mutex
 }
 
-// Socket returns the socket name: $IMUX_TMUX_SOCKET or "imux".
+// Socket returns the socket name: $IMUX_ENGINE_SOCKET or "imux".
 func Socket() string {
-	if s := os.Getenv("IMUX_TMUX_SOCKET"); s != "" {
+	if s := oldnames.Env("SOCKET"); s != "" {
 		return s
 	}
 	return DefaultSocket
 }
 
 // New returns a client for imux's socket with config file conf. The engine
-// is i-mux-core (D87): IMUX_TMUX_BIN when set, else EngineBin().
+// is i-mux-core (D87): IMUX_ENGINE_BIN when set, else EngineBin().
 func New(conf string) *Client {
-	bin := os.Getenv("IMUX_TMUX_BIN")
+	bin := oldnames.Env("BIN")
 	if bin == "" {
 		bin = EngineBin()
 	}
@@ -190,11 +191,11 @@ func New(conf string) *Client {
 		Socket: Socket(),
 		Config: conf,
 		Runner: EngineRunner{},
-		Record: os.Getenv("IMUX_TMUX_RECORD"),
+		Record: oldnames.Env("RECORD"),
 	}
 }
 
-// EngineBin is the engine i-mux runs on, i-mux-core (D87), whether tmux is
+// EngineBin is the engine i-mux runs on, i-mux-core (D87), whatever else is
 // installed or not: the imux-core next to the running imux binary, else the
 // one on the PATH, else, for an imux that carries the engine (D88: go
 // install alone), ~/.imux/engine/imux-core made from imux itself; none of
@@ -229,7 +230,7 @@ func (c *Client) BaseArgs() []string {
 
 // Argv returns the full argument vector (without the binary) for cmds,
 // joined with ";" separators. It adds -u: without a UTF-8 locale (LANG unset,
-// as under launchd, cron or CI) tmux ≥ 3.5 prints tabs, control characters
+// as under launchd, cron or CI) the engine ≥ 3.5 prints tabs, control characters
 // and non-ASCII text in command output as "_", which breaks the tab-separated
 // rows imux parses and the agents' screens the watcher reads.
 func (c *Client) Argv(cmds ...Cmd) []string {
@@ -246,8 +247,8 @@ func (c *Client) Argv(cmds ...Cmd) []string {
 }
 
 // EscapeArg protects an argument from being read as a command separator:
-// tmux strips a trailing ";" from an argument and ends the command there, so
-// it is sent as `\;`, which tmux turns back into a literal ";".
+// The engine strips a trailing ";" from an argument and ends the command there, so
+// it is sent as `\;`, which the engine turns back into a literal ";".
 func EscapeArg(a string) string {
 	if strings.HasSuffix(a, ";") {
 		return a[:len(a)-1] + `\;`
@@ -255,7 +256,7 @@ func EscapeArg(a string) string {
 	return a
 }
 
-// Run executes cmds in one tmux invocation and returns stdout.
+// Run executes cmds in one the engine invocation and returns stdout.
 func (c *Client) Run(ctx context.Context, cmds ...Cmd) (string, error) {
 	noteSaid(cmds)
 	args := c.Argv(cmds...)
@@ -280,13 +281,13 @@ func (c *Client) Run(ctx context.Context, cmds ...Cmd) (string, error) {
 	return string(out), nil
 }
 
-// notFound reports whether err means the tmux binary could not be started.
+// notFound reports whether err means the engine binary could not be started.
 func notFound(err error) bool {
 	var ee *exec.Error
 	return errors.As(err, &ee) || errors.Is(err, fs.ErrNotExist)
 }
 
-// Spawner starts tmux without waiting for it. Tests replace it.
+// Spawner starts the engine without waiting for it. Tests replace it.
 type Spawner interface {
 	Spawn(bin string, args []string) error
 }
@@ -303,10 +304,10 @@ func (s execSpawner) Spawn(bin string, args []string) error { return s.SpawnEnv(
 func (execSpawner) SpawnEnv(bin string, args, env []string) error {
 	cmd := exec.Command(bin, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil // /dev/null: hold no caller pipes
-	// A client started from inside a pane (TMUX set) does not show
+	// A client started from inside a pane (the engine socket variable set) does not show
 	// display-menu on another client; it is not part of the workspace.
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "TMUX=") && !strings.HasPrefix(kv, "TMUX_PANE=") {
+		if !strings.HasPrefix(kv, EnvSocket+"=") && !strings.HasPrefix(kv, EnvPane+"=") {
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}
@@ -317,13 +318,13 @@ func (execSpawner) SpawnEnv(bin string, args, env []string) error {
 	return cmd.Process.Release()
 }
 
-// Spawn runs cmds in a tmux client that is not waited for. display-menu
+// Spawn runs cmds in an engine client that is not waited for. display-menu
 // blocks its client until the menu closes, so menus are opened this way and
 // imux exits at once.
 func (c *Client) Spawn(cmds ...Cmd) error { return c.SpawnEnv(nil, cmds...) }
 
-// SpawnEnv is Spawn with env ("K=V") added to the tmux client's environment
-// (TMUX_PANE: the pane its commands start from). A Spawner that cannot add
+// SpawnEnv is Spawn with env ("K=V") added to the engine client's environment
+// (the pane id: the pane its commands start from). A Spawner that cannot add
 // it gets the commands alone.
 func (c *Client) SpawnEnv(env []string, cmds ...Cmd) error {
 	noteSaid(cmds)
@@ -413,14 +414,14 @@ func (c *Client) Running(ctx context.Context) bool {
 }
 
 // Inside reports whether the process runs inside a pane of this client's
-// server, using $TMUX ("<socket path>,<pid>,<session index>").
-func (c *Client) Inside(tmuxEnv string) bool {
-	if tmuxEnv == "" {
+// server, using EnvSocket ("<socket path>,<pid>,<session index>").
+func (c *Client) Inside(env string) bool {
+	if env == "" {
 		return false
 	}
 	// <socket path>,<pid>,<session>, read from the right: the path may hold a
 	// comma (a Windows profile's name, §9.2a).
-	sock := tmuxEnv
+	sock := env
 	for range 2 {
 		if i := strings.LastIndexByte(sock, ','); i >= 0 {
 			sock = sock[:i]
@@ -433,9 +434,9 @@ func (c *Client) Inside(tmuxEnv string) bool {
 
 // Delim starts a delimiter line printed between batched commands' output:
 // `display -p "\t\timux:<key>"`. It starts with tabs because captured screen
-// text never contains a tab (tmux stores a tab as cursor movement), and tabs
+// text never contains a tab (the engine stores a tab as cursor movement), and tabs
 // pass through display-message unchanged; control characters such as \x1e
-// would not: tmux 3.4 prints them as octal escapes ("\036").
+// would not: version 3.4 prints them as octal escapes ("\036").
 const Delim = "\t\timux:"
 
 // DelimCmd returns the command that prints the delimiter line for key.
@@ -494,7 +495,7 @@ func Rows(out string, n int) [][]string {
 
 // --- version ---------------------------------------------------------------
 
-// Version is a parsed `tmux -V`.
+// Version is the engine's parsed `-V` line.
 type Version struct {
 	Major, Minor int
 	Suffix       string // "a" in 3.2a
@@ -516,8 +517,9 @@ func (v Version) String() string {
 
 // ParseVersion parses `tmux -V` output: "tmux 3.2a", "tmux next-3.5",
 // "tmux 3.8", and i-mux-core's "tmux 3.8 (imux-core X.Y.Z)" (D83), whose
-// bracket names the engine while the tmux version stays outside it.
-// Development builds ("tmux master", "tmux openbsd-7.6") count as
+// bracket names i-mux-core while the version it is compatible with stays
+// outside it.
+// Development builds ("master", "openbsd-7.6" as the version) count as
 // newer than any release. It reports false if nothing was recognized.
 func ParseVersion(s string) (Version, bool) {
 	s = strings.TrimSpace(s)
@@ -580,7 +582,7 @@ func (v Version) EngineVersion() string {
 // release is pinned. A var so tests can raise it.
 var MinCoreVersion = "0.0.0"
 
-// BinVersion runs `tmux -V`.
+// BinVersion runs the engine's `-V`.
 func (c *Client) BinVersion(ctx context.Context) (Version, error) {
 	to := c.Timeout
 	if to <= 0 {
@@ -601,15 +603,15 @@ func (c *Client) BinVersion(ctx context.Context) (Version, error) {
 	}
 	v, ok := ParseVersion(string(out))
 	if !ok {
-		return v, fmt.Errorf("tmux: unrecognized version %q", strings.TrimSpace(string(out)))
+		return v, fmt.Errorf("engine: unrecognized version %q", strings.TrimSpace(string(out)))
 	}
 	return v, nil
 }
 
-// --- quoting for tmux command strings -----------------------------------------
+// --- quoting for engine command strings -----------------------------------------
 
-// Quote returns s as one word of a tmux command string (menu items, bindings
-// and hooks are parsed by tmux's command parser). Inside single quotes
+// Quote returns s as one word of an engine command string (menu items, bindings
+// and hooks are parsed by the engine's command parser). Inside single quotes
 // nothing is expanded; a single quote itself is written as '\” (close,
 // escaped quote, reopen).
 func Quote(s string) string {
@@ -619,7 +621,7 @@ func Quote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-// QuoteDouble returns s as a double-quoted word of a tmux command string,
+// QuoteDouble returns s as a double-quoted word of an engine command string,
 // for commands nested inside commands (if-shell, hooks). Backslash, double
 // quote and $ (environment expansion) are escaped.
 func QuoteDouble(s string) string {
@@ -656,14 +658,14 @@ func isSafe(s string) bool {
 	return true
 }
 
-// EscapeFormat makes text safe inside a tmux format (menu item names, status
+// EscapeFormat makes text safe inside an engine format (menu item names, status
 // lines, display-message): "#" starts a format, so it is doubled.
 func EscapeFormat(s string) string { return strings.ReplaceAll(s, "#", "##") }
 
 // EscapeMessage makes text literal for display-message, which also runs it
 // through strftime: "%" is doubled as well as "#". An unknown conversion
-// such as the "%0" of a pane id is kept by tmux 3.4 but empties the whole
-// message on tmux 3.8.
+// such as the "%0" of a pane id is kept by version 3.4 but empties the whole
+// message on version 3.8.
 func EscapeMessage(s string) string {
 	return strings.NewReplacer("#", "##", "%", "%%").Replace(s)
 }

@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strconv"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/launch"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
@@ -249,7 +249,7 @@ func runPick(e *Env, args []string) error {
 }
 
 // runExecSpec reads a launch spec (deleting it), fills in the pane from
-// TMUX_PANE when the launcher did not know it yet (new-session), and replaces
+// the pane id when the launcher did not know it yet (new-session), and replaces
 // the process with the agent. It returns only on failure; the message stays
 // on the dead pane's screen.
 func runExecSpec(e *Env, args []string) error {
@@ -261,7 +261,7 @@ func runExecSpec(e *Env, args []string) error {
 		return err
 	}
 	if s.Pane == "" {
-		s.Pane = os.Getenv("TMUX_PANE")
+		s.Pane = engine.PaneOfEnv()
 	}
 	if err := launchExec(s); err != nil {
 		return fmt.Errorf("%s: %w", s.Agent, err)

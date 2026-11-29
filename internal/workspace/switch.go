@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/handoff"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/handoff/clean"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -17,7 +18,6 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // ErrBusy means another switch of the same pane is in progress.
@@ -52,7 +52,7 @@ func (w *WS) lockPane(ctx context.Context, p *Pane) (*paneLock, error) {
 		f.Close()
 		return nil, ErrBusy
 	}
-	if _, err := w.T.Run(ctx, tmux.Cmd{"set-option", "-p", "-t", p.ID, OptLock, strconv.Itoa(os.Getpid())}); err != nil {
+	if _, err := w.T.Run(ctx, engine.Cmd{"set-option", "-p", "-t", p.ID, OptLock, strconv.Itoa(os.Getpid())}); err != nil {
 		f.Close()
 		return nil, err
 	}
@@ -60,7 +60,7 @@ func (w *WS) lockPane(ctx context.Context, p *Pane) (*paneLock, error) {
 }
 
 func (l *paneLock) release(ctx context.Context) {
-	_, _ = l.w.T.Run(ctx, tmux.Cmd{"set-option", "-p", "-u", "-t", l.pane, OptLock})
+	_, _ = l.w.T.Run(ctx, engine.Cmd{"set-option", "-p", "-u", "-t", l.pane, OptLock})
 	l.f.Close()
 }
 
@@ -73,7 +73,7 @@ type SwitchReq struct {
 	Reason   string       // "", "manual" or "limit"
 	NoResume bool         // never resume natively (M6)
 	From     *session.Ref // a conversation picked in the session picker
-	Client   string       // client to show messages on ("" = tmux picks)
+	Client   string       // client to show messages on ("" = the engine picks)
 	// NewPane opens the target in a new pane split from Pane (side by side)
 	// instead of replacing Pane's agent. Used with From.
 	NewPane bool
@@ -230,8 +230,8 @@ func (w *WS) Switch(ctx context.Context, f *sources.Finder, req SwitchReq) (*Swi
 	target := p.ID
 	if req.NewPane {
 		l.Pane, l.Env = "", req.Env
-		np, err := w.launchNew(ctx, l, "", func(cmd []string) tmux.Cmd {
-			return append(tmux.Cmd{"split-window", "-h", "-t", p.ID, "-c", l.CWD, "-P", "-F", "#{pane_id}"}, cmd...)
+		np, err := w.launchNew(ctx, l, "", func(cmd []string) engine.Cmd {
+			return append(engine.Cmd{"split-window", "-h", "-t", p.ID, "-c", l.CWD, "-P", "-F", "#{pane_id}"}, cmd...)
 		})
 		if err != nil {
 			return nil, err
@@ -308,14 +308,14 @@ func (w *WS) respawn(ctx context.Context, p *Pane, l Launch, trail Trail, fallba
 		return err
 	}
 	trail = trail.Push(te, w.Now())
-	cmds := []tmux.Cmd{append(tmux.Cmd{"respawn-pane", "-k", "-t", p.ID, "-c", l.CWD}, w.execCmd(specPath)...)}
+	cmds := []engine.Cmd{append(engine.Cmd{"respawn-pane", "-k", "-t", p.ID, "-c", l.CWD}, w.execCmd(specPath)...)}
 	cmds = append(cmds, optCmds(p.ID, te, trail, l.CWD, w.Label(l.Agent))...)
 	// A "No agents" pane that gets an agent is an agent's pane.
-	cmds = append(cmds, tmux.Cmd{"set-option", "-p", "-u", "-t", p.ID, sidebar.OptRole})
+	cmds = append(cmds, engine.Cmd{"set-option", "-p", "-u", "-t", p.ID, sidebar.OptRole})
 	if fallback != "" {
-		cmds = append(cmds, tmux.Cmd{"set-option", "-p", "-t", p.ID, OptFallback, fallback})
+		cmds = append(cmds, engine.Cmd{"set-option", "-p", "-t", p.ID, OptFallback, fallback})
 	} else {
-		cmds = append(cmds, tmux.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptFallback})
+		cmds = append(cmds, engine.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptFallback})
 	}
 	if _, err := w.T.Run(ctx, cmds...); err != nil {
 		os.Remove(specPath)
@@ -352,19 +352,19 @@ func (w *WS) notifySwitch(ctx context.Context, client, pane string, r *SwitchRes
 	w.Message(ctx, client, pane, msg)
 }
 
-// Message shows msg on client (or the client tmux picks for pane's session).
+// Message shows msg on client (or the client the engine picks for pane's session).
 func (w *WS) Message(ctx context.Context, client, pane, msg string) {
-	c := tmux.Cmd{"display-message"}
+	c := engine.Cmd{"display-message"}
 	if client != "" {
 		c = append(c, "-c", client)
 	}
 	if pane != "" {
 		c = append(c, "-t", pane)
 	}
-	_, err := w.T.Run(ctx, append(c, tmux.EscapeMessage(msg)))
+	_, err := w.T.Run(ctx, append(c, engine.EscapeMessage(msg)))
 	if err != nil && client != "" {
-		// The client may have gone; let tmux pick one.
-		_, _ = w.T.Run(ctx, tmux.Cmd{"display-message", "-t", pane, tmux.EscapeMessage(msg)})
+		// The client may have gone; let the engine pick one.
+		_, _ = w.T.Run(ctx, engine.Cmd{"display-message", "-t", pane, engine.EscapeMessage(msg)})
 	}
 }
 

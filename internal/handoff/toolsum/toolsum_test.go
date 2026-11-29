@@ -32,7 +32,7 @@ func TestRules(t *testing.T) {
 		{"claude", "Grep", A{"pattern": "TODO", "path": cwd + "/src"}, false, `searched "TODO" in src`},
 		{"claude", "Glob", A{"pattern": "**/*.go"}, false, `searched "**/*.go"`},
 		{"claude", "WebFetch", A{"url": "https://example.com/docs", "prompt": "summarize"}, false, "fetched https://example.com/docs"},
-		{"claude", "WebSearch", A{"query": "tmux status-format range"}, false, `web search "tmux status-format range"`},
+		{"claude", "WebSearch", A{"query": "status-format range"}, false, `web search "status-format range"`},
 		{"claude", "TodoWrite", A{"todos": []any{A{"content": "x", "status": "pending"}}}, false, ""},
 		{"claude", "mcp__github__get_issue", A{"owner": "x", "issue_number": 12.0}, false, "mcp github.get_issue(12)"},
 		{"claude", "Task", A{"description": "explore repo", "prompt": "long..."}, false, "Task(explore repo)"},

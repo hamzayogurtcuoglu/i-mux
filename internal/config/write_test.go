@@ -10,12 +10,12 @@ import (
 )
 
 func TestSetLine(t *testing.T) {
-	src := "# top comment\non_limit = \"ask\"\n\n[handoff]\n# How it arrives.\non_arrival          = \"wait\"\n\n[tmux]\nicons = \"auto\" # theme\n"
+	src := "# top comment\non_limit = \"ask\"\n\n[handoff]\n# How it arrives.\non_arrival          = \"wait\"\n\n[workspace]\nicons = \"auto\" # theme\n"
 	for _, c := range []struct {
 		section, key, value, want string
 	}{
 		{"handoff", "on_arrival", `"continue"`, "on_arrival          = \"continue\"\n"},
-		{"tmux", "icons", `"nerd"`, "[tmux]\nicons = \"nerd\"\n"},
+		{"workspace", "icons", `"nerd"`, "[workspace]\nicons = \"nerd\"\n"},
 		{"", "on_limit", `"off"`, "# top comment\non_limit = \"off\"\n"},
 		{"", "locale", `"tr"`, "on_limit = \"ask\"\nlocale = \"tr\"\n\n[handoff]"},
 		{"handoff", "deliver", `"inline"`, "on_arrival          = \"wait\"\ndeliver = \"inline\"\n"},
@@ -41,9 +41,9 @@ func TestSetLine(t *testing.T) {
 	// A file saved without a last line break: a new key goes on a line of
 	// its own (top level too); a Windows line end stays.
 	for _, c := range []struct{ src, section, want string }{
-		{"[tmux]\nsidebar = true", "tmux", "[tmux]\nsidebar = true\nnotify = false\n"},
+		{"[workspace]\nsidebar = true", "workspace", "[workspace]\nsidebar = true\nnotify = false\n"},
 		{"on_limit = \"ask\"", "", "on_limit = \"ask\"\nnotify = false\n"},
-		{"[tmux]\r\nnotify = true\r\n", "tmux", "[tmux]\r\nnotify = false\r\n"},
+		{"[workspace]\r\nnotify = true\r\n", "workspace", "[workspace]\r\nnotify = false\r\n"},
 	} {
 		if got := setLine(c.src, c.section, "notify", "false"); got != c.want {
 			t.Errorf("%q: %q, want %q", c.src, got, c.want)

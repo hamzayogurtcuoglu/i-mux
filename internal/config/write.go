@@ -32,6 +32,11 @@ func ModTime(path string) time.Time {
 // is written from Template first. The result must load, or the file is
 // left as it was.
 func Set(path, section, key, value string) error {
+	// A section under its old name gets its new one first, or the key
+	// would start a second section that hides the old one's keys (D128).
+	if _, err := MigrateFile(path); err != nil {
+		return err
+	}
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		b = []byte(Template)
@@ -64,7 +69,7 @@ func Set(path, section, key, value string) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-var headerRe = regexp.MustCompile(`^\s*\[([A-Za-z0-9_.\-]+)\]\s*(#.*)?$`)
+var headerRe = regexp.MustCompile(`^\s*\[([A-Za-z0-9_.\-]+)\]\s*(#[^\n]*)?\s*$`)
 
 // setLine sets key in section of src (see Set).
 func setLine(src, section, key, value string) string {

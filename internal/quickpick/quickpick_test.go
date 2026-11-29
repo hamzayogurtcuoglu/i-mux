@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/popmenu"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 func pick() *Pick {
@@ -143,7 +143,7 @@ func TestShowLoad(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("IMUX_HOME", home)
 	sp := &fakeSpawner{}
-	c := &tmux.Client{Bin: "tmux", Socket: "s", Runner: versionRunner("tmux 3.2a\n"), Spawner: sp}
+	c := &engine.Client{Bin: "tmux", Socket: "s", Runner: versionRunner("tmux 3.2a\n"), Spawner: sp}
 	p := pick()
 	p.Client, p.Pane = "/dev/pts/3", "%3"
 	if err := Show(context.Background(), c, "/opt/imux", p, 200, 60); err != nil {
@@ -157,8 +157,8 @@ func TestShowLoad(t *testing.T) {
 	want := []string{
 		"-L", "s", "-u", "display-message", "-d", "1", "-c", "/dev/pts/3", "", ";",
 		"display-popup", "-c", "/dev/pts/3", "-t", "%3", "-E", "-w", "48", "-h", "13", "-x", "C", "-y", "C",
-		tmux.ShJoin("/opt/imux", "__quickpick", id), ";",
-		"run-shell", "-b", tmux.EscapeFormat(tmux.ShJoin("/opt/imux", "__quickpick", "--run", id)),
+		engine.ShJoin("/opt/imux", "__quickpick", id), ";",
+		"run-shell", "-b", engine.EscapeFormat(engine.ShJoin("/opt/imux", "__quickpick", "--run", id)),
 	}
 	if !reflect.DeepEqual(sp.args, want) {
 		t.Fatalf("spawned %q\nwant %q", sp.args, want)

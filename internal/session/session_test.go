@@ -114,7 +114,7 @@ func TestLimitLike(t *testing.T) {
 // vision"). Read back as a chained handoff, the original request must stay
 // whole: only the handoff's own section headings split the document.
 func TestParseChainedKeepsHeadingsInsideSections(t *testing.T) {
-	req := "Write the plan.\n\n## 1. Product vision\n\nA tmux workspace.\n\n## 2. Key decisions\n\n- Go + tmux"
+	req := "Write the plan.\n\n## 1. Product vision\n\nA terminal workspace.\n\n## 2. Key decisions\n\n- Go + an engine"
 	doc := Marker(Claude, Antigravity, time.Date(2026, 11, 5, 14, 32, 0, 0, time.Local)) + "\n\nYou are continuing...\n\n" +
 		"## Original request\n" + req + "\n\n" +
 		"## Files touched\nEdited: a.go\n\n" +

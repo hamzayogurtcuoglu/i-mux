@@ -11,10 +11,10 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // TestMain lifts the agent probe timeout. The fake agents are freshly written
@@ -25,12 +25,12 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-type fakeTmux struct{ version string }
+type fakeEngine struct{ version string }
 
-func (f fakeTmux) Run(_ context.Context, _ string, args []string) ([]byte, []byte, error) {
+func (f fakeEngine) Run(_ context.Context, _ string, args []string) ([]byte, []byte, error) {
 	if len(args) == 1 && args[0] == "-V" {
 		if f.version == "" {
-			return nil, nil, &os.PathError{Op: "exec", Path: "tmux", Err: os.ErrNotExist}
+			return nil, nil, &os.PathError{Op: "exec", Path: "imux-core", Err: os.ErrNotExist}
 		}
 		return []byte("tmux " + f.version + "\n"), nil, nil
 	}
@@ -77,7 +77,7 @@ func TestDoctor(t *testing.T) {
 		"copilot": {Agent: "copilot", Installed: true, Path: copilotBin, PathEnv: bin, Version: "1.0.0"},
 	}
 	o := Options{
-		Cfg: cfg, Tmux: &tmux.Client{Bin: "tmux", Socket: "x", Runner: fakeTmux{"3.8"}}, Self: claudeBin,
+		Cfg: cfg, Engine: &engine.Client{Bin: "imux-core", Socket: "x", Runner: fakeEngine{"3.8"}}, Self: claudeBin,
 		Resolved: res, Users: func() []string { return []string{"alice"} },
 		Watcher: func() (bool, int) { return true, 4242 },
 	}
@@ -89,7 +89,7 @@ func TestDoctor(t *testing.T) {
 		sub   string
 		level Level
 	}{
-		{"tmux 3.8", OK},
+		{"engine 3.8", OK},
 		{"is private (0700)", OK},
 		{"Claude Code 1.0.110", OK},
 		{"Claude Code 1.0.110 is older than 2.0.0", Warn},
@@ -128,41 +128,41 @@ func TestDoctor(t *testing.T) {
 	}
 
 	// A missing engine and no agents are hard failures; --ci skips agents.
-	o.Tmux.Runner = fakeTmux{""}
+	o.Engine.Runner = fakeEngine{""}
 	o.Resolved = map[session.AgentID]agent.Resolved{}
 	r = Run(context.Background(), o)
 	if !r.Failed() || find(r, "the engine (imux-core) is not found") == nil || find(r, "no agent CLI") == nil {
 		t.Fatalf("failures: %+v", r.Results)
 	}
-	o.Tmux.Runner = fakeTmux{"3.8"}
+	o.Engine.Runner = fakeEngine{"3.8"}
 	o.CI = true
 	r = Run(context.Background(), o)
 	if r.Failed() || find(r, "Claude") != nil {
 		t.Fatalf("--ci: %+v", r.Results)
 	}
 	// The engine line (D83): shown for i-mux-core, warned when older than
-	// i-mux's minimum, absent on plain tmux.
-	tmux.MinCoreVersion = "1.0.0"
-	o.Tmux.Runner = fakeTmux{"3.8 (imux-core 0.5.2)"}
+	// i-mux's minimum, absent when the -V line names no imux-core version.
+	engine.MinCoreVersion = "1.0.0"
+	o.Engine.Runner = fakeEngine{"3.8 (imux-core 0.5.2)"}
 	if r = Run(context.Background(), o); r.Failed() {
 		t.Fatalf("old engine fails: %+v", r.Results)
 	} else if x := find(r, "engine imux-core 0.5.2 is too old"); x == nil || x.Level != Warn {
 		t.Fatalf("old engine: %+v", r.Results)
 	}
-	tmux.MinCoreVersion = "0.5.0"
+	engine.MinCoreVersion = "0.5.0"
 	if r = Run(context.Background(), o); r.Failed() {
 		t.Fatalf("engine fails: %+v", r.Results)
 	} else if x := find(r, "engine imux-core 0.5.2"); x == nil || x.Level != OK {
 		t.Fatalf("engine: %+v", r.Results)
 	}
-	tmux.MinCoreVersion = "0.0.0"
-	o.Tmux.Runner = fakeTmux{"3.8"}
-	if r = Run(context.Background(), o); r.Failed() || find(r, "engine") != nil {
-		t.Fatalf("plain tmux has an engine line: %+v", r.Results)
+	engine.MinCoreVersion = "0.0.0"
+	o.Engine.Runner = fakeEngine{"3.8"}
+	if r = Run(context.Background(), o); r.Failed() || find(r, "engine imux-core") != nil {
+		t.Fatalf("no imux-core version, yet its line: %+v", r.Results)
 	}
-	o.Tmux.Runner = fakeTmux{"2.9a"}
+	o.Engine.Runner = fakeEngine{"2.9a"}
 	if r = Run(context.Background(), o); !r.Failed() || find(r, "too old") == nil {
-		t.Fatalf("old tmux: %+v", r.Results)
+		t.Fatalf("old engine: %+v", r.Results)
 	}
 }
 
@@ -182,7 +182,7 @@ func TestDoctorOpenCode1(t *testing.T) {
 	testutil.WriteFile(t, verFile, []byte("1.19.5\n"))
 	ocBin := script(t, bin, "opencode", "#!/bin/sh\n[ \"$1\" = --version ] && /bin/cat "+verFile+"\nexit 0\n")
 	o := Options{
-		Cfg: config.Default(), Tmux: &tmux.Client{Bin: "tmux", Socket: "x", Runner: fakeTmux{"3.4"}},
+		Cfg: config.Default(), Engine: &engine.Client{Bin: "imux-core", Socket: "x", Runner: fakeEngine{"3.4"}},
 		Resolved: map[session.AgentID]agent.Resolved{
 			"opencode": {Agent: "opencode", Installed: true, Path: ocBin, PathEnv: bin, Version: "1.19.5"},
 		},

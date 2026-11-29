@@ -8,11 +8,11 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/limits"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -51,7 +51,7 @@ func newActor(t *testing.T, mode string) (*Actor, *recRunner, *spawned) {
 	cfg.OnLimit = mode
 	r := &recRunner{}
 	sp := &spawned{}
-	w := &workspace.WS{Cfg: cfg, T: &tmux.Client{Bin: "tmux", Socket: "t", Runner: r}, Self: "/opt/imux", Now: testutil.Clock().Now}
+	w := &workspace.WS{Cfg: cfg, T: &engine.Client{Bin: "imux-core", Socket: "t", Runner: r}, Self: "/opt/imux", Now: testutil.Clock().Now}
 	bins := map[session.AgentID]agent.Resolved{
 		"claude":      {Agent: "claude", Installed: true, Path: "/x/claude"},
 		"antigravity": {Agent: "antigravity", Installed: true, Path: "/x/agy"},

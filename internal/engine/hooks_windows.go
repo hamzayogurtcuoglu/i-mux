@@ -1,6 +1,6 @@
 //go:build windows
 
-package tmux
+package engine
 
 // SidebarHooks are the hooks that wake the sidebars (`imux __sidebar-refresh`).
 // On Windows, without window-pane-changed: the engine fires it with

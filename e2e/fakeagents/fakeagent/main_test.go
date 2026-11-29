@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 )
 
 // fakeRun is one run of a fake agent: the agent, its arguments, what it
@@ -148,7 +150,7 @@ func play(t *testing.T, root string, runs []fakeRun, cmd func(fakeRun) *exec.Cmd
 		}
 		c := cmd(r)
 		c.Dir = work
-		c.Env = append(append(c.Env, "HOME="+home, "IMUX_FAKE_LOG="+log, "PATH="+os.Getenv("PATH"), "PWD="+work, "TMUX_PANE=%3", "IMUX_PANE=%3", "IMUX_AGENT="+r.agent), r.env...)
+		c.Env = append(append(c.Env, "HOME="+home, "IMUX_FAKE_LOG="+log, "PATH="+os.Getenv("PATH"), "PWD="+work, engine.EnvPane+"=%3", "IMUX_PANE=%3", "IMUX_AGENT="+r.agent), r.env...)
 		c.Stdin = strings.NewReader(r.stdin)
 		var o, e bytes.Buffer
 		c.Stdout, c.Stderr = &o, &e

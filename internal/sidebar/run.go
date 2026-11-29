@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/fileops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/selfexec"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/webview"
 )
 
@@ -25,7 +25,7 @@ import (
 type Options struct {
 	Source *Source
 	Self   string // the imux binary, for actions
-	Pane   string // this sidebar's pane id ($TMUX_PANE)
+	Pane   string // this sidebar's pane id (from the environment)
 	Width  int    // columns the sidebar keeps
 	In     *os.File
 	Out    io.Writer
@@ -43,7 +43,7 @@ type Options struct {
 // sidebar is a running sidebar's state.
 type sidebar struct {
 	o      Options
-	t      *tmux.Client
+	t      *engine.Client
 	model  Model
 	win    Window
 	screen Screen
@@ -80,8 +80,8 @@ type sidebar struct {
 	save  chan struct{} // ... by sending here
 }
 
-// A click acts at once (§9.3 "Clicks at once"). i-mux's tmux.conf keeps
-// tmux's late double click from selecting the sidebar again, and passes the
+// A click acts at once (§9.3 "Clicks at once"). i-mux's engine.conf keeps
+// the engine's late double click from selecting the sidebar again, and passes the
 // second press of a double click only to the sidebar the first went to: a
 // click that showed another tab or project does not act again there. In
 // this sidebar a click on the same row within ClickIgnore of the previous
@@ -89,7 +89,7 @@ type sidebar struct {
 // another row still counts. i-mux's popups ignore the clicks of their first
 // moments (PopupGuard): the second press lands on them.
 //
-// A click that opens a tmux menu where menus take no mouse (before tmux
+// A click that opens an engine menu where menus take no mouse (before the engine
 // 3.5: the button's release closes one, and so does a second press), or the
 // command prompt, waits OpenAfter, until a double click is over (waits).
 var (
@@ -105,7 +105,7 @@ var (
 )
 
 // Run draws the sidebar until its window has no other pane, stdin closes or
-// it is told to stop. It sleeps between events: tmux hooks, imux commands and
+// it is told to stop. It sleeps between events: engine hooks, imux commands and
 // the watcher send SIGUSR1 to redraw it.
 func Run(ctx context.Context, o Options) error {
 	if o.Safety <= 0 {
@@ -122,16 +122,16 @@ func Run(ctx context.Context, o Options) error {
 	// motion (the hover, D31); the focus coming and going, and pastes in
 	// one piece (the commit box, D65).
 	// The terminal's light or dark (D68): reported when it changes (DEC
-	// 2031, tmux 3.6+), and its background asked (OSC 11, tmux 3.4+).
+	// 2031, version 3.6+), and its background asked (OSC 11, version 3.4+).
 	_, _ = io.WriteString(o.Out, "\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2004h\x1b[?2031h"+askBackground())
 	defer func() {
 		_, _ = io.WriteString(o.Out, "\x1b[?2031l\x1b[?2004l\x1b[?1004l\x1b[?1003l\x1b[?1000l\x1b[?1006l\x1b[?25h\x1b[?1049l")
 	}()
 
-	_, _ = s.t.Run(ctx, tmux.Cmd{"set-option", "-p", "-t", o.Pane, OptRole, RoleSidebar},
-		tmux.Cmd{"set-option", "-p", "-t", o.Pane, OptPID, strconv.Itoa(os.Getpid())},
-		tmux.Cmd{"set-option", "-p", "-t", o.Pane, "remain-on-exit", "off"},
-		tmux.Cmd{"set-option", "-p", "-t", o.Pane, "@imux_label", "i-mux"})
+	_, _ = s.t.Run(ctx, engine.Cmd{"set-option", "-p", "-t", o.Pane, OptRole, RoleSidebar},
+		engine.Cmd{"set-option", "-p", "-t", o.Pane, OptPID, strconv.Itoa(os.Getpid())},
+		engine.Cmd{"set-option", "-p", "-t", o.Pane, "remain-on-exit", "off"},
+		engine.Cmd{"set-option", "-p", "-t", o.Pane, "@imux_label", "i-mux"})
 
 	sigs := make(chan os.Signal, 4)
 	sysx.Notify(sigs, sysx.SIGUSR1, sysx.SIGWINCH, sysx.SIGTERM, sysx.SIGHUP, sysx.SIGINT)
@@ -180,7 +180,7 @@ func Run(ctx context.Context, o Options) error {
 		}
 	}
 	healWatch()
-	// The spinner of working agents turns from the cached model: no tmux
+	// The spinner of working agents turns from the cached model: no the engine
 	// exec, only while one is shown.
 	spin := time.NewTicker(SpinEvery)
 	defer spin.Stop()
@@ -273,7 +273,7 @@ func Run(ctx context.Context, o Options) error {
 				if paint {
 					s.draw()
 				}
-				continue // drawn from the model, no tmux
+				continue // drawn from the model, no engine call
 			}
 		}
 		if s.redraw(ctx) {
@@ -286,12 +286,12 @@ func Run(ctx context.Context, o Options) error {
 // window has no other pane).
 func (s *sidebar) redraw(ctx context.Context) bool {
 	// Settings changed the config: read it again (icons, width ...).
-	if s.o.Source.Reload() && s.o.Source.Cfg.Tmux.SidebarWidth > 0 {
-		s.o.Width = s.o.Source.Cfg.Tmux.SidebarWidth
+	if s.o.Source.Reload() && s.o.Source.Cfg.Workspace.SidebarWidth > 0 {
+		s.o.Width = s.o.Source.Cfg.Workspace.SidebarWidth
 	}
 	m, w, err := s.o.Source.Gather(ctx, s.o.Pane)
 	if err != nil {
-		return false // keep the last frame; tmux may be busy
+		return false // keep the last frame; the engine may be busy
 	}
 	if w.Alone {
 		// The project's last pane went (a terminal's exit, a killed pane):
@@ -304,7 +304,7 @@ func (s *sidebar) redraw(ctx context.Context) bool {
 			return err == nil
 		}
 	}
-	// A resize the SIGWINCH did not see yet (tmux grows panes in
+	// A resize the SIGWINCH did not see yet (the engine grows panes in
 	// proportion when a bigger client attaches): take the width back, or
 	// take the one the user dragged the edge to.
 	s.settle(ctx, Geom{W: w.Width, H: w.Height, WinW: w.WinW, Panes: w.Panes}, m.Closed)
@@ -323,9 +323,9 @@ func (s *sidebar) redraw(ctx context.Context) bool {
 	return false
 }
 
-// askBackground asks the terminal for its background (OSC 11; tmux 3.4+
+// askBackground asks the terminal for its background (OSC 11; version 3.4+
 // answers with the client's), while the panes are on the terminal's
-// colors: on a theme's, tmux answers with the theme's own (D70), and tmux
+// colors: on a theme's, the engine answers with the theme's own (D70), and the engine
 // 3.6+'s hooks tell the terminal's light or dark instead.
 func askBackground() string {
 	if base, _, _ := theme.PaneBase(theme.Current()); base != "" {
@@ -396,7 +396,7 @@ func (s *sidebar) draw() {
 	f := Frame(s.screen, s.win.Width, s.win.Height)
 	if f == s.lastFrame {
 		// The same frame again (a refresh after a hook): writing it would
-		// make tmux draw the pane again, over an open menu too.
+		// make the engine draw the pane again, over an open menu too.
 		return
 	}
 	s.lastFrame = f
@@ -440,7 +440,7 @@ var LeaveAfter = 150 * time.Millisecond
 
 // Leaving reports whether a pointer that moved from (px, py) to (x, y) and
 // stopped was on its way out of a w×h sidebar: the same step again lands
-// outside. tmux reports no motion outside the pane, so a fast exit ends on
+// outside. The engine reports no motion outside the pane, so a fast exit ends on
 // a report inside it.
 func Leaving(px, py, x, y, w, h int) bool {
 	if px == 0 {
@@ -489,11 +489,11 @@ func (s *sidebar) width(closed bool) int {
 // gives it a new width (it reports true, with s.win at the new size), any
 // other resize is undone (settle).
 func (s *sidebar) keepWidth(ctx context.Context) bool {
-	out, err := s.t.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", s.o.Pane, "#{pane_width}\t#{pane_height}\t#{window_width}\t" + PanesFormat})
+	out, err := s.t.Run(ctx, engine.Cmd{"display-message", "-p", "-t", s.o.Pane, "#{pane_width}\t#{pane_height}\t#{window_width}\t" + PanesFormat})
 	if err != nil {
 		return false
 	}
-	rows := tmux.Rows(out, 4)
+	rows := engine.Rows(out, 4)
 	if len(rows) == 0 {
 		return false
 	}
@@ -770,7 +770,7 @@ func (s *sidebar) listMove(d int) (moved, scrolled bool) {
 
 func (s *sidebar) focusTarget(ctx context.Context) {
 	if s.model.Target != "" {
-		_, _ = s.t.Run(ctx, tmux.Cmd{"select-pane", "-t", s.model.Target})
+		_, _ = s.t.Run(ctx, engine.Cmd{"select-pane", "-t", s.model.Target})
 	}
 }
 
@@ -796,12 +796,12 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 	case ActProject:
 		if client != "" {
 			// The rest of a double click stays in that project (D53).
-			_, _ = s.t.Run(ctx, append(tmux.MovedCmds(client), tmux.Cmd{"switch-client", "-c", client, "-t", "=" + a.Session})...)
+			_, _ = s.t.Run(ctx, append(engine.MovedCmds(client), engine.Cmd{"switch-client", "-c", client, "-t", "=" + a.Session})...)
 		}
 		return
 	case ActOpen:
 		// The folder picker in a popup (D22).
-		c := tmux.Cmd{"display-popup"}
+		c := engine.Cmd{"display-popup"}
 		if client != "" {
 			c = append(c, "-c", client)
 		}
@@ -809,7 +809,7 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 		if client != "" {
 			args = append(args, "--client", client)
 		}
-		_ = s.t.Spawn(append(append(c, "-E", "-w", "80%", "-h", "70%"), tmux.Program(args...)...))
+		_ = s.t.Spawn(append(append(c, "-E", "-w", "80%", "-h", "70%"), engine.Program(args...)...))
 		return
 	case ActView:
 		// Show another view in this sidebar (@imux_view, per window). The
@@ -822,20 +822,20 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 		if cur == "" {
 			cur = ViewAgents
 		}
-		setView := tmux.Cmd{"set-option", "-w", "-t", s.win.ID, OptView, a.Section}
+		setView := engine.Cmd{"set-option", "-w", "-t", s.win.ID, OptView, a.Section}
 		switch {
 		case s.model.Closed:
 			s.model.Closed = false
-			cmds := []tmux.Cmd{setView, {"set-option", "-w", "-u", "-t", s.win.ID, OptClosed}}
+			cmds := []engine.Cmd{setView, {"set-option", "-w", "-u", "-t", s.win.ID, OptClosed}}
 			if w := s.width(false); w > 0 {
-				cmds = append(cmds, tmux.Cmd{"resize-pane", "-t", s.o.Pane, "-x", strconv.Itoa(w)})
+				cmds = append(cmds, engine.Cmd{"resize-pane", "-t", s.o.Pane, "-x", strconv.Itoa(w)})
 			}
 			_, _ = s.t.Run(ctx, cmds...)
 		case a.Section == cur:
 			s.model.Closed = true
 			_, _ = s.t.Run(ctx,
-				tmux.Cmd{"set-option", "-w", "-t", s.win.ID, OptClosed, "1"},
-				tmux.Cmd{"resize-pane", "-t", s.o.Pane, "-x", strconv.Itoa(ClosedWidth)})
+				engine.Cmd{"set-option", "-w", "-t", s.win.ID, OptClosed, "1"},
+				engine.Cmd{"resize-pane", "-t", s.o.Pane, "-x", strconv.Itoa(ClosedWidth)})
 		default:
 			_, _ = s.t.Run(ctx, setView)
 		}
@@ -982,7 +982,7 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 			names = append(names, a.Section)
 		}
 		sort.Strings(names)
-		_, _ = s.t.Run(ctx, tmux.Cmd{"set-option", "-g", "@imux_fold", strings.Join(names, ",")})
+		_, _ = s.t.Run(ctx, engine.Cmd{"set-option", "-g", "@imux_fold", strings.Join(names, ",")})
 		RefreshAll(ctx, s.t)
 		return
 	case ActDiff:
@@ -1094,32 +1094,32 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 // when it is elsewhere.
 func (s *sidebar) focus(ctx context.Context, id, client string) {
 	if s.here(id) {
-		_, _ = s.t.Run(ctx, tmux.Cmd{"select-pane", "-t", id})
+		_, _ = s.t.Run(ctx, engine.Cmd{"select-pane", "-t", id})
 		return
 	}
-	cmds := []tmux.Cmd{{"select-window", "-t", id}, {"select-pane", "-t", id}}
+	cmds := []engine.Cmd{{"select-window", "-t", id}, {"select-pane", "-t", id}}
 	if client != "" {
 		// Another tab or project: the rest of a double click stays there (D53).
-		cmds = append(append(tmux.MovedCmds(client), tmux.Cmd{"switch-client", "-c", client, "-t", id}), cmds...)
+		cmds = append(append(engine.MovedCmds(client), engine.Cmd{"switch-client", "-c", client, "-t", id}), cmds...)
 	}
 	_, _ = s.t.Run(ctx, cmds...)
 }
 
 // diff opens a popup with a changed file's diff.
 func (s *sidebar) diff(a Action, client string) {
-	c := tmux.Cmd{"display-popup"}
+	c := engine.Cmd{"display-popup"}
 	if client != "" {
 		c = append(c, "-c", client)
 	}
 	c = append(c, "-E", "-w", "95%", "-h", "90%")
 	if s.model.CWD != "" {
-		c = append(c, "-d", tmux.EscapeFormat(s.model.CWD)) // -d is a format
+		c = append(c, "-d", engine.EscapeFormat(s.model.CWD)) // -d is a format
 	}
 	argv := DiffArgv(s.o.Self, a.Status, a.Path)
 	if a.Section == "staged" || a.Section == "worktree" {
 		argv = []string{s.o.Self, "__diff", "--" + a.Section, a.Status, a.Path}
 	}
-	_ = s.t.Spawn(append(c, tmux.Program(argv...)...))
+	_ = s.t.Spawn(append(c, engine.Program(argv...)...))
 }
 
 // gitArgs is `imux __git op` for the project folder (and paths).
@@ -1176,16 +1176,16 @@ func (s *sidebar) confirmDiscard(ctx context.Context, client string, a Action) {
 // setFileOption sets the file a Source Control menu acts on (@imux_file,
 // relative path p in the project folder), as the explorer's menus do, in a
 // slot of its own (D124) its commands name.
-func (s *sidebar) setFileOption(ctx context.Context, p string) (tmux.Slot, bool) {
+func (s *sidebar) setFileOption(ctx context.Context, p string) (engine.Slot, bool) {
 	if s.model.CWD == "" {
 		return "", false
 	}
-	slot := tmux.NewSlot()
-	tmux.PruneSlots(ctx, s.t, time.Now())
+	slot := engine.NewSlot()
+	engine.PruneSlots(ctx, s.t, time.Now())
 	_, err := s.t.Run(ctx,
 		slot.Stamp(time.Now()),
-		tmux.Cmd{"set-option", "-g", slot.Name(OptFile), filepath.Join(s.model.CWD, p)},
-		tmux.Cmd{"set-option", "-g", slot.Name(OptFileRoot), s.model.CWD})
+		engine.Cmd{"set-option", "-g", slot.Name(OptFile), filepath.Join(s.model.CWD, p)},
+		engine.Cmd{"set-option", "-g", slot.Name(OptFileRoot), s.model.CWD})
 	return slot, err == nil
 }
 
@@ -1211,15 +1211,15 @@ func (s *sidebar) scmMenu(ctx context.Context, client string, a Action, x, y int
 
 // popup runs an imux command in a popup in the project folder.
 func (s *sidebar) popup(client, w, h string, args ...string) {
-	c := tmux.Cmd{"display-popup"}
+	c := engine.Cmd{"display-popup"}
 	if client != "" {
 		c = append(c, "-c", client)
 	}
 	c = append(c, "-E", "-w", w, "-h", h)
 	if s.model.CWD != "" {
-		c = append(c, "-d", tmux.EscapeFormat(s.model.CWD)) // -d is a format
+		c = append(c, "-d", engine.EscapeFormat(s.model.CWD)) // -d is a format
 	}
-	_ = s.t.Spawn(append(c, tmux.Program(append([]string{s.o.Self}, args...)...)...))
+	_ = s.t.Spawn(append(c, engine.Program(append([]string{s.o.Self}, args...)...)...))
 }
 
 // DiffArgv is the command that shows a changed file's diff: the whole file
@@ -1260,16 +1260,16 @@ func (s *sidebar) leaveEmpty(ctx context.Context) bool {
 	s.emptyAt = time.Now()
 	cwd := s.model.CWD
 	if cwd == "" {
-		out, err := s.t.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", s.o.Pane, "#{session_path}"})
+		out, err := s.t.Run(ctx, engine.Cmd{"display-message", "-p", "-t", s.o.Pane, "#{session_path}"})
 		if err != nil {
 			return false
 		}
 		cwd = strings.TrimSpace(out)
 	}
 	// No -d: the options that follow go to the new pane, the current one.
-	cmds := append([]tmux.Cmd{{"split-window", "-h", "-t", s.o.Pane, "-c", cwd, s.o.Self, "__empty"}}, EmptyOpts("", cwd)...)
+	cmds := append([]engine.Cmd{{"split-window", "-h", "-t", s.o.Pane, "-c", cwd, s.o.Self, "__empty"}}, EmptyOpts("", cwd)...)
 	if w := s.width(s.model.Closed); w > 0 {
-		cmds = append(cmds, tmux.Cmd{"resize-pane", "-t", s.o.Pane, "-x", strconv.Itoa(w)})
+		cmds = append(cmds, engine.Cmd{"resize-pane", "-t", s.o.Pane, "-x", strconv.Itoa(w)})
 	}
 	_, err := s.t.Run(ctx, cmds...)
 	return err == nil
@@ -1277,15 +1277,15 @@ func (s *sidebar) leaveEmpty(ctx context.Context) bool {
 
 // EmptyOpts are the options of a "No agents" pane (target "" = the current
 // pane): its role, folder and border label, and no agent's.
-func EmptyOpts(target, cwd string) []tmux.Cmd {
-	opt := func(c ...string) tmux.Cmd {
-		cmd := tmux.Cmd{"set-option", "-p"}
+func EmptyOpts(target, cwd string) []engine.Cmd {
+	opt := func(c ...string) engine.Cmd {
+		cmd := engine.Cmd{"set-option", "-p"}
 		if target != "" {
 			cmd = append(cmd, "-t", target)
 		}
 		return append(cmd, c...)
 	}
-	return []tmux.Cmd{
+	return []engine.Cmd{
 		opt(OptRole, RoleEmpty),
 		opt("remain-on-exit", "off"),
 		opt("@imux_cwd", cwd),
@@ -1372,7 +1372,7 @@ func (s *sidebar) saveBox() {
 func (s *sidebar) syncBox(ctx context.Context) {
 	ask := s.win.CommitAsk
 	if ask != "" {
-		_, _ = s.t.Run(ctx, tmux.Cmd{"set-option", "-p", "-u", "-t", s.o.Pane, OptCommitAsk})
+		_, _ = s.t.Run(ctx, engine.Cmd{"set-option", "-p", "-u", "-t", s.o.Pane, OptCommitAsk})
 	}
 	if s.model.View != ViewChanges || s.model.SCM == nil || s.model.CWD == "" {
 		return
@@ -1393,6 +1393,6 @@ func (s *sidebar) syncBox(ctx context.Context) {
 	if _, ok := CommitAsks[ask]; ok {
 		s.focusBox(true)
 		s.box.Ask = ask
-		_, _ = s.t.Run(ctx, tmux.Cmd{"select-pane", "-t", s.o.Pane})
+		_, _ = s.t.Run(ctx, engine.Cmd{"select-pane", "-t", s.o.Pane})
 	}
 }

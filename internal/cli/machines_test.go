@@ -58,7 +58,7 @@ func TestMachineStateChanged(t *testing.T) {
 }
 
 // TestRemoteArgsChecked (T78.2): what a machine was asked to attach to, or
-// a machine's name, is checked before tmux or ssh sees it.
+// a machine's name, is checked before the engine or ssh sees it.
 func TestRemoteArgsChecked(t *testing.T) {
 	testutil.Isolate(t)
 	for _, args := range [][]string{

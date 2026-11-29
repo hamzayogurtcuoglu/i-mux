@@ -32,7 +32,7 @@ func Colors(p theme.Palette) map[string]string {
 	out := map[string]string{}
 	for _, t := range theme.Tokens {
 		c, _ := p.Get(t)
-		if h := hexOf(c.Tmux()); h != "" {
+		if h := hexOf(c.Engine()); h != "" {
 			out[t] = h
 		}
 	}
@@ -42,14 +42,14 @@ func Colors(p theme.Palette) map[string]string {
 	return out
 }
 
-// hexOf turns a tmux color ("#rrggbb", "colourN") into #rrggbb; "" for
+// hexOf turns an engine color ("#rrggbb", "colourN") into #rrggbb; "" for
 // the terminal's own.
-func hexOf(tmuxColor string) string {
-	if strings.HasPrefix(tmuxColor, "#") && len(tmuxColor) == 7 {
-		return tmuxColor
+func hexOf(color string) string {
+	if strings.HasPrefix(color, "#") && len(color) == 7 {
+		return color
 	}
-	n, err := strconv.Atoi(strings.TrimPrefix(tmuxColor, "colour")) //nolint:misspell // tmux's spelling
-	if err != nil || !strings.HasPrefix(tmuxColor, "colour") || n < 0 || n > 255 {
+	n, err := strconv.Atoi(strings.TrimPrefix(color, "colour")) //nolint:misspell // the engine's spelling
+	if err != nil || !strings.HasPrefix(color, "colour") || n < 0 || n > 255 {
 		return ""
 	}
 	return xterm(n)

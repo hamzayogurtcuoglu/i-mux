@@ -124,7 +124,7 @@ and where the work stopped. No re-explaining, no copy-paste.
   <tr>
     <td valign="top">
       <img src="docs/images/icons/terminal.svg" width="16" alt=""> <b>Built-in engine</b><br>
-      Ships with its own terminal engine, <code>imux-core</code>. No tmux needed.
+      Ships with its own terminal engine, <code>imux-core</code>. Nothing else to install.
     </td>
     <td valign="top">
       <img src="docs/images/icons/lock.svg" width="16" alt=""> <b>Local first</b><br>

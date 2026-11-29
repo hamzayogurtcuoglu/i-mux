@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/pager"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -67,11 +67,11 @@ func runWorktree(e *Env, args []string) error {
 		if *fromOpt {
 			slot := promptSlot(*slotF)
 			opt := func(k string) string {
-				out, _ := w.T.Run(ctx, tmux.Cmd{"show-options", "-gqv", slot.Name(k)})
+				out, _ := w.T.Run(ctx, engine.Cmd{"show-options", "-gqv", slot.Name(k)})
 				return strings.TrimSpace(out)
 			}
 			branch, agentID, wc.pane, wc.client = opt(workspace.OptWTBranch), opt(workspace.OptWTAgent), opt(workspace.OptWTPane), opt(workspace.OptWTClient)
-			_, _ = w.T.Run(ctx, tmux.Cmd{"set-option", "-gu", slot.Name(workspace.OptWTBranch)})
+			_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-gu", slot.Name(workspace.OptWTBranch)})
 			if branch == "" {
 				return nil // the prompt was left empty
 			}
@@ -136,8 +136,8 @@ func (c *worktreeCmd) session(s string) (string, error) {
 	if s != "" {
 		return s, nil
 	}
-	if p := firstNonEmpty(c.pane, os.Getenv("TMUX_PANE")); p != "" {
-		out, err := c.w.T.Run(c.ctx, tmux.Cmd{"display-message", "-p", "-t", p, "#{session_name}"})
+	if p := firstNonEmpty(c.pane, engine.PaneOfEnv()); p != "" {
+		out, err := c.w.T.Run(c.ctx, engine.Cmd{"display-message", "-p", "-t", p, "#{session_name}"})
 		if err == nil && strings.TrimSpace(out) != "" {
 			return strings.TrimSpace(out), nil
 		}
@@ -153,7 +153,7 @@ func (c *worktreeCmd) session(s string) (string, error) {
 // agent with environment env ("" none).
 func (c *worktreeCmd) create(branch string, agent session.AgentID, env string) error {
 	dir := ""
-	if p := firstNonEmpty(c.pane, os.Getenv("TMUX_PANE")); p != "" {
+	if p := firstNonEmpty(c.pane, engine.PaneOfEnv()); p != "" {
 		if pn, err := c.w.PaneTarget(c.ctx, p); err == nil {
 			dir = pn.CWD
 		}

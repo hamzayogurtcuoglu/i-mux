@@ -9,7 +9,7 @@ import (
 )
 
 // TestAgentBar (T2.8a): the second status line shows the agents, highlights
-// the active pane's agent with tmux formats alone, dims missing agents,
+// the active pane's agent with engine formats alone, dims missing agents,
 // shows limit markers and drops missing agents at 80 columns.
 func TestAgentBar(t *testing.T) {
 	h := newH(t, "[agents.copilot]\nbin = \"/nonexistent/copilot\"\n")
@@ -17,12 +17,12 @@ func TestAgentBar(t *testing.T) {
 	h.run("claude", 1)
 	second := strings.TrimSpace(h.mustImux("split", "antigravity", "-h", "--pane", pane))
 	h.run("antigravity", 1)
-	h.mustTmux("select-pane", "-t", pane)
-	if got := strings.TrimSpace(h.mustTmux("show-options", "-gv", "status")); got != "2" {
+	h.mustEngine("select-pane", "-t", pane)
+	if got := strings.TrimSpace(h.mustEngine("show-options", "-gv", "status")); got != "2" {
 		t.Fatalf("status = %q, want 2", got)
 	}
 	const clickable = true
-	keys := h.mustTmux("list-keys", "-T", "root")
+	keys := h.mustEngine("list-keys", "-T", "root")
 	if strings.Contains(keys, "MouseDown1Status") && strings.Contains(keys, "__click") != clickable {
 		t.Fatalf("MouseDown1Status binding (clickable=%v):\n%s", clickable, keys)
 	}
@@ -36,19 +36,19 @@ func TestAgentBar(t *testing.T) {
 	// Focus change: the bar follows, and no imux process runs.
 	before := h.uiRecords()
 	mark := c.Mark()
-	h.mustTmux("select-pane", "-t", second)
+	h.mustEngine("select-pane", "-t", second)
 	c.waitScreenAfter(h, mark, "▶ Antigravity", 5*time.Second)
 	time.Sleep(300 * time.Millisecond)
 	if after := h.uiRecords(); after != before {
-		t.Fatalf("focus change ran imux (%d new tmux invocations)", after-before)
+		t.Fatalf("focus change ran imux (%d new engine invocations)", after-before)
 	}
 
 	// Limit markers from the watcher's global options.
 	mark = c.Mark()
-	h.mustTmux("set-option", "-g", "@imux_lim_codex", "⛔15:00")
-	h.mustTmux("refresh-client", "-S")
+	h.mustEngine("set-option", "-g", "@imux_lim_codex", "⛔15:00")
+	h.mustEngine("refresh-client", "-S")
 	c.waitScreenAfter(h, mark, "Codex ⛔15:00", 5*time.Second)
-	h.mustTmux("set-option", "-gu", "@imux_lim_codex")
+	h.mustEngine("set-option", "-gu", "@imux_lim_codex")
 
 	// 80 columns: entries of missing agents are dropped (Q29).
 	c.Close()
@@ -60,15 +60,15 @@ func TestAgentBar(t *testing.T) {
 	}
 }
 
-// TestAgentBarOff: tmux.agent_bar = false gives one status line and no
+// TestAgentBarOff: workspace.agent_bar = false gives one status line and no
 // status click binding.
 func TestAgentBarOff(t *testing.T) {
-	h := newH(t, "[tmux]\nagent_bar = false\nsidebar = false\ntabs = false\n")
+	h := newH(t, "[workspace]\nagent_bar = false\nsidebar = false\ntabs = false\n")
 	h.startSession("claude")
-	if got := strings.TrimSpace(h.mustTmux("show-options", "-gv", "status")); got != "on" {
+	if got := strings.TrimSpace(h.mustEngine("show-options", "-gv", "status")); got != "on" {
 		t.Fatalf("status = %q, want on", got)
 	}
-	if keys := h.mustTmux("list-keys", "-T", "root"); strings.Contains(keys, "__click") {
+	if keys := h.mustEngine("list-keys", "-T", "root"); strings.Contains(keys, "__click") {
 		t.Fatalf("click binding present:\n%s", keys)
 	}
 }

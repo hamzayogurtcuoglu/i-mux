@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // RoleSidebar is the @imux_role of a sidebar pane, which the phone never
@@ -23,9 +23,9 @@ const RoleSidebar = "sidebar"
 // (sidebar.RoleEmpty).
 const RoleEmpty = "empty"
 
-// TmuxEngine is the workspace on i-mux's engine (D87).
-type TmuxEngine struct {
-	T    *tmux.Client
+// CoreEngine is the workspace on i-mux's engine (D87).
+type CoreEngine struct {
+	T    *engine.Client
 	Self string // the imux binary the actions run (D116)
 	CLIs []CLI  // the installed agent CLIs, for Continue in and a new agent
 	// ApproveOn reports whether Auto-approve is on (D118); nil: off.
@@ -42,8 +42,8 @@ type branch struct {
 
 // Projects lists the sessions with their live agent panes, as the remote
 // machines' report does (D73).
-func (e *TmuxEngine) Projects(ctx context.Context) ([]Project, error) {
-	out, err := e.T.Run(ctx, tmux.Cmd{
+func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
+	out, err := e.T.Run(ctx, engine.Cmd{
 		"list-panes", "-a", "-F",
 		"#{session_name}\t#{session_path}\t#{pane_id}\t#{@imux_agent}\t#{@imux_name}\t#{@imux_state}\t#{@imux_state_at}\t#{@imux_role}\t#{pane_dead}\t#{pane_current_command}",
 	})
@@ -53,7 +53,7 @@ func (e *TmuxEngine) Projects(ctx context.Context) ([]Project, error) {
 	byName := map[string]*Project{}
 	var order []string
 	paths := map[string]string{}
-	for _, f := range tmux.Rows(out, 10) {
+	for _, f := range engine.Rows(out, 10) {
 		p := byName[f[0]]
 		if p == nil {
 			p = &Project{Name: filepath.Base(f[1]), Session: f[0], Agents: []Agent{}}
@@ -85,7 +85,7 @@ func (e *TmuxEngine) Projects(ctx context.Context) ([]Project, error) {
 	return out2, nil
 }
 
-func (e *TmuxEngine) branch(ctx context.Context, dir string) string {
+func (e *CoreEngine) branch(ctx context.Context, dir string) string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.branches == nil {
@@ -101,18 +101,18 @@ func (e *TmuxEngine) branch(ctx context.Context, dir string) string {
 
 // Screen is pane's visible screen with its colors, and its size; with
 // lines, that much of its scrollback above it (D110).
-func (e *TmuxEngine) Screen(ctx context.Context, pane string, lines int) (Screen, error) {
-	capture := tmux.Cmd{"capture-pane", "-p", "-e", "-t", pane}
+func (e *CoreEngine) Screen(ctx context.Context, pane string, lines int) (Screen, error) {
+	capture := engine.Cmd{"capture-pane", "-p", "-e", "-t", pane}
 	if lines > 0 {
 		capture = append(capture, "-S", "-"+strconv.Itoa(lines))
 	}
 	out, err := e.T.Run(ctx,
-		tmux.DelimCmd("size"), tmux.Cmd{"display-message", "-p", "-t", pane, "#{pane_width}\t#{pane_height}"},
-		tmux.DelimCmd("screen"), capture)
+		engine.DelimCmd("size"), engine.Cmd{"display-message", "-p", "-t", pane, "#{pane_width}\t#{pane_height}"},
+		engine.DelimCmd("screen"), capture)
 	if err != nil {
 		return Screen{}, err
 	}
-	sec := tmux.Sections(out)
+	sec := engine.Sections(out)
 	var sc Screen
 	if f := strings.Split(strings.TrimSpace(sec["size"]), "\t"); len(f) == 2 {
 		sc.Width, _ = strconv.Atoi(f[0])
@@ -123,13 +123,13 @@ func (e *TmuxEngine) Screen(ctx context.Context, pane string, lines int) (Screen
 }
 
 // Send types text literally, then the keys, into pane.
-func (e *TmuxEngine) Send(ctx context.Context, pane, text string, keys []string) error {
-	var cmds []tmux.Cmd
+func (e *CoreEngine) Send(ctx context.Context, pane, text string, keys []string) error {
+	var cmds []engine.Cmd
 	if text != "" {
-		cmds = append(cmds, tmux.Cmd{"send-keys", "-t", pane, "-l", "--", text})
+		cmds = append(cmds, engine.Cmd{"send-keys", "-t", pane, "-l", "--", text})
 	}
 	if len(keys) > 0 {
-		cmds = append(cmds, append(tmux.Cmd{"send-keys", "-t", pane}, keys...))
+		cmds = append(cmds, append(engine.Cmd{"send-keys", "-t", pane}, keys...))
 	}
 	if len(cmds) == 0 {
 		return nil
@@ -139,14 +139,14 @@ func (e *TmuxEngine) Send(ctx context.Context, pane, text string, keys []string)
 }
 
 // Installed is the installed agent CLIs.
-func (e *TmuxEngine) Installed() []CLI { return e.CLIs }
+func (e *CoreEngine) Installed() []CLI { return e.CLIs }
 
 // Act runs an action on an agent's pane with the desktop's own commands
 // (D116), so it behaves as it does there on every system.
-func (e *TmuxEngine) Act(ctx context.Context, a Action) error {
+func (e *CoreEngine) Act(ctx context.Context, a Action) error {
 	switch a.Op {
 	case "close":
-		_, err := e.T.Run(ctx, tmux.Cmd{"kill-pane", "-t", a.Pane})
+		_, err := e.T.Run(ctx, engine.Cmd{"kill-pane", "-t", a.Pane})
 		return err
 	case "switch":
 		return e.imux(ctx, "switch", "--pane", a.Pane, a.CLI)
@@ -158,7 +158,7 @@ func (e *TmuxEngine) Act(ctx context.Context, a Action) error {
 	return fmt.Errorf("phone: no action %q", a.Op)
 }
 
-func (e *TmuxEngine) imux(ctx context.Context, args ...string) error {
+func (e *CoreEngine) imux(ctx context.Context, args ...string) error {
 	if e.Self == "" {
 		return fmt.Errorf("phone: no imux to run")
 	}
@@ -172,13 +172,13 @@ func (e *TmuxEngine) imux(ctx context.Context, args ...string) error {
 }
 
 // ProjectDir is session's project folder (D119).
-func (e *TmuxEngine) ProjectDir(ctx context.Context, session string) (string, error) {
+func (e *CoreEngine) ProjectDir(ctx context.Context, session string) (string, error) {
 	return e.dir(ctx, session)
 }
 
 // dir is session's project folder.
-func (e *TmuxEngine) dir(ctx context.Context, session string) (string, error) {
-	out, err := e.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", "=" + session + ":", "#{session_path}"})
+func (e *CoreEngine) dir(ctx context.Context, session string) (string, error) {
+	out, err := e.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", "=" + session + ":", "#{session_path}"})
 	if err != nil {
 		return "", err
 	}
@@ -191,7 +191,7 @@ func (e *TmuxEngine) dir(ctx context.Context, session string) (string, error) {
 
 // Changes is the project's changed files, as Source Control lists them
 // (D118).
-func (e *TmuxEngine) Changes(ctx context.Context, session string) ([]Change, error) {
+func (e *CoreEngine) Changes(ctx context.Context, session string) ([]Change, error) {
 	d, err := e.dir(ctx, session)
 	if err != nil {
 		return nil, err
@@ -213,7 +213,7 @@ func (e *TmuxEngine) Changes(ctx context.Context, session string) ([]Change, err
 }
 
 // Diff is one changed file's diff (D118).
-func (e *TmuxEngine) Diff(ctx context.Context, session, path string, untracked bool) (string, bool, error) {
+func (e *CoreEngine) Diff(ctx context.Context, session, path string, untracked bool) (string, bool, error) {
 	d, err := e.dir(ctx, session)
 	if err != nil {
 		return "", false, err
@@ -223,12 +223,12 @@ func (e *TmuxEngine) Diff(ctx context.Context, session, path string, untracked b
 
 // Conversation is pane's agent's conversation, read from its session file
 // by `imux __conversation` (D126).
-func (e *TmuxEngine) Conversation(ctx context.Context, pane string) (json.RawMessage, error) {
+func (e *CoreEngine) Conversation(ctx context.Context, pane string) (json.RawMessage, error) {
 	return e.imuxJSON(ctx, "__conversation", "--pane", pane)
 }
 
 // imuxJSON runs imux with args and gives its JSON output.
-func (e *TmuxEngine) imuxJSON(ctx context.Context, args ...string) (json.RawMessage, error) {
+func (e *CoreEngine) imuxJSON(ctx context.Context, args ...string) (json.RawMessage, error) {
 	if e.Self == "" {
 		return nil, fmt.Errorf("phone: no imux to run")
 	}
@@ -245,15 +245,15 @@ func (e *TmuxEngine) imuxJSON(ctx context.Context, args ...string) (json.RawMess
 }
 
 // Limits is `imux limits --json` (D118).
-func (e *TmuxEngine) Limits(ctx context.Context) (json.RawMessage, error) {
+func (e *CoreEngine) Limits(ctx context.Context) (json.RawMessage, error) {
 	return e.imuxJSON(ctx, "limits", "--json")
 }
 
 // Approving reports whether Auto-approve is on.
-func (e *TmuxEngine) Approving() bool { return e.ApproveOn != nil && e.ApproveOn() }
+func (e *CoreEngine) Approving() bool { return e.ApproveOn != nil && e.ApproveOn() }
 
 // SetApprove turns Auto-approve on or off as Settings does (D112).
-func (e *TmuxEngine) SetApprove(ctx context.Context, on bool) error {
+func (e *CoreEngine) SetApprove(ctx context.Context, on bool) error {
 	v := "wait"
 	if on {
 		v = "approve"

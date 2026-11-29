@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 )
 
 // TestMain pins the UI language: tests compare English output, and imux
@@ -16,7 +16,7 @@ func TestMain(m *testing.M) {
 		}
 	}
 	os.Setenv("IMUX_LANG", "en")
-	// The sh form whatever the system (T90.9), as internal/tmux's tests.
-	tmux.ArgvForm = false
+	// The sh form whatever the system (T90.9), as internal/engine's tests.
+	engine.ArgvForm = false
 	os.Exit(m.Run())
 }

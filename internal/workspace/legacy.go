@@ -4,27 +4,30 @@ import (
 	"context"
 	"os/exec"
 
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/oldnames"
 )
 
-// LegacyTmux is the tmux an earlier i-mux ran on (D87): a client for its
-// server on imux's socket, or nil without tmux. Tests replace it.
-var LegacyTmux = func() *tmux.Client {
-	bin, err := exec.LookPath("tmux")
+// LegacyServer is the multiplexer an earlier i-mux ran on (D87, its name in
+// oldnames): a client for its server on imux's socket, or nil without that
+// program. Tests replace it.
+var LegacyServer = func() *engine.Client {
+	bin, err := exec.LookPath(oldnames.Multiplexer)
 	if err != nil {
 		return nil
 	}
-	return &tmux.Client{Bin: bin, Socket: tmux.Socket(), Runner: tmux.ExecRunner{}}
+	return &engine.Client{Bin: bin, Socket: engine.Socket(), Runner: engine.ExecRunner{}}
 }
 
-// MoveFromTmux moves the projects an earlier i-mux left open on tmux to the
+// MoveFromLegacy moves the projects an earlier i-mux left open on the old
+// multiplexer to the
 // engine (D87, T92.3): they are recorded as interrupted snapshots, so
 // Restore last session brings them back on i-mux-core with their agents
-// resuming their conversations, and that one tmux server is closed. tmux
-// itself and its other servers are never touched. It returns how many
-// projects moved: none without tmux or without that server.
-func (w *WS) MoveFromTmux(ctx context.Context) int {
-	old := LegacyTmux()
+// resuming their conversations, and that one old server is closed. The
+// old program itself and its other servers are never touched. It returns how many
+// projects moved: none without that program or that server.
+func (w *WS) MoveFromLegacy(ctx context.Context) int {
+	old := LegacyServer()
 	if old == nil {
 		return 0
 	}
@@ -40,6 +43,6 @@ func (w *WS) MoveFromTmux(ctx context.Context) int {
 	if err := lw.SaveSnapshot(ctx); err != nil {
 		return 0 // its projects could not be kept: leave the server running
 	}
-	_, _ = old.Run(ctx, tmux.Cmd{"kill-server"})
+	_, _ = old.Run(ctx, engine.Cmd{"kill-server"})
 	return len(open)
 }

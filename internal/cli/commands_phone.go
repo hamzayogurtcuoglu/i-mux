@@ -14,11 +14,11 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/qr"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -205,7 +205,7 @@ func phoneRelayStatus(e *Env, st *phone.Store) {
 // runPhoneServe is the server (`imux __phone-serve`, started by `imux phone
 // on`).
 func runPhoneServe(_ *Env, _ []string) error {
-	eng := &phone.TmuxEngine{T: tmux.New(paths.TmuxConf())}
+	eng := &phone.CoreEngine{T: engine.New(paths.EngineConf())}
 	// What the phone's actions run, and the CLIs it may pick (D116).
 	if self, err := os.Executable(); err == nil {
 		eng.Self = self
@@ -589,10 +589,10 @@ func (discard) Write(p []byte) (int, error) { return len(p), nil }
 
 // showPhone opens the Phone popup on client (the rail's Phone).
 func showPhone(w *workspace.WS, client string) error {
-	c := tmux.Cmd{"display-popup"}
+	c := engine.Cmd{"display-popup"}
 	if client != "" {
 		c = append(c, "-c", client)
 	}
 	c = append(c, "-E", "-w", "72", "-h", "90%")
-	return w.T.Spawn(append(c, tmux.Program(w.Self, "phone", "--popup")...))
+	return w.T.Spawn(append(c, engine.Program(w.Self, "phone", "--popup")...))
 }

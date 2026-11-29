@@ -46,7 +46,7 @@ func explorerH(t *testing.T, extra ...string) (*H, *Client, string) {
 
 // barLine is the sidebar's row holding text, with its escapes.
 func (h *H) barLine(bar, text string) string {
-	out, _ := h.tmux("capture-pane", "-e", "-p", "-t", bar)
+	out, _ := h.engine("capture-pane", "-e", "-p", "-t", bar)
 	for _, l := range strings.Split(out, "\n") {
 		if strings.Contains(stripANSI(l), text) {
 			return l
@@ -79,13 +79,13 @@ func TestExplorerHover(t *testing.T) {
 		return strings.Contains(h.barLine(bar, "my #notes.md"), hover) && !strings.Contains(h.barLine(bar, "README.md"), hover)
 	})
 	// On its way out to the right (the last reports near the edge).
-	f := strings.Fields(h.mustTmux("display-message", "-p", "-t", bar, "#{pane_left} #{pane_width}"))
+	f := strings.Fields(h.mustEngine("display-message", "-p", "-t", bar, "#{pane_left} #{pane_width}"))
 	left, _ := strconv.Atoi(f[0])
 	w, _ := strconv.Atoi(f[1])
 	c.Write(sgrMouse(35, left+w-8, y2, 'M'))
 	time.Sleep(20 * time.Millisecond)
 	c.Write(sgrMouse(35, left+w-3, y2, 'M'))
-	h.waitFor("the hover gone", 5*time.Second, func() bool { return !strings.Contains(h.mustTmux("capture-pane", "-e", "-p", "-t", bar), hover) })
+	h.waitFor("the hover gone", 5*time.Second, func() bool { return !strings.Contains(h.mustEngine("capture-pane", "-e", "-p", "-t", bar), hover) })
 
 	// A click selects the file (and opens it); the selection stays.
 	x, y = h.rowOf(bar, "README.md")
@@ -123,7 +123,7 @@ func TestExplorerMenus(t *testing.T) {
 	exists := func(rel string) bool { _, err := os.Stat(filepath.Join(p, rel)); return err == nil }
 
 	// The menu opens at the pointer: its top border on the clicked row, its
-	// first item (Open) right below; where tmux lets menus take clicks
+	// first item (Open) right below; where the engine lets menus take clicks
 	// (3.5), a click on it opens the file.
 	x, y := h.rowOf(bar, "README.md")
 	mark := h.menu(c, bar, "README.md", 0, 0)
@@ -132,7 +132,7 @@ func TestExplorerMenus(t *testing.T) {
 			t.Errorf("file menu lacks %q", item)
 		}
 	}
-	// As a hand does: onto the item (tmux chooses the item the pointer
+	// As a hand does: onto the item (the engine chooses the item the pointer
 	// last moved to), then a click.
 	mark = c.Mark()
 	c.Write(sgrMouse(35, x+3, y+1, 'M'))
@@ -143,8 +143,8 @@ func TestExplorerMenus(t *testing.T) {
 	h.menu(c, bar, "README.md", 0, 0)
 	c.Write("l") // Copy Relative Path
 	h.waitFor("relative path copied", 5*time.Second, func() bool { return copied() == "README.md" })
-	if b := strings.TrimSpace(h.mustTmux("show-buffer")); b != "README.md" {
-		t.Errorf("tmux buffer %q", b)
+	if b := strings.TrimSpace(h.mustEngine("show-buffer")); b != "README.md" {
+		t.Errorf("paste buffer %q", b)
 	}
 
 	// Copy Path of a name with "#" and a space: whole.
@@ -263,8 +263,8 @@ func TestExplorerTitle(t *testing.T) {
 	h.waitFor("the title back", 5*time.Second, func() bool { return strings.Contains(h.lineOf(bar, "⋯"), "EXPLORER · proj") })
 
 	// ⋯, then a click on Show Hidden Files (Go to File…, a line, then it):
-	// tmux's menu has its first item right below the clicked row, i-mux's
-	// popup menu (before tmux 3.5) a title row first.
+	// The engine's menu has its first item right below the clicked row, i-mux's
+	// popup menu (before version 3.5) a title row first.
 	time.Sleep(500 * time.Millisecond)
 	x, y = button("⋯")
 	mark := c.Mark()
@@ -286,7 +286,7 @@ func TestExplorerTitle(t *testing.T) {
 
 	// A new tab's sidebar starts from the config: its explorer shows them.
 	agentPane := ""
-	for _, l := range strings.Split(h.mustTmux("list-panes", "-a", "-F", "#{pane_id} #{@imux_agent}"), "\n") {
+	for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_agent}"), "\n") {
 		if f := strings.Fields(l); len(f) == 2 && f[1] == "claude" {
 			agentPane = f[0]
 		}
@@ -295,17 +295,17 @@ func TestExplorerTitle(t *testing.T) {
 	h.run("codex", 1)
 	bar2 := ""
 	h.waitFor("the new tab's sidebar", 10*time.Second, func() bool {
-		for _, l := range strings.Split(h.mustTmux("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
 			if f := strings.Fields(l); len(f) == 2 && f[1] == "sidebar" && f[0] != bar {
 				bar2 = f[0]
 			}
 		}
 		return bar2 != ""
 	})
-	h.mustTmux("set-option", "-w", "-t", h.paneOpt(bar2, "#{window_id}"), "@imux_view", "explorer")
+	h.mustEngine("set-option", "-w", "-t", h.paneOpt(bar2, "#{window_id}"), "@imux_view", "explorer")
 	h.mustImux("__sidebar-refresh")
 	h.waitFor("the new tab's explorer with .env", 10*time.Second, func() bool { return strings.Contains(h.screen(bar2), ".env") })
-	h.mustTmux("select-window", "-t", agentPane)
+	h.mustEngine("select-window", "-t", agentPane)
 
 	// ⋯ → Go to File… (by its key) finds them too, and ⋯ has no Search…
 	// (the rail has it); ⋯ shows ✓ now.

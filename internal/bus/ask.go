@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -63,7 +63,7 @@ var (
 
 // AskReq is one question or task.
 type AskReq struct {
-	From      string          // the asking pane ($TMUX_PANE); "" outside i-mux
+	From      string          // the asking pane (from the environment); "" outside i-mux
 	FromAgent session.AgentID // its agent ($IMUX_AGENT)
 	Target    string
 	Text      string
@@ -186,7 +186,7 @@ func (b *Bus) Ask(ctx context.Context, req AskReq) (*Request, error) {
 
 // taskDepth is a pane's task depth (0 when it is no task's target).
 func (b *Bus) taskDepth(ctx context.Context, pane string) int {
-	out, err := b.W.T.Run(ctx, tmux.Cmd{"show-options", "-pqv", "-t", pane, OptTaskDepth})
+	out, err := b.W.T.Run(ctx, engine.Cmd{"show-options", "-pqv", "-t", pane, OptTaskDepth})
 	if err != nil {
 		return 0
 	}
@@ -230,7 +230,7 @@ func (r *Request) Cancel(ctx context.Context) {
 		_ = os.Remove(r.parked + ".result")
 	}
 	if r.Kind == KindTask && !r.sent.IsZero() {
-		_, _ = r.b.W.T.Run(ctx, tmux.Cmd{"set-option", "-p", "-u", "-t", r.Pane, OptTaskDepth})
+		_, _ = r.b.W.T.Run(ctx, engine.Cmd{"set-option", "-p", "-u", "-t", r.Pane, OptTaskDepth})
 	}
 	r.stage = "final"
 }
@@ -245,8 +245,8 @@ func (r *Request) reply(status, text, note string) *Reply {
 // look is the target's screen hash, state and whether it ended.
 func (r *Request) look(ctx context.Context) (hash uint64, state string, dead bool, err error) {
 	out, err := r.b.W.T.Run(ctx,
-		tmux.Cmd{"display-message", "-p", "-t", r.Pane, "#{" + optState + "}\t#{pane_dead}"},
-		tmux.DelimCmd("screen"), tmux.Cmd{"capture-pane", "-p", "-J", "-t", r.Pane})
+		engine.Cmd{"display-message", "-p", "-t", r.Pane, "#{" + optState + "}\t#{pane_dead}"},
+		engine.DelimCmd("screen"), engine.Cmd{"capture-pane", "-p", "-J", "-t", r.Pane})
 	if err != nil {
 		return 0, "", false, err
 	}
@@ -256,7 +256,7 @@ func (r *Request) look(ctx context.Context) (hash uint64, state string, dead boo
 		state, dead = f[0], f[1] == "1"
 	}
 	h := fnv.New64a()
-	_, _ = h.Write([]byte(tmux.Sections(out)["screen"]))
+	_, _ = h.Write([]byte(engine.Sections(out)["screen"]))
 	return h.Sum64(), state, dead, nil
 }
 
@@ -325,7 +325,7 @@ func (r *Request) step(ctx context.Context) *Reply {
 			if r.b.W.Now().Sub(r.sent) < 3*r.b.W.Cfg.Bus.IdleAfter.Duration {
 				return nil
 			}
-			screen, _ := r.b.W.T.Run(ctx, tmux.Cmd{"capture-pane", "-p", "-J", "-S", "-200", "-t", r.Pane})
+			screen, _ := r.b.W.T.Run(ctx, engine.Cmd{"capture-pane", "-p", "-J", "-S", "-200", "-t", r.Pane})
 			return r.finish(ctx, r.done(ctx, LastLines(StripANSI(screen), 80), true))
 		}
 	}
@@ -352,13 +352,13 @@ func (r *Request) markSent(ctx context.Context) {
 	r.sent, r.stage = r.b.W.Now(), "sent"
 	r.changed = time.Time{}
 	if r.Kind == KindTask {
-		_, _ = r.b.W.T.Run(ctx, tmux.Cmd{"set-option", "-p", "-t", r.Pane, OptTaskDepth, strconv.Itoa(r.depth)})
+		_, _ = r.b.W.T.Run(ctx, engine.Cmd{"set-option", "-p", "-t", r.Pane, OptTaskDepth, strconv.Itoa(r.depth)})
 	}
 }
 
 func (r *Request) finish(ctx context.Context, rep *Reply) *Reply {
 	if r.Kind == KindTask && !r.sent.IsZero() {
-		_, _ = r.b.W.T.Run(ctx, tmux.Cmd{"set-option", "-p", "-u", "-t", r.Pane, OptTaskDepth})
+		_, _ = r.b.W.T.Run(ctx, engine.Cmd{"set-option", "-p", "-u", "-t", r.Pane, OptTaskDepth})
 	}
 	r.final, r.stage = rep, "final"
 	return rep

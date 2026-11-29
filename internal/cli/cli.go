@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Exit codes.
@@ -64,7 +64,7 @@ func (x *ExitCodeError) Error() string { return x.Msg }
 
 // Main runs imux with os.Args-style arguments and returns the exit code.
 func Main(args []string) int {
-	tmux.SetPaneEnv()
+	engine.SetPaneEnv()
 	return Run(&Env{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}, args[1:])
 }
 
@@ -73,7 +73,7 @@ func Run(e *Env, args []string) int {
 	setup()
 	// A binding's, hook's or menu's command (D124): its output goes
 	// nowhere, so a failure is reported here.
-	if n := len(args); n > 1 && args[n-1] == tmux.UIFlag {
+	if n := len(args); n > 1 && args[n-1] == engine.UIFlag {
 		args = args[:n-1]
 		var said bytes.Buffer
 		ui := *e

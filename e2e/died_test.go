@@ -15,7 +15,7 @@ import (
 // exitAgent makes the fake agent in pane exit with status.
 func (h *H) exitAgent(pane string, status int) {
 	h.t.Helper()
-	h.mustTmux("send-keys", "-t", pane, "/exit "+itoa(status), "Enter")
+	h.mustEngine("send-keys", "-t", pane, "/exit "+itoa(status), "Enter")
 }
 
 // TestPaneDiedFallsBackToShell (T2.10): an agent exit leaves a usable login
@@ -37,7 +37,7 @@ func TestPaneDiedFallsBackToShell(t *testing.T) {
 	}
 	// The shell works, and the pane can start an agent again from the menu
 	// path (imux switch on a plain-shell pane), with context from the trail.
-	h.mustTmux("send-keys", "-t", pane, "echo shell-$((40+2))", "Enter")
+	h.mustEngine("send-keys", "-t", pane, "echo shell-$((40+2))", "Enter")
 	h.waitFor("shell output", 5*time.Second, func() bool { return strings.Contains(h.capture(pane), "shell-42") })
 	h.mustImux("switch", "antigravity", "--pane", pane)
 	if argv := h.run("antigravity", 1); len(argv) != 2 || !strings.Contains(argv[1], "fake claude request 1") {
@@ -54,7 +54,7 @@ func TestPaneDiedOnExitClose(t *testing.T) {
 	h.run("antigravity", 1)
 	h.exitAgent(pane, 0)
 	h.waitFor("pane closed", 5*time.Second, func() bool {
-		out, _ := h.tmux("list-panes", "-a", "-F", "#{pane_id}")
+		out, _ := h.engine("list-panes", "-a", "-F", "#{pane_id}")
 		return !strings.Contains(out, pane+"\n") && strings.Contains(out, other+"\n")
 	})
 }
@@ -74,7 +74,7 @@ func TestPaneDiedFallbackSpec(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		h.mustTmux("set-option", "-p", "-t", pane, "@imux_fallback", p)
+		h.mustEngine("set-option", "-p", "-t", pane, "@imux_fallback", p)
 		return p
 	}
 	spec := fallback()

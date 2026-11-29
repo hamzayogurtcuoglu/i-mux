@@ -10,10 +10,10 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/auto"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/bus"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/limits"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/watch"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/webview"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
@@ -114,8 +114,8 @@ func keepSchedules(self string, logger *log.Logger) {
 }
 
 // newTicker builds the watcher's per-tick work from the config.
-var newTicker = func(cfg *config.Config, logger *log.Logger) (watch.Ticker, *tmux.Client, error) {
-	tc := tmux.New(paths.TmuxConf())
+var newTicker = func(cfg *config.Config, logger *log.Logger) (watch.Ticker, *engine.Client, error) {
+	tc := engine.New(paths.EngineConf())
 	set, err := limits.Compile(cfg)
 	if err != nil {
 		return nil, nil, err
@@ -125,10 +125,10 @@ var newTicker = func(cfg *config.Config, logger *log.Logger) (watch.Ticker, *tmu
 		return nil, nil, err
 	}
 	w.T = tc
-	// A watcher started by a new binary brings the tmux config up to date
+	// A watcher started by a new binary brings the engine config up to date
 	// (key bindings, status bar) for sessions started by an older one.
 	if err := w.EnsureConf(context.Background()); err != nil {
-		logger.Printf("tmux config: %v", err)
+		logger.Printf("engine config: %v", err)
 	}
 	go keepSidebars(w, logger)
 	go keepMachines(tc, cfg.Notify, logger) // other computers' agents (D73)
@@ -165,7 +165,7 @@ var newTicker = func(cfg *config.Config, logger *log.Logger) (watch.Ticker, *tmu
 	return &watch.Detector{
 		T: tc, Patterns: set, Cfg: cfg.Limits, Now: time.Now, Log: logger, Seed: seed,
 		OnEvent: actor.OnEvent,
-		OnTick: func(_ context.Context, panes []watch.PaneRow, _ []watch.Client) []tmux.Cmd {
+		OnTick: func(_ context.Context, panes []watch.PaneRow, _ []watch.Client) []engine.Cmd {
 			return keeper.Commands(panes)
 		},
 		OnTickFailed:  keeper.Forget,
@@ -195,7 +195,7 @@ func runWatch(e *Env, args []string) error {
 	}
 	switch args[0] {
 	case "run":
-		return watch.Run(func(logger *log.Logger) (watch.Ticker, *tmux.Client, time.Duration, time.Duration, error) {
+		return watch.Run(func(logger *log.Logger) (watch.Ticker, *engine.Client, time.Duration, time.Duration, error) {
 			cfg, err := loadConfig(e)
 			if err != nil {
 				return nil, nil, 0, 0, err

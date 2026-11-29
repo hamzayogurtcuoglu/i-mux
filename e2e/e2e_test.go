@@ -76,7 +76,7 @@ func TestBinaryRuns(t *testing.T) {
 }
 
 func TestEngineAvailable(t *testing.T) {
-	out, err := exec.Command(tmuxBin(t), "-V").CombinedOutput()
+	out, err := exec.Command(engineBin(t), "-V").CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "imux-core") {
 		t.Fatalf("the engine is not available: %v %s", err, out)
 	}

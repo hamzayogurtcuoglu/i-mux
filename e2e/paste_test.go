@@ -43,11 +43,11 @@ func TestSwitchPasteMode(t *testing.T) {
 	if !strings.HasPrefix(got, "[i-mux handoff · Claude Code → Antigravity CLI") {
 		t.Fatalf("stdin %.200q", got)
 	}
-	// The paste file and the tmux buffer are gone.
+	// The paste file and the engine buffer are gone.
 	if m, _ := filepath.Glob(filepath.Join(h.Homes.Imux, "launch", "imux-*.txt")); len(m) != 0 {
 		t.Fatalf("paste files left: %v", m)
 	}
-	if out, _ := h.tmux("list-buffers", "-F", "#{buffer_name}"); strings.Contains(out, "imux-") {
+	if out, _ := h.engine("list-buffers", "-F", "#{buffer_name}"); strings.Contains(out, "imux-") {
 		t.Fatalf("buffer left: %s", out)
 	}
 }

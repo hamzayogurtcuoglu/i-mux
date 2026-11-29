@@ -38,9 +38,9 @@ func TestUIKeyPath(t *testing.T) {
 
 // TestUIRightClickBorder (T2.8d, Q28): a right-click on a pane border opens
 // the menu of the pane that owns that border (run-shell -t = in the
-// MouseDown3Border binding), not of the active pane. In tmux a "Border" is a
+// MouseDown3Border binding), not of the active pane. In the engine a "Border" is a
 // pane's right or bottom edge; the vertical border between two side-by-side
-// panes belongs to the left one. (tmux 3.2a ignores clicks on the
+// panes belongs to the left one. (version 3.2a ignores clicks on the
 // pane-border-status line itself.)
 func TestUIRightClickBorder(t *testing.T) {
 	h := newH(t, "")
@@ -48,10 +48,10 @@ func TestUIRightClickBorder(t *testing.T) {
 	h.run("claude", 1)
 	right := strings.TrimSpace(h.mustImux("split", "antigravity", "-h", "--pane", pane))
 	h.run("antigravity", 1)
-	h.mustTmux("select-pane", "-t", right) // the Antigravity pane is active
+	h.mustEngine("select-pane", "-t", right) // the Antigravity pane is active
 	c, _ := h.attach(uiCols, uiRows)
 	c.waitScreen(h, "fake antigravity ready", 5*time.Second)
-	time.Sleep(400 * time.Millisecond) // outside tmux's double-click window
+	time.Sleep(400 * time.Millisecond) // outside the engine's double-click window
 	f := strings.Fields(h.paneOpt(right, "#{pane_left} #{pane_top}"))
 	left, top := atoi(t, f[0]), atoi(t, f[1])
 	mark := c.Mark()
@@ -89,8 +89,8 @@ func TestUIPickerToCodex(t *testing.T) {
 
 // TestUIAgentBarClick (T2.8d): a left click on "Antigravity" in the agent bar
 // switches the active pane. Its range is
-// "imux:agy": "imux:antigravity" (16 bytes) exceeded tmux's 15-byte limit,
-// so tmux dropped the range and the click did nothing.
+// "imux:agy": "imux:antigravity" (16 bytes) exceeded the engine's 15-byte limit,
+// so the engine dropped the range and the click did nothing.
 func TestUIAgentBarClick(t *testing.T) {
 	h := newH(t, "")
 	pane := h.startSession("claude")
@@ -110,7 +110,7 @@ func TestUIAgentBarClick(t *testing.T) {
 // barColumn returns the 1-based column of label on the rendered agent bar.
 func barColumn(t *testing.T, h *H, client, pane, label string) int {
 	t.Helper()
-	out := h.mustTmux("display-message", "-p", "-c", client, "-t", pane, "#{E:status-format[1]}")
+	out := h.mustEngine("display-message", "-p", "-c", client, "-t", pane, "#{E:status-format[1]}")
 	plain := regexp.MustCompile(`#\[[^\]]*\]`).ReplaceAllString(strings.TrimRight(out, "\n"), "")
 	i := strings.Index(plain, " "+label+" ")
 	if i < 0 {

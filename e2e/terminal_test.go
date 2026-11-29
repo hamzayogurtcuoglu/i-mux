@@ -19,7 +19,7 @@ func TestTerminalFromMenus(t *testing.T) {
 	c.waitScreen(h, "AGENTS", 10*time.Second)
 	shells := func(target string) int {
 		n := 0
-		for _, l := range strings.Split(h.mustTmux("list-panes", "-t", target, "-F", "#{@imux_role}:#{@imux_agent}:#{pane_dead}"), "\n") {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-t", target, "-F", "#{@imux_role}:#{@imux_agent}:#{pane_dead}"), "\n") {
 			if l == "::0" {
 				n++
 			}
@@ -42,7 +42,7 @@ func TestTerminalFromMenus(t *testing.T) {
 	h.rowOf(bar, "›  Terminal")
 
 	window := func() string {
-		for _, l := range strings.Split(h.mustTmux("list-clients", "-F", "#{client_name} #{window_index}"), "\n") {
+		for _, l := range strings.Split(h.mustEngine("list-clients", "-F", "#{client_name} #{window_index}"), "\n") {
 			if f := strings.Fields(l); len(f) == 2 && f[0] == client {
 				return f[1]
 			}
@@ -60,7 +60,7 @@ func TestTerminalFromMenus(t *testing.T) {
 		if window() != "1" {
 			return false
 		}
-		rows := strings.Fields(strings.ReplaceAll(h.mustTmux("list-panes", "-t", ":1", "-F", "[#{@imux_role}:#{@imux_agent}]"), "\n", " "))
+		rows := strings.Fields(strings.ReplaceAll(h.mustEngine("list-panes", "-t", ":1", "-F", "[#{@imux_role}:#{@imux_agent}]"), "\n", " "))
 		return strings.Join(rows, " ") == "[sidebar:] [:]"
 	})
 }

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
@@ -92,7 +93,7 @@ func Reserved(key string) bool {
 		}
 	}
 	switch key {
-	case "PATH", "HOME", "SHELL", "PWD", "OLDPWD", "TMUX", "TMUX_PANE", "SHLVL", "USER", "LOGNAME":
+	case "PATH", "HOME", "SHELL", "PWD", "OLDPWD", engine.EnvSocket, engine.EnvPane, "SHLVL", "USER", "LOGNAME":
 		return true
 	}
 	return strings.HasPrefix(key, "IMUX_")

@@ -174,7 +174,7 @@ iTerm2, GNOME Terminal ...) pick "JetBrainsMono Nerd Font" in their settings. `i
 what is in place. A click on the open view's icon closes the panel beside the rail, as in the
 editor, and gives the agent the room; a click on any view's icon opens it again. Drag the panel's
 edge to make it wider or narrower: every tab takes the width, and i-mux remembers it
-(`tmux.sidebar_width`).
+(`workspace.sidebar_width`).
 
 ## The editor
 
@@ -285,7 +285,7 @@ terminal has to allow it; most do). Text you select with the mouse in a shell or
 the system clipboard itself (`pbcopy`, PowerShell's `Set-Clipboard`, `wl-copy` or `xclip`), so it
 pastes even in a terminal that ignores OSC 52, such as macOS's Terminal. A Copilot started before i-mux 0.78.1 needs a restart for it.
 To keep programs off your clipboard, put `set -s set-clipboard external` in
-`~/.imux/tmux.local.conf`.
+`~/.imux/engine.local.conf`.
 
 ## OpenCode
 
@@ -301,14 +301,13 @@ with `/models`.
 
 ## The engine
 
-i-mux runs on **i-mux-core**, a terminal engine made for i-mux that speaks tmux's commands; it
-ships in the same release (`imux-core`, next to `imux`) and is the only engine, whether tmux is
-installed or not. imux carries it too: installed with `go install` alone, i-mux runs it from
-`~/.imux/engine/imux-core`, made from imux itself. `imux doctor` shows its version. An `[engine] backend = "tmux"` left in
-`~/.imux/config.toml` from an earlier version is ignored, with a warning.
+i-mux runs on **i-mux-core**, a terminal engine made for i-mux; it ships in the same release
+(`imux-core`, next to `imux`) and is the only engine, whatever else is installed. imux carries it too: installed with `go install` alone, i-mux runs it from
+`~/.imux/engine/imux-core`, made from imux itself. `imux doctor` shows its version. An `[engine] backend` other than `"core"`
+left in `~/.imux/config.toml` from an earlier version is ignored, with a warning.
 
-Updating from a version that ran on tmux: the next `imux` moves the projects that tmux server still
-runs to the engine. It closes that server and offers **Restore last session**, which reopens them
-with their agents resuming their conversations. tmux itself, and any other tmux you use, stay as
-they are.
+Updating from a version that ran on another multiplexer: the next `imux` moves the projects that
+server still runs to the engine. It closes that server and offers **Restore last session**, which
+reopens them with their agents resuming their conversations. That program, and its other servers,
+stay as they are.
 

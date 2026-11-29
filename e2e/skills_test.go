@@ -36,7 +36,7 @@ func TestSkillsInJobs(t *testing.T) {
 	c, _ := h.attach(140, 40)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
 
-	h.mustTmux("set-option", "-w", "-t", bar, "@imux_view", "skills")
+	h.mustEngine("set-option", "-w", "-t", bar, "@imux_view", "skills")
 	_, _, _ = h.imux("__sidebar", "--signal")
 	h.rowOf(bar, "claude-only")
 	if s := h.screen(bar); !strings.Contains(s, "JOBS") || !strings.Contains(s, "Helps with local migrations.") {
@@ -116,7 +116,7 @@ func TestSkillsInJobs(t *testing.T) {
 
 	// Enter: the current pane's agent (Claude) in a new pane beside it, with
 	// the guide and the description as its first message.
-	panes := len(strings.Fields(h.mustTmux("list-panes", "-t", agent, "-F", "#{pane_id}")))
+	panes := len(strings.Fields(h.mustEngine("list-panes", "-t", agent, "-F", "#{pane_id}")))
 	newSkill()
 	mark = c.Mark()
 	c.Write("\r")
@@ -130,7 +130,7 @@ func TestSkillsInJobs(t *testing.T) {
 		}
 	}
 	h.waitFor("the skill writer's pane, named", 5*time.Second, func() bool {
-		out := strings.TrimSpace(h.mustTmux("list-panes", "-t", agent, "-F", "#{pane_id}\t#{@imux_name}"))
+		out := strings.TrimSpace(h.mustEngine("list-panes", "-t", agent, "-F", "#{pane_id}\t#{@imux_name}"))
 		return strings.Count(out, "\n")+1 == panes+1 && strings.Contains(out, "\tnew skill")
 	})
 	if strings.Contains(h.stdinOf("claude", 1), "write changelog entries") {

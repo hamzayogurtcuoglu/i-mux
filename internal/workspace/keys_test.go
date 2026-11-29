@@ -58,8 +58,8 @@ func TestKeysPick(t *testing.T) {
 		t.Errorf("pick %q %q %q", pk.Title, pk.Client, pk.Pane)
 	}
 	// What the config changes or turns off.
-	w.Cfg.Paste.Images, w.Cfg.Tmux.SwapPaneKeys, w.Cfg.Tmux.ResizeKey = false, false, ""
-	w.Cfg.Tmux.MenuKeyRoot, w.Cfg.Tmux.SplitRightKey, w.Cfg.Tmux.DirectPaneKeys = "", "|", true
+	w.Cfg.Paste.Images, w.Cfg.Workspace.SwapPaneKeys, w.Cfg.Workspace.ResizeKey = false, false, ""
+	w.Cfg.Workspace.MenuKeyRoot, w.Cfg.Workspace.SplitRightKey, w.Cfg.Workspace.DirectPaneKeys = "", "|", true
 	got = rows(w.KeysPick(p, "", "C-a"))
 	for _, gone := range []string{"Ctrl+V", "Swap with", "Resize panes", "Ctrl+\\"} {
 		if strings.Contains(got, gone) {
@@ -164,12 +164,12 @@ func TestSplitMenuBefore(t *testing.T) {
 }
 
 // TestSetAppearance (T73.4): the terminal's light or dark is kept in
-// @imux_appearance; following it, tmux takes the other theme's colors at
+// @imux_appearance; following it, the engine takes the other theme's colors at
 // once; the same appearance again does nothing.
 func TestSetAppearance(t *testing.T) {
 	defer theme.Set(theme.Builtin(theme.Default))
 	w, f, _ := testWS(t)
-	f.replies[""] = "tmux 3.4" // tmux -V
+	f.replies[""] = "tmux 3.4" // the engine's -V
 	run := func(a string) (bool, string) {
 		f.calls = nil
 		changed, err := w.SetAppearance(t.Context(), a)

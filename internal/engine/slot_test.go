@@ -1,4 +1,4 @@
-package tmux
+package engine
 
 import (
 	"context"
@@ -43,7 +43,7 @@ func TestPruneSlots(t *testing.T) {
 		`@imux_file /x/global`,
 		`status on`,
 	}, "\n")}
-	c := &Client{Bin: "tmux", Socket: "s", Runner: f}
+	c := &Client{Bin: "imux-core", Socket: "s", Runner: f}
 	PruneSlots(context.Background(), c, now)
 	if len(f.calls) != 2 {
 		t.Fatalf("calls %q", f.calls)

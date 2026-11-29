@@ -1,5 +1,5 @@
 // Package versions lists what i-mux runs on, with the versions installed
-// and the command that updates each: i-mux, tmux and the agent CLIs
+// and the command that updates each: i-mux, the engine and the agent CLIs
 // (Settings → Versions and updates, `imux versions`). It asks nothing of
 // the network: each CLI's own updater knows whether a newer one is out.
 package versions
@@ -39,7 +39,7 @@ type Row struct {
 	Note    string          // why it is old, or what to do (lines)
 	Fix     []string        // the command that updates or installs it; nil: none to run
 	Show    string          // Fix as the user would type it
-	Agent   session.AgentID // an agent's row ("" for i-mux and tmux)
+	Agent   session.AgentID // an agent's row ("" for i-mux and the engine)
 }
 
 // Env is what Collect looks at; tests replace every part.

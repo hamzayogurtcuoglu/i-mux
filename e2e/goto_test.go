@@ -19,13 +19,13 @@ func TestGoToFile(t *testing.T) {
 	testutil.WriteFile(t, filepath.Join(h.Homes.Project, "docs", "guide #1.md"), []byte("x\n"))
 
 	// Ctrl+P in the agent's pane (the sidebar is not focused).
-	agent := strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", "{last}", "#{pane_id}"))
-	for _, p := range strings.Fields(h.mustTmux("list-panes", "-F", "#{pane_id}:#{@imux_agent}")) {
+	agent := strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", "{last}", "#{pane_id}"))
+	for _, p := range strings.Fields(h.mustEngine("list-panes", "-F", "#{pane_id}:#{@imux_agent}")) {
 		if strings.HasSuffix(p, ":claude") {
 			agent = strings.TrimSuffix(p, ":claude")
 		}
 	}
-	h.mustTmux("select-pane", "-t", agent)
+	h.mustEngine("select-pane", "-t", agent)
 	mark := c.Mark()
 	c.Write("\x10")
 	c.waitScreenAfter(h, mark, "Go to File · proj", 5*time.Second)
@@ -59,7 +59,7 @@ func TestGoToFile(t *testing.T) {
 	c.Write("\r")
 
 	// Esc closes it without opening anything.
-	h.mustTmux("select-pane", "-t", agent)
+	h.mustEngine("select-pane", "-t", agent)
 	time.Sleep(300 * time.Millisecond)
 	mark = c.Mark()
 	c.Write("\x10")

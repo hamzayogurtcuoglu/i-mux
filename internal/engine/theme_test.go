@@ -1,4 +1,4 @@
-package tmux
+package engine
 
 import (
 	"strings"
@@ -8,8 +8,8 @@ import (
 )
 
 // TestThemeOptions (T73.3): the palette's colors as @imux_c_* options and
-// the styles; popups' from tmux 3.3, menus' from 3.4; the terminal theme in
-// tmux's color names.
+// the styles; popups' from version 3.3, menus' from 3.4; the terminal theme in
+// the engine's color names.
 func TestThemeOptions(t *testing.T) {
 	join := func(cs []Cmd) string {
 		var out []string
@@ -38,7 +38,7 @@ func TestThemeOptions(t *testing.T) {
 		strings.Contains(term, "window-style bg") || !strings.Contains(term, "window-style") || !strings.Contains(term, OptPaneColors) {
 		t.Errorf("terminal:\n%s", term)
 	}
-	// The i-mux theme: the tab bar's gray as before, tmux's own borders,
+	// The i-mux theme: the tab bar's gray as before, the engine's own borders,
 	// messages, popups and menus (unset, so a theme before it goes).
 	classic := ThemeOptions(theme.Builtin("i-mux"), v("3.4"))
 	got = join(classic)
@@ -62,7 +62,7 @@ func TestThemeOptions(t *testing.T) {
 
 // TestTerminalBg (T82.1): the terminal's own background is the panel of a
 // theme on its own 24-bit colors that does not follow the terminal (D77),
-// set with tmux's Enfcs and given back with its Dsfcs; with the other
+// set with the engine's Enfcs and given back with its Dsfcs; with the other
 // themes it is only given back. The color's ":" is doubled, as overrides
 // are separated by ":".
 func TestTerminalBg(t *testing.T) {
@@ -86,8 +86,8 @@ func TestTerminalBg(t *testing.T) {
 	}
 }
 
-// TestThemeHooks (T73.4): tmux 3.6+ tells imux when the terminal turns
-// light or dark; older tmux has no such hooks (they would fail to load).
+// TestThemeHooks (T73.4): version 3.6+ tells imux when the terminal turns
+// light or dark; an older engine has no such hooks (they would fail to load).
 func TestThemeHooks(t *testing.T) {
 	in := confInput("3.8")
 	if got := GenerateConf(in); !strings.Contains(got, "set-hook -g client-light-theme \"run-shell -b '/opt/imux/bin/imux __theme appearance light") ||
@@ -128,10 +128,10 @@ func TestTabBarColors(t *testing.T) {
 	}
 	cat := theme.Builtin("catppuccin")
 	strip, _ := theme.TabColors(cat)
-	if got := opt(cat, ColorOpt(TabBgToken)); got != cat.PanelBg.Tmux() {
+	if got := opt(cat, ColorOpt(TabBgToken)); got != cat.PanelBg.Engine() {
 		t.Errorf("catppuccin's open tab %q", got)
 	}
-	if got := opt(cat, "status-style"); !strings.HasPrefix(got, "bg="+strip.Tmux()+",") {
+	if got := opt(cat, "status-style"); !strings.HasPrefix(got, "bg="+strip.Engine()+",") {
 		t.Errorf("catppuccin's strip %q", got)
 	}
 }
@@ -139,7 +139,7 @@ func TestTabBarColors(t *testing.T) {
 // TestThemeKeepsPanes (D96): a theme that colors the panes turns the
 // engine's OptDefaultColours off, quietly and last, so a program (GitHub
 // Copilot CLI's OSC 11) cannot paint its pane over it; a theme on the
-// terminal's colors and the i-mux theme unset it; tmux, which has no such
+// terminal's colors and the i-mux theme unset it; the engine, which has no such
 // option, gets neither.
 func TestThemeKeepsPanes(t *testing.T) {
 	engine := Version{Major: 3, Minor: 8, Engine: "imux-core 1.0.0"}
@@ -164,6 +164,6 @@ func TestThemeKeepsPanes(t *testing.T) {
 		}
 	}
 	if got := find(ThemeOptions(theme.Builtin("nord"), Version{Major: 3, Minor: 8})); got != "" {
-		t.Errorf("tmux got %q", got)
+		t.Errorf("the engine got %q", got)
 	}
 }

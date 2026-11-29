@@ -52,8 +52,8 @@ func TestDiffMarks(t *testing.T) {
 	h.run("claude", 1)
 	c, _ := h.attach(140, 40)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
-	h.rowOf(bar, "AGENTS")                                                                       // the sidebar has its width: the pane will not move
-	h.mustTmux("respawn-pane", "-k", "-t", agentPane, "-c", p, h.Bin, "__diff", "M", "long.txt") // argv: no shell, no quoting
+	h.rowOf(bar, "AGENTS")                                                                         // the sidebar has its width: the pane will not move
+	h.mustEngine("respawn-pane", "-k", "-t", agentPane, "-c", p, h.Bin, "__diff", "M", "long.txt") // argv: no shell, no quoting
 	shows := func(what string, want ...string) {
 		t.Helper()
 		h.waitFor(what, 5*time.Second, func() bool {
@@ -69,13 +69,13 @@ func TestDiffMarks(t *testing.T) {
 	shows("the diff, at its first change", "long.txt", "+2 −2", "line 30 CHANGED", "next and previous change")
 
 	// ] and [: the next change and back.
-	h.mustTmux("send-keys", "-t", agentPane, "]")
+	h.mustEngine("send-keys", "-t", agentPane, "]")
 	shows("the second change", "line 250 CHANGED", "change 2 of 2")
-	h.mustTmux("send-keys", "-t", agentPane, "[")
+	h.mustEngine("send-keys", "-t", agentPane, "[")
 	shows("the first change again", "line 30 CHANGED", "change 1 of 2")
 
 	// Back to the top, then a click on the last mark beside the bar.
-	h.mustTmux("send-keys", "-t", agentPane, "g")
+	h.mustEngine("send-keys", "-t", agentPane, "g")
 	shows("the top", "  1   1   line 1") // its numbers: "line 1 " has no space after it on Windows
 	x, y := 0, 0
 	h.waitFor("the marks beside the bar", 5*time.Second, func() bool {
@@ -94,7 +94,7 @@ func TestDiffMarks(t *testing.T) {
 		}
 		return x > 0
 	})
-	pos := strings.Fields(h.mustTmux("display-message", "-p", "-t", agentPane, "#{pane_left} #{pane_top} #{status-position} #{status}"))
+	pos := strings.Fields(h.mustEngine("display-message", "-p", "-t", agentPane, "#{pane_left} #{pane_top} #{status-position} #{status}"))
 	left, _ := strconv.Atoi(pos[0])
 	top, _ := strconv.Atoi(pos[1])
 	if pos[2] == "top" && pos[3] != "off" {
@@ -110,12 +110,12 @@ func TestDiffMarks(t *testing.T) {
 		if attempt == 3 {
 			t.Fatalf("a click on the mark at %d,%d did not go to the change:\n%s", left+x, top+y, h.screen(agentPane))
 		}
-		h.mustTmux("send-keys", "-t", agentPane, "g")
+		h.mustEngine("send-keys", "-t", agentPane, "g")
 		time.Sleep(500 * time.Millisecond) // past the double-click window
 		c.Click(0, left+x, top+y)
 		for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline) && !jumped(); {
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
-	h.mustTmux("send-keys", "-t", agentPane, "q")
+	h.mustEngine("send-keys", "-t", agentPane, "q")
 }

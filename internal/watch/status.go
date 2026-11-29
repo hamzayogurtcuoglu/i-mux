@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/textfmt"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -28,7 +28,7 @@ type StatusKeeper struct {
 
 // Commands returns the set-option commands needed this tick (nil when
 // nothing changed). Expired limits are dropped from state.json first.
-func (s *StatusKeeper) Commands(panes []PaneRow) []tmux.Cmd {
+func (s *StatusKeeper) Commands(panes []PaneRow) []engine.Cmd {
 	w := s.W
 	w.Refresh()
 	resolve(w)
@@ -80,7 +80,7 @@ func (s *StatusKeeper) Commands(panes []PaneRow) []tmux.Cmd {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	var cmds []tmux.Cmd
+	var cmds []engine.Cmd
 	for _, k := range keys {
 		v := want[k]
 		if old, ok := s.last[k]; ok && old == v {
@@ -88,12 +88,12 @@ func (s *StatusKeeper) Commands(panes []PaneRow) []tmux.Cmd {
 		}
 		if pane, ok := strings.CutPrefix(k, "p:"); ok {
 			if v == "" {
-				cmds = append(cmds, tmux.Cmd{"set-option", "-p", "-u", "-t", pane, workspace.OptFlag})
+				cmds = append(cmds, engine.Cmd{"set-option", "-p", "-u", "-t", pane, workspace.OptFlag})
 			} else {
-				cmds = append(cmds, tmux.Cmd{"set-option", "-p", "-t", pane, workspace.OptFlag, v})
+				cmds = append(cmds, engine.Cmd{"set-option", "-p", "-t", pane, workspace.OptFlag, v})
 			}
 		} else {
-			cmds = append(cmds, tmux.Cmd{"set-option", "-g", strings.TrimPrefix(k, "g:"), v})
+			cmds = append(cmds, engine.Cmd{"set-option", "-g", strings.TrimPrefix(k, "g:"), v})
 		}
 		s.last[k] = v
 	}

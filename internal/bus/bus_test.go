@@ -9,14 +9,14 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/clock"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
-// fakeTmux answers list-panes / display-message and serves screens that can
+// fakeEngine answers list-panes / display-message and serves screens that can
 // change between captures.
-type fakeTmux struct {
+type fakeEngine struct {
 	panes    string            // list-panes rows (workspace pane format)
 	sessions string            // list-sessions rows: name, folder
 	options  string            // show-options' answer
@@ -25,7 +25,7 @@ type fakeTmux struct {
 	calls    [][]string
 }
 
-func (f *fakeTmux) Run(_ context.Context, _ string, args []string) ([]byte, []byte, error) {
+func (f *fakeEngine) Run(_ context.Context, _ string, args []string) ([]byte, []byte, error) {
 	f.calls = append(f.calls, args)
 	var b strings.Builder
 	captured := false
@@ -38,8 +38,8 @@ func (f *fakeTmux) Run(_ context.Context, _ string, args []string) ([]byte, []by
 		case "show-options":
 			b.WriteString(f.options)
 		case "display-message":
-			if i+2 < len(args) && strings.HasPrefix(args[i+2], tmux.Delim) {
-				b.WriteString(strings.ReplaceAll(args[i+2], "%%", "%") + "\n") // as tmux expands it
+			if i+2 < len(args) && strings.HasPrefix(args[i+2], engine.Delim) {
+				b.WriteString(strings.ReplaceAll(args[i+2], "%%", "%") + "\n") // as the engine expands it
 			}
 		case "capture-pane":
 			b.WriteString(f.screens[args[i+4]])
@@ -77,11 +77,11 @@ func itoa(n int64) string {
 	return string(b)
 }
 
-func newBus(t *testing.T, f *fakeTmux) (*Bus, *clock.Fixed) {
+func newBus(t *testing.T, f *fakeEngine) (*Bus, *clock.Fixed) {
 	t.Helper()
 	testutil.Isolate(t)
 	clk := testutil.Clock()
-	w := &workspace.WS{Cfg: config.Default(), T: &tmux.Client{Bin: "tmux", Socket: "t", Runner: f}, Self: "/opt/imux", Now: clk.Now}
+	w := &workspace.WS{Cfg: config.Default(), T: &engine.Client{Bin: "imux-core", Socket: "t", Runner: f}, Self: "/opt/imux", Now: clk.Now}
 	b := New(w)
 	b.Sleep = func(time.Duration) {}
 	return b, clk
@@ -89,7 +89,7 @@ func newBus(t *testing.T, f *fakeTmux) (*Bus, *clock.Fixed) {
 
 func TestResolve(t *testing.T) {
 	now := testutil.FrozenTime
-	f := &fakeTmux{panes: row("%1", "claude", "proj", false, now) + row("%2", "antigravity", "proj", false, now) +
+	f := &fakeEngine{panes: row("%1", "claude", "proj", false, now) + row("%2", "antigravity", "proj", false, now) +
 		row("%3", "antigravity", "other", false, now) + row("%4", "codex", "other", false, now) + row("%5", "codex", "other", false, now) +
 		row("%6", "copilot", "proj", true, now)}
 	b, _ := newBus(t, f)
@@ -124,7 +124,7 @@ func TestResolve(t *testing.T) {
 
 func TestPanesBySampling(t *testing.T) {
 	now := testutil.FrozenTime
-	f := &fakeTmux{
+	f := &fakeEngine{
 		panes:   row("%1", "claude", "proj", false, now) + row("%2", "antigravity", "proj", false, now) + row("%3", "", "proj", true, time.Time{}),
 		screens: map[string]string{"%1": "spinner ⠋\n", "%2": "done.\n"},
 	}
@@ -145,7 +145,7 @@ func TestPanesBySampling(t *testing.T) {
 
 func TestPanesFromWatcherActivity(t *testing.T) {
 	now := testutil.FrozenTime
-	f := &fakeTmux{panes: row("%1", "claude", "proj", false, now.Add(-time.Hour)) + row("%2", "antigravity", "proj", false, now.Add(-time.Hour))}
+	f := &fakeEngine{panes: row("%1", "claude", "proj", false, now.Add(-time.Hour)) + row("%2", "antigravity", "proj", false, now.Add(-time.Hour))}
 	b, _ := newBus(t, f)
 	if err := WriteActivity(&Activity{At: now.UnixMilli(), Changed: map[string]int64{"%1": now.Add(-time.Second).UnixMilli(), "%2": now.Add(-42 * time.Second).UnixMilli()}}); err != nil {
 		t.Fatal(err)
@@ -185,7 +185,7 @@ func named(id, agent, session, name string) string {
 // matches listed when a target is ambiguous.
 func TestResolveAcrossProjects(t *testing.T) {
 	now := testutil.FrozenTime
-	f := &fakeTmux{
+	f := &fakeEngine{
 		panes: row("%1", "claude", "api-1a2b", false, now) + named("%2", "codex", "web-3c4d", "reviewer") +
 			row("%3", "codex", "web-3c4d", false, now) + row("%4", "claude", "web-3c4d", true, now),
 		sessions: "api-1a2b\t/home/test/api\nweb-3c4d\t/home/test/web\n",

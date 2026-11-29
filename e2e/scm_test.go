@@ -56,7 +56,7 @@ func TestSourceControl(t *testing.T) {
 	h.rowOf(bar, "CHANGES  2")
 	// col is the client column fromEnd columns from the sidebar's right edge.
 	col := func(fromEnd int) int {
-		f := strings.Fields(h.mustTmux("display-message", "-p", "-t", bar, "#{pane_left} #{pane_width}"))
+		f := strings.Fields(h.mustEngine("display-message", "-p", "-t", bar, "#{pane_left} #{pane_width}"))
 		left, _ := strconv.Atoi(f[0])
 		w, _ := strconv.Atoi(f[1])
 		return left + w - fromEnd

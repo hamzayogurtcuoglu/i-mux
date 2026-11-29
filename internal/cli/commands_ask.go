@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/bus"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 )
@@ -61,7 +62,7 @@ func runAsk(e *Env, args []string, kind string) error {
 	}
 	ctx := context.Background()
 	r, err := b.Ask(ctx, bus.AskReq{
-		From: os.Getenv("TMUX_PANE"), FromAgent: session.AgentID(os.Getenv("IMUX_AGENT")),
+		From: engine.PaneOfEnv(), FromAgent: session.AgentID(os.Getenv("IMUX_AGENT")),
 		Target: pos[0], Text: text, Kind: kind,
 	})
 	if err != nil {

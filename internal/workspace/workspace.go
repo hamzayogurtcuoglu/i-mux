@@ -1,8 +1,8 @@
-// Package workspace runs agents in imux's tmux workspace: starting and
+// Package workspace runs agents in imux's the engine workspace: starting and
 // attaching sessions, launching agents into panes through launch specs, the
 // per-pane options and trail (§9.4), switching, menus and pane lifecycle.
 //
-// Only this package, watch and bus talk to tmux.
+// Only this package, watch and bus talk to the engine.
 package workspace
 
 import (
@@ -21,6 +21,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agenthook"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/launch"
@@ -30,7 +31,6 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Pane options (§9.4).
@@ -126,7 +126,7 @@ func (t Trail) Close(end time.Time) Trail {
 // WS is the workspace for one invocation.
 type WS struct {
 	Cfg  *config.Config
-	T    *tmux.Client
+	T    *engine.Client
 	Self string // absolute path of the imux binary (symlinks resolved)
 	Now  func() time.Time
 
@@ -140,7 +140,7 @@ func New(cfg *config.Config) (*WS, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &WS{Cfg: cfg, T: tmux.New(paths.TmuxConf()), Self: self, Now: time.Now}, nil
+	return &WS{Cfg: cfg, T: engine.New(paths.EngineConf()), Self: self, Now: time.Now}, nil
 }
 
 // Self returns the absolute, symlink-resolved path of the running binary.
@@ -175,7 +175,7 @@ func (w *WS) Refresh() { w.st, w.bins = nil, nil }
 func (w *WS) SetBins(b map[session.AgentID]agent.Resolved) { w.bins = b }
 
 // Bins resolves every agent (cached per invocation). Menus and hooks run
-// with the tmux server's environment and rely on state.json's bin cache.
+// with the engine server's environment and rely on state.json's bin cache.
 func (w *WS) Bins() map[session.AgentID]agent.Resolved {
 	if w.bins == nil {
 		w.bins = agent.ResolveAll(w.Cfg, w.State())
@@ -215,8 +215,8 @@ func (w *WS) DefaultAgent() (session.AgentID, error) {
 	return "", errors.New(i18n.T("start.no_agent", strings.Join(hints, "\n")))
 }
 
-// SessionName is the tmux session for a project directory:
-// <sanitized basename>-<first 4 hex of sha256(cwd)> (tmux forbids . and :).
+// SessionName is the engine session for a project directory:
+// <sanitized basename>-<first 4 hex of sha256(cwd)> (the engine forbids . and :).
 func SessionName(cwd string) string {
 	// One name per folder: on Windows, however its case is typed (§7.8).
 	key := sysx.PathKey(cwd)
@@ -359,22 +359,22 @@ func (w *WS) execCmd(specPath string) []string { return []string{w.Self, "__exec
 
 // optCmds sets the pane options of a run. target "" means the pane created
 // by the preceding command in the same batch.
-func optCmds(target string, te TrailEntry, trail Trail, cwd, label string) []tmux.Cmd {
-	set := func(k, v string) tmux.Cmd {
-		c := tmux.Cmd{"set-option", "-p"}
+func optCmds(target string, te TrailEntry, trail Trail, cwd, label string) []engine.Cmd {
+	set := func(k, v string) engine.Cmd {
+		c := engine.Cmd{"set-option", "-p"}
 		if target != "" {
 			c = append(c, "-t", target)
 		}
 		return append(c, k, v)
 	}
-	unset := func(k string) tmux.Cmd {
-		c := tmux.Cmd{"set-option", "-p", "-u"}
+	unset := func(k string) engine.Cmd {
+		c := engine.Cmd{"set-option", "-p", "-u"}
 		if target != "" {
 			c = append(c, "-t", target)
 		}
 		return append(c, k)
 	}
-	return []tmux.Cmd{
+	return []engine.Cmd{
 		set("remain-on-exit", "on"),
 		set(OptAgent, string(te.Agent)),
 		set(OptStart, strconv.FormatInt(te.Start, 10)),
@@ -430,25 +430,25 @@ func parsePane(f []string) *Pane {
 
 // Pane reads the state of pane id.
 func (w *WS) Pane(ctx context.Context, id string) (*Pane, error) {
-	out, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", id, paneFormat})
+	out, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", id, paneFormat})
 	if err != nil {
 		return nil, err
 	}
-	rows := tmux.Rows(out, paneFields)
+	rows := engine.Rows(out, paneFields)
 	if len(rows) != 1 || rows[0][0] != id {
-		return nil, fmt.Errorf("%w: %s", tmux.ErrNoPane, id)
+		return nil, fmt.Errorf("%w: %s", engine.ErrNoPane, id)
 	}
 	return parsePane(rows[0]), nil
 }
 
 // Panes lists every pane on the server.
 func (w *WS) Panes(ctx context.Context) ([]*Pane, error) {
-	out, err := w.T.Run(ctx, tmux.Cmd{"list-panes", "-a", "-F", paneFormat})
+	out, err := w.T.Run(ctx, engine.Cmd{"list-panes", "-a", "-F", paneFormat})
 	if err != nil {
 		return nil, err
 	}
 	var ps []*Pane
-	for _, r := range tmux.Rows(out, paneFields) {
+	for _, r := range engine.Rows(out, paneFields) {
 		ps = append(ps, parsePane(r))
 	}
 	return ps, nil
@@ -457,59 +457,62 @@ func (w *WS) Panes(ctx context.Context) ([]*Pane, error) {
 // writeSpec stores the spec for __exec.
 func writeSpec(s *launch.Spec) (string, error) { return launch.Write(s) }
 
-// --- tmux.conf ---------------------------------------------------------------
+// --- engine.conf ---------------------------------------------------------------
 
 // agentBar renders status-format[1] (T2.8a); "" disables the bar.
-var agentBar = func(w *WS, v tmux.Version) string { return "" }
+var agentBar = func(w *WS, v engine.Version) string { return "" }
 
-// ErrTmuxMissing means the engine (imux-core) is not found.
-var ErrTmuxMissing = errors.New("engine missing")
+// ErrEngineMissing means the engine (imux-core) is not found.
+var ErrEngineMissing = errors.New("engine missing")
 
-// TmuxVersion checks that tmux is installed and recent enough.
-func (w *WS) TmuxVersion(ctx context.Context) (tmux.Version, error) {
+// EngineVersionCheck checks that the engine is installed and recent enough.
+func (w *WS) EngineVersionCheck(ctx context.Context) (engine.Version, error) {
 	v, err := w.T.BinVersion(ctx)
-	if errors.Is(err, tmux.ErrNotFound) {
-		return v, fmt.Errorf("%w: %s", ErrTmuxMissing, i18n.T("engine.missing"))
+	if errors.Is(err, engine.ErrNotFound) {
+		return v, fmt.Errorf("%w: %s", ErrEngineMissing, i18n.T("engine.missing"))
 	}
 	if err != nil {
 		return v, err
 	}
-	if !v.AtLeast(tmux.MinVersion[0], tmux.MinVersion[1]) {
-		return v, errors.New(i18n.T("tmux.too_old", v.String(), fmt.Sprintf("%d.%d", tmux.MinVersion[0], tmux.MinVersion[1])))
+	if !v.AtLeast(engine.MinVersion[0], engine.MinVersion[1]) {
+		return v, errors.New(i18n.T("engine.too_old", v.String(), fmt.Sprintf("%d.%d", engine.MinVersion[0], engine.MinVersion[1])))
 	}
 	return v, nil
 }
 
-// EnsureConf (re)writes ~/.imux/tmux.conf when its content changed and makes
+// EnsureConf (re)writes ~/.imux/engine.conf when its content changed and makes
 // a running server reload it.
 func (w *WS) EnsureConf(ctx context.Context) error {
-	v, err := w.TmuxVersion(ctx)
+	v, err := w.EngineVersionCheck(ctx)
 	if err != nil {
 		return err
 	}
 	if err := paths.Ensure(); err != nil {
 		return err
 	}
-	in := &tmux.ConfInput{
-		Self: w.Self, Cfg: w.Cfg, Version: v, Terminal: tmux.DefaultTerminal(),
-		AgentBar: agentBar(w, v), LocalConf: paths.TmuxLocal(),
+	// The engine's files under their old names (D128): the user's own is
+	// sourced from its new name below.
+	_ = paths.MoveOldConfs()
+	in := &engine.ConfInput{
+		Self: w.Self, Cfg: w.Cfg, Version: v, Terminal: engine.DefaultTerminal(),
+		AgentBar: agentBar(w, v), LocalConf: paths.EngineLocal(),
 	}
 	if w.Cfg.Theme.AutoSwitch {
 		in.Appearance = Appearance(ctx, w.T)
 	}
-	changed, err := tmux.WriteConf(paths.TmuxConf(), tmux.GenerateConf(in), paths.WriteFile)
+	changed, err := engine.WriteConf(paths.EngineConf(), engine.GenerateConf(in), paths.WriteFile)
 	if err != nil {
 		return err
 	}
 	if !changed {
 		return nil
 	}
-	if err := w.T.Reload(ctx, paths.TmuxConf()); err != nil {
+	if err := w.T.Reload(ctx, paths.EngineConf()); err != nil {
 		return err
 	}
 	// terminal-overrides reach the clients that attach from now on; the
 	// attached ones get the terminal's background here (D77).
-	w.PaintTerminals(ctx, tmux.TerminalBg(theme.Resolve(w.Cfg.Theme, in.Appearance), w.Cfg.Theme.AutoSwitch))
+	w.PaintTerminals(ctx, engine.TerminalBg(theme.Resolve(w.Cfg.Theme, in.Appearance), w.Cfg.Theme.AutoSwitch))
 	return nil
 }
 

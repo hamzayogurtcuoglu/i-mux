@@ -12,8 +12,8 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editor"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	upd "github.com/hamzayogurtcuoglu/i-mux/internal/update"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/version"
 )
@@ -52,14 +52,14 @@ func settingsTarget(pane, client string) []string {
 }
 
 // popupCmd runs imux with args in a popup with a terminal.
-// PopupCmd is a tmux command that runs imux args in a popup of width ×
+// PopupCmd is an engine command that runs imux args in a popup of width ×
 // height (a menu item's command).
 func (w *WS) PopupCmd(width, height string, args ...string) string {
 	return w.popupCmd(width, height, args...)
 }
 
 func (w *WS) popupCmd(width, height string, args ...string) string {
-	return "display-popup -E -w " + width + " -h " + height + " " + tmux.QuoteProgram(append([]string{w.Self}, args...)...)
+	return "display-popup -E -w " + width + " -h " + height + " " + engine.QuoteProgram(append([]string{w.Self}, args...)...)
 }
 
 // SettingsMenu lists the settings in three groups under dimmed headings
@@ -87,7 +87,7 @@ func (w *WS) SettingsMenu(pane, client string) *Menu {
 	}{
 		{i18n.T("settings.group_appearance"), []row{
 			{"t", i18n.T("settings.theme"), theme, menu("theme")},
-			{"i", i18n.T("settings.icons"), labels(iconsValue(cfg.Tmux.Icons)), menu("icons")},
+			{"i", i18n.T("settings.icons"), labels(iconsValue(cfg.Workspace.Icons)), menu("icons")},
 		}},
 		{i18n.T("settings.group_agents"), []row{
 			{"l", i18n.T("settings.on_limit"), limitLabel(cfg.OnLimit), menu("on_limit")},
@@ -238,7 +238,7 @@ func (w *WS) SettingMenu(which, pane, client string) *Menu {
 		for _, v := range []string{"auto", "nerd", "emoji"} {
 			cs = append(cs, Choice{v, labels(v)})
 		}
-		m := w.ChoiceMenu(i18n.T("settings.icons_title"), "icons", iconsValue(cfg.Tmux.Icons), cs, pane, client)
+		m := w.ChoiceMenu(i18n.T("settings.icons_title"), "icons", iconsValue(cfg.Workspace.Icons), cs, pane, client)
 		// The Nerd Font comes with every install (D90); here it can be put
 		// in place again, or for a terminal set up later (D93).
 		m.Items = append(m.Items, Separator(),
@@ -367,7 +367,7 @@ const (
 // the answer goes through the template.
 func (w *WS) WebPrompt(pane, client string) string {
 	last := "http://localhost:3000"
-	if out, err := w.T.Run(context.Background(), tmux.Cmd{"show-options", "-gqv", OptWebURL}); err == nil {
+	if out, err := w.T.Run(context.Background(), engine.Cmd{"show-options", "-gqv", OptWebURL}); err == nil {
 		// -I is a comma-separated list and a format, expanded once more
 		// by the menu: a page with either character starts empty.
 		if v := strings.TrimSpace(out); v != "" {
@@ -377,14 +377,14 @@ func (w *WS) WebPrompt(pane, client string) string {
 			}
 		}
 	}
-	slot := tmux.NewSlot() // the prompt's own options (D124)
-	c := slot.StampLine(time.Now()) + " ; set-option -g " + slot.Name(OptWebPane) + " " + tmux.Quote(pane) +
-		" ; set-option -g " + slot.Name(OptWebClient) + " " + tmux.Quote(client) + " ; command-prompt"
+	slot := engine.NewSlot() // the prompt's own options (D124)
+	c := slot.StampLine(time.Now()) + " ; set-option -g " + slot.Name(OptWebPane) + " " + engine.Quote(pane) +
+		" ; set-option -g " + slot.Name(OptWebClient) + " " + engine.Quote(client) + " ; command-prompt"
 	if client != "" {
-		c += " -t " + tmux.Quote(client)
+		c += " -t " + engine.Quote(client)
 	}
-	tmpl := "set-option -g " + slot.Name(OptWebURL) + " \"%%%\" ; " + tmux.RunShell(w.Self, append([]string{"web", "open", "--from-option"}, slot.Flag()...)...)
-	return c + " -I " + tmux.Quote(last) + " -p " + tmux.Quote(i18n.T("prompt.web")) + " " + tmux.Quote(tmpl)
+	tmpl := "set-option -g " + slot.Name(OptWebURL) + " \"%%%\" ; " + engine.RunShell(w.Self, append([]string{"web", "open", "--from-option"}, slot.Flag()...)...)
+	return c + " -I " + engine.Quote(last) + " -p " + engine.Quote(i18n.T("prompt.web")) + " " + engine.Quote(tmpl)
 }
 
 // limitLabel names an on_limit value ("auto" is not the icons' Auto).

@@ -22,6 +22,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/autoui"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/autoview"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/notify"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/pager"
@@ -29,7 +30,6 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/quickpick"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -132,17 +132,17 @@ var logRE = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}\.log$`)
 func validLog(name string) bool { return logRE.MatchString(name) }
 
 func (a *autoCmd) opt(name string) string {
-	out, _ := a.w.T.Run(a.ctx, tmux.Cmd{"show-options", "-gqv", name})
+	out, _ := a.w.T.Run(a.ctx, engine.Cmd{"show-options", "-gqv", name})
 	return strings.TrimSpace(out)
 }
 
 // setOpt sets a global option ("" unsets it).
 func (a *autoCmd) setOpt(name, v string) {
 	if v == "" {
-		_, _ = a.w.T.Run(a.ctx, tmux.Cmd{"set-option", "-gu", name})
+		_, _ = a.w.T.Run(a.ctx, engine.Cmd{"set-option", "-gu", name})
 		return
 	}
-	_, _ = a.w.T.Run(a.ctx, tmux.Cmd{"set-option", "-g", name, v})
+	_, _ = a.w.T.Run(a.ctx, engine.Cmd{"set-option", "-g", name, v})
 }
 
 func (a *autoCmd) say(msg string) {
@@ -314,7 +314,7 @@ func (a *autoCmd) showMenu(m *workspace.Menu) error {
 func (a *autoCmd) clientSize() (int, int) {
 	cw, ch := 0, 0
 	if a.c.Client != "" {
-		out, err := a.w.T.Run(a.ctx, tmux.Cmd{"display-message", "-p", "-c", a.c.Client, "#{client_width}\t#{client_height}"})
+		out, err := a.w.T.Run(a.ctx, engine.Cmd{"display-message", "-p", "-c", a.c.Client, "#{client_width}\t#{client_height}"})
 		if err == nil {
 			_, _ = fmt.Sscanf(strings.TrimSpace(out), "%d\t%d", &cw, &ch)
 		}
@@ -353,12 +353,12 @@ func (a *autoCmd) skill(op, id string) error {
 		return a.gone(t)
 	}
 	// The skill's own slot (D124), which runSkill and its confirmation read.
-	slot := tmux.NewSlot()
+	slot := engine.NewSlot()
 	if _, err := a.w.T.Run(a.ctx,
 		slot.Stamp(time.Now()),
-		tmux.Cmd{"set-option", "-g", slot.Name(sidebar.OptSkill), filepath.Dir(t.def.File)},
-		tmux.Cmd{"set-option", "-g", slot.Name(sidebar.OptSkillRoot), t.root},
-		tmux.Cmd{"set-option", "-g", slot.Name(sidebar.OptSkillPane), a.c.Pane}); err != nil {
+		engine.Cmd{"set-option", "-g", slot.Name(sidebar.OptSkill), filepath.Dir(t.def.File)},
+		engine.Cmd{"set-option", "-g", slot.Name(sidebar.OptSkillRoot), t.root},
+		engine.Cmd{"set-option", "-g", slot.Name(sidebar.OptSkillPane), a.c.Pane}); err != nil {
 		return err
 	}
 	args := append([]string{op}, slot.Flag()...)
@@ -410,7 +410,7 @@ func (a *autoCmd) panel(id string) error {
 	if a.atWhen {
 		args = append(args, "--at-when")
 	}
-	after := tmux.Cmd{"run-shell", "-b", tmux.EscapeFormat(tmux.ShellLine(a.c.Self, "__quickpick", "--run", pid))}
+	after := engine.Cmd{"run-shell", "-b", engine.EscapeFormat(engine.ShellLine(a.c.Self, "__quickpick", "--run", pid))}
 	return popmenu.Popup(a.ctx, a.w.T, a.c.Client, a.c.Pane, w, h, "C", "C", args, after)
 }
 
@@ -560,15 +560,15 @@ func (a *autoCmd) logPopup(id string) error {
 	if !a.after.IsZero() {
 		args = append(args, "--after", strconv.FormatInt(a.after.UnixMilli(), 10))
 	}
-	c := tmux.Cmd{"display-popup"}
+	c := engine.Cmd{"display-popup"}
 	if a.c.Client != "" {
 		c = append(c, "-c", a.c.Client)
 	}
 	c = append(c, "-E", "-w", "90%", "-h", "85%")
 	if t.root != "" {
-		c = append(c, "-d", tmux.EscapeFormat(t.root))
+		c = append(c, "-d", engine.EscapeFormat(t.root))
 	}
-	return a.w.T.Spawn(append(c, tmux.Program(args...)...))
+	return a.w.T.Spawn(append(c, engine.Program(args...)...))
 }
 
 // startWait is how long the output view waits for a run it was opened for
@@ -732,12 +732,12 @@ func (a *autoCmd) open(id string) error {
 	if r, err := filepath.Rel(t.root, p); err == nil && !strings.HasPrefix(r, "..") {
 		p = r
 	}
-	c := tmux.Cmd{"display-popup"}
+	c := engine.Cmd{"display-popup"}
 	if a.c.Client != "" {
 		c = append(c, "-c", a.c.Client)
 	}
-	c = append(c, "-E", "-w", "90%", "-h", "90%", "-d", tmux.EscapeFormat(t.root))
-	return a.w.T.Spawn(append(c, tmux.Program(a.c.Self, "__edit", p)...))
+	c = append(c, "-E", "-w", "90%", "-h", "90%", "-d", engine.EscapeFormat(t.root))
+	return a.w.T.Spawn(append(c, engine.Program(a.c.Self, "__edit", p)...))
 }
 
 // cont continues the last run's conversation in a pane beside the one the
@@ -901,13 +901,13 @@ func lastLine(s string) string {
 	return ""
 }
 
-// autoEnv is a run's environment: i-mux's, without tmux's (it runs on its
+// autoEnv is a run's environment: i-mux's, without the engine's (it runs on its
 // own), with the agent CLI's PATH and no colors.
 func autoEnv(pathEnv string) []string {
 	var env []string
 	for _, kv := range os.Environ() {
 		switch k, _, _ := strings.Cut(kv, "="); k {
-		case "TMUX", "TMUX_PANE", "NO_COLOR":
+		case engine.EnvSocket, engine.EnvPane, "NO_COLOR":
 			continue
 		case "PATH":
 			if pathEnv != "" {
@@ -939,15 +939,15 @@ func (a *autoCmd) tell(s auto.Schedule, r auto.Run, prev *auto.Run) {
 	}
 	body := r.Text()
 	out, err := a.w.T.Run(a.ctx,
-		tmux.DelimCmd("clients"), tmux.Cmd{"list-clients", "-F", "#{client_tty}\t#{client_name}"},
-		tmux.DelimCmd("term"), tmux.Cmd{"show-options", "-gqv", "@imux_terminal"})
+		engine.DelimCmd("clients"), engine.Cmd{"list-clients", "-F", "#{client_tty}\t#{client_name}"},
+		engine.DelimCmd("term"), engine.Cmd{"show-options", "-gqv", "@imux_terminal"})
 	if err != nil {
 		return
 	}
-	sec := tmux.Sections(out)
-	rows := tmux.Rows(sec["clients"], 2)
+	sec := engine.Sections(out)
+	rows := engine.Rows(sec["clients"], 2)
 	for _, c := range rows {
-		_, _ = a.w.T.Run(a.ctx, tmux.Cmd{"display-message", "-c", c[1], tmux.EscapeMessage("🔔 " + title + ": " + body)})
+		_, _ = a.w.T.Run(a.ctx, engine.Cmd{"display-message", "-c", c[1], engine.EscapeMessage("🔔 " + title + ": " + body)})
 	}
 	if !a.cfg.Notify.Enabled {
 		return

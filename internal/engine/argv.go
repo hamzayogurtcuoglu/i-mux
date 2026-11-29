@@ -1,4 +1,4 @@
-package tmux
+package engine
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 // ArgvForm says how the command lines i-mux gives its engine run (§9.2a):
 // false, as POSIX sh lines (macOS, Linux); true, in i-mux-core's argv form,
 // with no shell (Windows, D85). IMUX_ARGV_FORM=1 asks for it on macOS and
-// Linux too, where i-mux-core runs it and tmux does not. Tests set it.
+// Linux too. Tests set it.
 var ArgvForm = !sysx.POSIXShell || os.Getenv("IMUX_ARGV_FORM") == "1"
 
 // ShellLine is the command run-shell runs for argv with its output shown:
@@ -36,7 +36,7 @@ func Program(argv ...string) []string {
 	return []string{ShJoin(argv...)}
 }
 
-// QuoteProgram is Program as words of a tmux command string.
+// QuoteProgram is Program as words of an engine command string.
 func QuoteProgram(argv ...string) string {
 	p := Program(argv...)
 	for i, a := range p {

@@ -83,21 +83,21 @@ func (c Color) Bg() string {
 	return "\x1b[49m"
 }
 
-// tmuxANSI are tmux's names of the 16 ANSI colors.
-var tmuxANSI = []string{
+// engineANSI are the engine's names of the 16 ANSI colors.
+var engineANSI = []string{
 	"black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
 	"brightblack", "brightred", "brightgreen", "brightyellow", "brightblue", "brightmagenta", "brightcyan", "brightwhite",
 }
 
-// Tmux is c in a tmux style: "#rrggbb", an ANSI color's name, or "default".
-func (c Color) Tmux() string {
+// The engine is c in an engine style: "#rrggbb", an ANSI color's name, or "default".
+func (c Color) Engine() string {
 	switch c.k {
 	case kindRGB:
 		return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
 	case kindANSI:
-		return tmuxANSI[c.ANSI]
+		return engineANSI[c.ANSI]
 	case kind256:
-		return "colour" + strconv.Itoa(c.ANSI) //nolint:misspell // tmux's spelling
+		return "colour" + strconv.Itoa(c.ANSI) //nolint:misspell // the engine's spelling
 	}
 	return "default"
 }

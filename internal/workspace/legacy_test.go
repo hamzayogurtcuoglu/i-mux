@@ -7,10 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/oldnames"
 )
 
-// legacyRunner is the tmux an earlier i-mux ran on: a server with a project
+// legacyRunner is the multiplexer an earlier i-mux ran on: a server with a project
 // (an agent and a sidebar), or none.
 type legacyRunner struct {
 	running bool
@@ -21,7 +22,7 @@ func (r *legacyRunner) Run(_ context.Context, _ string, args []string) ([]byte, 
 	cmd := strings.Join(args, " ")
 	r.calls = append(r.calls, cmd)
 	if !r.running {
-		return nil, []byte("no server running on /tmp/tmux-501/imux"), errors.New("exit status 1")
+		return nil, []byte("no server running on /tmp/imux-core-501/imux"), errors.New("exit status 1")
 	}
 	switch {
 	case strings.Contains(cmd, "display-message"):
@@ -33,27 +34,27 @@ func (r *legacyRunner) Run(_ context.Context, _ string, args []string) ([]byte, 
 	return nil, nil, nil
 }
 
-// TestMoveFromTmux (D87, T92.3): the projects an earlier i-mux left open on
-// tmux become interrupted snapshots, and that server is closed; without tmux
-// or without that server nothing happens.
-func TestMoveFromTmux(t *testing.T) {
+// TestMoveFromLegacy (D87, T92.3): the projects an earlier i-mux left open on
+// the old multiplexer become interrupted snapshots, and that server is
+// closed; without that program or that server nothing happens.
+func TestMoveFromLegacy(t *testing.T) {
 	w, _, _ := testWS(t)
 	ctx := context.Background()
-	defer func(f func() *tmux.Client) { LegacyTmux = f }(LegacyTmux)
+	defer func(f func() *engine.Client) { LegacyServer = f }(LegacyServer)
 
-	LegacyTmux = func() *tmux.Client { return nil }
-	if n := w.MoveFromTmux(ctx); n != 0 {
-		t.Fatalf("without tmux: %d", n)
+	LegacyServer = func() *engine.Client { return nil }
+	if n := w.MoveFromLegacy(ctx); n != 0 {
+		t.Fatalf("without the old program: %d", n)
 	}
 
 	r := &legacyRunner{}
-	LegacyTmux = func() *tmux.Client { return &tmux.Client{Bin: "tmux", Socket: "imux", Runner: r} }
-	if n := w.MoveFromTmux(ctx); n != 0 || strings.Contains(strings.Join(r.calls, "\n"), "kill-server") {
+	LegacyServer = func() *engine.Client { return &engine.Client{Bin: "imux-core", Socket: "imux", Runner: r} }
+	if n := w.MoveFromLegacy(ctx); n != 0 || strings.Contains(strings.Join(r.calls, "\n"), "kill-server") {
 		t.Fatalf("without a server: %d %q", n, r.calls)
 	}
 
 	r = &legacyRunner{running: true}
-	if n := w.MoveFromTmux(ctx); n != 1 {
+	if n := w.MoveFromLegacy(ctx); n != 1 {
 		t.Fatalf("moved %d, want 1: %q", n, r.calls)
 	}
 	if last := r.calls[len(r.calls)-1]; !strings.HasSuffix(last, "kill-server") {
@@ -71,15 +72,15 @@ func TestMoveFromTmux(t *testing.T) {
 }
 
 // TestEngineMissing (D87): without imux-core, i-mux says to install i-mux
-// again, which brings the engine, and never asks for tmux.
+// again, which brings the engine, and never asks for another program.
 func TestEngineMissing(t *testing.T) {
 	w, _, _ := testWS(t)
-	w.T = &tmux.Client{Bin: filepath.Join(t.TempDir(), "imux-core"), Socket: "test", Runner: tmux.ExecRunner{}}
-	_, err := w.TmuxVersion(context.Background())
-	if !errors.Is(err, ErrTmuxMissing) {
+	w.T = &engine.Client{Bin: filepath.Join(t.TempDir(), "imux-core"), Socket: "test", Runner: engine.ExecRunner{}}
+	_, err := w.EngineVersionCheck(context.Background())
+	if !errors.Is(err, ErrEngineMissing) {
 		t.Fatalf("err %v", err)
 	}
-	if msg := err.Error(); !strings.Contains(msg, "imux-core") || strings.Contains(msg, "install tmux") {
+	if msg := err.Error(); !strings.Contains(msg, "imux-core") || strings.Contains(msg, "install "+oldnames.Multiplexer) {
 		t.Fatalf("message %q", msg)
 	}
 }

@@ -48,7 +48,7 @@ var (
 // Server is one MCP session over a pair of streams.
 type Server struct {
 	Backend   Backend
-	Caller    string // the pane the CLI runs in ($TMUX_PANE)
+	Caller    string // the pane the CLI runs in (from the environment)
 	CallerApp string // its agent ($IMUX_AGENT)
 	Version   string // i-mux's
 

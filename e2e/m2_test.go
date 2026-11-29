@@ -87,9 +87,9 @@ func TestMenuItemsByKey(t *testing.T) {
 	c.Write("A")
 	h.run("antigravity", 1)
 	h.waitFor("two panes", 5*time.Second, func() bool {
-		return strings.Count(h.mustTmux("list-panes", "-t", pane, "-F", "#{pane_id}"), "%") == 2
+		return strings.Count(h.mustEngine("list-panes", "-t", pane, "-F", "#{pane_id}"), "%") == 2
 	})
-	h.mustTmux("select-pane", "-t", pane)
+	h.mustEngine("select-pane", "-t", pane)
 	time.Sleep(100 * time.Millisecond)
 
 	// Preview handoff: a popup with the document.

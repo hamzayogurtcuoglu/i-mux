@@ -40,7 +40,7 @@ func autoFontWanted(cfg *config.Config, getenv func(string) string, stamp []byte
 	if getenv("IMUX_NO_FONT") == "1" || getenv("SSH_CONNECTION") != "" || getenv("SSH_TTY") != "" {
 		return false
 	}
-	if cfg != nil && cfg.Tmux.Icons == sidebar.IconsEmoji {
+	if cfg != nil && cfg.Workspace.Icons == sidebar.IconsEmoji {
 		return false
 	}
 	f := strings.Fields(string(stamp))

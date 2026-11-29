@@ -99,7 +99,7 @@ type Engine interface {
 	// Screen is pane's screen with lines of its scrollback above it (0:
 	// what is visible).
 	Screen(ctx context.Context, pane string, lines int) (Screen, error)
-	// Send types text (literally) and then keys (tmux key names) into pane.
+	// Send types text (literally) and then keys (the engine key names) into pane.
 	Send(ctx context.Context, pane, text string, keys []string) error
 }
 

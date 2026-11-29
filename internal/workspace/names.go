@@ -3,10 +3,10 @@ package workspace
 import (
 	"context"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Conversation names (§9.3 "Named conversations"): an agent's name in the
@@ -70,7 +70,7 @@ func (w *WS) NameConversation(ctx context.Context, f *sources.Finder, key, name 
 	if err != nil {
 		return nil
 	}
-	var cmds []tmux.Cmd
+	var cmds []engine.Cmd
 	for _, p := range panes {
 		last := p.Trail.Last()
 		if last == nil || p.IsSidebar() || p.IsEmpty() {
@@ -80,9 +80,9 @@ func (w *WS) NameConversation(ctx context.Context, f *sources.Finder, key, name 
 			continue
 		}
 		if name == "" {
-			cmds = append(cmds, tmux.Cmd{"set-option", "-p", "-u", "-t", p.ID, sidebar.OptName})
+			cmds = append(cmds, engine.Cmd{"set-option", "-p", "-u", "-t", p.ID, sidebar.OptName})
 		} else {
-			cmds = append(cmds, tmux.Cmd{"set-option", "-p", "-t", p.ID, sidebar.OptName, name})
+			cmds = append(cmds, engine.Cmd{"set-option", "-p", "-t", p.ID, sidebar.OptName, name})
 		}
 	}
 	if len(cmds) > 0 {
@@ -96,6 +96,6 @@ func (w *WS) NameConversation(ctx context.Context, f *sources.Finder, key, name 
 // continues (key), when that has one.
 func (w *WS) nameFromConversation(ctx context.Context, pane, key string) {
 	if n := w.NameOf(key); n != "" {
-		_, _ = w.T.Run(ctx, tmux.Cmd{"set-option", "-p", "-t", pane, sidebar.OptName, n})
+		_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-p", "-t", pane, sidebar.OptName, n})
 	}
 }

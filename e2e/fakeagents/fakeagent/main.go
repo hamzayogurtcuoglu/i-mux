@@ -24,6 +24,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 )
 
 func main() { os.Exit(run(os.Args[1:])) }
@@ -218,10 +220,10 @@ func run(args []string) int {
 		_ = os.WriteFile(filepath.Join(log, agent+"-"+ns+".argv"), []byte(nulArgs(args)), 0o644)
 	}
 	pwd, _ := os.Getwd()
-	env := fmt.Sprintf("IMUX_PANE=%s\nIMUX_AGENT=%s\nTMUX_PANE=%s\nPATH=%s\nPWD=%s\nE2E_ENV_PROBE=%s\n",
-		os.Getenv("IMUX_PANE"), os.Getenv("IMUX_AGENT"), os.Getenv("TMUX_PANE"), os.Getenv("PATH"), pwd, os.Getenv("E2E_ENV_PROBE"))
+	env := fmt.Sprintf("IMUX_PANE=%s\nIMUX_AGENT=%s\n"+engine.EnvPane+"=%s\nPATH=%s\nPWD=%s\nE2E_ENV_PROBE=%s\n",
+		os.Getenv("IMUX_PANE"), os.Getenv("IMUX_AGENT"), engine.PaneOfEnv(), os.Getenv("PATH"), pwd, os.Getenv("E2E_ENV_PROBE"))
 
-	pane := os.Getenv("TMUX_PANE")
+	pane := engine.PaneOfEnv()
 	if pane == "" {
 		pane = "none"
 	}

@@ -3,8 +3,8 @@ package cli
 import (
 	"context"
 	"fmt"
-	"os"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 )
 
@@ -33,7 +33,7 @@ func runRead(e *Env, args []string) error {
 		return err
 	}
 	ctx := context.Background()
-	p, err := b.Resolve(ctx, pos[0], os.Getenv("TMUX_PANE"))
+	p, err := b.Resolve(ctx, pos[0], engine.PaneOfEnv())
 	if err != nil {
 		return err
 	}

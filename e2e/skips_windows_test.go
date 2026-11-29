@@ -7,11 +7,11 @@ package e2e
 var windowsSkips = map[string]string{
 	// install.sh is the installer of macOS and Linux; install.ps1 has its own test
 	// (internal/update, TestInstallPS1Windows) and CI's windows-installer job.
-	"TestInstallScript":                "install.sh (macOS and Linux)",
-	"TestInstallScriptWithoutTmux":     "install.sh (macOS and Linux)",
-	"TestInstallScriptOldTmuxSessions": "install.sh (macOS and Linux)",
-	"TestInstallScriptOffersFont":      "install.sh (macOS and Linux)",
-	"TestInstallScriptReplacesBoth":    "install.sh (macOS and Linux)",
+	"TestInstallScript":             "install.sh (macOS and Linux)",
+	"TestInstallScriptBringsEngine": "install.sh (macOS and Linux)",
+	"TestInstallScriptOldSessions":  "install.sh (macOS and Linux)",
+	"TestInstallScriptOffersFont":   "install.sh (macOS and Linux)",
+	"TestInstallScriptReplacesBoth": "install.sh (macOS and Linux)",
 
 	// They find i-mux's processes by command line with pgrep or ps.
 	"TestWatcherLifecycle":      "pgrep finds the watcher by its command line",
@@ -41,7 +41,7 @@ var windowsSkips = map[string]string{
 	// What only macOS and Linux have.
 	"TestClick":                       "macOS and Linux install commands (npm); Windows' are winget's",
 	"TestInstallMissingAgent":         "macOS and Linux install commands (npm); Windows' are winget's",
-	"TestOnlyTheEngine":               "the fake tmux and engine are sh scripts",
+	"TestOnlyTheEngine":               "the fake old multiplexer and the engine are sh scripts",
 	"TestOpenPickerAndClose":          "'/'-separated folders (~/code/acme-api)",
 	"TestSidebarProjectsNamesChanges": "'/'-separated folders (~/blog)",
 

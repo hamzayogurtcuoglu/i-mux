@@ -4,7 +4,7 @@
 // Contract for every provider: parsing never panics. Unknown fields and line
 // types are ignored; malformed input is skipped and counted into
 // Session.Warnings. Load returns an error only when nothing usable could be
-// read. Providers are pure: they never talk to tmux.
+// read. Providers are pure: they never talk to the engine.
 package session
 
 import (

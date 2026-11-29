@@ -28,12 +28,12 @@ func TestRestoreProject(t *testing.T) {
 	h.mustImux("rename", "backend fix", "--pane", agentPane)
 	h.mustImux("tab", "codex", "--pane", agentPane)
 	h.run("codex", 1)
-	session := strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", agentPane, "#{session_name}"))
-	dir := strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", agentPane, "#{session_path}"))
+	session := strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", agentPane, "#{session_name}"))
+	dir := strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", agentPane, "#{session_path}"))
 
 	h.mustImux("close", "--session", session)
 	h.waitFor("project closed", 5*time.Second, func() bool {
-		_, err := h.tmux("has-session", "-t", "="+session)
+		_, err := h.engine("has-session", "-t", "="+session)
 		return err != nil
 	})
 	// Closed, not interrupted: its folder was read with "=name", which
@@ -57,7 +57,7 @@ func TestRestoreProject(t *testing.T) {
 		}
 	}()
 	h.waitFor("two tabs with sidebars", 10*time.Second, func() bool {
-		out, _ = h.tmux("list-panes", "-s", "-t", "="+session, "-F", "#{window_index}:#{@imux_role}:#{@imux_agent}:#{@imux_name}")
+		out, _ = h.engine("list-panes", "-s", "-t", "="+session, "-F", "#{window_index}:#{@imux_role}:#{@imux_agent}:#{@imux_name}")
 		return strings.Count(out, "sidebar") == 2 && strings.Contains(out, "0::claude:backend fix") && strings.Contains(out, "1::codex:")
 	})
 }
@@ -71,7 +71,7 @@ func TestRecentInPicker(t *testing.T) {
 	h.run("claude", 1)
 	h.mustImux("tab", "codex", "--pane", agentPane)
 	h.run("codex", 1)
-	first := strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", agentPane, "#{session_name}"))
+	first := strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", agentPane, "#{session_name}"))
 	other := filepath.Join(h.Homes.Home, "blog")
 	if err := os.MkdirAll(other, 0o755); err != nil {
 		t.Fatal(err)
@@ -85,7 +85,7 @@ func TestRecentInPicker(t *testing.T) {
 
 	var bar string
 	h.waitFor("blog sidebar", 5*time.Second, func() bool {
-		for _, l := range strings.Split(h.mustTmux("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
 			if f := strings.Fields(l); len(f) == 2 && f[1] == "sidebar" {
 				bar = f[0]
 			}
@@ -119,7 +119,7 @@ func TestRestoreWithoutAgents(t *testing.T) {
 	h.mustImux("open", "-d", notes)
 	h.run("claude", 2)
 	panes := func() string {
-		out, _ := h.tmux("list-panes", "-a", "-F", "#{session_path}|#{@imux_role}|#{@imux_agent}|#{pane_id}")
+		out, _ := h.engine("list-panes", "-a", "-F", "#{session_path}|#{@imux_role}|#{@imux_agent}|#{pane_id}")
 		return out
 	}
 	var pane string
@@ -136,7 +136,7 @@ func TestRestoreWithoutAgents(t *testing.T) {
 
 	h.mustImux("quit", "--yes")
 	h.waitFor("the server gone", 5*time.Second, func() bool {
-		_, err := h.tmux("list-sessions")
+		_, err := h.engine("list-sessions")
 		return err != nil
 	})
 	elsewhere := filepath.Join(h.Homes.Home, "elsewhere")

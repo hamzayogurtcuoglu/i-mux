@@ -10,14 +10,14 @@ import (
 )
 
 // TestDoctor (T2.12): passes with the fake agents, never starts an agent with
-// a prompt, and fails without tmux.
+// a prompt, and fails without the engine.
 func TestDoctor(t *testing.T) {
 	h := newH(t, "")
 	out, errOut, err := h.imux("doctor")
 	if err != nil {
 		t.Fatalf("doctor: %v\n%s%s", err, out, errOut)
 	}
-	for _, want := range []string{"✓ tmux ", "Claude Code 9.9.9-fake", "Antigravity CLI 9.9.9-fake", "VS Code", "menu: prefix a"} {
+	for _, want := range []string{"✓ engine ", "Claude Code 9.9.9-fake", "Antigravity CLI 9.9.9-fake", "VS Code", "menu: prefix a"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("doctor output lacks %q:\n%s", want, out)
 		}
@@ -37,7 +37,7 @@ func TestDoctor(t *testing.T) {
 	// Without the engine: a hard failure and a non-zero exit.
 	cmd := exec.Command(h.Bin, "doctor", "--ci")
 	cmd.Dir = h.Homes.Project
-	cmd.Env = append(os.Environ(), "PATH=/nonexistent", "IMUX_TMUX_BIN=imux-core")
+	cmd.Env = append(os.Environ(), "PATH=/nonexistent", "IMUX_ENGINE_BIN=imux-core")
 	b, err := cmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(b), "✗ the engine (imux-core) is not found") {
 		t.Fatalf("doctor without the engine: %v\n%s", err, b)

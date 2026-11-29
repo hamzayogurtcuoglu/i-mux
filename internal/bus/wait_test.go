@@ -8,7 +8,7 @@ import (
 )
 
 func TestWait(t *testing.T) {
-	f := &fakeTmux{screens: map[string]string{"%2": "working 0\n"}}
+	f := &fakeEngine{screens: map[string]string{"%2": "working 0\n"}}
 	b, clk := newBus(t, f)
 	n := 0
 	f.onCap = func() {

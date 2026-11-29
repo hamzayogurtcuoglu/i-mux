@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/skills"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Global options of the skills' menus and prompts (§9.3 "Skills"; in Jobs
@@ -42,10 +42,10 @@ func skillProblem(p string) string {
 
 // SkillMenuState decides which items a skill menu has.
 type SkillMenuState struct {
-	Root   bool      // empty space and the title
-	Agent  bool      // the target pane runs an agent
-	Shared bool      // already in .agents/skills and linked for Claude
-	Slot   tmux.Slot // the menu's own options (D124)
+	Root   bool        // empty space and the title
+	Agent  bool        // the target pane runs an agent
+	Shared bool        // already in .agents/skills and linked for Claude
+	Slot   engine.Slot // the menu's own options (D124)
 }
 
 // SkillMenuItems lists a skill menu as display-menu arguments: name, key,
@@ -59,7 +59,7 @@ func SkillMenuItems(self, client string, st SkillMenuState) []string {
 	}
 	add := func(label, key string, op ...string) {
 		args := append(append(append([]string{"__skill"}, op...), st.Slot.Flag()...), clientArgs(client)...)
-		items = append(items, tmux.EscapeFormat(i18n.T(label)), key, tmux.RunShell(self, args...))
+		items = append(items, engine.EscapeFormat(i18n.T(label)), key, engine.RunShell(self, args...))
 	}
 	if st.Root {
 		add("skills.new_button", "n", "dialog")
@@ -89,11 +89,11 @@ func (s *sidebar) skillStart(ctx context.Context, client, op string) {
 		return
 	}
 	root := skills.Root(s.model.CWD)
-	slot := tmux.NewSlot()
+	slot := engine.NewSlot()
 	_, _ = s.t.Run(ctx,
 		slot.Stamp(time.Now()),
-		tmux.Cmd{"set-option", "-g", slot.Name(OptSkillRoot), root},
-		tmux.Cmd{"set-option", "-g", slot.Name(OptSkillPane), s.model.Target})
+		engine.Cmd{"set-option", "-g", slot.Name(OptSkillRoot), root},
+		engine.Cmd{"set-option", "-g", slot.Name(OptSkillPane), s.model.Target})
 	s.spawn(append(append([]string{"__skill", op}, slot.Flag()...), clientArgs(client)...))
 }
 
@@ -112,13 +112,13 @@ func (s *sidebar) skillMenu(ctx context.Context, client string, a Action, x, y i
 			break
 		}
 	}
-	slot := tmux.NewSlot()
-	tmux.PruneSlots(ctx, s.t, time.Now())
+	slot := engine.NewSlot()
+	engine.PruneSlots(ctx, s.t, time.Now())
 	_, err := s.t.Run(ctx,
 		slot.Stamp(time.Now()),
-		tmux.Cmd{"set-option", "-g", slot.Name(OptSkill), dir},
-		tmux.Cmd{"set-option", "-g", slot.Name(OptSkillRoot), root},
-		tmux.Cmd{"set-option", "-g", slot.Name(OptSkillPane), s.model.Target})
+		engine.Cmd{"set-option", "-g", slot.Name(OptSkill), dir},
+		engine.Cmd{"set-option", "-g", slot.Name(OptSkillRoot), root},
+		engine.Cmd{"set-option", "-g", slot.Name(OptSkillPane), s.model.Target})
 	if err != nil {
 		return
 	}
@@ -139,9 +139,9 @@ func (s *sidebar) skillMenu(ctx context.Context, client string, a Action, x, y i
 	}
 	if x > 0 && y > 0 {
 		px, py := MenuAt(x, y)
-		c = append(c, "-T", tmux.EscapeFormat(title), "-x", px, "-y", py, "--")
+		c = append(c, "-T", engine.EscapeFormat(title), "-x", px, "-y", py, "--")
 	} else {
-		c = append(c, "-T", tmux.EscapeFormat(title), "-x", "C", "-y", "C", "--")
+		c = append(c, "-T", engine.EscapeFormat(title), "-x", "C", "-y", "C", "--")
 	}
 	_ = s.t.ShowMenu(ctx, append(c, items...))
 }

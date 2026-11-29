@@ -9,11 +9,11 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitinfo"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // The row of an agent whose prompts i-mux answered shows them (D112): "✓ N"
@@ -47,23 +47,23 @@ func TestApprovedReadFromOption(t *testing.T) {
 	h := testutil.Isolate(t)
 	c := realEngine(t)
 	ctx := context.Background()
-	out, err := c.Run(ctx, tmux.Cmd{"new-session", "-d", "-x", "120", "-y", "40", "-c", h.Project, "-P", "-F", "#{pane_id}", "sh"})
+	out, err := c.Run(ctx, engine.Cmd{"new-session", "-d", "-x", "120", "-y", "40", "-c", h.Project, "-P", "-F", "#{pane_id}", "sh"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	pane := strings.TrimSpace(out)
-	out, _ = c.Run(ctx, tmux.Cmd{"split-window", "-h", "-b", "-f", "-d", "-l", "30", "-t", pane, "-P", "-F", "#{pane_id}", "sh"})
+	out, _ = c.Run(ctx, engine.Cmd{"split-window", "-h", "-b", "-f", "-d", "-l", "30", "-t", pane, "-P", "-F", "#{pane_id}", "sh"})
 	bar := strings.TrimSpace(out)
 	now := testutil.FrozenTime
 	stamp := strconv.FormatInt(now.Unix(), 10)
 	_, err = c.Run(ctx,
-		tmux.Cmd{"set-option", "-p", "-t", bar, OptRole, RoleSidebar},
-		tmux.Cmd{"set-option", "-p", "-t", pane, "@imux_agent", "claude"},
-		tmux.Cmd{"set-option", "-p", "-t", pane, "@imux_label", "Claude"},
-		tmux.Cmd{"set-option", "-p", "-t", pane, OptState, StateWorking},
-		tmux.Cmd{"set-option", "-p", "-t", pane, OptStateAt, stamp},
-		tmux.Cmd{"set-option", "-p", "-t", pane, OptApproved, "7"},
-		tmux.Cmd{"select-pane", "-t", pane})
+		engine.Cmd{"set-option", "-p", "-t", bar, OptRole, RoleSidebar},
+		engine.Cmd{"set-option", "-p", "-t", pane, "@imux_agent", "claude"},
+		engine.Cmd{"set-option", "-p", "-t", pane, "@imux_label", "Claude"},
+		engine.Cmd{"set-option", "-p", "-t", pane, OptState, StateWorking},
+		engine.Cmd{"set-option", "-p", "-t", pane, OptStateAt, stamp},
+		engine.Cmd{"set-option", "-p", "-t", pane, OptApproved, "7"},
+		engine.Cmd{"select-pane", "-t", pane})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,9 +83,9 @@ func TestApprovedReadFromOption(t *testing.T) {
 	if len(m.Panes) != 1 || m.Panes[0].Approved != 7 {
 		t.Fatalf("panes %+v", m.Panes)
 	}
-	_, _ = c.Run(ctx, tmux.Cmd{"set-option", "-p", "-t", pane, OptApproved, "0"})
+	_, _ = c.Run(ctx, engine.Cmd{"set-option", "-p", "-t", pane, OptApproved, "0"})
 	if m, _, _ = src.Gather(ctx, bar); m.Panes[0].Approved != 0 {
 		t.Fatalf("after a reset: %+v", m.Panes[0])
 	}
-	_, _ = c.Run(ctx, tmux.Cmd{"kill-session"})
+	_, _ = c.Run(ctx, engine.Cmd{"kill-session"})
 }

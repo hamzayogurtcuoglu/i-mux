@@ -14,13 +14,13 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/bus"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/mcpconf"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/mcpserver"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/version"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
@@ -53,7 +53,7 @@ func runMCPServe(e *Env) error {
 		return err
 	}
 	s := &mcpserver.Server{
-		Backend: busBackend{b}, Caller: os.Getenv("TMUX_PANE"), CallerApp: os.Getenv("IMUX_AGENT"),
+		Backend: busBackend{b}, Caller: engine.PaneOfEnv(), CallerApp: os.Getenv("IMUX_AGENT"),
 		Version: version.Version,
 	}
 	return s.Serve(context.Background(), e.Stdin, e.Stdout)
@@ -138,7 +138,7 @@ func runMCPManage(e *Env, args []string) error {
 	only := fs.String("cli", "", "self: the CLIs (a,b or all)")
 	url := fs.String("url", "", "add: a URL server")
 	scope := fs.String("scope", "user", "menu: the row's scope")
-	client := fs.String("client", "", "the tmux client for the result's message (the MCP view)")
+	client := fs.String("client", "", "the engine client for the result's message (the MCP view)")
 	paged := fs.Bool("pager", false, "info: show it in a pager (the MCP view's popup)")
 	var envs, headers multiFlag
 	fs.Var(&envs, "env", "add: an environment variable KEY=VALUE")
@@ -375,7 +375,7 @@ func mcpMenu(e *Env, s *mcpconf.Store, name, scope, client string) error {
 			args = append(args, "--client", client)
 		}
 		for i := range args { // UICommand joins its words for sh
-			args[i] = tmux.ShQuote(args[i])
+			args[i] = engine.ShQuote(args[i])
 		}
 		return w.UICommand(args...)
 	}

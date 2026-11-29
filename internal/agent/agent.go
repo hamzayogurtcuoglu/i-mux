@@ -208,7 +208,7 @@ var LookPathFunc = exec.LookPath
 // Resolve finds agent id's binary. Order: config `bin` (absolute path, or a
 // name looked up on PATH), the current PATH, the folder its own install
 // script uses (D79), then the bin cache (menus and the watcher run with the
-// tmux server's environment, which may lack nvm's PATH). PathEnv is the PATH
+// engine server's environment, which may lack nvm's PATH). PathEnv is the PATH
 // to use, with the binary's *unresolved* directory first (nvm's bin/ holds
 // both the CLI and node).
 func Resolve(cfg *config.Config, id session.AgentID, st *state.State) Resolved {

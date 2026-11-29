@@ -1,8 +1,8 @@
 # The agent bus
 
-Agents running in imux panes can talk to each other through tmux. There is no server or API: an
+Agents running in imux panes can talk to each other through the engine. There is no server or API: an
 agent calls `imux` from its own shell tool, and i-mux reads or types into another pane on i-mux's
-tmux socket. Inside a pane `TMUX`, `TMUX_PANE`, `IMUX_PANE` and `IMUX_AGENT` are set.
+engine socket. Inside a pane `TMUX`, `TMUX_PANE`, `IMUX_PANE` and `IMUX_AGENT` are set.
 
 ## Commands
 
@@ -36,12 +36,12 @@ once the target is idle again. A target that starts to wait for its user's permi
 
 ## Targets
 
-- `%N`: a pane id as shown by `imux panes` (`%3`). It must be a pane of i-mux's tmux server.
+- `%N`: a pane id as shown by `imux panes` (`%3`). It must be a pane of i-mux's engine server.
 - `<project>/<agent>` or `<project>/<name>`: the project is its folder's name (`api/codex`,
   `web/reviewer`); `imux panes` shows each pane's address.
 - A pane's name (the sidebar's Rename).
 - An agent name (`claude`, `antigravity`, `copilot`, `codex`): the one live pane running that agent in
-  the caller's tmux session, else on the whole server. When several panes match, the command fails
+  the caller's session, else on the whole server. When several panes match, the command fails
   and lists them: use the pane id.
 
 ## A typical exchange
@@ -71,7 +71,7 @@ files.**
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | `false` turns `imux send` off. |
-| `confirm` | `false` | Every message waits for you: a menu on the target's tmux client shows sender, target and the message, and only **Deliver** sends it. |
+| `confirm` | `false` | Every message waits for you: a menu on the target's client shows sender, target and the message, and only **Deliver** sends it. |
 | `idle_after` | `"5s"` | How long a screen must stay unchanged to count as idle. |
 | `max_message_bytes` | `16384` | Largest message. |
 | `rate_per_minute` | `20` | Messages per minute per sending pane. |
@@ -90,9 +90,9 @@ have more permissions than the first. imux limits the damage but cannot judge me
   off.
 - The rate limit stops two agents from messaging each other in a loop, and the size limit keeps
   messages short.
-- Targets must be panes of i-mux's own tmux server, and an agent cannot message its own pane.
+- Targets must be panes of i-mux's own engine server, and an agent cannot message its own pane.
 - Messages are pasted, never run: i-mux does not execute message text. Bracketed paste is used only
   when the receiving program asked for it.
 
 Agent sandboxes: an agent running in a sandbox (Codex `workspace-write`, Antigravity `--sandbox`) may
-not be allowed to reach the tmux socket, and then `imux send` fails inside it (open question Q18).
+not be allowed to reach the engine socket, and then `imux send` fails inside it (open question Q18).

@@ -15,6 +15,7 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/fileops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -22,7 +23,6 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/scmui"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -52,22 +52,22 @@ type gitCall struct {
 	cwd    string
 	client string
 	pane   string
-	side   string    // --sidebar
-	slot   tmux.Slot // the flow's own options (D124); "" the global ones
+	side   string      // --sidebar
+	slot   engine.Slot // the flow's own options (D124); "" the global ones
 }
 
 func (g *gitCall) opt(name string) string {
-	out, _ := g.w.T.Run(g.ctx, tmux.Cmd{"show-options", "-gqv", g.slot.Name(name)})
+	out, _ := g.w.T.Run(g.ctx, engine.Cmd{"show-options", "-gqv", g.slot.Name(name)})
 	return strings.TrimSpace(out)
 }
 
 func (g *gitCall) setOpt(name, v string) {
 	name = g.slot.Name(name)
 	if v == "" {
-		_, _ = g.w.T.Run(g.ctx, tmux.Cmd{"set-option", "-gu", name})
+		_, _ = g.w.T.Run(g.ctx, engine.Cmd{"set-option", "-gu", name})
 		return
 	}
-	_, _ = g.w.T.Run(g.ctx, tmux.Cmd{"set-option", "-g", name, v})
+	_, _ = g.w.T.Run(g.ctx, engine.Cmd{"set-option", "-g", name, v})
 }
 
 // take reads a global option and unsets it.
@@ -130,8 +130,8 @@ func runGit(e *Env, args []string) error {
 		return err
 	}
 	g := &gitCall{e: e, w: w, ctx: context.Background(), cwd: *cwd, client: *client, pane: *paneF, side: *sidebarF}
-	if tmux.ValidSlot(*slotF) {
-		g.slot = tmux.Slot(*slotF)
+	if engine.ValidSlot(*slotF) {
+		g.slot = engine.Slot(*slotF)
 	}
 	ctx := g.ctx
 	if *scmF {
@@ -388,12 +388,12 @@ func (g *gitCall) commit(arg string, o gitops.CommitOpts, then string) (bool, er
 		if err != nil {
 			return true, err
 		}
-		c := tmux.Cmd{"display-popup"}
+		c := engine.Cmd{"display-popup"}
 		if g.client != "" {
 			c = append(c, "-c", g.client)
 		}
-		c = append(c, "-E", "-w", "80%", "-h", "70%", "-d", tmux.EscapeFormat(g.cwd))
-		return true, g.w.T.Spawn(append(c, tmux.Program(self, "__git", then, "--cwd", g.cwd)...))
+		c = append(c, "-E", "-w", "80%", "-h", "70%", "-d", engine.EscapeFormat(g.cwd))
+		return true, g.w.T.Spawn(append(c, engine.Program(self, "__git", then, "--cwd", g.cwd)...))
 	}
 	return true, nil
 }
@@ -425,10 +425,10 @@ func (g *gitCall) open(path string) error {
 // above open and it is selected (OptReveal).
 func (g *gitCall) reveal(abs string) error {
 	if g.side != "" {
-		_, _ = g.w.T.Run(g.ctx, tmux.Cmd{"set-option", "-w", "-t", g.side, sidebar.OptView, sidebar.ViewExplorer})
+		_, _ = g.w.T.Run(g.ctx, engine.Cmd{"set-option", "-w", "-t", g.side, sidebar.OptView, sidebar.ViewExplorer})
 	}
 	v := fmt.Sprintf("%d:reveal:%s", time.Now().UnixNano(), abs)
-	_, _ = g.w.T.Run(g.ctx, tmux.Cmd{"set-option", "-g", sidebar.OptReveal, v})
+	_, _ = g.w.T.Run(g.ctx, engine.Cmd{"set-option", "-g", sidebar.OptReveal, v})
 	return nil
 }
 

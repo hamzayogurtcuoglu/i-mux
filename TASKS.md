@@ -1016,12 +1016,26 @@ slow (about a second).
 
 User request: i-mux runs on i-mux-core alone; the old multiplexer's name need not appear any more, history aside (D128).
 
-- [ ] **T119.1 Code** · M
+- [x] **T119.1 Code** · M
   - AC: D128: `internal/engine`; types, functions, tests and comments name the engine; external names (`TMUX`, `TMUX_PANE`, the terminal type, the `-V` line) and the old-name readers kept in one place each.
-- [ ] **T119.2 Settings, files and environment** · S · deps: T119.1
+  - Status: done (`internal/engine`; `engine.EnvSocket`, `EnvPane`, `TermProgram`, `TermType`,
+    `PaneOfEnv`, `SocketOfEnv`; `internal/oldnames` for the old names; the old server's move in
+    `workspace/legacy.go`). The comments' wording was swept, then read line by line where it named
+    the old program itself. Only the engine's `-V` line, the names above and the old-name readers
+    keep the word.
+- [x] **T119.2 Settings, files and environment** · S · deps: T119.1
   - AC: D128: `[workspace]` (the old section read, the header renamed once, `[workspace]` wins); `engine.conf`, `engine.local.conf` (renamed once, never overwritten); `IMUX_ENGINE_*` with the old names as fallbacks. Unit tests of each move.
-- [ ] **T119.3 Docs and messages** · S · deps: T119.1
+  - Status: done (`config.Workspace`, `oldNames.read`, `MigrateFile`, called by every command's
+    config load and by `config.Set`; `paths.MoveOldConfs` in `EnsureConf`; `oldnames.Env`).
+    `TestOldSection`, `TestMigrateFile`, `TestMoveOldConfs`, `TestEnv`. Found on the way: a section
+    header with a comment (`[x]  # …`) was not found by `config.Set`, which added a second one and
+    broke the file.
+- [x] **T119.3 Docs and messages** · S · deps: T119.1
   - AC: D128: README, docs, CONTRIBUTING, AGENTS, skills, messages, Makefile, scripts and CI name the engine; released CHANGELOG entries, earlier decisions and milestones stay as written.
+  - Status: done (README, GUIDE, TROUBLESHOOTING, AGENT-BUS, CONTRIBUTING, AGENTS, the skills, the
+    messages in both languages, install.sh, the measure and screenshot scripts, which now drive
+    imux-core, CI, the engine issue template). PERF.md's dated measurement and ARCHITECTURE's open
+    questions and verification log are records and stay.
 
 ## M118: The phone's conversation and files at hand (added 2026-11-29)
 

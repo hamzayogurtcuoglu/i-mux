@@ -8,11 +8,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // ProjectInfo is what the project menus say about a session.
@@ -26,12 +26,12 @@ type ProjectInfo struct {
 
 // Project reads session s.
 func (w *WS) Project(ctx context.Context, s string) (*ProjectInfo, error) {
-	out, err := w.T.Run(ctx, tmux.Cmd{"list-panes", "-s", "-t", "=" + s, "-F", "#{session_path}\t#{@imux_role}\t#{@imux_agent}\t#{session_windows}"})
+	out, err := w.T.Run(ctx, engine.Cmd{"list-panes", "-s", "-t", "=" + s, "-F", "#{session_path}\t#{@imux_role}\t#{@imux_agent}\t#{session_windows}"})
 	if err != nil {
 		return nil, err
 	}
 	pi := &ProjectInfo{Session: s}
-	for _, r := range tmux.Rows(out, 4) {
+	for _, r := range engine.Rows(out, 4) {
 		pi.Dir, pi.Name = r[0], filepath.Base(r[0])
 		pi.Windows, _ = strconv.Atoi(r[3])
 		if r[1] != sidebar.RoleSidebar && r[2] != "" {
@@ -53,7 +53,7 @@ func (w *WS) ProjectMenu(ctx context.Context, s, client, pane string) (*Menu, er
 	}
 	m := &Menu{Title: pi.Name}
 	if cur := w.clientSession(ctx, client); cur != s && client != "" {
-		m.Items = append(m.Items, MenuItem{Name: i18n.T("project.go"), Key: "g", Cmd: "switch-client -c " + tmux.Quote(client) + " -t " + tmux.Quote("="+s)})
+		m.Items = append(m.Items, MenuItem{Name: i18n.T("project.go"), Key: "g", Cmd: "switch-client -c " + engine.Quote(client) + " -t " + engine.Quote("="+s)})
 	}
 	m.Items = append(m.Items, MenuItem{
 		Name: i18n.T("project.close"), Key: "x",
@@ -88,12 +88,12 @@ func (w *WS) CloseProjectMenu(ctx context.Context, s, client, pane string) (*Men
 // CloseTabMenu asks before closing the tab (window) of pane p; the last tab
 // closes the project.
 func (w *WS) CloseTabMenu(ctx context.Context, p *Pane, client string) (*Menu, error) {
-	out, err := w.T.Run(ctx, tmux.Cmd{"list-panes", "-t", p.ID, "-F", "#{@imux_role}\t#{@imux_agent}\t#{session_windows}"})
+	out, err := w.T.Run(ctx, engine.Cmd{"list-panes", "-t", p.ID, "-F", "#{@imux_role}\t#{@imux_agent}\t#{session_windows}"})
 	if err != nil {
 		return nil, err
 	}
 	agents, windows := 0, 1
-	for _, r := range tmux.Rows(out, 3) {
+	for _, r := range engine.Rows(out, 3) {
 		windows, _ = strconv.Atoi(r[2])
 		if r[0] != sidebar.RoleSidebar && r[1] != "" {
 			agents++
@@ -117,7 +117,7 @@ func (w *WS) clientSession(ctx context.Context, client string) string {
 	if client == "" {
 		return ""
 	}
-	out, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-c", client, "#{client_session}"})
+	out, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-c", client, "#{client_session}"})
 	if err != nil {
 		return ""
 	}
@@ -128,19 +128,19 @@ func (w *WS) clientSession(ctx context.Context, client string) string {
 // used other imux project first; without one they detach (§9.3).
 func (w *WS) CloseProject(ctx context.Context, s string) error {
 	out, err := w.T.Run(ctx,
-		tmux.DelimCmd("sessions"), tmux.Cmd{"list-sessions", "-F", "#{session_name}\t#{session_activity}"},
-		tmux.DelimCmd("clients"), tmux.Cmd{"list-clients", "-F", "#{client_name}\t#{client_session}"})
+		engine.DelimCmd("sessions"), engine.Cmd{"list-sessions", "-F", "#{session_name}\t#{session_activity}"},
+		engine.DelimCmd("clients"), engine.Cmd{"list-clients", "-F", "#{client_name}\t#{client_session}"})
 	if err != nil {
 		return err
 	}
-	sec := tmux.Sections(out)
+	sec := engine.Sections(out)
 	type sess struct {
 		name string
 		act  int64
 	}
 	var others []sess
 	found := false
-	for _, r := range tmux.Rows(sec["sessions"], 2) {
+	for _, r := range engine.Rows(sec["sessions"], 2) {
 		if r[0] == s {
 			found = true
 			continue
@@ -152,22 +152,22 @@ func (w *WS) CloseProject(ctx context.Context, s string) error {
 		return errors.New(i18n.T("close.no_project", s))
 	}
 	sort.Slice(others, func(i, j int) bool { return others[i].act > others[j].act })
-	var cmds []tmux.Cmd
+	var cmds []engine.Cmd
 	if len(others) > 0 {
-		for _, r := range tmux.Rows(sec["clients"], 2) {
+		for _, r := range engine.Rows(sec["clients"], 2) {
 			if r[1] == s {
-				cmds = append(cmds, tmux.Cmd{"switch-client", "-c", r[0], "-t", "=" + others[0].name})
+				cmds = append(cmds, engine.Cmd{"switch-client", "-c", r[0], "-t", "=" + others[0].name})
 			}
 		}
 	}
 	// Save it as it is, so that opening it again brings its tabs back.
 	dir := ""
-	if out, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", sessionTarget(s), "#{session_path}"}); err == nil {
+	if out, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", sessionTarget(s), "#{session_path}"}); err == nil {
 		dir = strings.TrimSpace(out)
 	}
 	_ = w.SaveSnapshot(ctx)
 	w.RememberNames(ctx, sources.New(w.Cfg), func(q *Pane) bool { return q.Session == s })
-	cmds = append(cmds, tmux.Cmd{"kill-session", "-t", "=" + s})
+	cmds = append(cmds, engine.Cmd{"kill-session", "-t", "=" + s})
 	if _, err := w.T.Run(ctx, cmds...); err != nil {
 		return err
 	}
@@ -180,11 +180,11 @@ func (w *WS) CloseProject(ctx context.Context, s string) error {
 
 // CloseTab ends the tab (window) of pane p; the last tab closes the project.
 func (w *WS) CloseTab(ctx context.Context, p *Pane) error {
-	out, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", p.ID, "#{session_name}\t#{session_windows}\t#{window_id}"})
+	out, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", p.ID, "#{session_name}\t#{session_windows}\t#{window_id}"})
 	if err != nil {
 		return err
 	}
-	rows := tmux.Rows(out, 3)
+	rows := engine.Rows(out, 3)
 	if len(rows) == 0 {
 		return errors.New("no window")
 	}
@@ -193,7 +193,7 @@ func (w *WS) CloseTab(ctx context.Context, p *Pane) error {
 	}
 	win := rows[0][2]
 	w.RememberNames(ctx, sources.New(w.Cfg), func(q *Pane) bool { return q.Window == win })
-	if _, err := w.T.Run(ctx, tmux.Cmd{"kill-window", "-t", win}); err != nil {
+	if _, err := w.T.Run(ctx, engine.Cmd{"kill-window", "-t", win}); err != nil {
 		return err
 	}
 	w.RefreshSidebars(ctx)
@@ -203,11 +203,11 @@ func (w *WS) CloseTab(ctx context.Context, p *Pane) error {
 // agentInfo describes pane p for the agent menus: its shown name and how
 // many agent panes its tab and project have.
 func (w *WS) agentInfo(ctx context.Context, pane string) (name string, tabPanes, windows int, err error) {
-	out, err := w.T.Run(ctx, tmux.Cmd{"list-panes", "-t", pane, "-F", "#{pane_id}\t#{@imux_role}\t#{@imux_agent}\t#{@imux_name}\t#{session_windows}"})
+	out, err := w.T.Run(ctx, engine.Cmd{"list-panes", "-t", pane, "-F", "#{pane_id}\t#{@imux_role}\t#{@imux_agent}\t#{@imux_name}\t#{session_windows}"})
 	if err != nil {
 		return "", 0, 0, err
 	}
-	for _, r := range tmux.Rows(out, 5) {
+	for _, r := range engine.Rows(out, 5) {
 		if r[1] == sidebar.RoleSidebar {
 			continue
 		}
@@ -234,13 +234,13 @@ func (w *WS) AgentMenu(ctx context.Context, p *Pane, client string) (*Menu, erro
 		return nil, err
 	}
 	cur := ""
-	if out, err := w.T.Run(ctx, tmux.Cmd{"show-options", "-pqv", "-t", p.ID, sidebar.OptName}); err == nil {
+	if out, err := w.T.Run(ctx, engine.Cmd{"show-options", "-pqv", "-t", p.ID, sidebar.OptName}); err == nil {
 		cur = strings.TrimSpace(out)
 	}
 	rename := sidebar.RenamePrompt(w.Self, p.ID, client, cur, i18n.T("prompt.rename"))
 	goTo := "select-pane -t " + p.ID
 	if client != "" {
-		goTo = "switch-client -c " + tmux.Quote(client) + " -t " + p.ID + " ; select-window -t " + p.ID + " ; " + goTo
+		goTo = "switch-client -c " + engine.Quote(client) + " -t " + p.ID + " ; select-window -t " + p.ID + " ; " + goTo
 	}
 	return &Menu{
 		Title: name,
@@ -290,7 +290,7 @@ func (w *WS) CloseAgent(ctx context.Context, p *Pane) error {
 	case tabPanes <= 1:
 		return w.CloseTab(ctx, p)
 	}
-	if _, err := w.T.Run(ctx, tmux.Cmd{"kill-pane", "-t", p.ID}); err != nil {
+	if _, err := w.T.Run(ctx, engine.Cmd{"kill-pane", "-t", p.ID}); err != nil {
 		return err
 	}
 	w.RefreshSidebars(ctx)
@@ -304,7 +304,7 @@ func (w *WS) LeaveEmpty(ctx context.Context, pane string) error {
 	if err != nil {
 		return err
 	}
-	cmds := append([]tmux.Cmd{{"respawn-pane", "-k", "-t", p.ID, "-c", p.CWD, w.Self, "__empty"}}, sidebar.EmptyOpts(p.ID, p.CWD)...)
+	cmds := append([]engine.Cmd{{"respawn-pane", "-k", "-t", p.ID, "-c", p.CWD, w.Self, "__empty"}}, sidebar.EmptyOpts(p.ID, p.CWD)...)
 	if _, err := w.T.Run(ctx, cmds...); err != nil {
 		return err
 	}
@@ -331,8 +331,8 @@ func (w *WS) FillEmpty(ctx context.Context, p *Pane, id session.AgentID, env str
 		return w.respawn(ctx, p, Launch{Agent: id, CWD: p.CWD}, nil, "")
 	}
 	_, err := w.T.Run(ctx,
-		append(tmux.Cmd{"respawn-pane", "-k", "-t", p.ID, "-c", p.CWD}, w.shellCmd(ctx, p.ID, p.CWD, p.Env)...),
-		tmux.Cmd{"set-option", "-p", "-u", "-t", p.ID, sidebar.OptRole},
-		tmux.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptLabel})
+		append(engine.Cmd{"respawn-pane", "-k", "-t", p.ID, "-c", p.CWD}, w.shellCmd(ctx, p.ID, p.CWD, p.Env)...),
+		engine.Cmd{"set-option", "-p", "-u", "-t", p.ID, sidebar.OptRole},
+		engine.Cmd{"set-option", "-p", "-u", "-t", p.ID, OptLabel})
 	return err
 }

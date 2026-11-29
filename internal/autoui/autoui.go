@@ -6,7 +6,7 @@
 // As Source Control's (D58), a menu's commands carry no names or paths:
 // imux with fixed words, a definition's 12-hex-digit id and the client's
 // ids; the project is in OptCwd. A Quick Pick's items are argv, which no
-// shell or tmux parser reads.
+// shell or the engine parser reads.
 package autoui
 
 import (
@@ -15,11 +15,11 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/auto"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/quickpick"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/textfmt"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -58,7 +58,7 @@ func (c Ctx) Cmd(args ...string) string {
 	if c.X > 0 && c.Y > 0 && c.Sidebar != "" {
 		a = append(a, "--x", strconv.Itoa(c.X), "--y", strconv.Itoa(c.Y))
 	}
-	return tmux.RunShell(c.Self, a...)
+	return engine.RunShell(c.Self, a...)
 }
 
 // Argv is a Quick Pick item's argv: `__auto` words, the project and the

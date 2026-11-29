@@ -21,6 +21,6 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first; [ARCHITECTURE.md](ARCHITECTURE.md
 - **Windows code sits behind small interfaces** (D85): i-mux runs natively on Windows on
   i-mux-core. Windows-only code lives in build-tagged files (`_windows.go`) behind small
   interfaces — never `runtime.GOOS` switches in core files — and CI's Windows jobs are required
-  and block. On macOS and Linux nothing changes: tmux stays the default engine there (D83).
+  and block. On macOS and Linux i-mux runs on i-mux-core too, its only engine (D87).
 - Tests use synthetic fixtures only: never read the real `~/.claude`, `~/.gemini`, `~/.copilot`,
   `~/.codex` or `~/.imux`, and never start an agent CLI with a real prompt.

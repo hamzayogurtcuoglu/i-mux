@@ -1,4 +1,4 @@
-// Package doctor checks imux's environment: tmux, terminfo, the agent CLIs
+// Package doctor checks imux's environment: the engine, terminfo, the agent CLIs
 // (path, version, PATH for nvm installs, flags), ~/.imux permissions, the
 // binary's permissions and the watcher. It never starts an agent with a
 // prompt: agents are only asked for --version and --help.
@@ -20,11 +20,11 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/clipimage"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Level of a check result.
@@ -76,7 +76,7 @@ func (r *Report) Failed() bool {
 // Options control the checks.
 type Options struct {
 	Cfg      *config.Config
-	Tmux     *tmux.Client
+	Engine   *engine.Client
 	Self     string // imux binary
 	CI       bool   // skip the agent checks (release smoke tests)
 	Watcher  func() (running bool, pid int)
@@ -100,7 +100,7 @@ const OpenCodeMin = "2.0.0"
 // Run performs every check.
 func Run(ctx context.Context, o Options) *Report {
 	r := &Report{}
-	checkTmux(ctx, r, o)
+	checkEngine(ctx, r, o)
 	checkHome(r)
 	checkSelf(r, o.Self)
 	checkGit(r)
@@ -141,25 +141,25 @@ func Run(ctx context.Context, o Options) *Report {
 	return r
 }
 
-func checkTmux(ctx context.Context, r *Report, o Options) {
-	v, err := o.Tmux.BinVersion(ctx)
-	if errors.Is(err, tmux.ErrNotFound) {
-		r.add(Fail, "doctor.tmux_missing")
+func checkEngine(ctx context.Context, r *Report, o Options) {
+	v, err := o.Engine.BinVersion(ctx)
+	if errors.Is(err, engine.ErrNotFound) {
+		r.add(Fail, "doctor.engine_missing")
 		return
 	}
 	if err != nil {
-		r.add(Fail, "doctor.tmux_error", err)
+		r.add(Fail, "doctor.engine_error", err)
 		return
 	}
-	path, _ := exec.LookPath(o.Tmux.Bin)
-	if !v.AtLeast(tmux.MinVersion[0], tmux.MinVersion[1]) {
-		r.add(Fail, "doctor.tmux_old", v.String(), fmt.Sprintf("%d.%d", tmux.MinVersion[0], tmux.MinVersion[1]))
+	path, _ := exec.LookPath(o.Engine.Bin)
+	if !v.AtLeast(engine.MinVersion[0], engine.MinVersion[1]) {
+		r.add(Fail, "doctor.engine_old", v.String(), fmt.Sprintf("%d.%d", engine.MinVersion[0], engine.MinVersion[1]))
 		return
 	}
-	r.add(OK, "doctor.tmux_ok", v.String(), path)
+	r.add(OK, "doctor.engine_ok", v.String(), path)
 	if ev := v.EngineVersion(); ev != "" {
-		if compareVersions(ev, tmux.MinCoreVersion) < 0 {
-			r.add(Warn, "doctor.core_old", v.Engine, tmux.MinCoreVersion)
+		if compareVersions(ev, engine.MinCoreVersion) < 0 {
+			r.add(Warn, "doctor.core_old", v.Engine, engine.MinCoreVersion)
 		} else {
 			r.add(OK, "doctor.core_ok", v.Engine)
 		}
@@ -186,7 +186,7 @@ func checkHome(r *Report) {
 		if err != nil || p == home {
 			return nil
 		}
-		if d.Type()&fs.ModeSymlink != 0 || d.Name() == "tmux.local.conf" {
+		if d.Type()&fs.ModeSymlink != 0 || d.Name() == "engine.local.conf" {
 			return nil
 		}
 		info, err := d.Info()
@@ -215,7 +215,7 @@ func checkHome(r *Report) {
 }
 
 // checkSelf warns when the binary or its directory is writable by others:
-// the generated tmux.conf runs it from key bindings and hooks.
+// the generated engine.conf runs it from key bindings and hooks.
 func checkSelf(r *Report, self string) {
 	if self == "" || !sysx.PermBits {
 		return
@@ -385,14 +385,14 @@ func otherUsers() []string {
 
 // keyHints explains how to reach the menu.
 func keyHints(r *Report, cfg *config.Config) {
-	if k := cfg.Tmux.MenuKeyRoot; k != "" {
+	if k := cfg.Workspace.MenuKeyRoot; k != "" {
 		r.add(Info, "doctor.key_root", k)
 	}
-	if k := cfg.Tmux.MenuKeyPrefix; k != "" {
+	if k := cfg.Workspace.MenuKeyPrefix; k != "" {
 		r.add(Info, "doctor.key_prefix", k)
 	}
-	if cfg.Tmux.MenuKeyRoot != "" {
-		r.add(Info, "doctor.key_vscode", cfg.Tmux.MenuKeyRoot)
+	if cfg.Workspace.MenuKeyRoot != "" {
+		r.add(Info, "doctor.key_vscode", cfg.Workspace.MenuKeyRoot)
 	}
 }
 

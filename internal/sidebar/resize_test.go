@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // A changed file shows its name whole and first, its folder after it in
@@ -122,32 +122,32 @@ func TestSettleOnEngine(t *testing.T) {
 	SaveAfter = 20 * time.Millisecond
 	t.Cleanup(func() { SaveWidth, SaveAfter = oldSave, oldAfter })
 
-	out, err := c.Run(ctx, tmux.Cmd{"new-session", "-d", "-x", "120", "-y", "30", "-c", h.Project, "-P", "-F", "#{pane_id}", "sh"})
+	out, err := c.Run(ctx, engine.Cmd{"new-session", "-d", "-x", "120", "-y", "30", "-c", h.Project, "-P", "-F", "#{pane_id}", "sh"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	agentPane := strings.TrimSpace(out)
-	out, _ = c.Run(ctx, tmux.Cmd{"split-window", "-h", "-b", "-f", "-d", "-l", "30", "-t", agentPane, "-P", "-F", "#{pane_id}", "sh"})
+	out, _ = c.Run(ctx, engine.Cmd{"split-window", "-h", "-b", "-f", "-d", "-l", "30", "-t", agentPane, "-P", "-F", "#{pane_id}", "sh"})
 	bar := strings.TrimSpace(out)
 	width := func() int {
-		out, _ := c.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", bar, "#{pane_width}"})
+		out, _ := c.Run(ctx, engine.Cmd{"display-message", "-p", "-t", bar, "#{pane_width}"})
 		n, _ := strconv.Atoi(strings.TrimSpace(out))
 		return n
 	}
 	cfg := config.Default()
-	cfg.Tmux.SidebarWidth = 30
+	cfg.Workspace.SidebarWidth = 30
 	src := &Source{T: c, Cfg: cfg, CfgPath: filepath.Join(h.Root, "config.toml")}
 	s := &sidebar{o: Options{Source: src, Pane: bar, Width: 30}, t: c, save: make(chan struct{}, 1)}
 	if s.keepWidth(ctx) || width() != 30 {
 		t.Fatalf("first look: width %d", width())
 	}
 
-	// The user drags the edge (tmux's MouseDrag1Border runs resize-pane).
-	_, _ = c.Run(ctx, tmux.Cmd{"resize-pane", "-t", bar, "-x", "45"})
+	// The user drags the edge (the engine's MouseDrag1Border runs resize-pane).
+	_, _ = c.Run(ctx, engine.Cmd{"resize-pane", "-t", bar, "-x", "45"})
 	if !s.keepWidth(ctx) || s.o.Width != 45 || s.win.Width != 45 || width() != 45 {
 		t.Fatalf("drag to 45: width %d, keeps %d, drawn %d", width(), s.o.Width, s.win.Width)
 	}
-	_, _ = c.Run(ctx, tmux.Cmd{"resize-pane", "-t", bar, "-x", "52"})
+	_, _ = c.Run(ctx, engine.Cmd{"resize-pane", "-t", bar, "-x", "52"})
 	if !s.keepWidth(ctx) || s.o.Width != 52 {
 		t.Fatalf("drag on to 52: keeps %d", s.o.Width)
 	}
@@ -157,49 +157,49 @@ func TestSettleOnEngine(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the dragged width was never saved")
 	}
-	if w := <-saved; w != 52 || cfg.Tmux.SidebarWidth != 52 {
-		t.Fatalf("saved %d, config %d", w, cfg.Tmux.SidebarWidth)
+	if w := <-saved; w != 52 || cfg.Workspace.SidebarWidth != 52 {
+		t.Fatalf("saved %d, config %d", w, cfg.Workspace.SidebarWidth)
 	}
 	if len(saved) != 0 {
 		t.Fatal("a drag is saved once, at its end")
 	}
 
 	// A bigger window grows every pane: the sidebar takes its width back.
-	_, _ = c.Run(ctx, tmux.Cmd{"resize-window", "-t", bar, "-x", "180"})
+	_, _ = c.Run(ctx, engine.Cmd{"resize-window", "-t", bar, "-x", "180"})
 	if width() == 52 {
-		t.Fatal("tmux kept the sidebar's width; the test shows nothing")
+		t.Fatal("the engine kept the sidebar's width; the test shows nothing")
 	}
 	if s.keepWidth(ctx) || width() != 52 {
 		t.Fatalf("after the window grew: width %d", width())
 	}
 
 	// Closing the agent next to it gives the sidebar the room: not a drag.
-	out, _ = c.Run(ctx, tmux.Cmd{"split-window", "-h", "-d", "-t", agentPane, "-P", "-F", "#{pane_id}", "sh"})
+	out, _ = c.Run(ctx, engine.Cmd{"split-window", "-h", "-d", "-t", agentPane, "-P", "-F", "#{pane_id}", "sh"})
 	if strings.TrimSpace(out) == "" {
 		t.Fatal("no second agent pane")
 	}
 	s.keepWidth(ctx) // the hooks redraw after a split: the new pane is seen
-	_, _ = c.Run(ctx, tmux.Cmd{"kill-pane", "-t", agentPane})
+	_, _ = c.Run(ctx, engine.Cmd{"kill-pane", "-t", agentPane})
 	if width() == 52 {
-		// tmux 3.8 gives a closed pane's room to the pane on its other side:
+		// version 3.8 gives a closed pane's room to the pane on its other side:
 		// the sidebar never grows here, so there is nothing to check.
-		t.Log("tmux gave the room to the other neighbor; the closing check is skipped")
+		t.Log("the engine gave the room to the other neighbor; the closing check is skipped")
 		s.keepWidth(ctx) // the layout it sees from now on
 	} else if s.keepWidth(ctx) || width() != 52 || s.o.Width != 52 {
 		t.Fatalf("after closing the pane next to it: width %d, keeps %d", width(), s.o.Width)
 	}
 
 	// Narrower than the config allows: the narrowest allowed.
-	_, _ = c.Run(ctx, tmux.Cmd{"resize-pane", "-t", bar, "-x", "12"})
+	_, _ = c.Run(ctx, engine.Cmd{"resize-pane", "-t", bar, "-x", "12"})
 	if !s.keepWidth(ctx) || s.o.Width != config.MinSidebarWidth || width() != config.MinSidebarWidth {
 		t.Fatalf("drag to 12: width %d, keeps %d", width(), s.o.Width)
 	}
 
 	// The rail of a closed panel keeps its width.
 	s.model.Closed = true
-	_, _ = c.Run(ctx, tmux.Cmd{"resize-pane", "-t", bar, "-x", strconv.Itoa(ClosedWidth)})
+	_, _ = c.Run(ctx, engine.Cmd{"resize-pane", "-t", bar, "-x", strconv.Itoa(ClosedWidth)})
 	s.keepWidth(ctx)
-	_, _ = c.Run(ctx, tmux.Cmd{"resize-pane", "-t", bar, "-x", "40"})
+	_, _ = c.Run(ctx, engine.Cmd{"resize-pane", "-t", bar, "-x", "40"})
 	if s.keepWidth(ctx) || width() != ClosedWidth || s.o.Width != config.MinSidebarWidth {
 		t.Fatalf("closed panel dragged: width %d, keeps %d", width(), s.o.Width)
 	}

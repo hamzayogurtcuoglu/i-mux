@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/handoff"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -14,7 +15,6 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Environments in panes (D84, §9.3 "Environments").
@@ -154,9 +154,9 @@ func EnvMessage(name, agent string) string {
 
 // setEnvOpt sets (or, with "", unsets) the pane's @imux_env.
 func (w *WS) setEnvOpt(ctx context.Context, pane, name string) error {
-	c := tmux.Cmd{"set-option", "-p", "-t", pane, OptEnv, name}
+	c := engine.Cmd{"set-option", "-p", "-t", pane, OptEnv, name}
 	if name == "" {
-		c = tmux.Cmd{"set-option", "-p", "-u", "-t", pane, OptEnv}
+		c = engine.Cmd{"set-option", "-p", "-u", "-t", pane, OptEnv}
 	}
 	_, err := w.T.Run(ctx, c)
 	return err
@@ -174,9 +174,9 @@ func (w *WS) sourceEnv(ctx context.Context, p *Pane, env *envfile.Env, prev []st
 	}
 	line := sh.Line(path)
 	_, err = w.T.Run(ctx,
-		tmux.Cmd{"send-keys", "-t", p.ID, "C-u"},
-		tmux.Cmd{"send-keys", "-t", p.ID, "-l", line},
-		tmux.Cmd{"send-keys", "-t", p.ID, "Enter"})
+		engine.Cmd{"send-keys", "-t", p.ID, "C-u"},
+		engine.Cmd{"send-keys", "-t", p.ID, "-l", line},
+		engine.Cmd{"send-keys", "-t", p.ID, "Enter"})
 	if err != nil {
 		os.Remove(path)
 	}
@@ -242,7 +242,7 @@ func (w *WS) EnvMenu(ctx context.Context, p *Pane, name, client string) *Menu {
 		title = i18n.T("env.ask_clear", agent, p.Env)
 		args = []string{"env", "clear", "--yes"}
 	}
-	if out, err := w.T.Run(ctx, tmux.Cmd{"show-options", "-pqv", "-t", p.ID, sidebar.OptState}); err == nil && strings.TrimSpace(out) == sidebar.StateWorking {
+	if out, err := w.T.Run(ctx, engine.Cmd{"show-options", "-pqv", "-t", p.ID, sidebar.OptState}); err == nil && strings.TrimSpace(out) == sidebar.StateWorking {
 		title += " " + i18n.T("env.ask_working", agent)
 	}
 	return &Menu{Title: title, Items: []MenuItem{

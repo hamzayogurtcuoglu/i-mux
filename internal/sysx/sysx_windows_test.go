@@ -30,7 +30,7 @@ func TestExecutableByExtension(t *testing.T) {
 }
 
 // The shell an agent exits to is i-mux-core's choice (§9.2a): a
-// default-shell that does not exist (tmux's /bin/sh) gives PowerShell with
+// default-shell that does not exist (the engine's /bin/sh) gives PowerShell with
 // -NoLogo, else cmd.exe; one that exists is kept.
 func TestShellArgv(t *testing.T) {
 	argv := ShellArgv("/bin/sh")

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -23,7 +24,7 @@ func TestStartAttachLs(t *testing.T) {
 	if !strings.Contains(out, name) {
 		t.Fatalf("start output %q lacks session %s", out, name)
 	}
-	pane := strings.TrimSpace(h.mustTmux("list-panes", "-t", "="+name, "-F", "#{pane_id}"))
+	pane := strings.TrimSpace(h.mustEngine("list-panes", "-t", "="+name, "-F", "#{pane_id}"))
 	argv := h.run("claude", 1)
 
 	if got := h.paneOpt(pane, "#{@imux_agent}|#{@imux_cwd}|#{@imux_label}|#{remain-on-exit}"); got != "claude|"+h.Homes.Project+"|Claude|on" {
@@ -55,10 +56,10 @@ func TestStartAttachLs(t *testing.T) {
 	}
 	c := h.startClient(120, 40, h.Homes.Project, h.Bin)
 	h.waitFor("client attached", 5*time.Second, func() bool {
-		out, _ := h.tmux("list-clients", "-F", "#{client_session}")
+		out, _ := h.engine("list-clients", "-F", "#{client_session}")
 		return strings.TrimSpace(out) == name
 	})
-	if n := strings.Count(h.mustTmux("list-sessions", "-F", "#{session_name}"), "\n"); n != 1 {
+	if n := strings.Count(h.mustEngine("list-sessions", "-F", "#{session_name}"), "\n"); n != 1 {
 		t.Fatalf("%d sessions, want 1", n)
 	}
 	if h.runs("claude") != 1 {
@@ -67,13 +68,13 @@ func TestStartAttachLs(t *testing.T) {
 	_ = c
 
 	// Inside imux: `imux antigravity` opens a new window with antigravity.
-	sock := strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", pane, "#{socket_path}"))
-	inside := []string{"TMUX=" + sock + ",1,0", "TMUX_PANE=" + pane}
+	sock := strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", pane, "#{socket_path}"))
+	inside := []string{engine.EnvSocket + "=" + sock + ",1,0", engine.EnvPane + "=" + pane}
 	if o, e, err := h.imuxEnv(inside, "antigravity"); err != nil {
 		t.Fatalf("imux antigravity inside: %v\n%s%s", err, o, e)
 	}
 	h.run("antigravity", 1)
-	wins := strings.Fields(h.mustTmux("list-windows", "-t", "="+name, "-F", "#{window_index}:#{pane_id}"))
+	wins := strings.Fields(h.mustEngine("list-windows", "-t", "="+name, "-F", "#{window_index}:#{pane_id}"))
 	if len(wins) != 2 {
 		t.Fatalf("windows %q, want 2", wins)
 	}
@@ -103,7 +104,7 @@ func TestStartUnknownOrMissingAgent(t *testing.T) {
 	if _, e, err := h.imux("frobnicate", "-d"); err == nil || !strings.Contains(e, "unknown command") {
 		t.Fatalf("unknown agent: %v %q", err, e)
 	}
-	if out, _ := h.tmux("list-sessions"); strings.Contains(out, "proj") {
+	if out, _ := h.engine("list-sessions"); strings.Contains(out, "proj") {
 		t.Fatalf("a session was created: %s", out)
 	}
 }

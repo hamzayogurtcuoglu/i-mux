@@ -1,4 +1,4 @@
-package tmux
+package engine
 
 import (
 	"context"
@@ -30,7 +30,7 @@ func golden(t *testing.T, name, got string) {
 	}
 	want, err := os.ReadFile(p)
 	if err != nil {
-		t.Fatalf("%v (run go test ./internal/tmux -update)", err)
+		t.Fatalf("%v (run go test ./internal/engine -update)", err)
 	}
 	if string(want) != got {
 		t.Fatalf("%s differs from golden file; run with -update to accept.\n--- got ---\n%s", name, got)
@@ -43,20 +43,20 @@ func confInput(ver string) *ConfInput {
 		Self:      "/opt/imux/bin/imux",
 		Cfg:       config.Default(),
 		Version:   v,
-		Terminal:  "tmux-256color",
+		Terminal:  TermType,
 		AgentBar:  "#[align=left] imux #[range=user|imux:menu]☰#[norange default]",
-		LocalConf: "/home/test/.imux/tmux.local.conf",
+		LocalConf: "/home/test/.imux/engine.local.conf",
 	}
 }
 
 func TestGenerateConfGolden(t *testing.T) {
-	golden(t, "tmux-3.8.conf.golden", GenerateConf(confInput("3.8")))
+	golden(t, "engine.conf.golden", GenerateConf(confInput("3.8")))
 }
 
 func TestGenerateConfOptions(t *testing.T) {
 	in := confInput("3.8")
-	in.Cfg.Tmux.MenuKeyRoot = ""
-	in.Cfg.Tmux.Mouse = false
+	in.Cfg.Workspace.MenuKeyRoot = ""
+	in.Cfg.Workspace.Mouse = false
 	in.AgentBar = ""
 	got := GenerateConf(in)
 	for _, bad := range []string{"bind -n 'C-\\'", "MouseDown1Status", "MouseDown3Border", "MouseDown1Pane", "SecondClick1Pane", "DoubleClick1Pane", "TripleClick1Pane", "status 2", "status-format[1]"} {
@@ -71,7 +71,7 @@ func TestGenerateConfOptions(t *testing.T) {
 	}
 	// The user's local config is sourced last.
 	lines := strings.Split(strings.TrimSpace(got), "\n")
-	if last := lines[len(lines)-1]; !strings.HasPrefix(last, "source-file -q ") || !strings.Contains(last, "tmux.local.conf") {
+	if last := lines[len(lines)-1]; !strings.HasPrefix(last, "source-file -q ") || !strings.Contains(last, "engine.local.conf") {
 		t.Fatalf("last line %q", last)
 	}
 	resize := "imux-resize h,imux-resize j,imux-resize k,imux-resize l,imux-resize Left,imux-resize Down,imux-resize Up,imux-resize Right," +
@@ -103,7 +103,7 @@ func TestGenerateConfOptions(t *testing.T) {
 	if strings.Contains(got, "bind -n C-Left") {
 		t.Error("keys without the prefix while direct_pane_keys is off")
 	}
-	in.Cfg.Tmux.DirectPaneKeys, in.Cfg.Tmux.SwapPaneKeys, in.Cfg.Tmux.ResizeKey, in.Cfg.Tmux.HelpKey = true, false, "", ""
+	in.Cfg.Workspace.DirectPaneKeys, in.Cfg.Workspace.SwapPaneKeys, in.Cfg.Workspace.ResizeKey, in.Cfg.Workspace.HelpKey = true, false, "", ""
 	direct := GenerateConf(in)
 	for _, want := range []string{
 		"bind -n C-Left select-pane -L", "bind -n C-Down select-pane -D",
@@ -123,7 +123,7 @@ func TestGenerateConfOptions(t *testing.T) {
 	if ks := strings.Join(BoundKeys(in), ","); !strings.Contains(ks, "root C-Left,root C-M-Left") || strings.Contains(ks, "imux-resize") || strings.Contains(ks, "prefix H") {
 		t.Errorf("BoundKeys with direct keys: %s", ks)
 	}
-	in.Cfg.Tmux.DirectPaneKeys, in.Cfg.Tmux.SwapPaneKeys, in.Cfg.Tmux.ResizeKey, in.Cfg.Tmux.HelpKey = false, true, "r", "?"
+	in.Cfg.Workspace.DirectPaneKeys, in.Cfg.Workspace.SwapPaneKeys, in.Cfg.Workspace.ResizeKey, in.Cfg.Workspace.HelpKey = false, true, "r", "?"
 	// Images off: Ctrl+V and Alt+V are the panes' again.
 	in.Cfg.Paste.Images = false
 	if got := GenerateConf(in); strings.Contains(got, "__paste-image") || strings.Contains(strings.Join(BoundKeys(in), ","), "C-v") {
@@ -141,19 +141,19 @@ func TestGenerateConfOptions(t *testing.T) {
 			t.Errorf("tab bar: missing %q", want)
 		}
 	}
-	in.Cfg.Tmux.Tabs = false
+	in.Cfg.Workspace.Tabs = false
 	if got := GenerateConf(in); strings.Contains(got, "imux:tab") || !strings.Contains(got, "status-position bottom") || strings.Contains(BoundKeys(in)[len(BoundKeys(in))-1], ",") {
 		t.Error("tabs off")
 	}
 	// Without the sidebar no hook signals it.
-	in.Cfg.Tmux.Sidebar = false
+	in.Cfg.Workspace.Sidebar = false
 	if got := GenerateConf(in); strings.Contains(got, "__sidebar-refresh") {
 		t.Error("sidebar hooks without a sidebar")
 	}
 }
 
 func TestWriteConfOnlyOnChange(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "tmux.conf")
+	p := filepath.Join(t.TempDir(), "engine.conf")
 	changed, err := WriteConf(p, "a\n", nil)
 	if err != nil || !changed {
 		t.Fatalf("first write: %v %v", changed, err)
@@ -189,11 +189,11 @@ func TestConfLoadsInEngine(t *testing.T) {
 	in := confInput(v.Raw)
 	in.Version = v
 	in.Cfg.Theme.Name = "nord" // every theme line, the terminal's background too (D77)
-	in.LocalConf = filepath.Join(dir, "tmux.local.conf")
+	in.LocalConf = filepath.Join(dir, "engine.local.conf")
 	if err := os.WriteFile(in.LocalConf, []byte("set -g @imux_local_loaded yes\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	conf := filepath.Join(dir, "tmux.conf")
+	conf := filepath.Join(dir, "engine.conf")
 	if _, err := WriteConf(conf, GenerateConf(in), nil); err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +251,7 @@ func TestConfLoadsInEngine(t *testing.T) {
 		}
 	}
 	// A changed config unbinds keys it no longer uses.
-	in.Cfg.Tmux.MenuKeyRoot = "M-m"
+	in.Cfg.Workspace.MenuKeyRoot = "M-m"
 	if _, err := WriteConf(conf, GenerateConf(in), nil); err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-// Command imux is a lightweight tmux workspace that moves a conversation
+// Command imux is a lightweight the engine workspace that moves a conversation
 // between AI coding CLIs (Claude Code, Antigravity CLI, Copilot CLI, Codex CLI, OpenCode).
 //
 // It carries its engine, i-mux-core (D88): run under the name imux-core (a
@@ -9,16 +9,16 @@ package main
 import (
 	"os"
 
-	"github.com/hamzayogurtcuoglu/i-mux-core/engine"
+	core "github.com/hamzayogurtcuoglu/i-mux-core/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/cli"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 )
 
 func main() {
-	if tmux.RunsAsEngine(os.Args[0]) {
-		os.Exit(engine.Main(os.Args[1:], os.Stdout, os.Stderr))
+	if engine.RunsAsEngine(os.Args[0]) {
+		os.Exit(core.Main(os.Args[1:], os.Stdout, os.Stderr))
 	}
-	tmux.CarriesEngine = true
-	tmux.EngineCommand = engine.Command // engine queries inside this process (D92)
+	engine.CarriesEngine = true
+	engine.EngineCommand = core.Command // engine queries inside this process (D92)
 	os.Exit(cli.Main(os.Args))
 }

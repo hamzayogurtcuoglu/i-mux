@@ -105,7 +105,7 @@ func S() Styles { return StylesOf(Current()) }
 // starts each row with: the theme's background and text color, so every
 // row reads whatever the terminal's own background is; "" for a theme on
 // the terminal's colors (i-mux, terminal). The pane paints it itself, not
-// with a tmux style: tmux answers a pane's OSC 11 question with the pane's
+// with an engine style: the engine answers a pane's OSC 11 question with the pane's
 // style when it has one, not with the terminal's background.
 func PaneBase(p Palette) (base, fg, bg string) {
 	b := p.SidebarBg

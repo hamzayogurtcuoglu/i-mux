@@ -75,11 +75,11 @@ func TestSwitchClaudeToAntigravity(t *testing.T) {
 	}
 
 	// A concurrent switch (live pid in @imux_lock) is refused.
-	h.mustTmux("set-option", "-p", "-t", pane, "@imux_lock", strconv.Itoa(os.Getpid()))
+	h.mustEngine("set-option", "-p", "-t", pane, "@imux_lock", strconv.Itoa(os.Getpid()))
 	if _, e, err := h.imux("switch", "codex", "--pane", pane); err == nil || !strings.Contains(e, "already in progress") {
 		t.Fatalf("locked switch: %v %q", err, e)
 	}
-	h.mustTmux("set-option", "-p", "-u", "-t", pane, "@imux_lock")
+	h.mustEngine("set-option", "-p", "-u", "-t", pane, "@imux_lock")
 	if h.runs("codex") != 0 {
 		t.Fatal("locked switch started codex")
 	}

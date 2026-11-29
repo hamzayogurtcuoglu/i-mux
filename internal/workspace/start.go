@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/nerdfont"
@@ -19,7 +20,6 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/termfont"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // launchNew starts a run in a new pane created by create (new-session,
@@ -29,7 +29,7 @@ import (
 // that follow (target ""); new-session -d is not, and imux run inside a
 // pane would set them on that pane, so a new session's are given its
 // target (sessionTarget).
-func (w *WS) launchNew(ctx context.Context, l Launch, target string, create func(cmd []string) tmux.Cmd) (string, error) {
+func (w *WS) launchNew(ctx context.Context, l Launch, target string, create func(cmd []string) engine.Cmd) (string, error) {
 	spec, te, err := w.Spec(l)
 	if err != nil {
 		return "", err
@@ -38,10 +38,10 @@ func (w *WS) launchNew(ctx context.Context, l Launch, target string, create func
 	if err != nil {
 		return "", err
 	}
-	cmds := []tmux.Cmd{create(w.execCmd(p))}
+	cmds := []engine.Cmd{create(w.execCmd(p))}
 	cmds = append(cmds, optCmds(target, te, append(append(Trail{}, l.Before...), te), l.CWD, w.Label(l.Agent))...)
 	if l.Env != "" && envfile.Exists(l.Env) {
-		c := tmux.Cmd{"set-option", "-p"}
+		c := engine.Cmd{"set-option", "-p"}
 		if target != "" {
 			c = append(c, "-t", target)
 		}
@@ -54,7 +54,7 @@ func (w *WS) launchNew(ctx context.Context, l Launch, target string, create func
 	}
 	pane := strings.TrimSpace(strings.SplitN(out, "\n", 2)[0])
 	if !strings.HasPrefix(pane, "%") {
-		return "", fmt.Errorf("tmux: unexpected new pane id %q", pane)
+		return "", fmt.Errorf("engine: unexpected new pane id %q", pane)
 	}
 	return pane, nil
 }
@@ -65,11 +65,11 @@ func sessionTarget(name string) string { return "=" + name + ":" }
 
 // HasSession reports whether the named session exists.
 func (w *WS) HasSession(ctx context.Context, name string) (bool, error) {
-	_, err := w.T.Run(ctx, tmux.Cmd{"has-session", "-t", "=" + name})
+	_, err := w.T.Run(ctx, engine.Cmd{"has-session", "-t", "=" + name})
 	if err == nil {
 		return true, nil
 	}
-	if errors.Is(err, tmux.ErrNoServer) || errors.Is(err, tmux.ErrNoSession) {
+	if errors.Is(err, engine.ErrNoServer) || errors.Is(err, engine.ErrNoSession) {
 		return false, nil
 	}
 	return false, err
@@ -114,8 +114,8 @@ func (w *WS) StartEnv(ctx context.Context, id session.AgentID, cwd, env string) 
 			return nil, err
 		}
 	}
-	pane, err := w.launchNew(ctx, Launch{Agent: id, CWD: cwd, Env: env}, sessionTarget(name), func(cmd []string) tmux.Cmd {
-		return append(tmux.Cmd{"new-session", "-d", "-s", name, "-c", cwd, "-P", "-F", "#{pane_id}"}, cmd...)
+	pane, err := w.launchNew(ctx, Launch{Agent: id, CWD: cwd, Env: env}, sessionTarget(name), func(cmd []string) engine.Cmd {
+		return append(engine.Cmd{"new-session", "-d", "-s", name, "-c", cwd, "-P", "-F", "#{pane_id}"}, cmd...)
 	})
 	if err != nil {
 		return nil, err
@@ -135,16 +135,16 @@ func (w *WS) NewWindow(ctx context.Context, fromPane string, id session.AgentID,
 			return "", err
 		}
 	}
-	win, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", fromPane, "#{window_id}"})
+	win, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", fromPane, "#{window_id}"})
 	if err != nil {
 		return "", err
 	}
-	pane, err := w.launchNew(ctx, Launch{Agent: id, CWD: cwd, Env: env}, "", func(cmd []string) tmux.Cmd {
-		return append(tmux.Cmd{"new-window", "-a", "-t", strings.TrimSpace(win), "-c", cwd, "-P", "-F", "#{pane_id}"}, cmd...)
+	pane, err := w.launchNew(ctx, Launch{Agent: id, CWD: cwd, Env: env}, "", func(cmd []string) engine.Cmd {
+		return append(engine.Cmd{"new-window", "-a", "-t", strings.TrimSpace(win), "-c", cwd, "-P", "-F", "#{pane_id}"}, cmd...)
 	})
 	if err == nil {
 		w.maybeSidebar(ctx, pane)
-		EnsureWatcher(w) // as Start: a window opened inside tmux revives a dead watcher (D86)
+		EnsureWatcher(w) // as Start: a window opened inside the engine revives a dead watcher (D86)
 	}
 	return pane, err
 }
@@ -152,15 +152,15 @@ func (w *WS) NewWindow(ctx context.Context, fromPane string, id session.AgentID,
 // Split opens a pane with agent id next to pane, in the same directory,
 // with environment env ("" none, D101).
 func (w *WS) Split(ctx context.Context, pane string, id session.AgentID, cwd string, horizontal, before bool, env string) (string, error) {
-	return w.launchNew(ctx, Launch{Agent: id, CWD: cwd, Env: env}, "", func(cmd []string) tmux.Cmd {
+	return w.launchNew(ctx, Launch{Agent: id, CWD: cwd, Env: env}, "", func(cmd []string) engine.Cmd {
 		return append(splitCmd(pane, cwd, horizontal, before), cmd...)
 	})
 }
 
 // splitCmd splits pane: side by side or one above the other, the new pane
 // after it (right, below) or before it (left, above).
-func splitCmd(pane, cwd string, horizontal, before bool) tmux.Cmd {
-	c := tmux.Cmd{"split-window", "-v"}
+func splitCmd(pane, cwd string, horizontal, before bool) engine.Cmd {
+	c := engine.Cmd{"split-window", "-v"}
 	if horizontal {
 		c[1] = "-h"
 	}
@@ -187,13 +187,13 @@ func (w *WS) StartPrompt(ctx context.Context, p *Pane, id session.AgentID, promp
 		}
 	} else {
 		dir := "-h"
-		if out, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", p.ID, "#{pane_width}"}); err == nil {
+		if out, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", p.ID, "#{pane_width}"}); err == nil {
 			if n, err := strconv.Atoi(strings.TrimSpace(out)); err == nil && n < SideBySide {
 				dir = "-v"
 			}
 		}
-		np, err := w.launchNew(ctx, l, "", func(cmd []string) tmux.Cmd {
-			return append(tmux.Cmd{"split-window", dir, "-t", p.ID, "-c", p.CWD, "-P", "-F", "#{pane_id}"}, cmd...)
+		np, err := w.launchNew(ctx, l, "", func(cmd []string) engine.Cmd {
+			return append(engine.Cmd{"split-window", dir, "-t", p.ID, "-c", p.CWD, "-P", "-F", "#{pane_id}"}, cmd...)
 		})
 		if err != nil {
 			return "", err
@@ -201,7 +201,7 @@ func (w *WS) StartPrompt(ctx context.Context, p *Pane, id session.AgentID, promp
 		pane = np
 	}
 	if name != "" {
-		_, _ = w.T.Run(ctx, tmux.Cmd{"set-option", "-p", "-t", pane, sidebar.OptName, name})
+		_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-p", "-t", pane, sidebar.OptName, name})
 	}
 	w.RefreshSidebars(ctx)
 	if w.pasteMode(l) {
@@ -215,7 +215,7 @@ func (w *WS) StartPrompt(ctx context.Context, p *Pane, id session.AgentID, promp
 	return pane, nil
 }
 
-// SessionInfo is one imux tmux session.
+// SessionInfo is one imux engine session.
 type SessionInfo struct {
 	Name     string
 	Attached int
@@ -226,8 +226,8 @@ type SessionInfo struct {
 // Sessions lists sessions with their panes, most recently active first. A
 // server that is not running yields none.
 func (w *WS) Sessions(ctx context.Context) ([]*SessionInfo, error) {
-	out, err := w.T.Run(ctx, tmux.Cmd{"list-sessions", "-F", "#{session_name}\t#{session_attached}\t#{session_activity}"})
-	if errors.Is(err, tmux.ErrNoServer) {
+	out, err := w.T.Run(ctx, engine.Cmd{"list-sessions", "-F", "#{session_name}\t#{session_attached}\t#{session_activity}"})
+	if errors.Is(err, engine.ErrNoServer) {
 		return nil, nil
 	}
 	if err != nil {
@@ -235,7 +235,7 @@ func (w *WS) Sessions(ctx context.Context) ([]*SessionInfo, error) {
 	}
 	byName := map[string]*SessionInfo{}
 	var list []*SessionInfo
-	for _, r := range tmux.Rows(out, 3) {
+	for _, r := range engine.Rows(out, 3) {
 		s := &SessionInfo{Name: r[0]}
 		s.Attached, _ = strconv.Atoi(r[1])
 		s.Activity, _ = strconv.ParseInt(r[2], 10, 64)
@@ -243,7 +243,7 @@ func (w *WS) Sessions(ctx context.Context) ([]*SessionInfo, error) {
 		list = append(list, s)
 	}
 	panes, err := w.Panes(ctx)
-	if err != nil && !errors.Is(err, tmux.ErrNoServer) {
+	if err != nil && !errors.Is(err, engine.ErrNoServer) {
 		return nil, err
 	}
 	for _, p := range panes {
@@ -276,16 +276,16 @@ func consoleTerminal() string {
 	return termfont.Conhost + face
 }
 
-// AttachArgv returns the tmux command line that attaches to name.
+// AttachArgv returns the engine command line that attaches to name.
 func (w *WS) AttachArgv(name string) []string {
 	return append(append([]string{w.T.Bin}, w.T.BaseArgs()...), "attach-session", "-t", "="+name)
 }
 
-// ExecAttach replaces the process with `tmux attach`. TMUX is cleared so that
-// attaching from inside another tmux works (nesting is intentional then).
+// ExecAttach replaces the process with `attach-session`. EnvSocket is cleared so that
+// attaching from inside another the engine works (nesting is intentional then).
 func (w *WS) ExecAttach(name string) error {
 	// The terminal this client runs in: the sidebars pick their icons for
-	// it (termfont). Inside tmux TERM_PROGRAM is tmux's, not the terminal's.
+	// it (termfont). Inside the engine TERM_PROGRAM is the engine's, not the terminal's.
 	// Windows Terminal sets no TERM_PROGRAM, only WT_SESSION (passed to WSL).
 	prog := os.Getenv("TERM_PROGRAM")
 	if prog == "" && os.Getenv("WT_SESSION") != "" {
@@ -295,32 +295,32 @@ func (w *WS) ExecAttach(name string) error {
 			prog += ":" + id
 		}
 	}
-	if prog == "" && os.Getenv("TMUX") == "" {
+	if prog == "" && engine.SocketOfEnv() == "" {
 		prog = consoleTerminal()
 	}
-	if prog != "" && os.Getenv("TMUX") == "" && prog != "tmux" {
-		_, _ = w.T.Run(context.Background(), tmux.Cmd{"set-option", "-g", "@imux_terminal", prog})
+	if prog != "" && engine.SocketOfEnv() == "" && prog != engine.TermProgram {
+		_, _ = w.T.Run(context.Background(), engine.Cmd{"set-option", "-g", "@imux_terminal", prog})
 	}
-	if os.Getenv("TMUX") == "" {
+	if engine.SocketOfEnv() == "" {
 		// VS Code's terminal (also over a tunnel): pages open where VS Code
 		// runs, through its BROWSER helper (D47); another terminal: not.
 		b, ipc := VSCodeBrowser(os.Getenv)
-		set := func(opt, v string) tmux.Cmd {
+		set := func(opt, v string) engine.Cmd {
 			if v == "" {
-				return tmux.Cmd{"set-option", "-gu", opt}
+				return engine.Cmd{"set-option", "-gu", opt}
 			}
-			return tmux.Cmd{"set-option", "-g", opt, v}
+			return engine.Cmd{"set-option", "-g", opt, v}
 		}
 		_, _ = w.T.Run(context.Background(), set(OptBrowser, b), set(OptVSCodeIPC, ipc))
 	}
 	argv := w.AttachArgv(name)
 	bin, err := exec.LookPath(argv[0])
 	if err != nil {
-		return fmt.Errorf("%w: %s", ErrTmuxMissing, i18n.T("engine.missing"))
+		return fmt.Errorf("%w: %s", ErrEngineMissing, i18n.T("engine.missing"))
 	}
 	var env []string
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "TMUX=") && !strings.HasPrefix(kv, "TMUX_PANE=") {
+		if !strings.HasPrefix(kv, engine.EnvSocket+"=") && !strings.HasPrefix(kv, engine.EnvPane+"=") {
 			env = append(env, kv)
 		}
 	}
@@ -366,11 +366,11 @@ func (w *WS) SplitShell(ctx context.Context, pane, cwd string, horizontal, befor
 // NewShellWindow opens a tab with the user's shell after fromPane's tab,
 // with a sidebar and environment env ("" none, D101).
 func (w *WS) NewShellWindow(ctx context.Context, fromPane, cwd, env string) (string, error) {
-	win, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", fromPane, "#{window_id}"})
+	win, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", fromPane, "#{window_id}"})
 	if err != nil {
 		return "", err
 	}
-	pane, err := w.newShell(ctx, tmux.Cmd{"new-window", "-a", "-t", strings.TrimSpace(win), "-c", cwd, "-P", "-F", "#{pane_id}"}, cwd, env)
+	pane, err := w.newShell(ctx, engine.Cmd{"new-window", "-a", "-t", strings.TrimSpace(win), "-c", cwd, "-P", "-F", "#{pane_id}"}, cwd, env)
 	if err != nil {
 		return "", err
 	}
@@ -382,14 +382,14 @@ func (w *WS) NewShellWindow(ctx context.Context, fromPane, cwd, env string) (str
 // pane's id) for the user's shell. With environment env the shell starts
 // through `imux __exec` with its variables, and the pane gets @imux_env in
 // the same exec (D101), as launchNew does for an agent.
-func (w *WS) newShell(ctx context.Context, create tmux.Cmd, cwd, env string) (string, error) {
-	cmds, spec := []tmux.Cmd{create}, ""
+func (w *WS) newShell(ctx context.Context, create engine.Cmd, cwd, env string) (string, error) {
+	cmds, spec := []engine.Cmd{create}, ""
 	if env != "" && envfile.Exists(env) {
 		argv, path, err := w.shellSpec(sysx.ShellArgv(w.loginShell(ctx)), "", cwd, env)
 		if err != nil {
 			return "", err
 		}
-		cmds, spec = []tmux.Cmd{append(create, argv...), {"set-option", "-p", OptEnv, env}}, path
+		cmds, spec = []engine.Cmd{append(create, argv...), {"set-option", "-p", OptEnv, env}}, path
 	}
 	out, err := w.T.Run(ctx, cmds...)
 	if err != nil {

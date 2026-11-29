@@ -6,10 +6,10 @@ import (
 	"fmt"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -24,6 +24,9 @@ func init() {
 
 // loadConfig loads the user's config and prints warnings to stderr.
 func loadConfig(e *Env) (*config.Config, error) {
+	// A section under its old name gets its new one in the file (D128);
+	// unmoved, it is read all the same.
+	_, _ = config.MigrateFile(paths.Config())
 	cfg, warns, err := config.Load(paths.Config())
 	for _, w := range warns {
 		fmt.Fprintf(e.Stderr, "imux: %s\n", i18n.T("cli.warning", w))
@@ -36,12 +39,12 @@ func loadConfig(e *Env) (*config.Config, error) {
 }
 
 // applyTheme makes the config's theme the palette this process draws with
-// (D68); following the terminal, it asks tmux whether it is light or dark
+// (D68); following the terminal, it asks the engine whether it is light or dark
 // (@imux_appearance).
 func applyTheme(cfg *config.Config) {
 	appearance := ""
 	if cfg.Theme.AutoSwitch {
-		appearance = workspace.Appearance(context.Background(), tmux.New(paths.TmuxConf()))
+		appearance = workspace.Appearance(context.Background(), engine.New(paths.EngineConf()))
 	}
 	theme.Set(theme.Resolve(cfg.Theme, appearance))
 }

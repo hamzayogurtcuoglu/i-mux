@@ -4,10 +4,10 @@ import (
 	"context"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -41,15 +41,15 @@ func runNameSession(e *Env, args []string) error {
 	if *fromOpt {
 		slot := promptSlot(*slotF)
 		out, _ := w.T.Run(ctx,
-			tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptNameKey)},
-			tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptNamePane)},
-			tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptNameClient)},
-			tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptNameValue)})
+			engine.Cmd{"show-options", "-gqv", slot.Name(workspace.OptNameKey)},
+			engine.Cmd{"show-options", "-gqv", slot.Name(workspace.OptNamePane)},
+			engine.Cmd{"show-options", "-gqv", slot.Name(workspace.OptNameClient)},
+			engine.Cmd{"show-options", "-gqv", slot.Name(workspace.OptNameValue)})
 		_, _ = w.T.Run(ctx,
-			tmux.Cmd{"set-option", "-gu", slot.Name(workspace.OptNameKey)},
-			tmux.Cmd{"set-option", "-gu", slot.Name(workspace.OptNamePane)},
-			tmux.Cmd{"set-option", "-gu", slot.Name(workspace.OptNameClient)},
-			tmux.Cmd{"set-option", "-gu", slot.Name(workspace.OptNameValue)})
+			engine.Cmd{"set-option", "-gu", slot.Name(workspace.OptNameKey)},
+			engine.Cmd{"set-option", "-gu", slot.Name(workspace.OptNamePane)},
+			engine.Cmd{"set-option", "-gu", slot.Name(workspace.OptNameClient)},
+			engine.Cmd{"set-option", "-gu", slot.Name(workspace.OptNameValue)})
 		lines := strings.SplitN(out, "\n", 5)
 		for len(lines) < 4 {
 			lines = append(lines, "")

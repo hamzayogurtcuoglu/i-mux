@@ -20,7 +20,7 @@ type Message struct {
 	Sound       bool
 }
 
-// Client is a terminal attached to tmux: where a terminal notification is
+// Client is a terminal attached to the engine: where a terminal notification is
 // written.
 type Client struct {
 	TTY     string // /dev/ttys003

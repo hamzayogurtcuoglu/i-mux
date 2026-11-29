@@ -17,6 +17,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/folders"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
@@ -25,7 +26,6 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/usage"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/watch"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
@@ -60,7 +60,7 @@ func init() {
 
 // runSidebar is the sidebar process in its pane (§9.3 "Sidebar").
 func runSidebar(e *Env, args []string) error {
-	pane := os.Getenv("TMUX_PANE")
+	pane := engine.PaneOfEnv()
 	if pane == "" {
 		return &UsageError{Msg: i18n.T("cli.no_pane")}
 	}
@@ -72,9 +72,9 @@ func runSidebar(e *Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	src := &sidebar.Source{T: tmux.New(paths.TmuxConf()), Cfg: cfg, CfgPath: paths.Config(), Now: time.Now}
+	src := &sidebar.Source{T: engine.New(paths.EngineConf()), Cfg: cfg, CfgPath: paths.Config(), Now: time.Now}
 	return sidebar.Run(context.Background(), sidebar.Options{
-		Source: src, Self: self, Pane: pane, Width: cfg.Tmux.SidebarWidth, In: os.Stdin, Out: os.Stdout,
+		Source: src, Self: self, Pane: pane, Width: cfg.Workspace.SidebarWidth, In: os.Stdin, Out: os.Stdout,
 		// This sidebar is what brings the watcher back when it died with the
 		// server living on (D86): waking a running one would only poll it.
 		EnsureWatch: func() {
@@ -88,7 +88,7 @@ func runSidebar(e *Env, args []string) error {
 // runEmpty is the "No agents" pane of a project whose last agent closed
 // (§9.3 "A project without agents").
 func runEmpty(e *Env, args []string) error {
-	pane := os.Getenv("TMUX_PANE")
+	pane := engine.PaneOfEnv()
 	if pane == "" {
 		return &UsageError{Msg: i18n.T("cli.no_pane")}
 	}
@@ -100,10 +100,10 @@ func runEmpty(e *Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	t := tmux.New(paths.TmuxConf())
+	t := engine.New(paths.EngineConf())
 	ctx := context.Background()
 	dir := ""
-	if out, err := t.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", pane, "#{?@imux_cwd,#{@imux_cwd},#{session_path}}"}); err == nil {
+	if out, err := t.Run(ctx, engine.Cmd{"display-message", "-p", "-t", pane, "#{?@imux_cwd,#{@imux_cwd},#{session_path}}"}); err == nil {
 		dir = strings.TrimSpace(out)
 	}
 	st, _ := state.Read()
@@ -120,9 +120,9 @@ func runEmpty(e *Env, args []string) error {
 	})
 }
 
-// runSidebarRefresh signals every sidebar to redraw (tmux hooks).
+// runSidebarRefresh signals every sidebar to redraw (engine hooks).
 func runSidebarRefresh(e *Env, args []string) error {
-	sidebar.RefreshAll(context.Background(), tmux.New(paths.TmuxConf()))
+	sidebar.RefreshAll(context.Background(), engine.New(paths.EngineConf()))
 	return nil
 }
 
@@ -239,11 +239,11 @@ func runRename(e *Env, args []string) error {
 		// The prompt left both in global options (sidebar.RenamePrompt).
 		slot := promptSlot(*slotF)
 		out, _ := w.T.Run(ctx,
-			tmux.Cmd{"show-options", "-gqv", slot.Name(sidebar.OptRenamePane)},
-			tmux.Cmd{"show-options", "-gqv", slot.Name(sidebar.OptRename)})
+			engine.Cmd{"show-options", "-gqv", slot.Name(sidebar.OptRenamePane)},
+			engine.Cmd{"show-options", "-gqv", slot.Name(sidebar.OptRename)})
 		_, _ = w.T.Run(ctx,
-			tmux.Cmd{"set-option", "-gu", slot.Name(sidebar.OptRenamePane)},
-			tmux.Cmd{"set-option", "-gu", slot.Name(sidebar.OptRename)})
+			engine.Cmd{"set-option", "-gu", slot.Name(sidebar.OptRenamePane)},
+			engine.Cmd{"set-option", "-gu", slot.Name(sidebar.OptRename)})
 		lines := strings.SplitN(out, "\n", 3)
 		if len(lines) < 2 || strings.TrimSpace(lines[0]) == "" {
 			return errors.New("rename: no pane in " + sidebar.OptRenamePane)
@@ -258,9 +258,9 @@ func runRename(e *Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	c := tmux.Cmd{"set-option", "-p", "-t", p.ID, sidebar.OptName, name}
+	c := engine.Cmd{"set-option", "-p", "-t", p.ID, sidebar.OptName, name}
 	if name == "" {
-		c = tmux.Cmd{"set-option", "-p", "-u", "-t", p.ID, sidebar.OptName}
+		c = engine.Cmd{"set-option", "-p", "-u", "-t", p.ID, sidebar.OptName}
 	}
 	if _, err := w.T.Run(ctx, c); err != nil {
 		return err
@@ -282,7 +282,7 @@ func runRename(e *Env, args []string) error {
 	return nil
 }
 
-// runTab opens a new tab (tmux window) in the pane's project with an agent,
+// runTab opens a new tab (engine window) in the pane's project with an agent,
 // right after the pane's tab, and shows it (§9.3 "Tabs").
 func runTab(e *Env, args []string) error {
 	fs := newFlags(e, "tab")
@@ -367,8 +367,8 @@ func runOpen(e *Env, args []string) error {
 	ctx := context.Background()
 	dir := strings.Join(pos, " ")
 	if *fromOpt {
-		out, _ := w.T.Run(ctx, tmux.Cmd{"show-options", "-gqv", "@imux_open"})
-		_, _ = w.T.Run(ctx, tmux.Cmd{"set-option", "-gu", "@imux_open"})
+		out, _ := w.T.Run(ctx, engine.Cmd{"show-options", "-gqv", "@imux_open"})
+		_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-gu", "@imux_open"})
 		dir = strings.TrimSpace(out)
 	}
 	if dir == "" && !*fromOpt && isTerminal(os.Stdin) {
@@ -407,10 +407,10 @@ func runClose(e *Env, args []string) error {
 	if s == "" {
 		pane := *paneF
 		if pane == "" {
-			pane = os.Getenv("TMUX_PANE")
+			pane = engine.PaneOfEnv()
 		}
 		if pane != "" {
-			out, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", pane, "#{session_name}"})
+			out, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", pane, "#{session_name}"})
 			if err != nil {
 				return err
 			}
@@ -558,7 +558,7 @@ func pickFolder(ctx context.Context, w *workspace.WS, here string) (folders.Cand
 	t := now()
 	openSet := map[string]bool{}
 	var openC []folders.Cand
-	if out, err := w.T.Run(ctx, tmux.Cmd{"list-sessions", "-F", "#{session_path}"}); err == nil {
+	if out, err := w.T.Run(ctx, engine.Cmd{"list-sessions", "-F", "#{session_path}"}); err == nil {
 		for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
 			if l = strings.TrimSpace(l); l != "" && l != home && !openSet[l] {
 				openSet[l] = true
@@ -654,7 +654,7 @@ func openChoice(ctx context.Context, w *workspace.WS, c folders.Cand, client str
 		return openFolder(ctx, w, c.Path, client)
 	}
 	open := map[string]bool{}
-	if out, err := w.T.Run(ctx, tmux.Cmd{"list-sessions", "-F", "#{session_path}"}); err == nil {
+	if out, err := w.T.Run(ctx, engine.Cmd{"list-sessions", "-F", "#{session_path}"}); err == nil {
 		for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
 			open[strings.TrimSpace(l)] = true
 		}
@@ -681,7 +681,7 @@ func openChoice(ctx context.Context, w *workspace.WS, c folders.Cand, client str
 }
 
 // openFolder opens dir as a project (its session, with the default agent
-// and a sidebar) and shows it: on client, in this tmux client, or by
+// and a sidebar) and shows it: on client, in this engine client, or by
 // attaching this terminal.
 func openFolder(ctx context.Context, w *workspace.WS, dir, client string) error {
 	if dir == "~" || strings.HasPrefix(dir, "~/") {
@@ -735,16 +735,16 @@ func openDetached(ctx context.Context, w *workspace.WS, dir string, e *Env) erro
 	return nil
 }
 
-// showSession shows session s: on client, in this tmux client, or by
+// showSession shows session s: on client, in this engine client, or by
 // attaching this terminal.
 func showSession(ctx context.Context, w *workspace.WS, s, client string) error {
 	var err error
 	switch {
 	case client != "":
-		_, err = w.T.Run(ctx, tmux.Cmd{"switch-client", "-c", client, "-t", "=" + s})
+		_, err = w.T.Run(ctx, engine.Cmd{"switch-client", "-c", client, "-t", "=" + s})
 		return err
-	case os.Getenv("TMUX") != "":
-		_, err = w.T.Run(ctx, tmux.Cmd{"switch-client", "-t", "=" + s})
+	case engine.SocketOfEnv() != "":
+		_, err = w.T.Run(ctx, engine.Cmd{"switch-client", "-t", "=" + s})
 		return err
 	}
 	return attachExec(w, s)

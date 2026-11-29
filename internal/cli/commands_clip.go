@@ -5,9 +5,9 @@ import (
 	"os"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/fileops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 func init() {
@@ -32,7 +32,7 @@ func runClip(e *Env, _ []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	out, err := tmux.New(paths.TmuxConf()).Run(ctx, tmux.Cmd{"show-buffer"})
+	out, err := engine.New(paths.EngineConf()).Run(ctx, engine.Cmd{"show-buffer"})
 	if err != nil || out == "" || len(out) > MaxClip {
 		return nil // no buffer, or too large: OSC 52 did what it could
 	}

@@ -33,7 +33,7 @@ func runDoctor(e *Env, args []string) error {
 		return err
 	}
 	rep := doctor.Run(context.Background(), doctor.Options{
-		Cfg: cfg, Tmux: w.T, Self: w.Self, CI: *ci, Watcher: watcherStatus, Resolved: w.Bins(),
+		Cfg: cfg, Engine: w.T, Self: w.Self, CI: *ci, Watcher: watcherStatus, Resolved: w.Bins(),
 		Font: func() bool {
 			s, err := nerdfont.Detect(context.Background())
 			return err == nil && s.Ready()

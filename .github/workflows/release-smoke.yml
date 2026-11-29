@@ -41,7 +41,7 @@ jobs:
     steps:
       # Like a first-time user: a clean environment whose PATH lacks
       # ~/.local/bin, and each OS's default shell (zsh on macOS, bash on Linux).
-      - name: Install with the one-line installer (no tmux needed, D87)
+      - name: Install with the one-line installer (nothing else needed, D87)
         run: |
           if [ "$RUNNER_OS" = macOS ]; then user_shell=/bin/zsh; else user_shell=/bin/bash; fi
           echo "USER_SHELL=$user_shell" >> "$GITHUB_ENV"
@@ -99,7 +99,7 @@ jobs:
       - name: curl (the one thing the one-liner assumes)
         shell: sh
         run: ${{ matrix.prep }}
-      - name: Install with the one-line installer (no tmux needed, D87)
+      - name: Install with the one-line installer (nothing else needed, D87)
         shell: sh
         run: curl -fsSL "$INSTALLER" | SHELL=/bin/sh sh -s -- --version "$TAG" --yes
       - name: imux is on PATH for a new login shell, and works

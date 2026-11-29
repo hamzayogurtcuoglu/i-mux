@@ -6,13 +6,13 @@ import (
 	"os"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/historyview"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/histsearch"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 func init() {
@@ -69,6 +69,6 @@ func runHistory(e *Env, args []string) error {
 	if *clientF != "" {
 		menu = append(menu, "--client", *clientF)
 	}
-	_, err = w.T.Run(ctx, tmux.Cmd{"run-shell", "-b", "-d", "0.15", tmux.UICommand(w.Self, menu...)})
+	_, err = w.T.Run(ctx, engine.Cmd{"run-shell", "-b", "-d", "0.15", engine.UICommand(w.Self, menu...)})
 	return err
 }

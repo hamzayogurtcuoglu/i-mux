@@ -19,22 +19,23 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitinfo"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/oldnames"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/skills"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/termfont"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/textfmt"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/update"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/version"
 )
 
-// tmux options of the sidebar.
+// engine options of the sidebar.
 const (
 	OptRole     = "@imux_role"        // pane: "sidebar" on sidebar panes
 	RoleSidebar = "sidebar"           // value of OptRole
@@ -81,11 +82,11 @@ func TabState(panes []PaneRow) string {
 	}
 	switch {
 	case st.State == StateBlocked:
-		return "#[fg=" + p.Yellow.Tmux() + "]!"
+		return "#[fg=" + p.Yellow.Engine() + "]!"
 	case st.Limited != "":
-		return "#[fg=" + p.Red.Tmux() + "]◆"
+		return "#[fg=" + p.Red.Engine() + "]◆"
 	}
-	return "#[fg=" + p.Blue.Tmux() + "]●"
+	return "#[fg=" + p.Blue.Engine() + "]●"
 }
 
 // Pane states shown in the sidebar.
@@ -229,7 +230,7 @@ type Window struct {
 	// CommitAsk is OptCommitAsk: a menu's commit that asks its message in
 	// the commit box (D65).
 	CommitAsk string
-	// Appearance is the terminal's light or dark as tmux keeps it
+	// Appearance is the terminal's light or dark as the engine keeps it
 	// (@imux_appearance, D68).
 	Appearance string
 }
@@ -249,33 +250,33 @@ const (
 
 // renameTemplate is the prompt's template: the answer goes to OptRename,
 // then `imux rename --from-option` names the pane in OptRenamePane.
-func renameTemplate(self, client string, slot tmux.Slot) string {
+func renameTemplate(self, client string, slot engine.Slot) string {
 	args := append([]string{"rename", "--from-option"}, slot.Flag()...)
 	if client != "" {
 		args = append(args, "--client", client)
 	}
-	return "set-option -g " + slot.Name(OptRename) + " \"%%%\" ; " + tmux.RunShell(self, args...)
+	return "set-option -g " + slot.Name(OptRename) + " \"%%%\" ; " + engine.RunShell(self, args...)
 }
 
 // RenamePrompt is the command line (for a menu item) that asks on client
 // for pane's new name, cur being the current one.
 func RenamePrompt(self, pane, client, cur, label string) string {
-	slot := tmux.NewSlot() // the prompt's own options (D124)
+	slot := engine.NewSlot() // the prompt's own options (D124)
 	c := slot.StampLine(time.Now()) + " ; set-option -g " + slot.Name(OptRenamePane) + " " + pane + " ; command-prompt"
 	if client != "" {
-		c += " -t " + tmux.Quote(client)
+		c += " -t " + engine.Quote(client)
 	}
-	return c + " -I " + tmux.Quote(cur) + " -p " + tmux.Quote(label) + " " + tmux.Quote(renameTemplate(self, client, slot))
+	return c + " -I " + engine.Quote(cur) + " -p " + engine.Quote(label) + " " + engine.Quote(renameTemplate(self, client, slot))
 }
 
-// RenameCmds is RenamePrompt as tmux commands.
-func RenameCmds(self, pane, client, cur, label string) []tmux.Cmd {
-	c := tmux.Cmd{"command-prompt"}
+// RenameCmds is RenamePrompt as engine commands.
+func RenameCmds(self, pane, client, cur, label string) []engine.Cmd {
+	c := engine.Cmd{"command-prompt"}
 	if client != "" {
 		c = append(c, "-t", client)
 	}
-	slot := tmux.NewSlot()
-	return []tmux.Cmd{
+	slot := engine.NewSlot()
+	return []engine.Cmd{
 		slot.Stamp(time.Now()),
 		{"set-option", "-g", slot.Name(OptRenamePane), pane},
 		append(c, "-I", cur, "-p", label, renameTemplate(self, client, slot)),
@@ -287,7 +288,7 @@ const OptName = "@imux_name"
 
 // Source gathers the model; it caches git information per directory.
 type Source struct {
-	T   *tmux.Client
+	T   *engine.Client
 	Cfg *config.Config
 	// CfgPath is the config file Reload watches ("" = never reload).
 	CfgPath string
@@ -388,7 +389,7 @@ func CleanTitle(title, host string, agentID session.AgentID) string {
 	if low == strings.ToLower(host) || low == short || strings.HasPrefix(low, short+".") {
 		return ""
 	}
-	for _, n := range []string{"node", "bash", "zsh", "sh", "fish", "tmux", "imux", "i-mux"} {
+	for _, n := range []string{"node", "bash", "zsh", "sh", "fish", oldnames.Multiplexer, "imux", "i-mux"} {
 		if low == n {
 			return ""
 		}
@@ -404,27 +405,27 @@ func CleanTitle(title, host string, agentID session.AgentID) string {
 	return t
 }
 
-// Gather reads every pane in one tmux exec, picks the window's target pane
+// Gather reads every pane in one the engine exec, picks the window's target pane
 // (the active one, else the last one focused, else the first) and records
 // it in the window option @imux_last. The pane the user is looking at (the
 // active pane of an attached session's current window) is marked seen
 // (@imux_seen), which turns its "Done" into idle.
 func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error) {
 	out, err := s.T.Run(ctx,
-		tmux.DelimCmd("me"), tmux.Cmd{"display-message", "-p", "-t", self, "#{window_id}\t#{@imux_last}\t#{pane_width}\t#{pane_height}\t#{session_name}\t#{window_width}\t#{@imux_tab_auto}\t#{@imux_tab_state}\t#{@imux_fold}\t#{@imux_view}\t#{@imux_collapsed}\t#{@imux_terminal}\t#{@imux_reveal}\t" + PanesFormat + "\t#{session_windows}\t#{window_active}\t#{session_attached}\t#{" + OptSCMView + "}\t#{" + OptSCMSort + "}\t#{" + OptCommitAsk + "}\t#{" + tmux.OptAppearance + "}"},
-		tmux.DelimCmd("clients"), tmux.Cmd{"list-clients", "-F", "#{client_name}\t#{client_session}\t#{client_activity}\t#{client_control_mode}\t#{client_termname}"},
-		tmux.DelimCmd("panes"), tmux.Cmd{"list-panes", "-a", "-F", paneFormat})
+		engine.DelimCmd("me"), engine.Cmd{"display-message", "-p", "-t", self, "#{window_id}\t#{@imux_last}\t#{pane_width}\t#{pane_height}\t#{session_name}\t#{window_width}\t#{@imux_tab_auto}\t#{@imux_tab_state}\t#{@imux_fold}\t#{@imux_view}\t#{@imux_collapsed}\t#{@imux_terminal}\t#{@imux_reveal}\t" + PanesFormat + "\t#{session_windows}\t#{window_active}\t#{session_attached}\t#{" + OptSCMView + "}\t#{" + OptSCMSort + "}\t#{" + OptCommitAsk + "}\t#{" + engine.OptAppearance + "}"},
+		engine.DelimCmd("clients"), engine.Cmd{"list-clients", "-F", "#{client_name}\t#{client_session}\t#{client_activity}\t#{client_control_mode}\t#{client_termname}"},
+		engine.DelimCmd("panes"), engine.Cmd{"list-panes", "-a", "-F", paneFormat})
 	if err != nil {
 		return Model{}, Window{}, err
 	}
-	sec := tmux.Sections(out)
+	sec := engine.Sections(out)
 	win := Window{Self: self}
 	var tabAuto, tabState string
 	fold := map[string]bool{}
 	view := ViewAgents
 	closed, program := false, ""
 	scmView, scmSort := "", ""
-	if rows := tmux.Rows(sec["me"], 21); len(rows) > 0 {
+	if rows := engine.Rows(sec["me"], 21); len(rows) > 0 {
 		scmView, scmSort, win.CommitAsk = rows[0][17], rows[0][18], rows[0][19]
 		win.Appearance = strings.TrimSpace(rows[0][20])
 		if v := rows[0][9]; v == "skills" {
@@ -450,7 +451,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	}
 	var best int64 = -1
 	term := ""
-	for _, r := range tmux.Rows(sec["clients"], 5) {
+	for _, r := range engine.Rows(sec["clients"], 5) {
 		if r[1] != win.Session || r[3] == "1" {
 			continue
 		}
@@ -473,8 +474,8 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		env     string // @imux_env (D84)
 	}
 	var all []raw
-	var seen []tmux.Cmd
-	for _, r := range tmux.Rows(sec["panes"], paneFields) {
+	var seen []engine.Cmd
+	for _, r := range engine.Rows(sec["panes"], paneFields) {
 		if r[1] == RoleSidebar {
 			continue
 		}
@@ -513,12 +514,12 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 			p.row.State = StateIdle
 		}
 		if p.looked && doneAt > seenAt {
-			seen = append(seen, tmux.Cmd{"set-option", "-p", "-q", "-t", p.row.ID, OptSeen, strconv.FormatInt(now.Unix(), 10)})
+			seen = append(seen, engine.Cmd{"set-option", "-p", "-q", "-t", p.row.ID, OptSeen, strconv.FormatInt(now.Unix(), 10)})
 		}
 		// The user looks at the pane: the "✓ N" it gathered while they were
 		// away starts over (D112).
 		if p.looked && p.row.Approved > 0 {
-			seen = append(seen, tmux.Cmd{"set-option", "-p", "-q", "-t", p.row.ID, OptApproved, "0"})
+			seen = append(seen, engine.Cmd{"set-option", "-p", "-q", "-t", p.row.ID, OptApproved, "0"})
 		}
 		all = append(all, p)
 	}
@@ -564,7 +565,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		SCMView: scmView, SCMSort: scmSort, SCMClosed: s.SCMClosed,
 	}
 	if m.Target != win.Last && win.ID != "" {
-		_, _ = s.T.Run(ctx, tmux.Cmd{"set-option", "-w", "-t", win.ID, OptLast, m.Target})
+		_, _ = s.T.Run(ctx, engine.Cmd{"set-option", "-w", "-t", win.ID, OptLast, m.Target})
 		win.Last = m.Target
 	}
 
@@ -602,16 +603,16 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	}
 	// The tab bar shows this window's name and state (§9.3 "Tabs").
 	if win.ID != "" {
-		var set []tmux.Cmd
+		var set []engine.Cmd
 		name := TabName(m.Panes)
 		if m.NoAgents {
 			name = i18n.T("sidebar.no_agents")
 		}
 		if name != tabAuto {
-			set = append(set, tmux.Cmd{"set-option", "-w", "-q", "-t", win.ID, OptTabAuto, name})
+			set = append(set, engine.Cmd{"set-option", "-w", "-q", "-t", win.ID, OptTabAuto, name})
 		}
 		if st := TabState(m.Panes); st != tabState {
-			set = append(set, tmux.Cmd{"set-option", "-w", "-q", "-t", win.ID, OptTabState, st})
+			set = append(set, engine.Cmd{"set-option", "-w", "-q", "-t", win.ID, OptTabState, st})
 		}
 		if len(set) > 0 {
 			_, _ = s.T.Run(ctx, set...)
@@ -720,10 +721,10 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	return m, win, nil
 }
 
-// RefreshAll signals every sidebar on the server to redraw (one tmux exec).
+// RefreshAll signals every sidebar on the server to redraw (one the engine exec).
 // Hooks, imux commands and the watcher call it after something changed.
-func RefreshAll(ctx context.Context, t *tmux.Client) {
-	out, err := t.Run(ctx, tmux.Cmd{"list-panes", "-a", "-F", "#{" + OptPID + "}"})
+func RefreshAll(ctx context.Context, t *engine.Client) {
+	out, err := t.Run(ctx, engine.Cmd{"list-panes", "-a", "-F", "#{" + OptPID + "}"})
 	if err != nil {
 		return
 	}
@@ -858,7 +859,7 @@ func (s *Source) Reload() bool {
 func (s *Source) iconTheme(term, program string) string {
 	cfg := ""
 	if s.Cfg != nil {
-		cfg = s.Cfg.Tmux.Icons
+		cfg = s.Cfg.Workspace.Icons
 	}
 	switch cfg {
 	case IconsNerd, IconsEmoji:

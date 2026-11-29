@@ -16,20 +16,20 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/watch"
 )
 
-// tmuxBin is the engine the suite runs on, i-mux-core (D87): IMUX_TMUX_BIN
+// engineBin is the engine the suite runs on, i-mux-core (D87): IMUX_ENGINE_BIN
 // when set (make e2e sets it), else the imux-core next to the imux under
 // test, the same order imux itself uses.
-func tmuxBin(t *testing.T) string {
+func engineBin(t *testing.T) string {
 	t.Helper()
-	if b := os.Getenv("IMUX_TMUX_BIN"); b != "" {
+	if b := os.Getenv("IMUX_ENGINE_BIN"); b != "" {
 		if st, err := os.Stat(b); err != nil || st.IsDir() || !executable(st) {
-			t.Fatalf("IMUX_TMUX_BIN %s is not an executable file", b)
+			t.Fatalf("IMUX_ENGINE_BIN %s is not an executable file", b)
 		}
 		return b
 	}
@@ -39,12 +39,12 @@ func tmuxBin(t *testing.T) string {
 			return p
 		}
 	}
-	t.Skip("no engine: set IMUX_TMUX_BIN, or run via make e2e")
+	t.Skip("no engine: set IMUX_ENGINE_BIN, or run via make e2e")
 	return ""
 }
 
-// H is one isolated e2e environment: its own tmux socket, IMUX_HOME, fake
-// agent homes, fake agent log directory and tmux command recorder.
+// H is one isolated e2e environment: its own engine socket, IMUX_HOME, fake
+// agent homes, fake agent log directory and engine command recorder.
 type H struct {
 	t      *testing.T
 	Bin    string // imux under test
@@ -52,8 +52,8 @@ type H struct {
 	Socket string
 	Log    string // IMUX_FAKE_LOG
 	Fakes  string // e2e/fakeagents
-	Rec    string // IMUX_TMUX_RECORD
-	Tmux   string // tmux binary
+	Rec    string // IMUX_ENGINE_RECORD
+	Engine string // the engine binary
 }
 
 // newH sets up the environment. extraConfig is appended to config.toml.
@@ -61,22 +61,22 @@ func newH(t *testing.T, extraConfig string) *H {
 	t.Helper()
 	skipOnSystem(t)
 	bin := imuxBin(t)
-	tm := tmuxBin(t)
+	tm := engineBin(t)
 	homes := testutil.Isolate(t)
 	var r [5]byte
 	_, _ = rand.Read(r[:])
 	h := &H{
-		t: t, Bin: bin, Homes: homes, Tmux: tm,
+		t: t, Bin: bin, Homes: homes, Engine: tm,
 		Socket: "imux-test-" + hex.EncodeToString(r[:]),
 		Log:    filepath.Join(homes.Root, "fakelog"),
 		Fakes:  stagedFakes,
-		Rec:    filepath.Join(homes.Root, "tmux-record.jsonl"),
+		Rec:    filepath.Join(homes.Root, "engine-record.jsonl"),
 	}
 	if err := os.MkdirAll(h.Log, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("IMUX_TMUX_SOCKET", h.Socket)
-	t.Setenv("IMUX_TMUX_RECORD", h.Rec)
+	t.Setenv("IMUX_ENGINE_SOCKET", h.Socket)
+	t.Setenv("IMUX_ENGINE_RECORD", h.Rec)
 	t.Setenv("IMUX_FAKE_LOG", h.Log)
 	// Never the real Trash or clipboard (explorer menus).
 	t.Setenv("IMUX_TRASH_DIR", filepath.Join(h.Log, "trash"))
@@ -84,12 +84,12 @@ func newH(t *testing.T, extraConfig string) *H {
 	// Under WSL never the real Windows Terminal's or VS Code's fonts (the
 	// sidebar's icons in auto mode).
 	t.Setenv("IMUX_WINDOWS_HOME", filepath.Join(h.Log, "windows-home"))
-	t.Setenv("TMUX", "")
-	t.Setenv("TMUX_PANE", "")
+	t.Setenv(engine.EnvSocket, "")
+	t.Setenv(engine.EnvPane, "")
 	t.Setenv("SHELL", posixShell())
 	t.Setenv("IMUX_E2E_SH", posixShell()) // the Go fake agents' control scripts (Windows)
 	t.Setenv("TERM", "xterm-256color")
-	// PATH holds tmux and the base system only: never a real agent CLI.
+	// PATH holds the engine and the base system only: never a real agent CLI.
 	t.Setenv("PATH", basePath(tm))
 	var cfg strings.Builder
 	// Top-level keys of extraConfig must come before any table.
@@ -115,11 +115,11 @@ func newH(t *testing.T, extraConfig string) *H {
 		}
 		fmt.Fprintf(&cfg, "[agents.%s]\nbin = %q\n\n", a, filepath.Join(h.Fakes, "fake-"+a+exeSuffix))
 	}
-	if !strings.Contains(tables, "[tmux]") {
+	if !strings.Contains(tables, "[workspace]") {
 		// The tests written before the sidebar (v0.4) expect its absence
-		// and the agent bar, and no tab bar; sidebar tests configure [tmux]
+		// and the agent bar, and no tab bar; sidebar tests configure [workspace]
 		// themselves.
-		cfg.WriteString("[tmux]\nsidebar = false\nagent_bar = true\ntabs = false\n\n")
+		cfg.WriteString("[workspace]\nsidebar = false\nagent_bar = true\ntabs = false\n\n")
 	}
 	// The tests written before short handoff messages (v0.6) read the
 	// handoff in argv; the ones for v0.6 set handoff.deliver themselves.
@@ -153,7 +153,7 @@ func newH(t *testing.T, extraConfig string) *H {
 			h.dumpPanes() // while the server still runs
 		}
 		_ = exec.Command(h.Bin, "__watch", "stop").Run()
-		_ = exec.Command(h.Tmux, "-L", h.Socket, "kill-server").Run()
+		_ = exec.Command(h.Engine, "-L", h.Socket, "kill-server").Run()
 		h.waitQuiet()
 		h.checkBins()
 		if failed {
@@ -190,12 +190,12 @@ func (h *H) dumpLogs() {
 	}
 }
 
-// dumpPanes logs the state of every pane and the last tmux calls.
+// dumpPanes logs the state of every pane and the last the engine calls.
 func (h *H) dumpPanes() {
-	panes, _ := h.tmux("list-panes", "-a", "-F",
+	panes, _ := h.engine("list-panes", "-a", "-F",
 		"#{pane_id} pid=#{pane_pid} dead=#{pane_dead} status=#{pane_dead_status} signal=#{pane_dead_signal} remain=#{remain-on-exit} cmd=#{pane_current_command} agent=#{@imux_agent}")
 	h.t.Logf("--- panes ---\n%s", panes)
-	// The processes of this test (tmux server, pane processes, their
+	// The processes of this test (engine server, pane processes, their
 	// children), to tell a zombie or stopped agent from a running one.
 	pids := map[string]bool{}
 	for _, f := range strings.Fields(panes) {
@@ -216,15 +216,15 @@ func (h *H) dumpPanes() {
 	if out, err := exec.Command("grep", "-E", "^Sig(Blk|Ign|Cgt)", "/proc/self/status").Output(); err == nil {
 		h.t.Logf("--- test process signal masks ---\n%s", out)
 	}
-	if srv, _ := h.tmux("display-message", "-p", "#{pid}"); strings.TrimSpace(srv) != "" {
+	if srv, _ := h.engine("display-message", "-p", "#{pid}"); strings.TrimSpace(srv) != "" {
 		if out, err := exec.Command("grep", "-E", "^(State|Sig(Blk|Ign|Cgt))", "/proc/"+strings.TrimSpace(srv)+"/status").Output(); err == nil {
-			h.t.Logf("--- tmux server %s ---\n%s", strings.TrimSpace(srv), out)
+			h.t.Logf("--- engine server %s ---\n%s", strings.TrimSpace(srv), out)
 		}
 	}
-	// The last tmux calls made through imux by hooks and UI commands, with
+	// The last the engine calls made through imux by hooks and UI commands, with
 	// the pid that made them (not the watcher: it polls every tick).
 	_, watcher := watch.Status()
-	var recs []tmux.Recorded
+	var recs []engine.Recorded
 	for _, r := range h.records() {
 		if r.Pid != watcher {
 			recs = append(recs, r)
@@ -237,21 +237,21 @@ func (h *H) dumpPanes() {
 	for _, r := range recs {
 		fmt.Fprintf(&b, "%d %.300q\n", r.Pid, r.Args)
 	}
-	h.t.Logf("--- last tmux calls (watcher pid %d excluded) ---\n%s", watcher, b.String())
+	h.t.Logf("--- last engine calls (watcher pid %d excluded) ---\n%s", watcher, b.String())
 }
 
-// tmux runs a tmux command on the test socket.
-func (h *H) tmux(args ...string) (string, error) {
-	cmd := exec.Command(h.Tmux, append([]string{"-L", h.Socket}, args...)...)
+// engine runs an engine command on the test socket.
+func (h *H) engine(args ...string) (string, error) {
+	cmd := exec.Command(h.Engine, append([]string{"-L", h.Socket}, args...)...)
 	out, err := cmd.CombinedOutput()
 	return string(out), err
 }
 
-func (h *H) mustTmux(args ...string) string {
+func (h *H) mustEngine(args ...string) string {
 	h.t.Helper()
-	out, err := h.tmux(args...)
+	out, err := h.engine(args...)
 	if err != nil {
-		h.t.Fatalf("tmux %s: %v\n%s", strings.Join(args, " "), err, out)
+		h.t.Fatalf("engine %s: %v\n%s", strings.Join(args, " "), err, out)
 	}
 	return out
 }
@@ -360,7 +360,7 @@ func (h *H) mustImux(args ...string) string {
 // paneOpt reads one pane option (formats allowed).
 func (h *H) paneOpt(pane, format string) string {
 	h.t.Helper()
-	return strings.TrimSuffix(h.mustTmux("display-message", "-p", "-t", pane, format), "\n")
+	return strings.TrimSuffix(h.mustEngine("display-message", "-p", "-t", pane, format), "\n")
 }
 
 // runs counts the runs of agent so far.
@@ -369,23 +369,23 @@ func (h *H) runs(agent string) int {
 	return len(m)
 }
 
-// inside returns the environment of a process running in pane (TMUX and
-// TMUX_PANE pointing at the test server).
+// inside returns the environment of a process running in pane (the engine socket variable and
+// the pane id pointing at the test server).
 func (h *H) inside(pane string) []string {
 	h.t.Helper()
-	sock := strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", pane, "#{socket_path}"))
-	return []string{"TMUX=" + sock + ",1,0", "TMUX_PANE=" + pane}
+	sock := strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", pane, "#{socket_path}"))
+	return []string{engine.EnvSocket + "=" + sock + ",1,0", engine.EnvPane + "=" + pane}
 }
 
 // newPane runs `imux <agent>` inside pane (opens a window) and returns the
 // new pane's id.
 func (h *H) newPane(from, agent string) string {
 	h.t.Helper()
-	before := h.mustTmux("list-panes", "-a", "-F", "#{pane_id}")
+	before := h.mustEngine("list-panes", "-a", "-F", "#{pane_id}")
 	if o, e, err := h.imuxEnv(h.inside(from), agent); err != nil {
 		h.t.Fatalf("imux %s inside %s: %v\n%s%s", agent, from, err, o, e)
 	}
-	for _, p := range strings.Fields(h.mustTmux("list-panes", "-a", "-F", "#{pane_id}")) {
+	for _, p := range strings.Fields(h.mustEngine("list-panes", "-a", "-F", "#{pane_id}")) {
 		if !strings.Contains(before+"\n", p+"\n") {
 			return p
 		}
@@ -398,23 +398,23 @@ func (h *H) newPane(from, agent string) string {
 func (h *H) startSession(agent string) string {
 	h.t.Helper()
 	h.mustImux(agent, "-d")
-	return strings.TrimSpace(h.mustTmux("list-panes", "-a", "-F", "#{pane_id}"))
+	return strings.TrimSpace(h.mustEngine("list-panes", "-a", "-F", "#{pane_id}"))
 }
 
-// records returns the tmux invocations recorded so far.
-func (h *H) records() []tmux.Recorded {
-	r, _ := tmux.ReadRecord(h.Rec)
+// records returns the engine invocations recorded so far.
+func (h *H) records() []engine.Recorded {
+	r, _ := engine.ReadRecord(h.Rec)
 	return r
 }
 
 // attach starts a pty client of cols×rows attached to the project's session
-// and returns it with its tmux client name.
+// and returns it with its engine client name.
 func (h *H) attach(cols, rows int) (*Client, string) {
 	h.t.Helper()
-	c := h.startClient(cols, rows, h.Homes.Project, h.Tmux, "-u", "-L", h.Socket, "attach-session")
+	c := h.startClient(cols, rows, h.Homes.Project, h.Engine, "-u", "-L", h.Socket, "attach-session")
 	var name string
 	h.waitFor("client attached", 5*time.Second, func() bool {
-		out, _ := h.tmux("list-clients", "-F", "#{client_name}")
+		out, _ := h.engine("list-clients", "-F", "#{client_name}")
 		name = strings.TrimSpace(out)
 		return name != ""
 	})
@@ -474,7 +474,7 @@ func (h *H) waitQuiet() {
 
 // capture returns the visible screen of pane.
 func (h *H) capture(pane string) string {
-	out, _ := h.tmux("capture-pane", "-p", "-J", "-t", pane)
+	out, _ := h.engine("capture-pane", "-p", "-J", "-t", pane)
 	return out
 }
 
@@ -489,11 +489,11 @@ func (h *H) readFile(p string) string {
 	return string(b)
 }
 
-// menuShows are the recorded tmux calls that showed a menu: display-menu
-// (tmux 3.5+), or the display-popup of i-mux's popup menu before (D54),
+// menuShows are the recorded the engine calls that showed a menu: display-menu
+// (version 3.5+), or the display-popup of i-mux's popup menu before (D54),
 // whose title and items are in its file, not in the arguments.
-func (h *H) menuShows() []tmux.Recorded {
-	var out []tmux.Recorded
+func (h *H) menuShows() []engine.Recorded {
+	var out []engine.Recorded
 	for _, r := range h.records() {
 		a := " " + strings.Join(r.Args, " ") + " "
 		if strings.Contains(a, " display-menu ") || strings.Contains(a, " display-popup ") && strings.Contains(a, " __menu-popup ") {
@@ -503,7 +503,7 @@ func (h *H) menuShows() []tmux.Recorded {
 	return out
 }
 
-// uiRecords counts tmux invocations made by processes other than the
+// uiRecords counts the engine invocations made by processes other than the
 // watcher (whose ticks also go through the recorder).
 func (h *H) uiRecords() int {
 	_, pid := watch.Status()

@@ -31,7 +31,7 @@ func init() {
 	})
 }
 
-// runVersions lists i-mux, tmux and the agent CLIs with their versions and
+// runVersions lists i-mux, the engine and the agent CLIs with their versions and
 // update commands (Settings → Versions and updates). In the popup a letter
 // runs that row's command right there, and the list is read again.
 func runVersions(e *Env, args []string) error {

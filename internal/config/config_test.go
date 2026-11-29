@@ -112,7 +112,7 @@ func TestUnknownKeyWarns(t *testing.T) {
 	}
 }
 
-// TestEngineBackend (D87): the engine is i-mux-core; a backend of "tmux",
+// TestEngineBackend (D87): the engine is i-mux-core; a backend of the old multiplexer's name,
 // from earlier versions, or any other is read, ignored and warned about.
 func TestEngineBackend(t *testing.T) {
 	cfg, warns, err := Parse([]byte("[engine]\nbackend = \"core\"\n"))
@@ -122,7 +122,7 @@ func TestEngineBackend(t *testing.T) {
 	if cfg, _, err := Parse(nil); err != nil || cfg.Engine.Backend != "core" {
 		t.Fatalf("default: %+v %v", cfg.Engine, err)
 	}
-	for _, v := range []string{"tmux", "screen"} {
+	for _, v := range []string{oldName, "screen"} {
 		cfg, warns, err := Parse([]byte("[engine]\nbackend = \"" + v + "\"\n"))
 		if err != nil || cfg.Engine.Backend != "core" || len(warns) != 1 || !strings.Contains(warns[0], "i-mux runs on i-mux-core") {
 			t.Fatalf("%s: %+v %q %v", v, cfg.Engine, warns, err)

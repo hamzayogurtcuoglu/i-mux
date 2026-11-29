@@ -11,10 +11,10 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/clipimage"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 func init() {
@@ -52,7 +52,7 @@ func runPasteImage(e *Env, args []string) error {
 	}
 	passOn := func() {
 		if *keyF != "" {
-			_, _ = w.T.Run(ctx, tmux.Cmd{"send-keys", "-t", p.ID, *keyF})
+			_, _ = w.T.Run(ctx, engine.Cmd{"send-keys", "-t", p.ID, *keyF})
 		}
 	}
 	say := func(msg string) {
@@ -78,8 +78,8 @@ func runPasteImage(e *Env, args []string) error {
 	}
 	text := ImageText(p.Agent, files)
 	if _, err := w.T.Run(ctx,
-		tmux.Cmd{"set-buffer", "-b", "imux-paste", "--", text},
-		tmux.Cmd{"paste-buffer", "-p", "-d", "-b", "imux-paste", "-t", p.ID}); err != nil {
+		engine.Cmd{"set-buffer", "-b", "imux-paste", "--", text},
+		engine.Cmd{"paste-buffer", "-p", "-d", "-b", "imux-paste", "-t", p.ID}); err != nil {
 		return err
 	}
 	if *keyF == "" {

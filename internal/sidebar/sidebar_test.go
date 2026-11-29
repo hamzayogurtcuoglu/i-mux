@@ -19,6 +19,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/auto"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitinfo"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -26,7 +27,6 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/skills"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 func TestParse(t *testing.T) {
@@ -620,7 +620,7 @@ func TestExplorerTitleActions(t *testing.T) {
 		Git:      func(context.Context, string) gitinfo.Info { reads++; return gitinfo.Info{} },
 	}
 	s := &sidebar{
-		t: &tmux.Client{Bin: "tmux", Runner: r}, o: Options{Source: src, Self: "true"}, sel: NoItem, win: Window{Client: "/dev/pts/3"},
+		t: &engine.Client{Bin: "imux-core", Runner: r}, o: Options{Source: src, Self: "true"}, sel: NoItem, win: Window{Client: "/dev/pts/3"},
 		model: Model{CWD: "/home/test/p", Target: "%1", Tree: []TreeRow{
 			{Path: "src", Name: "src", Dir: true, Open: true}, {Path: "src/a.go", Name: "a.go", Depth: 1}, {Path: "README.md", Name: "README.md"},
 		}},
@@ -812,7 +812,7 @@ func TestClickAtOnce(t *testing.T) {
 	defer func(d time.Duration) { OpenAfter = d }(OpenAfter)
 	OpenAfter = time.Hour
 	ctx := context.Background()
-	tc := &tmux.Client{Bin: testutil.Engine(t), Runner: tmux.ExecRunner{}}
+	tc := &engine.Client{Bin: testutil.Engine(t), Runner: engine.ExecRunner{}}
 	const menus = false
 	s := &sidebar{t: tc, sel: NoItem, clicks: make(chan Action, 4), model: Model{Panes: []PaneRow{{ID: "%1"}}}}
 	for i, c := range []struct {
@@ -857,7 +857,7 @@ func TestClickAtOnce(t *testing.T) {
 	}
 }
 
-// cmdRunner records the tmux calls it is given.
+// cmdRunner records the engine calls it is given.
 type cmdRunner struct{ calls []string }
 
 func (r *cmdRunner) Run(_ context.Context, _ string, args []string) ([]byte, []byte, error) {
@@ -866,8 +866,8 @@ func (r *cmdRunner) Run(_ context.Context, _ string, args []string) ([]byte, []b
 }
 
 // TestSwitchMarksTheClient (D53): a click that shows the client another
-// project or tab marks the client (@imux_moved, cleared by tmux 0.5 s
-// later) in the same tmux call, before the switch; a pane of this window
+// project or tab marks the client (@imux_moved, cleared by version 0.5 s
+// later) in the same the engine call, before the switch; a pane of this window
 // does not.
 func TestSwitchMarksTheClient(t *testing.T) {
 	ctx := context.Background()
@@ -881,7 +881,7 @@ func TestSwitchMarksTheClient(t *testing.T) {
 		{Action{Kind: ActFocus, Pane: "%1"}, ""},
 	} {
 		r := &cmdRunner{}
-		s := &sidebar{t: &tmux.Client{Bin: "tmux", Runner: r}, sel: NoItem, model: Model{Panes: []PaneRow{{ID: "%1"}}}, win: Window{Client: "/dev/pts/3"}}
+		s := &sidebar{t: &engine.Client{Bin: "imux-core", Runner: r}, sel: NoItem, model: Model{Panes: []PaneRow{{ID: "%1"}}}, win: Window{Client: "/dev/pts/3"}}
 		s.do(ctx, c.a)
 		got := strings.Join(r.calls, "\n")
 		if c.want == "" && strings.Contains(got, "@imux_moved") || c.want != "" && !strings.Contains(got, c.want) {
@@ -891,13 +891,13 @@ func TestSwitchMarksTheClient(t *testing.T) {
 }
 
 // realEngine starts a private server of the engine (i-mux-core, D87) for the test.
-func realEngine(t *testing.T) *tmux.Client {
+func realEngine(t *testing.T) *engine.Client {
 	t.Helper()
 	testutil.SkipOnWindows(t, "its panes run sh; the engine's Windows tests are i-mux-core's and the e2e suite's")
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
-	c := &tmux.Client{Bin: testutil.Engine(t), Socket: "imux-sidebar-test-" + hex.EncodeToString(b), Config: os.DevNull, Runner: tmux.ExecRunner{}}
-	t.Cleanup(func() { _, _ = c.Do(tmux.Cmd{"kill-server"}) })
+	c := &engine.Client{Bin: testutil.Engine(t), Socket: "imux-sidebar-test-" + hex.EncodeToString(b), Config: os.DevNull, Runner: engine.ExecRunner{}}
+	t.Cleanup(func() { _, _ = c.Do(engine.Cmd{"kill-server"}) })
 	return c
 }
 
@@ -913,21 +913,21 @@ func TestGatherOnEngine(t *testing.T) {
 	t.Cleanup(func() { time.Local = loc })
 	c := realEngine(t)
 	ctx := context.Background()
-	out, err := c.Run(ctx, tmux.Cmd{"new-session", "-d", "-x", "120", "-y", "40", "-c", h.Project, "-P", "-F", "#{pane_id}", "sh"})
+	out, err := c.Run(ctx, engine.Cmd{"new-session", "-d", "-x", "120", "-y", "40", "-c", h.Project, "-P", "-F", "#{pane_id}", "sh"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	agentPane := strings.TrimSpace(out)
-	out, _ = c.Run(ctx, tmux.Cmd{"split-window", "-h", "-b", "-f", "-d", "-l", "30", "-t", agentPane, "-P", "-F", "#{pane_id}", "sh"})
+	out, _ = c.Run(ctx, engine.Cmd{"split-window", "-h", "-b", "-f", "-d", "-l", "30", "-t", agentPane, "-P", "-F", "#{pane_id}", "sh"})
 	bar := strings.TrimSpace(out)
-	out, _ = c.Run(ctx, tmux.Cmd{"split-window", "-v", "-d", "-t", agentPane, "-P", "-F", "#{pane_id}", "sh"})
+	out, _ = c.Run(ctx, engine.Cmd{"split-window", "-v", "-d", "-t", agentPane, "-P", "-F", "#{pane_id}", "sh"})
 	shell := strings.TrimSpace(out)
 	_, err = c.Run(ctx,
-		tmux.Cmd{"set-option", "-p", "-t", bar, OptRole, RoleSidebar},
-		tmux.Cmd{"set-option", "-p", "-t", agentPane, "@imux_agent", "claude"},
-		tmux.Cmd{"set-option", "-p", "-t", agentPane, "@imux_label", "Claude"},
-		tmux.Cmd{"set-option", "-p", "-t", agentPane, OptState, StateWorking},
-		tmux.Cmd{"select-pane", "-t", agentPane})
+		engine.Cmd{"set-option", "-p", "-t", bar, OptRole, RoleSidebar},
+		engine.Cmd{"set-option", "-p", "-t", agentPane, "@imux_agent", "claude"},
+		engine.Cmd{"set-option", "-p", "-t", agentPane, "@imux_label", "Claude"},
+		engine.Cmd{"set-option", "-p", "-t", agentPane, OptState, StateWorking},
+		engine.Cmd{"select-pane", "-t", agentPane})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -973,11 +973,11 @@ func TestGatherOnEngine(t *testing.T) {
 	if !m.Git || m.Branch != "main" || m.Changed != 2 || m.Project != "proj" {
 		t.Errorf("project %+v", m)
 	}
-	if got, _ := c.Run(ctx, tmux.Cmd{"show-options", "-wqv", "-t", bar, OptLast}); strings.TrimSpace(got) != agentPane {
+	if got, _ := c.Run(ctx, engine.Cmd{"show-options", "-wqv", "-t", bar, OptLast}); strings.TrimSpace(got) != agentPane {
 		t.Errorf("@imux_last %q", got)
 	}
 	// Focusing the sidebar keeps the last agent pane as the target.
-	_, _ = c.Run(ctx, tmux.Cmd{"select-pane", "-t", bar})
+	_, _ = c.Run(ctx, engine.Cmd{"select-pane", "-t", bar})
 	if m, _, _ = src.Gather(ctx, bar); m.Target != agentPane {
 		t.Errorf("target with the sidebar focused: %q", m.Target)
 	}
@@ -987,19 +987,19 @@ func TestGatherOnEngine(t *testing.T) {
 	if err := os.MkdirAll(other, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	out, err = c.Run(ctx, tmux.Cmd{"new-session", "-d", "-s", "blog-1234", "-c", other, "-P", "-F", "#{pane_id}", "sh"})
+	out, err = c.Run(ctx, engine.Cmd{"new-session", "-d", "-s", "blog-1234", "-c", other, "-P", "-F", "#{pane_id}", "sh"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	blogPane := strings.TrimSpace(out)
 	// It finished work nobody has looked at (Done) and set its title.
 	ended := strconv.FormatInt(now.Add(-time.Minute).Unix(), 10)
-	_, _ = c.Run(ctx, tmux.Cmd{"set-option", "-p", "-t", blogPane, "@imux_agent", "antigravity"},
-		tmux.Cmd{"set-option", "-p", "-t", blogPane, OptState, StateIdle},
-		tmux.Cmd{"set-option", "-p", "-t", blogPane, OptStateAt, ended},
-		tmux.Cmd{"set-option", "-p", "-t", blogPane, OptDoneAt, ended},
-		tmux.Cmd{"select-pane", "-t", blogPane, "-T", "✳ Fix login bug"},
-		tmux.Cmd{"set-option", "-p", "-t", agentPane, OptName, "backend fix"})
+	_, _ = c.Run(ctx, engine.Cmd{"set-option", "-p", "-t", blogPane, "@imux_agent", "antigravity"},
+		engine.Cmd{"set-option", "-p", "-t", blogPane, OptState, StateIdle},
+		engine.Cmd{"set-option", "-p", "-t", blogPane, OptStateAt, ended},
+		engine.Cmd{"set-option", "-p", "-t", blogPane, OptDoneAt, ended},
+		engine.Cmd{"select-pane", "-t", blogPane, "-T", "✳ Fix login bug"},
+		engine.Cmd{"set-option", "-p", "-t", agentPane, OptName, "backend fix"})
 	m, _, _ = src.Gather(ctx, bar)
 	if len(m.Projects) != 2 || !m.Projects[0].Current || m.Projects[0].Name != "proj" ||
 		m.Projects[1].Name != "blog" || m.Projects[1].Session != "blog-1234" || len(m.Projects[1].Panes) != 1 ||
@@ -1016,13 +1016,13 @@ func TestGatherOnEngine(t *testing.T) {
 		t.Errorf("other project's git %+v", m.Projects[1])
 	}
 	// Looked at (seen after it ended): idle.
-	_, _ = c.Run(ctx, tmux.Cmd{"set-option", "-p", "-t", blogPane, OptSeen, strconv.FormatInt(now.Unix(), 10)})
+	_, _ = c.Run(ctx, engine.Cmd{"set-option", "-p", "-t", blogPane, OptSeen, strconv.FormatInt(now.Unix(), 10)})
 	if m, _, _ = src.Gather(ctx, bar); m.Projects[1].Panes[0].State != StateIdle {
 		t.Errorf("seen pane %+v", m.Projects[1].Panes[0])
 	}
-	_, _ = c.Run(ctx, tmux.Cmd{"kill-session", "-t", "blog-1234"})
+	_, _ = c.Run(ctx, engine.Cmd{"kill-session", "-t", "blog-1234"})
 	// Only the sidebar left: alone.
-	_, _ = c.Run(ctx, tmux.Cmd{"kill-pane", "-t", shell}, tmux.Cmd{"kill-pane", "-t", agentPane})
+	_, _ = c.Run(ctx, engine.Cmd{"kill-pane", "-t", shell}, engine.Cmd{"kill-pane", "-t", agentPane})
 	if _, win, _ = src.Gather(ctx, bar); !win.Alone {
 		t.Error("a window with only the sidebar should be alone")
 	}
@@ -1138,11 +1138,11 @@ func TestRailThemes(t *testing.T) {
 	}
 
 	s := &Source{Cfg: config.Default()}
-	s.Cfg.Tmux.Icons = "emoji"
+	s.Cfg.Workspace.Icons = "emoji"
 	if s.iconTheme("xterm-ghostty", "") != IconsEmoji {
 		t.Error("configured emoji wins")
 	}
-	s.Cfg.Tmux.Icons = "auto"
+	s.Cfg.Workspace.Icons = "auto"
 	if s.iconTheme("xterm-ghostty", "") != IconsNerd || s.iconTheme("xterm-kitty", "") != IconsNerd {
 		t.Error("terminals with Nerd Font symbols")
 	}

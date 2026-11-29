@@ -40,7 +40,7 @@ func TestPaneMenu(t *testing.T) {
 	// Choosing "Close pane" with its mnemonic kills that pane only.
 	c.Write("k")
 	h.waitFor("pane closed", 5*time.Second, func() bool {
-		out, _ := h.tmux("list-panes", "-a", "-F", "#{pane_id}")
+		out, _ := h.engine("list-panes", "-a", "-F", "#{pane_id}")
 		return !strings.Contains(out, second+"\n") && strings.Contains(out, pane+"\n")
 	})
 

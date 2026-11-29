@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/oldnames"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
@@ -130,10 +131,10 @@ func TestInstallScript(t *testing.T) {
 	}
 }
 
-// TestInstallScriptWithoutTmux (D87): i-mux runs on imux-core, so without
-// tmux the installer completes and says nothing about tmux; it never runs
-// sudo.
-func TestInstallScriptWithoutTmux(t *testing.T) {
+// TestInstallScriptBringsEngine (D87): i-mux runs on imux-core, which the
+// installer brings: with no other multiplexer it completes, says nothing
+// about one and never runs sudo.
+func TestInstallScriptBringsEngine(t *testing.T) {
 	skipOnSystem(t)
 	bin := imuxBin(t)
 	if _, err := exec.LookPath("curl"); err != nil {
@@ -146,7 +147,7 @@ func TestInstallScriptWithoutTmux(t *testing.T) {
 	if err != nil {
 		t.Fatalf("install: %v\n%s", err, out)
 	}
-	if strings.Contains(out, "tmux") || strings.Contains(out, "sudo") || strings.Contains(out, "is not on your PATH") {
+	if strings.Contains(out, oldnames.Multiplexer) || strings.Contains(out, "sudo") || strings.Contains(out, "is not on your PATH") {
 		t.Fatalf("output:\n%s", out)
 	}
 	if _, err := os.Stat(filepath.Join(prefix, "imux-core")); err != nil {
@@ -154,10 +155,11 @@ func TestInstallScriptWithoutTmux(t *testing.T) {
 	}
 }
 
-// TestInstallScriptOldTmuxSessions (D87, T92.3): sessions an earlier i-mux
-// still runs on tmux get a note that the next imux moves them; the installer
+// TestInstallScriptOldSessions (D87, T92.3): sessions an earlier i-mux
+// still runs on the old multiplexer get a note that the next imux moves
+// them; the installer
 // installs nothing else (Homebrew is never run).
-func TestInstallScriptOldTmuxSessions(t *testing.T) {
+func TestInstallScriptOldSessions(t *testing.T) {
 	skipOnSystem(t)
 	bin := imuxBin(t)
 	if _, err := exec.LookPath("curl"); err != nil {
@@ -167,8 +169,8 @@ func TestInstallScriptOldTmuxSessions(t *testing.T) {
 	tools := installTools(t)
 	ran := filepath.Join(t.TempDir(), "brew-ran")
 	testutil.WriteFile(t, filepath.Join(tools, "brew"), []byte("#!/bin/sh\ntouch '"+ran+"'\n"))
-	testutil.WriteFile(t, filepath.Join(tools, "tmux"), []byte("#!/bin/sh\n[ \"$*\" = \"-L imux has-session\" ]\n"))
-	for _, f := range []string{"brew", "tmux"} {
+	testutil.WriteFile(t, filepath.Join(tools, oldnames.Multiplexer), []byte("#!/bin/sh\n[ \"$*\" = \"-L imux has-session\" ]\n"))
+	for _, f := range []string{"brew", oldnames.Multiplexer} {
 		if err := os.Chmod(filepath.Join(tools, f), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -178,7 +180,7 @@ func TestInstallScriptOldTmuxSessions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("install: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "the next imux moves your open projects from tmux to it") {
+	if !strings.Contains(out, "the next imux moves your open projects to it") {
 		t.Fatalf("output:\n%s", out)
 	}
 	if _, err := os.Stat(ran); err == nil {

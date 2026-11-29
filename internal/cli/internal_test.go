@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/launch"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
@@ -14,7 +15,7 @@ import (
 
 func TestExecSpecReadsDeletesAndExecs(t *testing.T) {
 	testutil.Isolate(t)
-	t.Setenv("TMUX_PANE", "%7")
+	t.Setenv(engine.EnvPane, "%7")
 	args := []string{"--session-id", "u", "it's \"q\"\n$(x) `y` ğüşıöç"}
 	p, err := launch.Write(&launch.Spec{Agent: "claude", Bin: "/bin/true", Args: args, Dir: "/", Env: map[string]string{"PATH": "/x"}})
 	if err != nil {
@@ -70,7 +71,7 @@ func TestSetSetting(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, _, err := config.Load(paths.Config())
-	if err != nil || cfg.Tmux.Icons != "nerd" || !cfg.Completion.Enabled || cfg.OnLimit != "off" || cfg.OnPermission != "approve" {
+	if err != nil || cfg.Workspace.Icons != "nerd" || !cfg.Completion.Enabled || cfg.OnLimit != "off" || cfg.OnPermission != "approve" {
 		t.Fatalf("config %v %+v", err, cfg)
 	}
 	for _, bad := range [][2]string{{"icons", "big"}, {"nope", "x"}, {"on_limit", "sometimes"}, {"on_permission", "yes"}} {

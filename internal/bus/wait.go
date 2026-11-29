@@ -6,7 +6,7 @@ import (
 	"hash/fnv"
 	"time"
 
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 )
 
 // ErrTimeout means the pane did not become idle in time.
@@ -21,7 +21,7 @@ func (b *Bus) Wait(ctx context.Context, pane string, idle, timeout time.Duration
 	since := start
 	first := true
 	for {
-		out, err := b.W.T.Run(ctx, tmux.Cmd{"capture-pane", "-p", "-J", "-t", pane})
+		out, err := b.W.T.Run(ctx, engine.Cmd{"capture-pane", "-p", "-J", "-t", pane})
 		if err != nil {
 			return "", err
 		}

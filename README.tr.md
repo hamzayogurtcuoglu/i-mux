@@ -124,7 +124,7 @@ işin kaldığı yer. Yeniden anlatmak yok, kopyala-yapıştır yok.
   <tr>
     <td valign="top">
       <img src="docs/images/icons/terminal.svg" width="16" alt=""> <b>Yerleşik motor</b><br>
-      Kendi terminal motoruyla gelir: <code>imux-core</code>. tmux gerekmez.
+      Kendi terminal motoruyla gelir: <code>imux-core</code>. Başka bir şey kurmanız gerekmez.
     </td>
     <td valign="top">
       <img src="docs/images/icons/lock.svg" width="16" alt=""> <b>Önce yerel</b><br>

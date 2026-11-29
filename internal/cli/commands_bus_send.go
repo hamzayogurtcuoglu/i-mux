@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/bus"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 )
@@ -56,7 +57,7 @@ func runSend(e *Env, args []string) error {
 		return err
 	}
 	res, err := b.Send(context.Background(), bus.SendReq{
-		From: os.Getenv("TMUX_PANE"), FromAgent: session.AgentID(os.Getenv("IMUX_AGENT")),
+		From: engine.PaneOfEnv(), FromAgent: session.AgentID(os.Getenv("IMUX_AGENT")),
 		Target: pos[0], Msg: msg, WaitIdle: *waitIdle, NoEnter: *noEnter, Timeout: time.Duration(*timeout) * time.Second,
 	})
 	if errors.Is(err, bus.ErrTimeout) {

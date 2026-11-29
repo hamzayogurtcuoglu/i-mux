@@ -3,7 +3,7 @@
 # round-robin into E2E_SHARDS processes run in parallel (each test already
 # has its own engine socket and home), then the latency tests alone, so a
 # loaded machine does not fail their budgets. Every test runs once.
-# IMUX_E2E_BIN and IMUX_TMUX_BIN come from the Makefile.
+# IMUX_E2E_BIN and IMUX_ENGINE_BIN come from the Makefile.
 set -eu
 
 shards=${E2E_SHARDS:-3}

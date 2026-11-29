@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // UILogMax bounds ui.log: past it, its older half goes.
@@ -34,10 +34,10 @@ func reportUI(args []string, stderr string) {
 	}
 	cmd := uiName(args)
 	appendUILog(fmt.Sprintf("%s imux %s: %s\n", time.Now().Format(time.RFC3339), strings.Join(args, " "), msg))
-	if tmux.Said() {
+	if engine.Said() {
 		return
 	}
-	c := tmux.Cmd{"display-message", "-d", "6000"}
+	c := engine.Cmd{"display-message", "-d", "6000"}
 	if client := flagValue(args, "--client"); client != "" {
 		c = append(c, "-c", client)
 	}
@@ -47,7 +47,7 @@ func reportUI(args []string, stderr string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_, _ = tmux.New(paths.TmuxConf()).Run(ctx, append(c, tmux.EscapeFormat(text)))
+	_, _ = engine.New(paths.EngineConf()).Run(ctx, append(c, engine.EscapeFormat(text)))
 }
 
 // uiName is the command's name as the user knows it: hidden commands'

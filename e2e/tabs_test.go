@@ -19,7 +19,7 @@ var styleRe = regexp.MustCompile(`#\[[^\]]*\]`)
 // removed): column i of the string is column i+1 of the client's top line.
 func (h *H) tabBar(pane string) string {
 	h.t.Helper()
-	out := h.mustTmux("display-message", "-p", "-t", pane, "#{E:status-format[0]}")
+	out := h.mustEngine("display-message", "-p", "-t", pane, "#{E:status-format[0]}")
 	left, _, _ := strings.Cut(out, "#[align=right]")
 	return styleRe.ReplaceAllString(strings.TrimSuffix(left, "\n"), "")
 }
@@ -32,7 +32,7 @@ func (h *H) tabBar(pane string) string {
 func (h *H) tabCol(pane, text string) int {
 	h.t.Helper()
 	settled := func() bool {
-		for _, l := range strings.Split(strings.TrimSpace(h.mustTmux("list-panes", "-t", pane, "-F", "#{@imux_role} #{pane_width} #{window_width}")), "\n") {
+		for _, l := range strings.Split(strings.TrimSpace(h.mustEngine("list-panes", "-t", pane, "-F", "#{@imux_role} #{pane_width} #{window_width}")), "\n") {
 			f := strings.Fields(l)
 			if len(f) == 3 && f[0] == "sidebar" && f[1] != "43" && f[1] != strconv.Itoa(sidebar.ClosedWidth) {
 				if ww, _ := strconv.Atoi(f[2]); ww >= 56 {
@@ -62,11 +62,11 @@ func TestTabs(t *testing.T) {
 	h.run("claude", 1)
 	c, client := h.attach(140, 40)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
-	if pos := strings.TrimSpace(h.mustTmux("show-options", "-gv", "status-position")); pos != "top" {
+	if pos := strings.TrimSpace(h.mustEngine("show-options", "-gv", "status-position")); pos != "top" {
 		t.Fatalf("status-position %q", pos)
 	}
 	window := func() string {
-		for _, l := range strings.Split(h.mustTmux("list-clients", "-F", "#{client_name} #{window_index}"), "\n") {
+		for _, l := range strings.Split(h.mustEngine("list-clients", "-F", "#{client_name} #{window_index}"), "\n") {
 			if f := strings.Fields(l); len(f) == 2 && f[0] == client {
 				return f[1]
 			}
@@ -84,7 +84,7 @@ func TestTabs(t *testing.T) {
 	c.Write("x")
 	h.run("codex", 1)
 	h.waitFor("client on the new tab", 5*time.Second, func() bool { return window() == "1" })
-	panes := h.mustTmux("list-panes", "-t", ":1", "-F", "#{@imux_role}:#{@imux_agent}")
+	panes := h.mustEngine("list-panes", "-t", ":1", "-F", "#{@imux_role}:#{@imux_agent}")
 	if !strings.Contains(panes, "sidebar:") || !strings.Contains(panes, ":codex") {
 		t.Fatalf("new tab panes %q", panes)
 	}
@@ -93,7 +93,7 @@ func TestTabs(t *testing.T) {
 	// A click on the first tab goes back. The bar starts past the sidebar
 	// (D52), so the column is measured on the new tab once its sidebar is in.
 	codexPane := ""
-	for _, l := range strings.Split(h.mustTmux("list-panes", "-t", ":1", "-F", "#{pane_id} #{@imux_agent}"), "\n") {
+	for _, l := range strings.Split(h.mustEngine("list-panes", "-t", ":1", "-F", "#{pane_id} #{@imux_agent}"), "\n") {
 		if f := strings.Fields(l); len(f) == 2 && f[1] == "codex" {
 			codexPane = f[0]
 		}

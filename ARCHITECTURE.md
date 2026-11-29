@@ -8,7 +8,7 @@
 
 ## 1. Overview
 
-i-mux is a very lightweight, tmux-based terminal workspace for AI coding CLIs:
+i-mux is a very lightweight terminal workspace for AI coding CLIs, on its own engine (i-mux-core):
 **Claude Code**, **Gemini CLI**, **GitHub Copilot CLI** and, as a bonus, **OpenAI Codex CLI**.
 
 Core user story:
@@ -26,14 +26,14 @@ Core user story:
 - The CLI commands exist too, but the UI is the primary interface.
 
 i-mux is a single static Go binary. All terminal work (PTYs, rendering, scrollback, keys) is
-done by tmux on a dedicated socket. i-mux only:
+done by the engine, i-mux-core, on a dedicated socket. i-mux only:
 
-1. starts and arranges agent CLIs in tmux panes,
+1. starts and arranges agent CLIs in the engine's panes,
 2. reads the agents' on-disk session files when a switch happens and condenses them into a
    markdown **handoff document**,
 3. relaunches the pane with another agent, passing the handoff as its initial prompt,
 4. runs a tiny watcher that looks at the bottom of agent panes for usage-limit messages,
-5. offers a small command set that lets agents talk to each other through tmux.
+5. offers a small command set that lets agents talk to each other through the engine.
 
 ### Features
 
@@ -53,18 +53,19 @@ done by tmux on a dedicated socket. i-mux only:
 - **One click or one keystroke in the UI** to continue a conversation in another agent, in the
   same pane. No commands need to be typed.
 - **Lightness is a hard requirement.**
-  - Our code is never in the keystroke or render path; tmux (C) is.
+  - i-mux's own code is never in the keystroke or render path; the engine is.
   - The only long-running i-mux process is the watcher: under 15 MB RSS and about 0% CPU when idle.
   - i-mux adds no per-pane resident processes.
-- **Zero runtime dependencies besides tmux.** Users never need Go, Node or Python for i-mux itself.
-  On Windows the engine is i-mux-core, which ships with i-mux (D85).
-- **Never touch the user's own tmux setup** (separate socket, generated config).
+- **Zero runtime dependencies besides the engine,** i-mux-core, which ships with i-mux on every
+  system (D85, D87). Users never need Go, Node or Python for i-mux itself.
+- **Never touch the user's own multiplexer setup** (separate socket, generated config).
 - **Robust against format changes.** Parsers degrade to partial output with warnings and never crash.
 - **Privacy by default.** Everything stays local. Handoff files are 0600. Nothing is logged from screens or transcripts.
 
 ### Non-goals
 
-- **Re-implementing a terminal multiplexer.** tmux does all PTY and rendering work.
+- **A terminal multiplexer inside i-mux's own code.** The engine, i-mux-core (its own repository),
+  does all PTY and rendering work.
 - **Calling model APIs directly**, or reusing CLI subscription OAuth tokens to call models.
   That is against provider terms; we only orchestrate the official CLIs.
 - **Converting a session into another CLI's native session format.**
@@ -72,9 +73,8 @@ done by tmux on a dedicated socket. i-mux only:
   - Claude's thinking blocks are signed and cannot be given to other models.
   - We inject a condensed markdown handoff instead: lossy, but robust.
 - **Reading provider usage endpoints** in v1 (no undocumented APIs). This may become an opt-in module later.
-- **Native Windows on tmux or psmux.** tmux does not run on Windows, and the psmux port came in
-  v0.49 and went in v0.50 (D60). Native Windows returns on i-mux-core (D85, M90), which owns the
-  platform layer.
+- **Native Windows on a ported multiplexer (psmux).** The psmux port came in v0.49 and went in
+  v0.50 (D60). Native Windows returns on i-mux-core (D85, M90), which owns the platform layer.
 
 ## 3. Key decisions
 
@@ -213,14 +213,14 @@ done by tmux on a dedicated socket. i-mux only:
 ```mermaid
 flowchart LR
   subgraph term["User's terminal (iTerm2, Terminal.app, VS Code, ...)"]
-    TC["tmux client"]
+    TC["engine client (imux-core)"]
   end
-  TC <-->|keys / render| TS[("tmux server<br/>socket: -L imux")]
+  TC <-->|keys / render| TS[("engine server (imux-core)<br/>socket: -L imux")]
   TS --- P1["pane %1<br/>claude"]
   TS --- P2["pane %2<br/>gemini"]
   TS --- P3["pane %3<br/>codex"]
 
-  CLI["imux CLI<br/>(short-lived)"] -->|tmux commands| TS
+  CLI["imux CLI<br/>(short-lived)"] -->|engine commands| TS
   TS -->|"key / mouse binding / hook<br/>run-shell -b"| CLI
   CLI -->|"respawn-pane → imux __exec → execve(agent)"| P1
 
@@ -237,8 +237,8 @@ flowchart LR
 
 | Component | Lifetime | Responsibility |
 |-----------|----------|----------------|
-| tmux server (`-L imux`) | while sessions exist | PTYs, rendering, scrollback, key bindings, menus, popups, pane options. |
-| `imux` CLI | per command | Start/attach, switch, split, handoff, limits, bus, doctor. Also invoked by tmux key bindings and hooks via `run-shell -b`. |
+| The engine server (`-L imux`) | while sessions exist | PTYs, rendering, scrollback, key bindings, menus, popups, pane options. |
+| `imux` CLI | per command | Start/attach, switch, split, handoff, limits, bus, doctor. Also invoked by the engine's key bindings and hooks via `run-shell -b`. |
 | `imux __exec` | milliseconds | Reads a launch spec, sets env/cwd, `execve`s the agent. Gone afterwards. |
 | `imux __watch run` | while the i-mux server lives | Limit detection, status bar, `ask` / `auto` actions. |
 | Session providers | in-process | Find and parse the four agents' session stores into a common model. |
@@ -271,8 +271,8 @@ imux/
 │   │   ├── clean/                #   wrapper-tag stripping, middle truncation (UTF-8 safe)
 │   │   └── redact/               #   best-effort secret redaction
 │   ├── gitinfo/                  # branch, status --short (capped), diff --stat; timeouts
-│   ├── tmux/                     # exec wrapper (-L socket), batching, format parsing, errors,
-│   │                             #   tmux.conf generator, version check
+│   ├── engine/                   # exec wrapper (-L socket), batching, format parsing, errors,
+│   │                             #   engine.conf generator, version check
 │   ├── workspace/                # start/attach/split/switch, pane options, trail, menus,
 │   │                             #   pane-died handling, launch specs
 │   ├── launch/                   # __exec implementation (spec read, env, argv limits, execve)
@@ -280,7 +280,7 @@ imux/
 │   ├── limits/                   # pattern sets, reset-time parsing, usage stats, panel render
 │   └── bus/                      # panes/read/send/wait, target resolution, idle detection
 ├── testdata/                     # SYNTHETIC fixtures only (see TASKS.md, testing strategy)
-├── e2e/                          # end-to-end tests: separate tmux socket, fake agents
+├── e2e/                          # end-to-end tests: separate the engine socket, fake agents
 │   └── fakeagents/               # shell scripts that record argv/env and print screens;
 │       └── fakeagent/            #   their Go port, the fake agents on Windows (T90.9)
 ├── scripts/                      # measure-watch.sh, gen-large-fixture, etc.
@@ -292,10 +292,10 @@ imux/
 
 Dependency rules:
 
-- `session/*` must not import `tmux`, `workspace` or `watch`. Parsers are pure.
-  `imux handoff --print` therefore works without tmux.
+- `session/*` must not import `engine`, `workspace` or `watch`. Parsers are pure.
+  `imux handoff --print` therefore works without the engine.
 - `handoff` depends only on `session`, `gitinfo` and `i18n`.
-- Only `workspace`, `watch` and `bus` talk to tmux.
+- Only `workspace`, `watch` and `bus` talk to the engine.
 - `sysx` imports no imux package, so every package may use it; Windows-only code elsewhere sits in
   `_windows.go` files beside the Unix code it replaces (D85).
 
@@ -447,7 +447,7 @@ type LoadOptions struct {
 }
 ```
 
-Workspace state attached to each pane as tmux user options (§9.4):
+Workspace state attached to each pane as the engine user options (§9.4):
 
 ```go
 type TrailEntry struct {
@@ -701,7 +701,7 @@ the `antigravity` agent and follows Claude in the default order. Gemini CLI supp
 - **Limits:** quota messages are not documented. The defaults keep Gemini CLI's verified wording
   (Antigravity runs Gemini models: "usage limit reached for", "exhausted your daily quota") plus the
   usual phrasings (Q31). `imux limits` shows today's requests and tokens from the transcripts.
-- **Agent bar:** its range is `imux:agy`, because `imux:antigravity` is 16 bytes and tmux drops
+- **Agent bar:** its range is `imux:agy`, because `imux:antigravity` is 16 bytes and the engine drops
   ranges over 15 bytes (the entry could not be clicked in v0.2.0). `workspace.AgentRange` picks the
   binary name whenever the id would not fit.
 
@@ -795,7 +795,7 @@ Each agent installs with its own maker's Windows command, checked on 2026-11-19:
 - **The user's own Claude status line** runs as Claude runs it: Git Bash's `bash -c` when Git for
   Windows is installed (`CLAUDE_CODE_GIT_BASH_PATH` first), else PowerShell.
 - **Codex's notify program** is an argv already (`-c notify=[…]`), the same on Windows.
-- **The versions panel** shows the engine, i-mux-core, in tmux's row; it comes and updates with
+- **The versions panel** shows the engine, i-mux-core, in the engine's row; it comes and updates with
   i-mux, so no package manager is offered.
 
 ### 7.10 Windows integrations (D85, T90.6)
@@ -1063,15 +1063,15 @@ Failed calls get a ` (failed)` suffix.
   not an older run of that agent in the pane (before, Claude → History: Claude X → Antigravity →
   Claude resumed the pane's first Claude chat).
 
-## 9. tmux integration
+## 9. The engine
 
 ### 9.1 Socket, config, environment
 
-- All tmux calls use `tmux -L imux -f ~/.imux/tmux.conf …`. The socket name can be overridden
-  with `IMUX_TMUX_SOCKET` (used by tests).
-- The **minimum tmux version is 3.2** (popups, extended keys); 3.4+ is recommended. `imux doctor`
-  checks it. The dev machine has 3.8.
-- **Environment:** the tmux server inherits the environment of the client that starts it. Agent
+- All engine calls use `imux-core -L imux -f ~/.imux/engine.conf …`. The socket name can be overridden
+  with `IMUX_ENGINE_SOCKET` (used by tests).
+- The engine speaks the **command language of version 3.8** (`MinVersion`, D87); `imux doctor`
+  checks it.
+- **Environment:** the engine server inherits the environment of the client that starts it. Agent
   CLIs installed under nvm need `node` on `PATH` (their bins are `#!/usr/bin/env node` scripts).
   i-mux therefore:
   1. resolves each agent's absolute path with `exec.LookPath` in the *invoking* process (an
@@ -1083,10 +1083,10 @@ Failed calls get a ` (failed)` suffix.
      binary's *unresolved* directory prepended (nvm's `bin/` holds both `claude` and `node`).
   Menus and the watcher (which run with the server's env) use the cache.
 
-### 9.2 Generated `tmux.conf` (sketch)
+### 9.2 Generated `engine.conf` (sketch)
 
-```tmux
-# Generated by imux. Do not edit; put overrides in ~/.imux/tmux.local.conf
+```
+# Generated by imux. Do not edit; put overrides in ~/.imux/engine.local.conf
 set -g  default-terminal "tmux-256color"          # present on the dev machine; doctor checks
 set -as terminal-features ",*:RGB"                # truecolor
 set -g  extended-keys on                          # Shift+Enter etc. in agents (verify, Q20)
@@ -1106,25 +1106,25 @@ set -g  @imux_status ""
 bind -n 'C-\' run-shell -b "/abs/imux __menu --pane '#{pane_id}' --client '#{client_name}'"
 bind    a     run-shell -b "/abs/imux __menu --pane '#{pane_id}' --client '#{client_name}'"
 bind    S     run-shell -b "/abs/imux __menu --sessions --pane '#{pane_id}' --client '#{client_name}'"
-# Clicks on agent-bar regions (range=user|imux:<x>) go to imux; other status clicks keep tmux's default.
+# Clicks on agent-bar regions (range=user|imux:<x>) go to imux; other status clicks keep the engine's default.
 bind -n MouseDown1Status if -F '#{m:imux:*,#{mouse_status_range}}' \
   "run-shell -b \"/abs/imux __click '#{mouse_status_range}' --pane '#{pane_id}' --client '#{client_name}'\"" \
   "switch-client -t ="
 # Right-click on a pane border opens that pane's menu ("-t =" targets the pane under the mouse).
 bind -n MouseDown3Border run-shell -t = -b "/abs/imux __menu --pane '#{pane_id}' --client '#{client_name}'"
-# Double and triple clicks: tmux's own, except over a sidebar, which acts on a click at once (D36).
-bind -n DoubleClick1Pane if -F -t= '#{==:#{@imux_role},sidebar}' { send -M } { …tmux's default… }
-bind -n TripleClick1Pane if -F -t= '#{==:#{@imux_role},sidebar}' { send -M } { …tmux's default… }
+# Double and triple clicks: the engine's own, except over a sidebar, which acts on a click at once (D36).
+bind -n DoubleClick1Pane if -F -t= '#{==:#{@imux_role},sidebar}' { send -M } { …the engine's default… }
+bind -n TripleClick1Pane if -F -t= '#{==:#{@imux_role},sidebar}' { send -M } { …the engine's default… }
 set-hook -g pane-died       "run-shell -b \"/abs/imux __pane-died '#{pane_id}' '#{pane_dead_status}'\""
 set-hook -g client-attached "run-shell -b '/abs/imux __watch ensure'"
-source-file -q ~/.imux/tmux.local.conf
+source-file -q ~/.imux/engine.local.conf
 ```
 
 - The config is regenerated when the binary path or config changes, compared by content hash.
   The running server reloads it with `source-file`.
 - The i-mux binary's absolute path comes from `os.Executable()` (symlinks resolved).
 - Lines that append to a list (`terminal-features`, `terminal-overrides`) are guarded by a server
-  option (`@imux_loaded`, `@imux_sync`), so a reload does not append them again. tmux reads
+  option (`@imux_loaded`, `@imux_sync`), so a reload does not append them again. The engine reads
   `terminal-overrides` when a client attaches: a terminal attached before an upgrade gets a new
   override after detaching and attaching again.
 
@@ -1132,7 +1132,7 @@ source-file -q ~/.imux/tmux.local.conf
 
 Windows has no POSIX shell, so the command lines i-mux gives the engine take the forms
 i-mux-core runs without one (its E14 and X1). On macOS and Linux every line stays as above, byte
-for byte; `internal/tmux`'s golden files hold both forms.
+for byte; `internal/engine`'s golden files hold both forms.
 
 - **i-mux's own commands** (bindings, hooks, menu items) use the quiet argv form:
   `run-shell -b '{"argv":["C:\\…\\imux.exe","__menu","--pane","#{pane_id}"],"quiet":true}'`.
@@ -1149,7 +1149,7 @@ for byte; `internal/tmux`'s golden files hold both forms.
     panel uses) instead of `| less -R`;
   - a menu popup's answer file is left to the menus folder's pruning instead of `rm -f`;
   - the watcher sends no `run-shell -b true` to make the server reap its children: i-mux-core
-    reaps them itself (that nudge is for tmux builds with libutempter).
+    reaps them itself (that nudge is for the engine builds with libutempter).
 - **The shell an agent exits to** is the engine's own choice there: pwsh, else Windows
   PowerShell (both with `-NoLogo`), else `%COMSPEC%` (with `/a`). A `default-shell` that names an
   existing program wins, as on Unix, where it stays `<default-shell> -l`; on Windows it gets
@@ -1159,11 +1159,11 @@ for byte; `internal/tmux`'s golden files hold both forms.
 - **`TMUX`** is `<socket path>,<pid>,<session>`. It is read from the right, since a Windows
   profile's path may hold a comma.
 - `IMUX_ARGV_FORM=1` gives macOS and Linux the Windows forms, so i-mux-core's e2e run there
-  checks them (`make e2e-core-argv`); tmux cannot run them.
+  checks them (`make e2e-core-argv`); the engine cannot run them.
 
 ### 9.3 UI: agent bar, menus, session picker, keys
 
-**Switching from the UI is the primary interface.** tmux draws everything below; i-mux only
+**Switching from the UI is the primary interface.** the engine draws everything below; i-mux only
 generates format strings and menu items, then exits (D16).
 
 #### Screen layout
@@ -1178,16 +1178,16 @@ generates format strings and menu items, then exits (D16).
  i-mux │ ▶ Claude │ Gemini │ Codex ⛔15:00 │ Copilot (not installed) │ ⧉ Sessions │ ☰
 ```
 
-- **Status line 0:** tmux's normal window list, plus `@imux_status` on the right.
+- **Status line 0:** the engine's normal window list, plus `@imux_status` on the right.
 - **Status line 1, the agent bar:** always refers to the **active pane**. Focusing another pane
   (click or keys) updates it immediately, with no i-mux process involved.
 - **Pane border labels** (`pane-border-status top`): ` Claude · opus `, plus `⛔15:00` when limited.
   - Right-click on a border (`MouseDown3Border`) opens that pane's menu.
-  - Left click keeps tmux's default behavior (focus and resize).
+  - Left click keeps the engine's default behavior (focus and resize).
 
 #### Sidebar (default since v0.4)
 
-Each imux window has a sidebar pane on its left (`tmux.sidebar = true`, width `tmux.sidebar_width`,
+Each imux window has a sidebar pane on its left (`workspace.sidebar = true`, width `workspace.sidebar_width`,
 default 30 columns), running `imux __sidebar`:
 
 ```
@@ -1228,19 +1228,19 @@ default 30 columns), running `imux __sidebar`:
   target pane. After any action focus returns to the target pane.
 - **Global keys:** `prefix b` shows/hides the sidebars, `prefix v` / `prefix -` split the active
   pane after asking for the agent, on top of `Ctrl+\` and `prefix a`/`S`.
-- **Pane keys** (v0.57, D67): `prefix H/J/K/L` (`tmux.swap_pane_keys`) swap the active pane with
+- **Pane keys** (v0.57, D67): `prefix H/J/K/L` (`workspace.swap_pane_keys`) swap the active pane with
   the one on that side: `imux __pane swap <left|down|up|right>` finds the neighbor from the
-  panes' edges (most rows or columns shared; none past the window's edge, where tmux's
+  panes' edges (most rows or columns shared; none past the window's edge, where the engine's
   `{left-of}` would go around), leaves a sidebar where it is (as the pane moved or as its
   neighbor), and swaps with `swap-pane -d` so the focus stays on the moved pane. `prefix r`
-  (`tmux.resize_key_prefix`) switches the client to the `imux-resize` key table: `h j k l` and
+  (`workspace.resize_key_prefix`) switches the client to the `imux-resize` key table: `h j k l` and
   the arrows `resize-pane` by 2 cells, `H J K L` and Shift+arrows by 10, each staying in the
   table and saying so on the status line; `Esc`, `Enter` or `q` leave it, and any other key
-  leaves it and does what it does. With `tmux.direct_pane_keys` (off by default) the root
+  leaves it and does what it does. With `workspace.direct_pane_keys` (off by default) the root
   table also gets `C-Left/Down/Up/Right` (`select-pane -L/-D/-U/-R`) and `C-M-` arrows (the
   split menu, `__menu --split h|v [--before]`). Every key goes in `@imux_keys`, so a reload
   unbinds what the config no longer binds.
-- **Help** (v0.57, D67): `prefix ?` (`tmux.help_key_prefix`), the sidebar's `?` and the rail's
+- **Help** (v0.57, D67): `prefix ?` (`workspace.help_key_prefix`), the sidebar's `?` and the rail's
   Help open the keys as a Quick Pick (`__menu --keys`): each row is an action with its keys
   beside it, named from the config (a changed key shows as bound; one set to "" is left out),
   in groups (i-mux, Panes, Tabs, Sidebar). Typing filters by the action's name; Enter runs it
@@ -1252,9 +1252,9 @@ default 30 columns), running `imux __sidebar`:
   `resize-pane -x`); since v0.32 a width the user drags its edge to becomes its width (§9.3
   "Resizing the panel"). Menus and commands given the sidebar pane act on the target pane.
 - **Refresh:** event-driven, no polling loop: it redraws on `SIGUSR1`, sent by
-  `imux __sidebar-refresh` from tmux hooks (`pane-focus-in`, `after-split-window`, `pane-exited`,
+  `imux __sidebar-refresh` from the engine hooks (`pane-focus-in`, `after-split-window`, `pane-exited`,
   `pane-died`), by imux after a switch or split, and by the watcher when a pane's state changes;
-  plus a 15 s safety refresh. One redraw = one batched tmux exec plus `state.json`.
+  plus a 15 s safety refresh. One redraw = one batched the engine exec plus `state.json`.
 - **Pane state:** the watcher already hashes each agent pane's bottom lines every tick; it now also
   writes `@imux_state` (`working` / `idle`) on change. Only while a client is attached. What
   counts as work: D38.
@@ -1403,7 +1403,7 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   titles it after the task; spinner glyphs stripped; ignored when it is the host name or the
   program name), else the agent's name.
 - **States:**
-  - working: a braille spinner, animated every 120 ms from the cached model (no tmux exec) while
+  - working: a braille spinner, animated every 120 ms from the cached model (no engine exec) while
     a visible agent works (D38): its screen changed in the last 3 s, while it showed its busy line
     for the agents that have one (D55, D76, D78, near the bottom: Claude Code's spinner with the
     time it has worked, `Thinking… (12s · …)`, or `esc to interrupt`, among the last 16 non-blank
@@ -1415,7 +1415,7 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
     pane or its redraw at the next tick (a working pane's changes during a resize still count),
     and not by the watcher meeting the pane (a restarted watcher starts from the last one's
     `activity.json`, so no agent turns "working", then "Done", after an install, and from the
-    states tmux has, so it writes only real changes and an agent's time since its state changed
+    states the engine has, so it writes only real changes and an agent's time since its state changed
     survives the restart);
   - **Needs you:** a pill; the watcher sets `@imux_state = blocked` when an idle screen's last lines
     ask a question (Claude's "Do you want to …", a numbered "1. Yes" choice, Codex's "Would you
@@ -1441,9 +1441,9 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
 - (v0.27) Nothing on the right of the tab bar: the agents' states and limits it listed, and the
   clock, are in the sidebar (the user asked it gone).
 
-- The status line moves to the top (`tmux.tabs = true`, default) and shows the session's windows as
-  tabs: ` <n> <name> <state> `; the current tab on a dark background. A click selects it (tmux's
-  window ranges); the **+** (`range=user|imux:tab`; before tmux 3.4 `range=right`, v0.33) opens
+- The status line moves to the top (`workspace.tabs = true`, default) and shows the session's windows as
+  tabs: ` <n> <name> <state> `; the current tab on a dark background. A click selects it (the engine's
+  window ranges); the **+** (`range=user|imux:tab`; before version 3.4 `range=right`, v0.33) opens
   "New tab with: Claude / Antigravity / …"
   and `imux tab <agent>` opens a window with that agent (and its sidebar) after the current one.
 - **Name:** the user's (`@imux_tab`, set with `prefix ,`), else the name of the tab's target agent
@@ -1452,22 +1452,22 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   the sidebar): `!` needs you, `●` blue working, `◆` limited; nothing when idle (v0.47, D56: no
   green "done").
 - Keys: `prefix c` new tab (asks for the agent), `prefix ,` rename the tab, `prefix 1..9` /
-  `prefix n` / `prefix p` select (tmux's).
-- The agent bar (`tmux.agent_bar`) stays an option on a second status line.
+  `prefix n` / `prefix p` select (the engine's).
+- The agent bar (`workspace.agent_bar`) stays an option on a second status line.
 - Clicks on imux ranges act on `MouseUp1Status` (window ranges keep `MouseDown1Status`): a menu
   that opens while the button is still down is closed by the release (measured: 0 of 4 menus
   survived a 600 ms press; 2 of 4 a 30 ms click).
 - **Over the terminal** (v0.46, D52): the bar starts with as many blanks as the window's sidebar
   is wide, plus its border: `#{?window_zoomed_flag,,#{P:#{?#{==:#{@imux_role},sidebar},#{p/#{e|+:#{pane_width},1}/:},}}}`
-  (tmux 3.2 expands a modifier's argument given between `/`s), so the first tab is above the
-  agent's pane and moves with the panel's edge; tmux redraws the bar when a pane is resized or
-  closed. Before tmux 3.4 the blanks are the current window's range (a click there is a click
+  (version 3.2 expands a modifier's argument given between `/`s), so the first tab is above the
+  agent's pane and moves with the panel's edge; the engine redraws the bar when a pane is resized or
+  closed. Before version 3.4 the blanks are the current window's range (a click there is a click
   on the current tab).
 - **⏻ Exit** at the right end (D48, §9.3 "Leaving i-mux").
 - The state glyph always takes its column (a space when idle) so the × and later tabs stay put.
-- Every range is followed by a cell outside any range: tmux 3.4 makes a range one cell longer
+- Every range is followed by a cell outside any range: version 3.4 makes a range one cell longer
   than drawn, so a range right after another lost its first cell (the × of the current tab took
-  the click as a window click; measured in Ubuntu 24.04's tmux 3.4).
+  the click as a window click; measured in Ubuntu 24.04's version 3.4).
 
 #### Leaving i-mux (v0.46, D48)
 
@@ -1475,15 +1475,15 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   0 backend fix ●  ×   1 tests   +                                   ⏻ Exit
 ```
 
-- **The button:** **⏻ Exit** at the right end of the tab bar (`range=user|imux:quit`; before tmux
+- **The button:** **⏻ Exit** at the right end of the tab bar (`range=user|imux:quit`; before the engine
   3.4 the status line's right range, so the tab bar's **+** moves to the part of the bar outside
-  any range: a click on the bar's empty space also opens "New tab with:"; tmux 3.2 makes that a
+  any range: a click on the bar's empty space also opens "New tab with:"; version 3.2 makes that a
   key of its own, `MouseUp1StatusDefault`).
 - **Its menu:** **↩ Back to the terminal · agents keep running** (`b`: `detach-client`; the
-  terminal shows tmux's "[detached …]" and the shell; `imux` attaches again) and **⏻ Quit
+  terminal shows the engine's "[detached …]" and the shell; `imux` attaches again) and **⏻ Quit
   i-mux…** (`q`) → "Stop N agents and close i-mux?" → `imux __quit`: the snapshot is written
   (every open project with its tabs and conversations, §9.3 "Recent and restore"), the live
-  preview servers stop, the tmux server is killed (the terminals show "[server exited]"). The
+  preview servers stop, the engine server is killed (the terminals show "[server exited]"). The
   next `imux` offers **↺ Restore last session** (D49).
 - **`imux quit`** asks in the terminal (`--yes` does not) and does the same.
 
@@ -1511,7 +1511,7 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
 - **Browsing:** a query starting with `/` or `~` lists the subfolders of its directory part whose
   name starts with the rest; Tab completes the selection (adding `/`); Enter opens the selection,
   or the typed folder when nothing matches.
-- **Starting** (v0.46, D49): `imux` without arguments, outside tmux: in the folder of an open
+- **Starting** (v0.46, D49): `imux` without arguments, outside the engine: in the folder of an open
   project it attaches to it. Elsewhere, when the server has projects open or the snapshot has
   projects of an earlier server (the last session), the picker opens in the terminal: **↺
   Restore last session · N projects** (when there is one), then **this folder** (the current one,
@@ -1541,7 +1541,7 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   into the answer, so a template holding `%14` targeted "<name>4" ("no such pane"; panes
   %1, %10-%19, %100-… could not be renamed). The pane goes to `@imux_rename_pane` before the
   prompt, the answer to `@imux_rename`, and `imux rename --from-option` names the pane.
-- **Close a tab:** the **×** after the current tab (`range=user|imux:close`; before tmux 3.4
+- **Close a tab:** the **×** after the current tab (`range=user|imux:close`; before version 3.4
   `range=left`) → confirm → `imux __close-tab`; the last tab closes the project as above.
 
 #### Recent and restore (v0.10)
@@ -1561,7 +1561,7 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
 
 - **Snapshot** (`~/.imux/workspace.json`, 0600): per project folder: tabs in order (name, layout,
   active), panes in order (agent, name, the current trail entry: agent, start, session id, file),
-  the tmux server it was open in (`#{pid}-#{start_time}`), open or closed, time. Written by the
+  the engine server it was open in (`#{pid}-#{start_time}`), open or closed, time. Written by the
   watcher every 30 s while a client is attached (one `list-panes -a`), and by `CloseProject`
   before the kill. Folders absent from the running server that were open in it become closed;
   those of an earlier server stay "open" (they died with it). At most 30 projects.
@@ -1597,7 +1597,7 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
 ```
 
 - **Folding:** a click on a section's title folds or unfolds it (`▾` / `▸`); the state is the
-  global tmux option `@imux_fold` (folded section names), shared by every sidebar.
+  global the engine option `@imux_fold` (folded section names), shared by every sidebar.
 - **SOURCE CONTROL** replaces the toolbar's "Changes N" button: the branch and the changed files
   with their added / removed lines (`git diff --numstat HEAD`, cached with the status), at most
   10 rows and "+N more" (the full menu); a click shows the file's diff.
@@ -1659,7 +1659,7 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
 ```
 
 - **Rail:** 7 columns: the item (an icon with a short label under it, one item per three rows;
-  on short windows, < 26 rows, the labels go) and a separator line. Icons (v0.17, `tmux.icons`):
+  on short windows, < 26 rows, the labels go) and a separator line. Icons (v0.17, `workspace.icons`):
   `nerd` = the editor's codicons from a Nerd Font (v3: hubot U+EB08, files U+EAF0, search
   U+EA6D, source_control U+EA68, dashboard U+EACD, question U+EB32), `emoji`, or `auto` = nerd
   when a Nerd Font file is installed (`*Nerd*`, `*NF-*`, `*NFM-*` in the font folders) or the
@@ -1714,7 +1714,7 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
 - **Off is remembered:** `imux sidebar off` (prefix b) sets the window option `@imux_sidebar_off`;
   `on` clears it.
 - **The watcher brings them back:** every 10 s it lists the windows that have no sidebar, are not
-  turned off, while `[tmux] sidebar` is on. A window missing one in two checks in a row (so a new
+  turned off, while `[workspace] sidebar` is on. A window missing one in two checks in a row (so a new
   tab, whose sidebar comes a moment later, is never doubled) gets it back (`imux sidebar on`).
 - **The sidebars bring the watcher back** (D86): each one checks its lock every 15 s
   (`IMUX_WATCH_CHECK`) and at startup, and starts it when it finds it gone — a watcher that died
@@ -1804,7 +1804,7 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   `catppuccin-latte` for `light_name`) used. Each palette uses its scheme's published colors.
   `terminal` uses ANSI colors (blue, green, and bright black for what is quieter: it reads on
   light and dark terminals), so it follows the terminal's own palette. `i-mux` is the look from
-  before themes, exactly (the sidebar's every color, the tab bar's grays), and leaves tmux's own
+  before themes, exactly (the sidebar's every color, the tab bar's grays), and leaves the engine's own
   borders, messages, popups and menus (their styles are unset); its light sibling, for
   `auto_switch`, is `catppuccin-latte`.
 - **Legible everywhere (D69):** a built-in 24-bit theme is adjusted where it must be, after it
@@ -1819,13 +1819,13 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   theme's `sidebar_bg`, or its `panel_bg` when that is `reset`, with its `text` as the default
   color: every row starts with them and every reset in it comes back to them, so its text reads
   whatever the terminal's background is (a dark theme's light text on a light terminal was
-  white on white). The pane paints them itself rather than with a tmux `window-style`: tmux
+  white on white). The pane paints them itself rather than with an engine `window-style`: the engine
   answers a pane's OSC 11 question with the pane's style when it has one, which would hide the
   terminal's light or dark. `i-mux` and `terminal` stay on the terminal's colors. The tab bar
   is on `panel_bg` too.
 - **The whole window (v0.58.2, D70):** with a theme on its own colors every pane is on its
-  `panel_bg` and `text` (tmux's `window-style` and `window-active-style`), the agents' and
-  terminals' too, and their programs get the theme's 16 colors (`pane-colours`, tmux 3.3+):
+  `panel_bg` and `text` (the engine's `window-style` and `window-active-style`), the agents' and
+  terminals' too, and their programs get the theme's 16 colors (`pane-colours`, version 3.3+):
   black `surface1`, red, green, yellow, blue, magenta `mauve`, cyan `teal` in both intensities,
   white `subtext0` (so a program's white reads on a light theme), bright black `overlay0`,
   bright white `text`. The borders are drawn on `panel_bg`. What a program draws in its own
@@ -1834,13 +1834,13 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
 - **The terminal's background (v0.62.3, D77):** with a theme on its own colors whose `panel_bg`
   is a 24-bit color, and `auto_switch` off, the terminal's own background is `panel_bg` while a
   client shows i-mux: its padding and the strip beside the last whole cells are no longer the
-  terminal's color. `terminal-overrides[90]` makes tmux's focus-event strings carry it: `Enfcs`
+  terminal's color. `terminal-overrides[90]` makes the engine's focus-event strings carry it: `Enfcs`
   (sent when a client starts, with `focus-events` on) ends with OSC 11
   (`\E]11;rgb:27/2c/36\007`), and `Dsfcs` (sent when a client detaches, is suspended or the
   server ends) starts with OSC 111, which gives the terminal its own background back; for the
   other themes the item holds only the `Dsfcs` part. A theme change (Settings, a light or dark
-  switch) and a reloaded tmux.conf write OSC 11, or OSC 111, to each attached client's terminal
-  (`#{client_tty}`; not control-mode clients) at once, before tmux redraws, and `imux quit`
+  switch) and a reloaded engine.conf write OSC 11, or OSC 111, to each attached client's terminal
+  (`#{client_tty}`; not control-mode clients) at once, before the engine redraws, and `imux quit`
   writes OSC 111 to them before the server ends (for clients that attached before the item).
 - **Config:** `[theme] name`, `auto_switch` (false), `light_name`, `dark_name`;
   `[theme.custom]` sets any of the 19 colors, `[theme.custom.light]` / `[theme.custom.dark]` only
@@ -1851,14 +1851,14 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   or `reset` / `default` / `none` / `transparent`; anything else is a config error at its line.
 - **Light or dark:** with `auto_switch`, the theme is `light_name` on a light terminal and
   `dark_name` otherwise (an unknown background is dark). The global option `@imux_appearance`
-  holds what is known: tmux 3.6+ runs the `client-light-theme` / `client-dark-theme` hooks when
-  the terminal changes (DEC mode 2031, or tmux's guess from the background), which run
+  holds what is known: version 3.6+ runs the `client-light-theme` / `client-dark-theme` hooks when
+  the terminal changes (DEC mode 2031, or the engine's guess from the background), which run
   `imux __theme appearance light|dark`; and, while the panes are on the terminal's colors
   (`i-mux`, `terminal`), a sidebar asks the terminal's background with OSC 11 when it starts
-  and on each safety refresh (tmux 3.4+ answers it with the client's color), light when its
-  Rec. 601 luma (299 R + 587 G + 114 B) is at least half. With panes on a theme's colors tmux
+  and on each safety refresh (version 3.4+ answers it with the client's color), light when its
+  Rec. 601 luma (299 R + 587 G + 114 B) is at least half. With panes on a theme's colors the engine
   answers OSC 11 with the theme's own background, so the sidebar does not ask: following the
-  terminal live takes tmux 3.6+ (D70). A change sets the option, sets tmux's styles again and
+  terminal live takes version 3.6+ (D70). A change sets the option, sets the engine's styles again and
   redraws the sidebars.
 - **Where the colors go:** text `text`, titles bold `text`, secondary text `subtext0`, hints
   `overlay0`, the selected row `selection_bg`, the current agent's row `active_row_bg`,
@@ -1867,7 +1867,7 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   and `overlay0`, the commit box `surface0` (`surface1` with the cursor), the diff's lines
   `red` / `green` over a blend of them with `panel_bg` (256-color reds and greens with
   `terminal`), its fillers `surface_dim`, the item under the pointer halfway from the current
-  row's background to the selection's (`surface1` on 256 or ANSI colors). tmux: the tab bar on
+  row's background to the selection's (`surface1` on 256 or ANSI colors). The engine: the tab bar on
   `tabs_bg`, a shade darker than `panel_bg` (`subtext0`, the open tab bold `text` on the panes'
   color, `tab_bg`, D91), the tab states, borders (`surface1`, the active one `accent`), messages
   and the copy mode (`surface0`, `selection_bg`), menus (3.4+) and popups (3.3+) on `panel_bg`.
@@ -1877,7 +1877,7 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
 - **Settings:** **Theme: i-mux** opens the list of themes (● on the current; choosing
   one sets `theme.name` and turns `auto_switch` off, as manual selection does), and **Follow the
   terminal's light/dark: Off** turns `auto_switch` on or off. It applies at once: popups read the
-  config when they start, sidebars when it changes, and the watcher regenerates tmux's config.
+  config when they start, sidebars when it changes, and the watcher regenerates the engine's config.
 
 #### Agent hooks (v0.59, D71)
 
@@ -1958,7 +1958,7 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
 - **Untrusted:** what a machine sends is read with limits (1 MB, 15 s, 200 projects, 50 panes
   each), ids that do not match their pattern are dropped, agents not known are shown as a
   plain terminal, and every text loses its control characters (no escape sequence reaches the
-  terminal) and is cut to 80 characters; a text put into a tmux command or format is quoted
+  terminal) and is cut to 80 characters; a text put into an engine command or format is quoted
   and its `#` doubled.
 - **The watcher** asks each machine every 3 s (each one on its own, so a slow one stalls no
   other) and writes `~/.imux/machines/<name>.json` (0600): its state (`ok`, `connecting`,
@@ -1982,7 +1982,7 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   `imux __remote-view`: `ssh -t` to `imux __remote-attach`, the machine's i-mux in it, with its
   own sidebar and tabs. The keys i-mux binds without the prefix (the pane menu, Go to File,
   pasting an image) go on to it in that pane; the prefix is this computer's, so the machine's
-  takes it twice (tmux's way for one inside another). When the connection drops the pane says
+  takes it twice (the engine's way for one inside another). When the connection drops the pane says
   so and connects again every few seconds; detaching ends it.
 
 #### Environments (D84)
@@ -2104,14 +2104,14 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
     message (the CLI's error) says that no environment has that name. A name that cannot be one
     is a usage error, as for `imux env`.
 - **Editing** an environment changes what is applied next, not the programs that run with it
-  (**Apply again** loads it). A pane started with a command (`sh -c '…'`) is busy even when tmux
+  (**Apply again** loads it). A pane started with a command (`sh -c '…'`) is busy even when the engine
   names the shell that runs it: a shell pane is one started as a shell (`pane_start_command`
   empty or a shell) or by i-mux. **Deleting** one unsets `@imux_env` from the panes that have it; their
   programs keep what they got until they restart.
 - **The pane's border** shows it after the label: `Claude · 🔑 glm`.
 - **Privacy:** values are never shown in the view, menus, `imux env ls`, messages, logs,
   handoffs or snapshots. They reach programs only through 0600 files (the launch spec, the apply
-  file), never on a tmux or shell command line, where `ps` would show them.
+  file), never on an engine or shell command line, where `ps` would show them.
 
 #### AI completion in the editor (v0.25, D30)
 
@@ -2192,7 +2192,7 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
     files, turned into WSL paths with `wslpath -u`).
 - **Each paste is a new file:** `~/.imux/images/<YYYYMMDD-HHMMSS>-<n>.png` (0600); files older than
   30 days go. Copied image files are used where they are.
-- **Into the agent:** the path, as a bracketed paste (`tmux paste-buffer -p`), as if the file
+- **Into the agent:** the path, as a bracketed paste (`paste-buffer -p`), as if the file
   were dropped on the window; Antigravity gets `@path`. A space follows, so the next paste or the
   text goes after it.
 - `[paste] images = true` (Settings: "Paste images with Ctrl+V"). `imux doctor` says what reads
@@ -2218,8 +2218,8 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
 
 - **Hover:** whatever a click would act on (a row, a button, a rail icon, in every view) gets a
   background while the pointer is over it, as in the editor. The sidebar asks for every mouse
-  motion (`\e[?1003h`; tmux forwards motion to a pane that asks for it) and redraws only when the
-  thing under the pointer changes. tmux sends nothing when the pointer leaves a pane, and has no
+  motion (`\e[?1003h`; the engine forwards motion to a pane that asks for it) and redraws only when the
+  thing under the pointer changes. The engine sends nothing when the pointer leaves a pane, and has no
   key for motion to bind (no `MouseMove…` key in 3.2a, 3.4 or 3.8), so the sidebar works it out:
   the hover goes on the first and last column, and when no motion follows for 150 ms and the last
   step, repeated, would land outside the sidebar (the pointer was on its way out). A pointer at
@@ -2228,19 +2228,19 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
   the selection background, so it is clear which file a menu or popup is about.
 - **Right-click menus** (`display-menu` at the pointer), as in the editor; items that do not
   apply are left out. The position is `-x '#{e|+:#{popup_pane_left},X}' -y
-  '#{e|+:#{popup_pane_top},Y}'`: tmux's own variables, in its own coordinates (the terminal's up
+  '#{e|+:#{popup_pane_top},Y}'`: the engine's own variables, in its own coordinates (the terminal's up
   to 3.7, the window's from 3.8, where the status line is not counted; `popup_pane_top` already
   holds the menu's height, as `-y` is the menu's bottom line).
-- **Clicking a menu:** a menu i-mux opens is not opened by a mouse key binding, so tmux gives it
-  the keys only, unless `display-menu -M` (tmux 3.5+): every i-mux menu then has `-M -O`, so it
+- **Clicking a menu:** a menu i-mux opens is not opened by a mouse key binding, so the engine gives it
+  the keys only, unless `display-menu -M` (version 3.5+): every i-mux menu then has `-M -O`, so it
   is clicked like the editor's (the pointer highlights an item, a click chooses it, a click
-  outside closes it). tmux 3.2–3.4 (Ubuntu 22.04 / 24.04): the item's letter, or ↑↓ and Enter.
-- **Opening at once:** with `-O` the menu ignores the right button's release, so on tmux 3.5+ a
-  right-click opens its menu on the press (about 30 ms); older tmux waits for the release
+  outside closes it). version 3.2–3.4 (Ubuntu 22.04 / 24.04): the item's letter, or ↑↓ and Enter.
+- **Opening at once:** with `-O` the menu ignores the right button's release, so on version 3.5+ a
+  right-click opens its menu on the press (about 30 ms); an older engine waits for the release
   (`OpenAfter`), which would close a menu that takes keys only.
 - **Nothing drawn under an open menu:** a right-click and opening a menu gather nothing, and the
   sidebar writes a frame only when it differs from the last one. Hooks (a menu moves the focus)
-  ask for redraws; before, each rewrote the whole pane and tmux drew it over the menu, which
+  ask for redraws; before, each rewrote the whole pane and the engine drew it over the menu, which
   showed the menu behind the panel first.
   - **file:** Open (the editor popup, as a click) · Open to the Side (the editor in a new pane
     beside the target) · Open in VS Code · View · Add to Agent (its path, as a bracketed paste,
@@ -2270,7 +2270,7 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
     is never pasted into itself. A cut is pasted once.
   - Copy Path / Copy Relative Path: the system clipboard (`pbcopy`; `wl-copy`; `xclip -selection
     clipboard`; WSL `clip.exe` through PowerShell `Set-Clipboard` for non-ASCII) and always the
-    tmux buffer with `set-buffer -w` (OSC 52: the terminal's clipboard, over SSH too).
+    the engine buffer with `set-buffer -w` (OSC 52: the terminal's clipboard, over SSH too).
     `IMUX_COPY_COMMAND` replaces the system clipboard (tests).
   - Reveal: `open -R` (macOS); `explorer.exe /select,<wslpath -w>` (WSL); D-Bus
     `org.freedesktop.FileManager1.ShowItems`, else `xdg-open` on the folder (Linux).
@@ -2317,7 +2317,7 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
   3-second refresh (`FreshEvery`).
 - **Collapse Folders:** closes every open folder of this explorer and scrolls to the top, at once
   (the menus' Collapse Folders, as before, closes them in every sidebar of the project).
-- **⋯ (More Actions):** a menu titled EXPLORER at the button (i-mux's popup menu before tmux 3.5,
+- **⋯ (More Actions):** a menu titled EXPLORER at the button (i-mux's popup menu before version 3.5,
   D54): the title buttons that do not fit, **Go to File…** (the project), then **Show Hidden
   Files**, `✓ ` before it while on. Its commands are `imux __file
   new-file|new-folder|refresh|collapse|goto|show-hidden|hide-hidden`; the narrow
@@ -2347,50 +2347,50 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
   (two before). In the e2e tests with eight projects open a project is shown ~5 ms after the press
   (~354 ms before) and a view ~0-15 ms after it.
 - **Waits 350 ms (`OpenAfter`):** a click that opens the command prompt (rename, commit message).
-  Menus open on the press: on tmux 3.5+ tmux's own (`-M -O`), before 3.5 i-mux's popup menu
+  Menus open on the press: on version 3.5+ the engine's own (`-M -O`), before 3.5 i-mux's popup menu
   (v0.47, D54; it ignores clicks in its first 400 ms, like i-mux's other popups); a right-click's
   menu too. There a double click's second press,
   when it comes after the menu is drawn, lands outside it and closes it, as a second click outside
   a menu does (the e2e test presses twice at once).
-  Menus close by themselves on tmux 3.6 (v0.65.1, a tmux bug, not i-mux's: verified with a
+  Menus close by themselves on version 3.6 (v0.65.1, an engine bug, not i-mux's: verified with a
   plain-session probe — no i-mux command, key or mouse event is involved; the menu draws and
   then vanishes, the client and session untouched; on 3.2a, 3.4, 3.5a, 3.8 and i-mux-core it
   stays). i-mux records it in docs/TROUBLESHOOTING.md ("Menus close by themselves"),
-  `TestSidebarDoubleClick` skips on 3.6 with a pointer there, and CI installs a pinned tmux
-  instead of the runner's, so the suite does not depend on the distribution's tmux du jour.
+  `TestSidebarDoubleClick` skips on 3.6 with a pointer there, and CI installs a pinned the engine
+  instead of the runner's, so the suite does not depend on the distribution's the engine du jour.
 - **A double click's second press:** it acts again only where the first one did.
-  `MouseDown1Pane` is tmux's own plus `set -gF @imux_press '#{mouse_pane}'`; `SecondClick1Pane`
+  `MouseDown1Pane` is the engine's own plus `set -gF @imux_press '#{mouse_pane}'`; `SecondClick1Pane`
   and i-mux's `TripleClick1Pane` pass the press to a sidebar only when it is that pane (any other
   pane gets it as before). A click that showed another tab or project therefore does not act
   again in that one's sidebar, where the same row is something else (a double click on project B
   went to B and back to A). In the same sidebar a click on the same row within 400 ms
-  (`ClickIgnore`) is dropped; a quick click on another row still counts. Checked on tmux 3.2a
+  (`ClickIgnore`) is dropped; a quick click on another row still counts. Checked on version 3.2a
   with a real client: a quick second click on another row of the same sidebar arrives; after a
-  switch neither the second nor the third press reaches the new sidebar (with tmux's bindings
+  switch neither the second nor the third press reaches the new sidebar (with the engine's bindings
   they did); a double click on another pane is unchanged.
-  tmux 3.7 and later report a press in another pane as a new press (`MouseDown1Pane`), so a
+  version 3.7 and later report a press in another pane as a new press (`MouseDown1Pane`), so a
   click that switches the client also marks it (D53): `@imux_moved` holds the client's name,
-  set in the switch's own tmux call and cleared by tmux 0.5 s later (`run-shell -b -C -d 0.5`),
+  set in the switch's own engine call and cleared by the engine 0.5 s later (`run-shell -b -C -d 0.5`),
   and `MouseDown1Pane` drops that client's presses on a sidebar meanwhile.
 - **Popups:** a double click's second press lands on the popup the first one opened (outside it
-  tmux drops it). i-mux's popups that take clicks (search, Go to File, the folder picker, the
+  the engine drops it). i-mux's popups that take clicks (search, Go to File, the folder picker, the
   skill dialog) ignore clicks in their first 400 ms (`sidebar.PopupGuard`). An editor gets it as a
   click (the cursor moves there).
-- **Double and triple clicks:** tmux's own `DoubleClick1Pane` (fired 300 ms after the second
+- **Double and triple clicks:** the engine's own `DoubleClick1Pane` (fired 300 ms after the second
   press) selects the pane under the pointer: it took the focus back from the agent pane a click had
-  just focused. i-mux binds `DoubleClick1Pane` and `TripleClick1Pane` to tmux's own commands for
-  every other pane; over a sidebar they only pass the click on (`send -M`; tmux marks the late
+  just focused. i-mux binds `DoubleClick1Pane` and `TripleClick1Pane` to the engine's own commands for
+  every other pane; over a sidebar they only pass the click on (`send -M`; the engine marks the late
   double click as already sent, so nothing arrives twice).
 - **Fresh while shown:** the gather knows whether a client shows the sidebar (`window_active`,
   `session_attached`). Shown, it gathers every 3 s (`FreshEvery`) and keeps its project's git
   status at most 2 s (`FreshTTL`; other projects' and a hidden sidebar's 20 s): files an agent or
   editor wrote, or a new untracked file, show within a few seconds. A switch to a tab or project
   makes its sidebar redraw at once (`pane-focus-in` fires on `switch-client` and `select-window`).
-- **The cursor stays put (D37):** tmux draws a change in a pane that is not active by moving the
+- **The cursor stays put (D37):** the engine draws a change in a pane that is not active by moving the
   cursor there and back afterwards, and Windows Terminal could show a frame in between: the cursor
   flashed in the sidebar while it redrew (its spinner, every 120 ms while agents work; hover). With
-  `Sync` in `terminal-overrides` tmux sends that update, the way back included, between
-  `\e[?2026h` and `\e[?2026l`, and the terminal shows only the result. Checked on tmux 3.2a with
+  `Sync` in `terminal-overrides` the engine sends that update, the way back included, between
+  `\e[?2026h` and `\e[?2026l`, and the terminal shows only the result. Checked on version 3.2a with
   a client in a pty and a pane updating in the background: no such pair without the override, 51
   pairs in 2.5 s with it.
 
@@ -2453,7 +2453,7 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
   opens the conversation's menu (`run-shell -b -d 0.15 imux __menu --session …`: after the popup,
   which a menu would replace).
 
-#### Menus on tmux before 3.5 (v0.47, D54)
+#### Menus on the engine before 3.5 (v0.47, D54)
 
 ```
 ┌──────────────────────────┐
@@ -2465,29 +2465,29 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
 └──────────────────────────┘
 ```
 
-- **Where:** every menu i-mux opens goes through `tmux.Client.ShowMenu` (the sidebar's, `w.Show`).
-  On tmux 3.5+ it spawns the display-menu (`-M -O`). Before 3.5 it writes the menu (title, items,
-  keys, commands, the menu's client and pane) to `~/.imux/menus/<id>.json` and spawns, in one tmux
+- **Where:** every menu i-mux opens goes through `engine.Client.ShowMenu` (the sidebar's, `w.Show`).
+  On version 3.5+ it spawns the display-menu (`-M -O`). Before 3.5 it writes the menu (title, items,
+  keys, commands, the menu's client and pane) to `~/.imux/menus/<id>.json` and spawns, in one engine
   client, `display-popup -c <client> -t <pane> -E -w W -h H -x X -y Y '<imux> __menu-popup <id>'`
-  then `source-file -q <id>.tmux` and `run-shell -b 'rm -f <id>.tmux'`: tmux runs the chosen
+  then `source-file -q <id>.conf` and `run-shell -b 'rm -f <id>.conf'`: the engine runs the chosen
   command once the popup has closed (a popup or a menu cannot open over another one), in a
   client whose `TMUX_PANE` is the menu's pane. The popup has the menu's `-x`/`-y` and its size
-  (the longest row, the items and the title; tmux keeps it on the screen). On tmux 3.3 and 3.4
+  (the longest row, the items and the title; the engine keeps it on the screen). On version 3.3 and 3.4
   the chain starts with `display-message -d 1 -c <client> ''`: a status-line message freezes the
   client's terminal, and those versions then draw none of a popup's output until it goes (one
-  shown with `-d 0` stays until a key). tmux 3.2 draws a
+  shown with `-d 0` stays until a key). version 3.2 draws a
   popup through the freeze, and needs it there.
 - **The popup:** the title (bold) and ✕ on the first row, then the items: the name, its key on
   the right (dim), disabled items dim, separators as a line. The item under the pointer is
   selected (blue); the arrow keys, Home and End move the selection (`k`/`j` too when no item has
   them as keys); a click, Enter or an item's key chooses; Esc, `q`, Ctrl+C, Ctrl+G and a click on
   ✕ close; the wheel scrolls a menu taller than the screen. Clicks in its first 400 ms are
-  dropped (a double click's second press). A click outside the popup does nothing (tmux keeps
+  dropped (a double click's second press). A click outside the popup does nothing (the engine keeps
   popups open).
 - **The choice:** `imux __menu-popup` expands the command's formats as display-menu does
   (`display-message -p -c <client> -t <pane>`, with `%` doubled for its strftime; without `-c` on
-  tmux 3.2, whose display-message takes `-c` as a flag and picks the client), writes it to
-  `<id>.tmux` and exits; nothing is written when the popup is closed.
+  version 3.2, whose display-message takes `-c` as a flag and picks the client), writes it to
+  `<id>.conf` and exits; nothing is written when the popup is closed.
 
 #### Live preview in the browser (v0.45, D47)
 
@@ -2556,7 +2556,7 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
 
 - **What:** the editor's Quick Open: type a few letters of a file's name, Enter opens it in the
   editor. A popup (`imux __goto`, 80% × 70%) in the project folder.
-- **Opening it:** `Ctrl+P` in any pane (`[tmux] quick_open_key_root = "C-p"`; `""` for none), and
+- **Opening it:** `Ctrl+P` in any pane (`[workspace] quick_open_key_root = "C-p"`; `""` for none), and
   the explorer's title: ⋯ → Go to File… (v0.53, D63; a 📄 button next to 🔍 where the title has
   room). The key runs `imux __goto --pane P --client C`,
   which finds the pane's project folder (on the sidebar: its target pane's) and opens the popup
@@ -2574,14 +2574,14 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
 
 #### Resizing the panel, file names in Source Control (v0.32)
 
-- **Dragging the edge:** tmux's own `MouseDrag1Border` (`resize-pane -M`) moves the border
+- **Dragging the edge:** the engine's own `MouseDrag1Border` (`resize-pane -M`) moves the border
   between the panel and the agent. Up to v0.31 the sidebar undid it at once: it took its width
   back on every SIGWINCH. Now it tells a drag from the other resizes by what else changed since it
   last looked (its width, the window's width, the window's panes as `#{P:#{pane_id} }`): only its
   width → the user's (a drag, or `resize-pane` from the keys); the window's width (a client
   attached, the terminal resized) or its panes (the agent next to it closed and gave it the room)
   → not the user's, and it takes its width back as before.
-- A dragged width is kept within 20-80 columns (what `tmux.sidebar_width` allows) and drawn at
+- A dragged width is kept within 20-80 columns (what `workspace.sidebar_width` allows) and drawn at
   once from the last model (nothing is gathered while the edge moves). 600 ms after the drag rests
   it is written to the config (`config.Set`: only the `sidebar_width` line changes) and the other
   sidebars are signaled: they read the config and take the width, so every tab has the same
@@ -2594,7 +2594,7 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
   an untracked folder (`docs/`) is a name. Up to v0.31 the path was cut at its start
   (`…_bdd/config.py`), which hid the name behind its folders.
 
-#### A project without agents, the tab bar on tmux 3.2 (v0.33)
+#### A project without agents, the tab bar on version 3.2 (v0.33)
 
 - **Closing the last agent keeps the project.** Up to v0.32 closing a project's last agent
   (the agent menu's Close agent…, or the last pane going any other way) closed its tab and with
@@ -2619,11 +2619,11 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
   cannot run must not make a loop; the project then closes as before.
 - **Unchanged:** the last agent of a tab when the project has other tabs closes that tab; the ×
   of the last tab and the project's Close close the project.
-- **The tab bar's + and × on tmux 3.2 and 3.3:** they were `range=user|…` ranges, which only
-  tmux 3.4 has; there a click did nothing. Before 3.4 the × is a `range=left` and the + a
+- **The tab bar's + and × on version 3.2 and 3.3:** they were `range=user|…` ranges, which only
+  version 3.4 has; there a click did nothing. Before 3.4 the × is a `range=left` and the + a
   `range=right` (the tab bar uses neither otherwise), and `MouseUp1StatusLeft` /
   `MouseUp1StatusRight` run `imux __click imux:close` / `imux:tab` (on the release, like the
-  3.4 bindings). The tabs themselves were window ranges, clickable since tmux 3.0.
+  3.4 bindings). The tabs themselves were window ranges, clickable since version 3.0.
 
 #### Named conversations (v0.35)
 
@@ -2719,17 +2719,10 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
 #### Versions and updates (v0.34)
 
 - **Where:** Settings → **Versions and updates…** (key `c`), a popup running `imux versions
-  --popup`; `imux versions` prints the same list. The row reads `⚠ Versions and updates… (tmux
-  3.2a is old)` when tmux is older than 3.4 (v0.47: menus take the mouse on every tmux, D54).
-- **Rows:** i-mux (`imux update`; "the newest" when the last check says so), tmux, then the agents
-  in config order. Each shows the version read now (agents: `--version`, which also refreshes
+  --popup`; `imux versions` prints the same list.
+- **Rows:** i-mux (`imux update`, which brings the engine with it; "the newest" when the last check
+  says so), then the agents in config order. Each shows the version read now (agents: `--version`, which also refreshes
   state.json's bin cache, kept for a day otherwise) and what updates it.
-- **tmux:** below 3.2 i-mux does not run; below 3.4 the agent bar takes no clicks. The command is
-  the package manager's, picked like install.sh does
-  (Homebrew's tmux → `brew upgrade tmux`). apt is asked first (`apt-cache policy`, in the C
-  locale): a candidate with the same upstream version (Ubuntu 22.04: 3.2a-4ubuntu0.2 → 0.3) adds
-  nothing, so the row says that apt has no newer tmux and points to Homebrew. After an update the
-  popup says that i-mux's tmux server keeps the old one until it restarts.
 - **Agents:** their own updaters (`claude update`, `copilot update`, `agy update`, `opencode
   upgrade`; OpenCode 1 `upgrade --major`); Codex has none, so npm or Homebrew by where it lives.
   A missing agent shows the command that installs it, the one Install now runs (§9.3 "Not
@@ -2754,12 +2747,12 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
   2. macOS: `osascript -e 'display notification … with title … [sound name "Glass"]'`;
   3. Linux: `notify-send -a i-mux [-h string:sound-name:message-new-instant] title message`, else
      `gdbus call --session … org.freedesktop.Notifications.Notify` (needs the desktop session's
-     D-Bus: the watcher inherits it from the tmux server);
+     D-Bus: the watcher inherits it from the engine server);
   4. otherwise (SSH, no desktop): the terminal's own notification, written to each client's
      tty: OSC 9 for iTerm2 (`\e]9;title: message\a`), OSC 777 for the others
      (`\e]777;notify;title;message\a`: Ghostty, WezTerm, foot, GNOME Terminal and other VTE
      ones, kitty); terminals that know neither ignore it.
-  Every notification also shows as a tmux message on the clients.
+  Every notification also shows as an engine message on the clients.
 - **Settings:** "Notifications: On/Off" (n) and "Notification sound: On/Off" (`[notify] enabled`,
   `sound`; default on). The e2e tests turn them off unless a test turns them on with a
   `command` that logs.
@@ -2778,7 +2771,7 @@ the binding (§9.2) passes `#{mouse_status_range}` to `imux __click`.
 | `⧉ Sessions` | `imux:sessions` | opens the session picker |
 | `☰` | `imux:menu` | opens the pane menu |
 
-- Range arguments must be ≤ 15 bytes (tmux limit, verified). The longest, `imux:sessions`, is 13.
+- Range arguments must be ≤ 15 bytes (the engine limit, verified). The longest, `imux:sessions`, is 13.
 - `status-format[1]` is generated from the config `order` and the bin cache.
   - Highlighting uses conditional formats (`#{?#{==:#{@imux_agent},gemini},#[reverse],}`) on the
     active pane's options.
@@ -2786,8 +2779,8 @@ the binding (§9.2) passes `#{mouse_status_range}` to `imux __click`.
   - i-mux regenerates the format only when the installed agents or the config change.
 - In a plain-shell pane (no agent running), clicking an agent starts it there. It carries context
   from the pane's last trail entry if one exists, and starts fresh otherwise.
-- With `tmux.mouse = false` the bar is just an indicator; everything stays reachable by keyboard.
-- Two status lines need `status 2` (tmux ≥ 2.9). Setting `tmux.agent_bar = false` hides the bar.
+- With `workspace.mouse = false` the bar is just an indicator; everything stays reachable by keyboard.
+- Two status lines need `status 2` (the engine ≥ 2.9). Setting `workspace.agent_bar = false` hides the bar.
 
 #### Pane menu (`display-menu`, mouse or keyboard)
 
@@ -2843,13 +2836,13 @@ Opened by `⧉ Sessions`, menu → `Sessions…`, `prefix S` or `imux pick`. It 
 |---|---|
 | `Ctrl+\` | pane menu (root table, no prefix) |
 | `prefix a` | pane menu |
-| `prefix S` | session picker (`prefix s` stays tmux's own session tree) |
+| `prefix S` | session picker (`prefix s` stays the engine's own session tree) |
 | left click on an agent-bar entry | switch the active pane to that agent with context |
 | right click on a pane border | that pane's menu |
 
 - `Ctrl+\` is SIGQUIT in cooked mode. Binding it means shells inside imux panes lose that key; acceptable.
 - Pass-through in VS Code's terminal is Q1.
-- Menu latency target: < 100 ms from key press or click (one i-mux exec plus one tmux exec).
+- Menu latency target: < 100 ms from key press or click (one i-mux exec plus one engine exec).
 
 #### Source Control like VS Code (v0.49, D58)
 
@@ -2898,7 +2891,7 @@ Opened by `⧉ Sessions`, menu → `Sessions…`, `prefix S` or `imux pick`. It 
   ↑ ↓, the wheel and the pointer move; Enter or a click chooses; Esc closes. Typing lists the
   best matches first and the fixed items (+ Create new branch…) after them, as VS Code does, so
   Enter takes the best match. Its items run imux with an argv: actions that print (merge,
-  rebase, push…) in the same popup, the others once it closed, as tmux shows one popup at a time
+  rebase, push…) in the same popup, the others once it closed, as the engine shows one popup at a time
   and no menu or prompt over it: the popup keeps the choice in `menus/<id>.run.json`, and
   `run-shell -b "imux __quickpick --run <id>"`, queued after the popup, runs it. **Checkout to…**
   (also a click on the branch row, as VS Code's status bar): + Create new branch…, + Create new
@@ -2971,7 +2964,7 @@ Opened by `⧉ Sessions`, menu → `Sessions…`, `prefix S` or `imux pick`. It 
 - **Kept while it is written:** `~/.imux/commit/<hash of the project folder>.txt` (0600), written
   as it is typed: every sidebar of the project shows it (each reads it again as it redraws), a
   sidebar's restart (an upgrade) keeps it, and `imux __git commit
-  --draft` reads it, so the message is never in a tmux or shell command line (D58). A commit
+  --draft` reads it, so the message is never in an engine or shell command line (D58). A commit
   made with it deletes it (unless it was changed meanwhile). A menu reaches its sidebar through
   the sidebar pane's option `@imux_commit_ask` (a fixed word: which commit), which the sidebar
   reads at its next redraw.
@@ -3176,7 +3169,7 @@ written (in the agent CLIs, or by hand; i-mux does not write agents).
 - **Runtime knobs:** `GOMAXPROCS=1`, `debug.SetGCPercent(50)`, `debug.SetMemoryLimit(12 MiB)`,
   regexes compiled once, buffers reused.
 - **Loop:**
-  1. `tmux list-clients -F … \; list-panes -a -F '#{pane_id}\t#{@imux_agent}\t#{@imux_start}\t#{pane_dead}\t#{pane_height}\t#{session_name}'`
+  1. `list-clients -F … \; list-panes -a -F '#{pane_id}\t#{@imux_agent}\t#{@imux_start}\t#{pane_dead}\t#{pane_height}\t#{session_name}'`
      (one exec).
   2. Server gone (`no server running`) → exit 0.
   3. No non-control clients → sleep `limits.idle_interval` (15 s) or until `SIGUSR1`.
@@ -3261,7 +3254,7 @@ Reset-time parser (`limits.ParseReset(text, now, loc)`), first match wins:
 
 ## 11. Limits panel (`imux limits`)
 
-v1 uses local data only. Output is a table (or `--json`); in tmux it opens as a popup.
+v1 uses local data only. Output is a table (or `--json`); in the engine it opens as a popup.
 
 | Agent | Shown | Source |
 |---|---|---|
@@ -3300,7 +3293,7 @@ Agents use their own shell tool to call i-mux. Inside a pane, `TMUX`, `TMUX_PANE
 
 | Command | Description |
 |---|---|
-| `imux [agent]` | Outside tmux: attach to this directory's i-mux session, or create it with `agent` (default: first in `order`). Inside i-mux: open a new window with `agent`. |
+| `imux [agent]` | Outside the engine: attach to this directory's i-mux session, or create it with `agent` (default: first in `order`). Inside i-mux: open a new window with `agent`. |
 | `imux attach [session]` | Attach to an existing i-mux session (most recent by default). |
 | `imux ls` | Sessions and panes with agent, cwd, state. |
 | `imux switch <agent> [--pane %N] [--reason manual\|limit] [--no-resume] [--from-session <agent>:<id>]` | Switch the pane (default: the caller's `TMUX_PANE`) with context. `--from-session` takes the context from a conversation picked in the session picker instead of the pane's current one. |
@@ -3310,14 +3303,14 @@ Agents use their own shell tool to call i-mux. Inside a pane, `TMUX`, `TMUX_PANE
 | `imux pick [--pane %N]` | Open the session picker (§9.3) on the attached client. This is the same menu as `⧉ Sessions` / `prefix S`. |
 | `imux limits [--json] [--pager]` | Limits panel. |
 | `imux panes`, `read`, `send`, `wait`, `snippet` | Agent bus (§12). |
-| `imux doctor` | tmux presence/version and terminfo, agents installed (paths, versions, nvm PATH), `~/.imux` perms, socket, watcher status, key hints (VS Code), CLI flag sanity checks via `--help` parsing (never with a prompt). |
+| `imux doctor` | The engine presence/version and terminfo, agents installed (paths, versions, nvm PATH), `~/.imux` perms, socket, watcher status, key hints (VS Code), CLI flag sanity checks via `--help` parsing (never with a prompt). |
 | `imux web [open <file\|url>\|stop]` | The live preview (D47): the folders served and their pages; open a page; stop the servers. |
 | `imux env [ls\|new [<name>]\|edit <name>\|rm <name>\|apply <name> [--pane %N] [--yes]\|clear [--pane %N] [--yes]]` | Environments (D84): list them (names and keys, never values), make one (with no name, in a terminal: the New environment dialog) or edit one in the editor, delete one, apply one to a pane or remove it (an agent asks first unless `--yes`). |
 | `imux config [init\|path\|show]` | Write a commented default config / print the path / print the effective config. |
 | `imux version` | Version, commit, build date. |
 | internal | `__exec <spec>`, `__menu [--sessions\|--session <agent>:<id>]`, `__click <range-arg>`, `__pane-died`, `__watch run\|ensure\|stop\|status`, `__status` |
 
-Session naming: `<sanitized basename(cwd)>-<first 4 hex of sha256(cwd)>`. tmux forbids `.` and `:`
+Session naming: `<sanitized basename(cwd)>-<first 4 hex of sha256(cwd)>`. The engine forbids `.` and `:`
 in session names.
 
 ## 14. Sequence flows
@@ -3328,19 +3321,19 @@ in session names.
 sequenceDiagram
   actor U as User
   participant A as imux (CLI)
-  participant T as tmux server (-L imux)
+  participant T as the engine server (-L imux)
   participant X as imux __exec
   participant C as claude
   participant W as watcher
   U->>A: imux claude (in project dir, interactive shell)
-  A->>A: load config, resolve abs bin + PATH, update bin cache, (re)write tmux.conf
+  A->>A: load config, resolve abs bin + PATH, update bin cache, (re)write engine.conf
   A->>A: uuid := new v4; write launch spec (0600)
   A->>T: new-session -d -s proj-1a2b -c CWD -P -F '#{pane_id}' IMUX __exec SPEC
   T->>X: spawn in pane %1
   X->>C: execve(claude --session-id uuid)
   A->>T: set -p -t %1 @imux_agent/@imux_start/@imux_cwd/@imux_label/@imux_trail, remain-on-exit on
   A->>W: __watch ensure (start, or SIGUSR1 if running)
-  A->>T: execve(tmux -L imux attach -t proj-1a2b)
+  A->>T: execve(the engine -L imux attach -t proj-1a2b)
 ```
 
 ### 14.2 Manual switch
@@ -3351,7 +3344,7 @@ picker (§14.8) enters the same `imux switch` path.
 ```mermaid
 sequenceDiagram
   actor U as User
-  participant T as tmux
+  participant T as the engine
   participant M as imux __menu
   participant S as imux switch
   participant P as claude provider
@@ -3378,7 +3371,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant W as watcher
-  participant T as tmux
+  participant T as the engine
   participant C as claude (pane %1)
   actor U as User
   participant S as imux switch
@@ -3408,7 +3401,7 @@ sequenceDiagram
 sequenceDiagram
   actor U as User
   participant S as imux switch
-  participant T as tmux
+  participant T as the engine
   participant P as providers
   participant C as claude
   Note over T: pane %1 trail: claude(A, t0–t1) → gemini(G, t1–now)
@@ -3425,7 +3418,7 @@ sequenceDiagram
   end
 ```
 
-### 14.5 Standalone handoff (no tmux)
+### 14.5 Standalone handoff (no engine)
 
 ```mermaid
 sequenceDiagram
@@ -3449,7 +3442,7 @@ sequenceDiagram
 sequenceDiagram
   participant C as claude (pane %1)
   participant A as imux send / wait / read
-  participant T as tmux
+  participant T as the engine
   participant G as gemini (pane %2)
   C->>A: (shell tool) imux send gemini "please review src/a.ts"
   A->>T: list-panes → @imux_agent=gemini → %2 ; rate-limit + size checks
@@ -3467,7 +3460,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   actor U as User
-  participant T as tmux
+  participant T as the engine
   participant K as imux __click
   participant S as imux switch
   participant G as gemini
@@ -3493,7 +3486,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   actor U as User
-  participant T as tmux
+  participant T as the engine
   participant M as imux __menu
   participant P as providers
   participant S as imux switch
@@ -3516,8 +3509,8 @@ sequenceDiagram
 |---|---|---|---|
 | `~/.imux/` (or `$IMUX_HOME`) | 0700 | i-mux | root; process umask is set to 077 at startup |
 | `config.toml` | 0600 | user / `imux config init` | configuration (§16) |
-| `tmux.conf` | 0600 | i-mux (generated) | tmux config for the `imux` socket |
-| `tmux.local.conf` | user's choice | user | optional overrides, sourced last |
+| `engine.conf` | 0600 | i-mux (generated) | The engine config for the `imux` socket |
+| `engine.local.conf` | user's choice | user | optional overrides, sourced last |
 | `state.json` (+ `state.lock`) | 0600 | CLI and watcher (flock + atomic rename) | limits, bin cache, one-time notices, schema version |
 | `watch.pid` | 0600 | watcher | pid; the flock is the real singleton |
 | `watch.log` | 0600 | watcher | lifecycle and errors only; rotated at 1 MB (one `.1` kept) |
@@ -3530,7 +3523,7 @@ sequenceDiagram
 | `models.json` | 0600 | the Scheduler's Run panel | each agent CLI's models, for a day (D61) |
 | `commit/<hash>.txt` | 0600 | the Git view's commit message box (atomic rename) | a project's commit message while it is written; gone once committed (D65) |
 | `env/` | 0700 | the Env view, `imux env`; the user edits them | `<name>.env` (0600): an environment's `KEY=VALUE` lines (D84); `.apply-<random>` (0600) while a shell takes one, deleted by the shell |
-| tmux socket | tmux-managed | tmux | `$TMUX_TMPDIR/tmux-<uid>/imux` (dir 0700) |
+| The engine socket | engine-managed | The engine | `/tmp/imux-core-<uid>/imux` (dir 0700) |
 
 Read-only access (never written): `~/.claude/projects`, `~/.gemini/{projects.json,tmp}`,
 `~/.copilot/session-state`, `~/.codex/sessions`.
@@ -3593,7 +3586,7 @@ idle_after        = "5s"
 max_message_bytes = 16384
 rate_per_minute   = 20
 
-[tmux]
+[workspace]
 menu_key_root   = 'C-\'     # "" disables the root binding
 menu_key_prefix = "a"
 picker_key_prefix = "S"     # session picker
@@ -3636,14 +3629,14 @@ Validation at load:
 |---|---|---|
 | Watcher RSS | < 15 MB (target < 10 MB) | `scripts/measure-watch.sh`: `ps -o rss=,%cpu= -p $(cat ~/.imux/watch.pid)` every 5 s for 10 min with 4 fake-agent panes and one attached client; report max RSS and mean CPU. On macOS also `footprint <pid>`. |
 | Watcher CPU, attached, 4 agent panes | < 0.5% mean of one core | same script |
-| Watcher CPU, detached | ~0% (≤ 1 tmux exec / 15 s) | same script with no client attached |
-| tmux execs per tick | ≤ 2 | unit test on the tmux wrapper (counts invocations) |
+| Watcher CPU, detached | ~0% (≤ 1 the engine exec / 15 s) | same script with no client attached |
+| The engine execs per tick | ≤ 2 | unit test on the engine wrapper (counts invocations) |
 | Per-pane resident i-mux processes | 0 | e2e: `pgrep -f "imux __exec"` is empty after launch |
 | Menu open latency (key or click) | < 100 ms p95 | e2e: timestamp `__menu` / `__click` start → `display-menu` exec, 50 runs |
 | Session picker open latency | < 150 ms p95 with 50 candidate files | e2e with synthetic sessions for all four agents |
 | Agent bar re-render on focus change | 0 i-mux execs | e2e: change the active pane; the recorder shows no i-mux invocation |
 | Sidebar process | ≤ 8 MB RSS, 0% CPU idle (blocked on signals and stdin) | `ps -o rss=,%cpu=` of `imux __sidebar` over 10 min |
-| Sidebar redraw after an event | < 50 ms, one tmux exec | e2e: focus another pane, measure until the sidebar shows it |
+| Sidebar redraw after an event | < 50 ms, one engine exec | e2e: focus another pane, measure until the sidebar shows it |
 | Switch latency (key → new agent exec), 64 MB Claude session | < 1.5 s | e2e with a generated synthetic 64 MB fixture |
 | `imux handoff --print`, 64 MB session | < 1 s, peak RSS < 80 MB | `go test -bench` + `/usr/bin/time -l` |
 | Parser throughput | ≥ 100 MB/s on JSONL tail scan | `go test -bench ./internal/session/...` |
@@ -3652,7 +3645,7 @@ Validation at load:
 Numbers are recorded in `docs/PERF.md` at the end of M3 and re-checked before each release.
 Reference points on the dev machine: idle Node process 37 MB RSS; one Claude Code process 303 MB.
 If the watcher misses its CPU budget, the planned fix is a single control-mode client
-(`tmux -C` with `refresh-client -f no-output`) instead of exec per tick.
+(control mode (`-C`) with `refresh-client -f no-output`) instead of exec per tick.
 
 ## 18. Failure modes and fallbacks
 
@@ -3670,11 +3663,11 @@ If the watcher misses its CPU budget, the planned fix is a single control-mode c
 | Another git holds `.git/index.lock` (an agent, an editor, the sidebar's own refresh) | git says `index.lock': File exists` | i-mux's background reads take no lock: `git status` and `git diff` rewrite the index as a side effect, `git diff` even with `GIT_OPTIONAL_LOCKS=0`, so reads pass `GIT_OPTIONAL_LOCKS=0` and `-c diff.autoRefreshIndex=false`. A Source Control action waits for someone else's lock for up to 2 s (as VS Code does), then shows git's message. |
 | Unparseable reset time | parser returns zero | `expires_at = at + 5h`. |
 | Handoff write fails (disk full) | error | Abort before killing the source agent. |
-| tmux server killed | exec error | Watcher exits. The next `imux` invocation starts a new server and watcher. |
+| The engine server killed | exec error | Watcher exits. The next `imux` invocation starts a new server and watcher. |
 | Watcher crashed | flock free | Restarted by the next `imux` command or `client-attached` hook. |
 | nvm PATH missing in the server env | bin cache empty / exec fails | Use the cache. `imux doctor` explains how to run `imux` once from an interactive shell. |
 | `Ctrl+\` swallowed by the host terminal (VS Code) | user report / doctor hint | `prefix a` always works. Key configurable. |
-| tmux < 3.2 | `tmux -V` | doctor fails. Popups degrade to `new-window`. |
+| The engine < 3.2 | The engine's `-V` | doctor fails. Popups degrade to `new-window`. |
 | Gemini / Copilot use the alternate screen | empty scrollback | The scrollback fallback only gets the visible screen. Documented limitation. |
 
 ## 19. Security and privacy
@@ -3701,8 +3694,8 @@ If the watcher misses its CPU budget, the planned fix is a single control-mode c
   - rate and size limits;
   - targets restricted to the i-mux socket.
 - **Watcher** keeps only hashes and normalized limit lines in memory. Logs contain no screen content.
-- **tmux socket** lives in the per-uid 0700 directory, the same trust boundary as the user's shell.
-- **Generated tmux.conf** embeds the absolute i-mux path. The doctor warns if that path or its
+- **the engine socket** lives in the per-uid 0700 directory, the same trust boundary as the user's shell.
+- **Generated engine.conf** embeds the absolute i-mux path. The doctor warns if that path or its
   directory is writable by others.
 - **Tests and fixtures** are synthetic only. CI greps `testdata/` for home-directory paths
   (`/Users/`, `/home/`) other than the fake `/home/test`, and for real-looking secrets.

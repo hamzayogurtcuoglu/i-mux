@@ -22,12 +22,12 @@ func TestSlotsKeepTargets(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h.mustTmux("set-option", "-g", "@imux_slot_aaa111_imux_file", filepath.Join(p, "a.txt"))
-	h.mustTmux("set-option", "-g", "@imux_slot_aaa111_imux_file_root", p)
-	h.mustTmux("set-option", "-g", "@imux_slot_bbb222_imux_file", filepath.Join(p, "b.txt"))
-	h.mustTmux("set-option", "-g", "@imux_slot_bbb222_imux_file_root", p)
-	h.mustTmux("set-option", "-g", "@imux_file", filepath.Join(p, "c.txt"))
-	h.mustTmux("set-option", "-g", "@imux_file_root", p)
+	h.mustEngine("set-option", "-g", "@imux_slot_aaa111_imux_file", filepath.Join(p, "a.txt"))
+	h.mustEngine("set-option", "-g", "@imux_slot_aaa111_imux_file_root", p)
+	h.mustEngine("set-option", "-g", "@imux_slot_bbb222_imux_file", filepath.Join(p, "b.txt"))
+	h.mustEngine("set-option", "-g", "@imux_slot_bbb222_imux_file_root", p)
+	h.mustEngine("set-option", "-g", "@imux_file", filepath.Join(p, "c.txt"))
+	h.mustEngine("set-option", "-g", "@imux_file_root", p)
 
 	h.mustImux("__file", "trash", "--slot", "aaa111")
 	h.waitFor("a.txt in the Trash", 10*time.Second, func() bool {

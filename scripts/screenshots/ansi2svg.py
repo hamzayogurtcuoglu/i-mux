@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Render a `tmux capture-pane -p -e` screen as an SVG terminal window.
+"""Render a `capture-pane -p -e` screen (the engine's) as an SVG terminal window.
 
 Usage: ansi2svg.py COLS ROWS TITLE < capture > out.svg
 
-Handles the SGR attributes tmux emits (bold, dim, italic, underline, reverse,
+Handles the SGR attributes the engine emits (bold, dim, italic, underline, reverse,
 16/256/RGB colors) and double-width characters. Each run of same-styled text
 is placed on its exact cell, so columns line up in any monospace font.
 

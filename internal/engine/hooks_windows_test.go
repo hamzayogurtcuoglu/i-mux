@@ -1,6 +1,6 @@
 //go:build windows
 
-package tmux
+package engine
 
 import (
 	"slices"

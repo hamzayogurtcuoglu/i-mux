@@ -5,9 +5,9 @@ import (
 	"os"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gotofile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 func init() {
@@ -55,26 +55,26 @@ func runGoto(e *Env, args []string) error {
 	}
 	ctx := context.Background()
 	dir := paneDir(ctx, w.T, pane)
-	c := tmux.Cmd{"display-popup"}
+	c := engine.Cmd{"display-popup"}
 	if *clientF != "" {
 		c = append(c, "-c", *clientF)
 	}
 	c = append(c, "-E", "-w", "80%", "-h", "70%")
 	if dir != "" {
-		c = append(c, "-d", tmux.EscapeFormat(dir)) // -d is a format
+		c = append(c, "-d", engine.EscapeFormat(dir)) // -d is a format
 	}
-	return w.T.Spawn(append(c, tmux.Program(w.Self, "__goto", "--run")...))
+	return w.T.Spawn(append(c, engine.Program(w.Self, "__goto", "--run")...))
 }
 
 // paneDir is the folder of a pane's project: its agent's folder, else its
 // shell's; on the sidebar, that of the pane it acts on.
-func paneDir(ctx context.Context, t *tmux.Client, pane string) string {
+func paneDir(ctx context.Context, t *engine.Client, pane string) string {
 	const f = "#{" + sidebar.OptRole + "}\t#{@imux_last}\t#{@imux_cwd}\t#{pane_current_path}"
-	out, err := t.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", pane, f})
+	out, err := t.Run(ctx, engine.Cmd{"display-message", "-p", "-t", pane, f})
 	if err != nil {
 		return ""
 	}
-	r := tmux.Rows(out, 4)
+	r := engine.Rows(out, 4)
 	if len(r) == 0 {
 		return ""
 	}

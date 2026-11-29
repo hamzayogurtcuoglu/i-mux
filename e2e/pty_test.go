@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// Client is a terminal client (`tmux attach`, `imux`) running on a pty of a
+// Client is a terminal client (`attach-session`, `imux`) running on a pty of a
 // fixed size (a pseudo console on Windows). Tests write key bytes and mouse
 // sequences to it, exactly as a terminal emulator would.
 type Client struct {

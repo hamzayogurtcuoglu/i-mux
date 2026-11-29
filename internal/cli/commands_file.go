@@ -11,11 +11,11 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editor"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/fileops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -33,13 +33,13 @@ type fileCtx struct {
 	ctx    context.Context
 	w      *workspace.WS
 	client string
-	pane   string    // the sidebar's target pane
-	path   string    // sidebar.OptFile
-	root   string    // sidebar.OptFileRoot
-	name   string    // sidebar.OptFileName (a prompt's answer)
-	clip   string    // sidebar.OptFileClip
-	cmp    string    // sidebar.OptCompare
-	slot   tmux.Slot // the menu's own options (D124); "" the global ones
+	pane   string      // the sidebar's target pane
+	path   string      // sidebar.OptFile
+	root   string      // sidebar.OptFileRoot
+	name   string      // sidebar.OptFileName (a prompt's answer)
+	clip   string      // sidebar.OptFileClip
+	cmp    string      // sidebar.OptCompare
+	slot   engine.Slot // the menu's own options (D124); "" the global ones
 	sys    *fileops.System
 }
 
@@ -62,19 +62,19 @@ func runFile(e *Env, args []string) error {
 		return err
 	}
 	f := &fileCtx{ctx: context.Background(), w: w, client: *clientF, pane: *paneF, sys: &fileops.System{}}
-	if tmux.ValidSlot(*slotF) {
-		f.slot = tmux.Slot(*slotF)
+	if engine.ValidSlot(*slotF) {
+		f.slot = engine.Slot(*slotF)
 	}
 	out, err := w.T.Run(f.ctx,
-		tmux.DelimCmd("file"), tmux.Cmd{"show-options", "-gqv", f.slot.Name(sidebar.OptFile)},
-		tmux.DelimCmd("root"), tmux.Cmd{"show-options", "-gqv", f.slot.Name(sidebar.OptFileRoot)},
-		tmux.DelimCmd("name"), tmux.Cmd{"show-options", "-gqv", f.slot.Name(sidebar.OptFileName)},
-		tmux.DelimCmd("clip"), tmux.Cmd{"show-options", "-gqv", sidebar.OptFileClip},
-		tmux.DelimCmd("cmp"), tmux.Cmd{"show-options", "-gqv", sidebar.OptCompare})
+		engine.DelimCmd("file"), engine.Cmd{"show-options", "-gqv", f.slot.Name(sidebar.OptFile)},
+		engine.DelimCmd("root"), engine.Cmd{"show-options", "-gqv", f.slot.Name(sidebar.OptFileRoot)},
+		engine.DelimCmd("name"), engine.Cmd{"show-options", "-gqv", f.slot.Name(sidebar.OptFileName)},
+		engine.DelimCmd("clip"), engine.Cmd{"show-options", "-gqv", sidebar.OptFileClip},
+		engine.DelimCmd("cmp"), engine.Cmd{"show-options", "-gqv", sidebar.OptCompare})
 	if err != nil {
 		return err
 	}
-	sec := tmux.Sections(out)
+	sec := engine.Sections(out)
 	val := func(k string) string { return strings.TrimRight(sec[k], "\n") }
 	f.path, f.root, f.name, f.clip, f.cmp = val("file"), val("root"), val("name"), val("clip"), val("cmp")
 	if f.path == "" || f.root == "" {
@@ -111,9 +111,9 @@ func (f *fileCtx) rel(p string) string {
 
 func (f *fileCtx) say(msg string) { f.w.Message(f.ctx, f.client, f.pane, msg) }
 
-// self is imux with args as a popup's or a pane's program (tmux.Program).
+// self is imux with args as a popup's or a pane's program (engine.Program).
 func (f *fileCtx) self(args ...string) []string {
-	return tmux.Program(append([]string{f.w.Self}, args...)...)
+	return engine.Program(append([]string{f.w.Self}, args...)...)
 }
 
 // popup runs an imux command in a popup in folder dir.
@@ -123,18 +123,18 @@ func (f *fileCtx) popup(dir string, args ...string) error {
 
 // popupSized is popup w wide and h high.
 func (f *fileCtx) popupSized(dir, w, h string, args ...string) error {
-	c := tmux.Cmd{"display-popup"}
+	c := engine.Cmd{"display-popup"}
 	if f.client != "" {
 		c = append(c, "-c", f.client)
 	}
-	c = append(c, "-E", "-w", w, "-h", h, "-d", tmux.EscapeFormat(dir))
+	c = append(c, "-E", "-w", w, "-h", h, "-d", engine.EscapeFormat(dir))
 	return f.w.T.Spawn(append(c, f.self(args...)...))
 }
 
 // prompt asks on the client for a name; the answer goes to OptFileName,
 // then `imux __file <then>` runs.
 func (f *fileCtx) prompt(label, initial, then string) error {
-	c := tmux.Cmd{"command-prompt"}
+	c := engine.Cmd{"command-prompt"}
 	if f.client != "" {
 		c = append(c, "-t", f.client)
 	}
@@ -145,7 +145,7 @@ func (f *fileCtx) prompt(label, initial, then string) error {
 	}
 	// The template turns "%1" into the answer, so no pane id goes in it
 	// (%14 would become "<answer>4"); naming needs no pane.
-	tpl := "set-option -g " + f.slot.Name(sidebar.OptFileName) + " \"%%%\" ; " + tmux.RunShell(f.w.Self, f.again(then)...)
+	tpl := "set-option -g " + f.slot.Name(sidebar.OptFileName) + " \"%%%\" ; " + engine.RunShell(f.w.Self, f.again(then)...)
 	_, err := f.w.T.Run(f.ctx, append(c, "-p", label, tpl))
 	return err
 }
@@ -157,7 +157,7 @@ func (f *fileCtx) reveal(p string) {
 
 func (f *fileCtx) signal(op, p string) {
 	v := fmt.Sprintf("%d:%s:%s", time.Now().UnixNano(), op, p)
-	_, _ = f.w.T.Run(f.ctx, tmux.Cmd{"set-option", "-g", sidebar.OptReveal, v})
+	_, _ = f.w.T.Run(f.ctx, engine.Cmd{"set-option", "-g", sidebar.OptReveal, v})
 	sidebar.RefreshAll(f.ctx, f.w.T)
 }
 
@@ -170,11 +170,11 @@ func (f *fileCtx) do(op string) error {
 		return f.popup(f.root, "__view", f.rel(f.path))
 	case "side":
 		// The editor in a new pane beside the target.
-		c := tmux.Cmd{"split-window", "-h"}
+		c := engine.Cmd{"split-window", "-h"}
 		if f.pane != "" {
 			c = append(c, "-t", f.pane)
 		}
-		_, err := f.w.T.Run(ctx, append(append(c, "-c", tmux.EscapeFormat(f.root)), f.self("__edit", f.path)...))
+		_, err := f.w.T.Run(ctx, append(append(c, "-c", engine.EscapeFormat(f.root)), f.self("__edit", f.path)...))
 		return err
 	case "preview":
 		return webOpen(ctx, f.w, f.path, f.pane, f.client, "", false, "")
@@ -193,16 +193,16 @@ func (f *fileCtx) do(op string) error {
 	case "reveal":
 		return f.sys.RevealFile(ctx, f.path)
 	case "terminal":
-		c := tmux.Cmd{"split-window", "-v", "-l", "30%"}
+		c := engine.Cmd{"split-window", "-v", "-l", "30%"}
 		if f.pane != "" {
 			c = append(c, "-t", f.pane)
 		}
-		_, err := f.w.T.Run(ctx, append(c, "-c", tmux.EscapeFormat(f.dir())))
+		_, err := f.w.T.Run(ctx, append(c, "-c", engine.EscapeFormat(f.dir())))
 		return err
 	case "find":
 		return f.popup(f.dir(), "__search")
 	case "compare-select":
-		_, err := f.w.T.Run(ctx, tmux.Cmd{"set-option", "-g", sidebar.OptCompare, f.path})
+		_, err := f.w.T.Run(ctx, engine.Cmd{"set-option", "-g", sidebar.OptCompare, f.path})
 		if err == nil {
 			f.say(i18n.T("file.compare_selected", filepath.Base(f.path)))
 		}
@@ -211,14 +211,14 @@ func (f *fileCtx) do(op string) error {
 		if f.cmp == "" {
 			return errors.New("no file selected for compare")
 		}
-		c := tmux.Cmd{"display-popup"}
+		c := engine.Cmd{"display-popup"}
 		if f.client != "" {
 			c = append(c, "-c", f.client)
 		}
-		c = append(c, "-E", "-w", "95%", "-h", "90%", "-d", tmux.EscapeFormat(f.root))
+		c = append(c, "-E", "-w", "95%", "-h", "90%", "-d", engine.EscapeFormat(f.root))
 		return f.w.T.Spawn(append(c, f.self("__diff", "--compare", f.cmp, f.path)...))
 	case "cut", "copy":
-		_, err := f.w.T.Run(ctx, tmux.Cmd{"set-option", "-g", sidebar.OptFileClip, op + ":" + f.path})
+		_, err := f.w.T.Run(ctx, engine.Cmd{"set-option", "-g", sidebar.OptFileClip, op + ":" + f.path})
 		if err == nil {
 			msg := i18n.T("file.copy_done", filepath.Base(f.path))
 			if op == "cut" {
@@ -237,7 +237,7 @@ func (f *fileCtx) do(op string) error {
 			return err
 		}
 		if kind == "cut" {
-			_, _ = f.w.T.Run(ctx, tmux.Cmd{"set-option", "-gu", sidebar.OptFileClip})
+			_, _ = f.w.T.Run(ctx, engine.Cmd{"set-option", "-gu", sidebar.OptFileClip})
 		}
 		f.reveal(to)
 		return nil
@@ -246,9 +246,9 @@ func (f *fileCtx) do(op string) error {
 		if op == "copy-relative-path" {
 			text = f.rel(f.path)
 		}
-		// The tmux buffer, sent on to the terminal's clipboard (OSC 52:
+		// The the engine buffer, sent on to the terminal's clipboard (OSC 52:
 		// over SSH too), and the system clipboard.
-		_, _ = f.w.T.Run(ctx, tmux.Cmd{"set-buffer", "-w", "--", text})
+		_, _ = f.w.T.Run(ctx, engine.Cmd{"set-buffer", "-w", "--", text})
 		_ = f.sys.CopyText(ctx, text)
 		f.say(i18n.T("file.copied", text))
 		return nil
@@ -275,7 +275,7 @@ func (f *fileCtx) do(op string) error {
 		if err != nil {
 			return err
 		}
-		_, _ = f.w.T.Run(ctx, tmux.Cmd{"set-option", "-g", f.slot.Name(sidebar.OptFile), p})
+		_, _ = f.w.T.Run(ctx, engine.Cmd{"set-option", "-g", f.slot.Name(sidebar.OptFile), p})
 		f.reveal(p)
 		return nil
 	case "delete":
@@ -285,7 +285,7 @@ func (f *fileCtx) do(op string) error {
 			Items: []workspace.MenuItem{
 				{Name: i18n.T("file.delete_text"), Disabled: true},
 				workspace.Separator(),
-				{Name: i18n.T("file.trash"), Key: "y", Cmd: tmux.RunShell(f.w.Self, f.again("trash")...)},
+				{Name: i18n.T("file.trash"), Key: "y", Cmd: engine.RunShell(f.w.Self, f.again("trash")...)},
 				{Name: i18n.T("click.cancel"), Key: "n"},
 			},
 		}
@@ -297,7 +297,7 @@ func (f *fileCtx) do(op string) error {
 				Items: []workspace.MenuItem{
 					{Name: i18n.T("file.trash_failed", firstLine(err.Error())), Disabled: true},
 					workspace.Separator(),
-					{Name: i18n.T("file.delete_permanently"), Key: "d", Cmd: tmux.RunShell(f.w.Self, f.again("delete-permanently")...)},
+					{Name: i18n.T("file.delete_permanently"), Key: "d", Cmd: engine.RunShell(f.w.Self, f.again("delete-permanently")...)},
 					{Name: i18n.T("click.cancel"), Key: "n"},
 				},
 			}
@@ -346,7 +346,7 @@ func (f *fileCtx) again(op string) []string {
 
 // done redraws the sidebars after a file went.
 func (f *fileCtx) done() {
-	_, _ = f.w.T.Run(f.ctx, tmux.Cmd{"set-option", "-gu", sidebar.OptCompare})
+	_, _ = f.w.T.Run(f.ctx, engine.Cmd{"set-option", "-gu", sidebar.OptCompare})
 	sidebar.RefreshAll(f.ctx, f.w.T)
 }
 
@@ -356,7 +356,7 @@ func (f *fileCtx) addToAgent() error {
 	if f.pane == "" {
 		return errors.New("no agent")
 	}
-	out, err := f.w.T.Run(f.ctx, tmux.Cmd{"display-message", "-p", "-t", f.pane, "#{@imux_agent}"})
+	out, err := f.w.T.Run(f.ctx, engine.Cmd{"display-message", "-p", "-t", f.pane, "#{@imux_agent}"})
 	if err != nil {
 		return err
 	}
@@ -366,9 +366,9 @@ func (f *fileCtx) addToAgent() error {
 	}
 	text := ImageText(session.AgentID(agent), []string{f.path})
 	_, err = f.w.T.Run(f.ctx,
-		tmux.Cmd{"set-buffer", "-b", "imux-file", "--", text},
-		tmux.Cmd{"paste-buffer", "-p", "-d", "-b", "imux-file", "-t", f.pane},
-		tmux.Cmd{"select-pane", "-t", f.pane})
+		engine.Cmd{"set-buffer", "-b", "imux-file", "--", text},
+		engine.Cmd{"paste-buffer", "-p", "-d", "-b", "imux-file", "-t", f.pane},
+		engine.Cmd{"select-pane", "-t", f.pane})
 	return err
 }
 

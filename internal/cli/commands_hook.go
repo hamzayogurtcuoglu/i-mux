@@ -8,9 +8,9 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agenthook"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -50,7 +50,7 @@ func runHook(e *Env, args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	w := &workspace.WS{Cfg: config.Default(), T: tmux.New(paths.TmuxConf()), Now: now}
+	w := &workspace.WS{Cfg: config.Default(), T: engine.New(paths.EngineConf()), Now: now}
 	_ = w.ReportHook(ctx, pane, session.AgentID(args[0]), r)
 	return nil
 }

@@ -15,7 +15,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
-const sidebarConfig = "[tmux]\nsidebar = true\nagent_bar = false\n"
+const sidebarConfig = "[workspace]\nsidebar = true\nagent_bar = false\n"
 
 // sidebarPanes starts claude with the sidebar and returns the agent pane and
 // the sidebar pane.
@@ -24,7 +24,7 @@ func (h *H) startWithSidebar() (agentPane, bar string) {
 	h.mustImux("claude", "-d")
 	h.waitFor("sidebar pane", 10*time.Second, func() bool {
 		agentPane, bar = "", ""
-		for _, l := range strings.Split(strings.TrimSpace(h.mustTmux("list-panes", "-a", "-F", "#{pane_id} #{@imux_role} #{@imux_agent}")), "\n") {
+		for _, l := range strings.Split(strings.TrimSpace(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_role} #{@imux_agent}")), "\n") {
 			f := strings.Fields(l)
 			switch {
 			case len(f) >= 2 && f[1] == "sidebar":
@@ -41,7 +41,7 @@ func (h *H) startWithSidebar() (agentPane, bar string) {
 // screen captures pane row by row (no -J: the sidebar's full-width rows
 // would be joined).
 func (h *H) screen(pane string) string {
-	out, _ := h.tmux("capture-pane", "-p", "-t", pane)
+	out, _ := h.engine("capture-pane", "-p", "-t", pane)
 	return out
 }
 
@@ -60,8 +60,8 @@ func (h *H) lineOf(bar, text string) string {
 func (h *H) plusOf(bar, title string) (x, y int) {
 	h.t.Helper()
 	_, y = h.rowOf(bar, " "+title+" ")
-	left, _ := strconv.Atoi(strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", bar, "#{pane_left}")))
-	w, _ := strconv.Atoi(strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", bar, "#{pane_width}")))
+	left, _ := strconv.Atoi(strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", bar, "#{pane_left}")))
+	w, _ := strconv.Atoi(strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", bar, "#{pane_width}")))
 	return left + w - 1, y
 }
 
@@ -71,11 +71,11 @@ func (h *H) rowOf(bar, text string) (x, y int) {
 	h.t.Helper()
 	// The sidebar takes its width back after a client attached.
 	h.waitFor("sidebar width", 10*time.Second, func() bool {
-		f := strings.Fields(h.mustTmux("display-message", "-p", "-t", bar, "#{pane_width} #{window_width}"))
+		f := strings.Fields(h.mustEngine("display-message", "-p", "-t", bar, "#{pane_width} #{window_width}"))
 		ww, _ := strconv.Atoi(f[1])
 		return f[0] == "43" || ww < 56
 	})
-	width, _ := strconv.Atoi(strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", bar, "#{pane_width}")))
+	width, _ := strconv.Atoi(strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", bar, "#{pane_width}")))
 	var lines []string
 	drawn := false
 	found := func() bool {
@@ -103,7 +103,7 @@ func (h *H) rowOf(bar, text string) (x, y int) {
 				text, h.paneOpt(bar, "#{pane_width}x#{pane_height}"), drawn, strings.Join(lines, "\n"))
 		}
 	}
-	pos := strings.Fields(h.mustTmux("display-message", "-p", "-t", bar, "#{pane_left} #{pane_top} #{status-position} #{status}"))
+	pos := strings.Fields(h.mustEngine("display-message", "-p", "-t", bar, "#{pane_left} #{pane_top} #{status-position} #{status}"))
 	left, _ := strconv.Atoi(pos[0])
 	top, _ := strconv.Atoi(pos[1])
 	if pos[2] == "top" && pos[3] != "off" {
@@ -130,7 +130,7 @@ func TestSidebar(t *testing.T) {
 	c.waitScreen(h, "AGENTS", 10*time.Second)
 	// A bigger client grows the panes; the sidebar takes its width back.
 	h.waitFor("sidebar width 41", 5*time.Second, func() bool {
-		return strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", bar, "#{pane_width}")) == "43"
+		return strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", bar, "#{pane_width}")) == "43"
 	})
 	if got := h.paneOpt(agentPane, "#{pane_active}"); got != "1" {
 		t.Errorf("the agent pane should keep the focus, active=%s", got)
@@ -159,7 +159,7 @@ func TestSidebar(t *testing.T) {
 	}
 
 	// The "+" of Agents asks which agent, then where: Codex left of the agent
-	// pane (T48.1). A person does not click twice within tmux's double-click
+	// pane (T48.1). A person does not click twice within the engine's double-click
 	// time.
 	time.Sleep(500 * time.Millisecond)
 	x, y = h.plusOf(bar, "AGENTS")
@@ -172,7 +172,7 @@ func TestSidebar(t *testing.T) {
 	h.run("codex", 1)
 	var panes string
 	h.waitFor("codex pane left of antigravity", 5*time.Second, func() bool {
-		panes = strings.Join(strings.Fields(h.mustTmux("list-panes", "-t", agentPane, "-F", "#{@imux_role}:#{@imux_agent}")), " ")
+		panes = strings.Join(strings.Fields(h.mustEngine("list-panes", "-t", agentPane, "-F", "#{@imux_role}:#{@imux_agent}")), " ")
 		return panes == "sidebar: :codex :antigravity"
 	})
 	h.rowOf(bar, "◎  Codex") // its row
@@ -180,29 +180,29 @@ func TestSidebar(t *testing.T) {
 	// prefix b hides the sidebar, and shows it again.
 	c.Write(keyPrefix + "b")
 	h.waitFor("sidebar hidden", 5*time.Second, func() bool {
-		return !strings.Contains(h.mustTmux("list-panes", "-t", agentPane, "-F", "#{@imux_role}"), "sidebar")
+		return !strings.Contains(h.mustEngine("list-panes", "-t", agentPane, "-F", "#{@imux_role}"), "sidebar")
 	})
 	c.Write(keyPrefix + "b")
 	h.waitFor("sidebar shown", 5*time.Second, func() bool {
-		return strings.Contains(h.mustTmux("list-panes", "-t", agentPane, "-F", "#{@imux_role}"), "sidebar")
+		return strings.Contains(h.mustEngine("list-panes", "-t", agentPane, "-F", "#{@imux_role}"), "sidebar")
 	})
 
 	// Closing every agent pane of the project's only tab keeps the project:
 	// the sidebar opens the "No agents" pane beside it (TestNoAgents).
-	win := strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", agentPane, "#{window_id}"))
-	for _, l := range strings.Split(strings.TrimSpace(h.mustTmux("list-panes", "-t", agentPane, "-F", "#{pane_id} #{@imux_role}")), "\n") {
+	win := strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", agentPane, "#{window_id}"))
+	for _, l := range strings.Split(strings.TrimSpace(h.mustEngine("list-panes", "-t", agentPane, "-F", "#{pane_id} #{@imux_role}")), "\n") {
 		if f := strings.Fields(l); len(f) == 1 {
-			h.mustTmux("kill-pane", "-t", f[0])
+			h.mustEngine("kill-pane", "-t", f[0])
 		}
 	}
 	h.waitFor("No agents in the window", 10*time.Second, func() bool {
-		out, _ := h.tmux("list-panes", "-t", win, "-F", "#{@imux_role}")
+		out, _ := h.engine("list-panes", "-t", win, "-F", "#{@imux_role}")
 		return strings.Join(strings.Fields(out), " ") == "sidebar empty"
 	})
 }
 
 // TestSidebarDoubleClick: people double-click buttons. A double click on
-// the "+" of Agents opens the menu once, the menu stays open (tmux's late
+// the "+" of Agents opens the menu once, the menu stays open (the engine's late
 // DoubleClick1Pane must not close it) and the key typed next goes to the
 // menu, not to the sidebar, where "x" would switch the agent pane instead.
 func TestSidebarDoubleClick(t *testing.T) {
@@ -213,7 +213,7 @@ func TestSidebarDoubleClick(t *testing.T) {
 	c.waitScreen(h, "AGENTS", 10*time.Second)
 	x, y := h.plusOf(bar, "AGENTS")
 	mark := c.Mark()
-	// Both presses at once: from tmux 3.5 the menu opens on the first press
+	// Both presses at once: from version 3.5 the menu opens on the first press
 	// and takes the mouse, so a second press that comes after it is drawn
 	// lands outside it and closes it, as a click outside any menu does.
 	c.Write(sgrMouse(0, x, y, 'M') + sgrMouse(0, x, y, 'm') + sgrMouse(0, x, y, 'M') + sgrMouse(0, x, y, 'm'))
@@ -224,18 +224,18 @@ func TestSidebarDoubleClick(t *testing.T) {
 	c.Write("t") // a new tab (T48.1)
 	h.run("codex", 1)
 	h.waitFor("codex in a new tab", 5*time.Second, func() bool {
-		return strings.Contains(h.mustTmux("list-panes", "-s", "-t", agentPane, "-F", "#{window_index}:#{@imux_agent}"), "1:codex")
+		return strings.Contains(h.mustEngine("list-panes", "-s", "-t", agentPane, "-F", "#{window_index}:#{@imux_agent}"), "1:codex")
 	})
 	if got := h.paneOpt(agentPane, "#{@imux_agent}"); got != "claude" {
 		t.Fatalf("the key switched the agent pane to %q instead of opening a tab", got)
 	}
-	if n := strings.Count(h.mustTmux("list-panes", "-s", "-t", agentPane, "-F", "#{@imux_agent}"), "codex"); n != 1 || h.runs("codex") != 1 {
+	if n := strings.Count(h.mustEngine("list-panes", "-s", "-t", agentPane, "-F", "#{@imux_agent}"), "codex"); n != 1 || h.runs("codex") != 1 {
 		t.Fatalf("codex opened %d times (%d codex runs)", n, h.runs("codex"))
 	}
 }
 
 // TestSidebarDoubleClickFocus: a click on an agent's card focuses its pane at
-// once, and a double click leaves it focused (tmux's own double click,
+// once, and a double click leaves it focused (the engine's own double click,
 // 300 ms after the second press, selected the sidebar again).
 func TestSidebarDoubleClickFocus(t *testing.T) {
 	h := newH(t, sidebarConfig)
@@ -253,7 +253,7 @@ func TestSidebarDoubleClickFocus(t *testing.T) {
 	time.Sleep(80 * time.Millisecond)
 	c.Click(0, x, y)
 	h.waitFor("claude pane focused", 5*time.Second, func() bool { return h.paneOpt(agentPane, "#{pane_active}") == "1" })
-	time.Sleep(700 * time.Millisecond) // past tmux's double click
+	time.Sleep(700 * time.Millisecond) // past the engine's double click
 	if got := h.paneOpt(agentPane, "#{pane_active}"); got != "1" {
 		t.Fatalf("the double click took the focus from the claude pane: active=%s, sidebar active=%s", got, h.paneOpt(bar, "#{pane_active}"))
 	}
@@ -274,9 +274,9 @@ func TestSidebarDoubleClickProject(t *testing.T) {
 	h.run("claude", 2)
 	c, _ := h.attach(140, 40)
 	first := strings.TrimSpace(h.paneOpt(agentPane, "#{session_name}"))
-	h.mustTmux("switch-client", "-t", first)
+	h.mustEngine("switch-client", "-t", first)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
-	session := func() string { return strings.TrimSpace(h.mustTmux("list-clients", "-F", "#{client_session}")) }
+	session := func() string { return strings.TrimSpace(h.mustEngine("list-clients", "-F", "#{client_session}")) }
 	x, y := h.rowOf(bar, "beta")
 	start := time.Now()
 	c.Click(0, x, y)
@@ -286,7 +286,7 @@ func TestSidebarDoubleClickProject(t *testing.T) {
 	if d := time.Since(start); d > 300*time.Millisecond {
 		t.Errorf("the switch took %v", d)
 	}
-	time.Sleep(time.Second) // past tmux's double click
+	time.Sleep(time.Second) // past the engine's double click
 	if session() == first {
 		t.Fatal("the second press switched back to the first project")
 	}
@@ -351,7 +351,7 @@ func TestSidebarProjectsNamesChanges(t *testing.T) {
 	c.Write(`backend "fix"; true` + "\r")
 	h.waitFor("pane named", 5*time.Second, func() bool { return h.paneOpt(agentPane, "#{@imux_name}") == `backend "fix"; true` })
 	h.rowOf(bar, `backend "fix"`)
-	if b := h.mustTmux("display-message", "-p", "-t", agentPane, "#{T:pane-border-format}"); !strings.Contains(b, `backend "fix"; true · Claude`) {
+	if b := h.mustEngine("display-message", "-p", "-t", agentPane, "#{T:pane-border-format}"); !strings.Contains(b, `backend "fix"; true · Claude`) {
 		t.Errorf("border %q", b)
 	}
 
@@ -372,21 +372,21 @@ func TestSidebarProjectsNamesChanges(t *testing.T) {
 	c.Write("\r")
 	h.run("claude", 2)
 	session := func() string {
-		for _, l := range strings.Split(h.mustTmux("list-clients", "-F", "#{client_name} #{client_session}"), "\n") {
+		for _, l := range strings.Split(h.mustEngine("list-clients", "-F", "#{client_name} #{client_session}"), "\n") {
 			if f := strings.Fields(l); len(f) == 2 && f[0] == client {
 				return f[1]
 			}
 		}
 		return ""
 	}
-	first := strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", agentPane, "#{session_name}"))
+	first := strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", agentPane, "#{session_name}"))
 	h.waitFor("client in the new project", 5*time.Second, func() bool { s := session(); return s != "" && s != first })
 	if !strings.HasPrefix(session(), "blog-") {
 		t.Fatalf("client session %q", session())
 	}
 	// The new project's sidebar lists the first project; a click goes back.
 	var newBar string
-	for _, l := range strings.Split(h.mustTmux("list-panes", "-s", "-t", session(), "-F", "#{pane_id} #{@imux_role}"), "\n") {
+	for _, l := range strings.Split(h.mustEngine("list-panes", "-s", "-t", session(), "-F", "#{pane_id} #{@imux_role}"), "\n") {
 		if f := strings.Fields(l); len(f) == 2 && f[1] == "sidebar" {
 			newBar = f[0]
 		}
@@ -428,7 +428,7 @@ func TestSidebarTypingIsNotWork(t *testing.T) {
 	c.waitScreen(h, "AGENTS", 10*time.Second)
 	time.Sleep(time.Second) // the watcher has met the pane
 	for _, k := range []string{"fix", " the", " failing", " tests"} {
-		h.mustTmux("send-keys", "-t", agentPane, "-l", k)
+		h.mustEngine("send-keys", "-t", agentPane, "-l", k)
 		for i := 0; i < 4; i++ {
 			time.Sleep(150 * time.Millisecond)
 			if st := h.paneOpt(agentPane, "#{@imux_state}"); st == "working" {
@@ -474,13 +474,13 @@ func TestSidebarFold(t *testing.T) {
 	x, y := h.rowOf(bar, "▾ PROJECTS")
 	c.Click(0, x+2, y)
 	h.waitFor("projects folded", 5*time.Second, func() bool {
-		return strings.TrimSpace(h.mustTmux("show-options", "-gqv", "@imux_fold")) == "projects" && h.lineOf(bar, "▸ PROJECTS") != ""
+		return strings.TrimSpace(h.mustEngine("show-options", "-gqv", "@imux_fold")) == "projects" && h.lineOf(bar, "▸ PROJECTS") != ""
 	})
 	time.Sleep(500 * time.Millisecond)
 	x, y = h.rowOf(bar, "▸ PROJECTS")
 	c.Click(0, x+2, y)
 	h.waitFor("projects unfolded", 5*time.Second, func() bool {
-		return strings.TrimSpace(h.mustTmux("show-options", "-gqv", "@imux_fold")) == "" && h.lineOf(bar, "▾ PROJECTS") != ""
+		return strings.TrimSpace(h.mustEngine("show-options", "-gqv", "@imux_fold")) == "" && h.lineOf(bar, "▾ PROJECTS") != ""
 	})
 }
 

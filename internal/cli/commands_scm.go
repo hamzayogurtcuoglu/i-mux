@@ -11,13 +11,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/fileops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/quickpick"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/scmui"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -50,8 +50,8 @@ type scm struct {
 	untracked bool
 	side      string
 	status    string
-	x, y      int       // a menu's place in the sidebar (1-based); 0: centered
-	slot      tmux.Slot // the flow's own options (D124)
+	x, y      int         // a menu's place in the sidebar (1-based); 0: centered
+	slot      engine.Slot // the flow's own options (D124)
 }
 
 func runSCM(e *Env, args []string) error {
@@ -90,13 +90,13 @@ func runSCM(e *Env, args []string) error {
 	}
 	// A flow keeps one slot from its first menu to its last step (D124);
 	// one that starts here (a sidebar's click) makes it, with the folder.
-	fresh := !tmux.ValidSlot(*slotF)
+	fresh := !engine.ValidSlot(*slotF)
 	if fresh {
-		s.slot = tmux.NewSlot()
-		tmux.PruneSlots(s.ctx, w.T, time.Now())
+		s.slot = engine.NewSlot()
+		engine.PruneSlots(s.ctx, w.T, time.Now())
 		_, _ = w.T.Run(s.ctx, s.slot.Stamp(time.Now()))
 	} else {
-		s.slot = tmux.Slot(*slotF)
+		s.slot = engine.Slot(*slotF)
 	}
 	if s.hash != "" && !scmui.ValidHash(s.hash) {
 		return &UsageError{Msg: "bad commit: " + s.hash}
@@ -147,7 +147,7 @@ func (s *scm) opt(name string) string { return s.global(s.scoped(name)) }
 
 // global reads an option as it is named.
 func (s *scm) global(name string) string {
-	out, _ := s.w.T.Run(s.ctx, tmux.Cmd{"show-options", "-gqv", name})
+	out, _ := s.w.T.Run(s.ctx, engine.Cmd{"show-options", "-gqv", name})
 	return strings.TrimSpace(out)
 }
 
@@ -155,10 +155,10 @@ func (s *scm) global(name string) string {
 func (s *scm) setOpt(name, v string) {
 	name = s.scoped(name)
 	if v == "" {
-		_, _ = s.w.T.Run(s.ctx, tmux.Cmd{"set-option", "-gu", name})
+		_, _ = s.w.T.Run(s.ctx, engine.Cmd{"set-option", "-gu", name})
 		return
 	}
-	_, _ = s.w.T.Run(s.ctx, tmux.Cmd{"set-option", "-g", name, v})
+	_, _ = s.w.T.Run(s.ctx, engine.Cmd{"set-option", "-g", name, v})
 }
 
 // answer takes the prompt's answer out of @imux_git.
@@ -267,7 +267,7 @@ func (s *scm) clientSize() (int, int) {
 	if s.c.Client == "" {
 		return 0, 0
 	}
-	out, err := s.w.T.Run(s.ctx, tmux.Cmd{"display-message", "-p", "-c", s.c.Client, "#{client_width}\t#{client_height}"})
+	out, err := s.w.T.Run(s.ctx, engine.Cmd{"display-message", "-p", "-c", s.c.Client, "#{client_width}\t#{client_height}"})
 	if err != nil {
 		return 0, 0
 	}
@@ -396,7 +396,7 @@ var asks = map[string]askSpec{
 }
 
 // ask opens the client's command prompt for op. The answer reaches imux
-// through @imux_git ("%%%" escapes it for tmux), never a shell; the
+// through @imux_git ("%%%" escapes it for the engine), never a shell; the
 // template carries no pane id (it would read "%1" as the answer). A
 // commit takes the commit box's message instead (commitBox).
 func (s *scm) ask(op string) error {
@@ -437,7 +437,7 @@ func (s *scm) ask(op string) error {
 	if s.c.Client != "" {
 		then = append(then, "--client", s.c.Client)
 	}
-	c := tmux.Cmd{"command-prompt"}
+	c := engine.Cmd{"command-prompt"}
 	if s.c.Client != "" {
 		c = append(c, "-t", s.c.Client)
 	}
@@ -447,13 +447,13 @@ func (s *scm) ask(op string) error {
 			initial = st.Branch
 		}
 	}
-	// -I is a comma-separated list that tmux expands as a format: a text
+	// -I is a comma-separated list that the engine expands as a format: a text
 	// with a comma or a # is not given.
 	if initial = strings.TrimSpace(initial); initial != "" && !strings.ContainsAny(initial, ",#") {
 		c = append(c, "-I", initial)
 	}
 	then = append(then, s.slot.Flag()...)
-	c = append(c, "-p", i18n.T(spec.label), "set-option -g "+s.slot.Name("@imux_git")+" \"%%%\" ; "+tmux.RunShell(s.c.Self, then...))
+	c = append(c, "-p", i18n.T(spec.label), "set-option -g "+s.slot.Name("@imux_git")+" \"%%%\" ; "+engine.RunShell(s.c.Self, then...))
 	_, err := s.w.T.Run(s.ctx, c)
 	return err
 }
@@ -474,7 +474,7 @@ func (s *scm) commitBox(op string, spec askSpec) (bool, error) {
 	if _, ok := sidebar.CommitAsks[op]; !ok || s.c.Sidebar == "" {
 		return false, nil
 	}
-	if _, err := s.w.T.Run(s.ctx, tmux.Cmd{"set-option", "-p", "-t", s.c.Sidebar, sidebar.OptCommitAsk, op}); err != nil {
+	if _, err := s.w.T.Run(s.ctx, engine.Cmd{"set-option", "-p", "-t", s.c.Sidebar, sidebar.OptCommitAsk, op}); err != nil {
 		return false, nil // the sidebar is gone
 	}
 	sidebar.RefreshAll(s.ctx, s.w.T)
@@ -525,12 +525,12 @@ func (s *scm) confirm(op string) error {
 // openPopup runs imux with argv in a popup in the folder (git's output
 // shows; it waits for Enter).
 func (s *scm) openPopup(argv []string) error {
-	c := tmux.Cmd{"display-popup"}
+	c := engine.Cmd{"display-popup"}
 	if s.c.Client != "" {
 		c = append(c, "-c", s.c.Client)
 	}
-	c = append(c, "-E", "-w", "80%", "-h", "70%", "-d", tmux.EscapeFormat(s.c.Dir))
-	return s.w.T.Spawn(append(c, tmux.Program(append([]string{s.c.Self}, argv...)...)...))
+	c = append(c, "-E", "-w", "80%", "-h", "70%", "-d", engine.EscapeFormat(s.c.Dir))
+	return s.w.T.Spawn(append(c, engine.Program(append([]string{s.c.Self}, argv...)...)...))
 }
 
 // popup opens op's popup.
@@ -559,12 +559,12 @@ func (s *scm) popup(op string) error {
 		return s.openPopup(g("show-head", rel))
 	case "diff":
 		_, rel := s.file()
-		c := tmux.Cmd{"display-popup"}
+		c := engine.Cmd{"display-popup"}
 		if s.c.Client != "" {
 			c = append(c, "-c", s.c.Client)
 		}
-		c = append(c, "-E", "-w", "95%", "-h", "90%", "-d", tmux.EscapeFormat(dir))
-		return s.w.T.Spawn(append(c, tmux.Program(s.c.Self, "__diff", "--"+s.side, s.status, rel)...))
+		c = append(c, "-E", "-w", "95%", "-h", "90%", "-d", engine.EscapeFormat(dir))
+		return s.w.T.Spawn(append(c, engine.Program(s.c.Self, "__diff", "--"+s.side, s.status, rel)...))
 	case "delete-remote-branch", "delete-remote-tag":
 		v := s.opt(scmui.OptArg)
 		if v == "" {
@@ -602,7 +602,7 @@ func (s *scm) set(what, v string) error {
 }
 
 // runQuickPick shows the Quick Pick Show wrote as id and runs the chosen
-// item in the popup, or keeps it for `--run id`, which tmux runs once the
+// item in the popup, or keeps it for `--run id`, which the engine runs once the
 // popup has closed.
 func runQuickPick(e *Env, args []string) error {
 	self, err := workspace.Self()

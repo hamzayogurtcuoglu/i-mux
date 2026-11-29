@@ -20,7 +20,7 @@ func TestLastLines(t *testing.T) {
 }
 
 func TestRead(t *testing.T) {
-	f := &fakeTmux{screens: map[string]string{"%2": "one\ntwo\nthree\n\n\n"}}
+	f := &fakeEngine{screens: map[string]string{"%2": "one\ntwo\nthree\n\n\n"}}
 	b, _ := newBus(t, f)
 	got, err := b.Read(context.Background(), "%2", 2)
 	if err != nil || got != "two\nthree\n" {

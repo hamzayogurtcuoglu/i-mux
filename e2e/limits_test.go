@@ -21,7 +21,7 @@ func limitLine(agent, delay, line string) string {
 }
 
 // watcherMenus counts the watcher's "hit its limit" menus: display-menu
-// titled so (tmux 3.5+), or i-mux's popup menu shown by the watcher (D54).
+// titled so (version 3.5+), or i-mux's popup menu shown by the watcher (D54).
 func (h *H) watcherMenus() int {
 	_, pid := watch.Status()
 	n := 0
@@ -54,7 +54,7 @@ func TestLimitAuto(t *testing.T) {
 		t.Fatalf("state record %+v", l)
 	}
 	h.waitFor("status bar shows the limit", 5*time.Second, func() bool {
-		return strings.Contains(h.mustTmux("show-options", "-gv", "@imux_status"), "Claude ⛔")
+		return strings.Contains(h.mustEngine("show-options", "-gv", "@imux_status"), "Claude ⛔")
 	})
 }
 
@@ -72,7 +72,7 @@ func TestLimitAsk(t *testing.T) {
 	var found bool
 	for _, r := range h.menuShows() {
 		a := strings.Join(r.Args, " ")
-		// display-menu, with -M -O where tmux has them (3.5); before, i-mux's
+		// display-menu, with -M -O where the engine has them (3.5); before, i-mux's
 		// popup menu (D54), whose title is on the screen above.
 		if strings.Contains(a, "-c "+client+" -t "+pane+" -T Claude hit its limit") ||
 			strings.Contains(a, "display-popup -c "+client+" -t "+pane+" -E") {
@@ -117,7 +117,7 @@ func TestLimitStatusExpires(t *testing.T) {
 	c, _ := h.attach(120, 40)
 	h.run("codex", 1)
 	h.waitFor("limit in the status bar", 6*time.Second, func() bool {
-		return strings.Contains(h.mustTmux("show-options", "-gv", "@imux_status"), "Codex ⛔")
+		return strings.Contains(h.mustEngine("show-options", "-gv", "@imux_status"), "Codex ⛔")
 	})
 	if f := h.paneOpt(pane, "#{@imux_flag}"); !strings.HasPrefix(f, "⛔ ") {
 		t.Fatalf("pane flag %q", f)
@@ -127,7 +127,7 @@ func TestLimitStatusExpires(t *testing.T) {
 		t.Fatal("off mode prompted or switched")
 	}
 	h.waitFor("limit cleared after expiry", 8*time.Second, func() bool {
-		return !strings.Contains(h.mustTmux("show-options", "-gv", "@imux_status"), "⛔") && h.paneOpt(pane, "#{@imux_flag}") == ""
+		return !strings.Contains(h.mustEngine("show-options", "-gv", "@imux_status"), "⛔") && h.paneOpt(pane, "#{@imux_flag}") == ""
 	})
 	if st, _ := state.Read(); st.Limits["codex"] != nil {
 		t.Fatal("expired limit kept in state.json")

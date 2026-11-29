@@ -23,7 +23,7 @@ func TestTabsOverTheTerminal(t *testing.T) {
 	c, _ := h.attach(140, 40)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
 	num := func(p, f string) int {
-		n, _ := strconv.Atoi(strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", p, f)))
+		n, _ := strconv.Atoi(strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", p, f)))
 		return n
 	}
 	// " 0 Claude": the tab starts at the pane's edge (D91) with a blank, then its number.
@@ -41,7 +41,7 @@ func TestTabsOverTheTerminal(t *testing.T) {
 	h.waitFor("panel closed", 5*time.Second, func() bool { return num(bar, "#{pane_width}") == sidebar.ClosedWidth })
 	over("the tab over the agent, the panel closed", func() int { return num(agentPane, "#{pane_left}") + 2 })
 
-	h.mustTmux("resize-pane", "-Z", "-t", agentPane)
+	h.mustEngine("resize-pane", "-Z", "-t", agentPane)
 	over("the tab at the left edge, zoomed", func() int { return 2 })
 }
 
@@ -69,14 +69,14 @@ func TestExitButton(t *testing.T) {
 	if got := h.paneOpt(agentPane, "#{@imux_agent}|#{pane_dead}"); got != "claude|0" {
 		t.Fatalf("the agent after detaching: %q", got)
 	}
-	if out, _ := h.tmux("list-clients", "-F", "#{client_name}"); strings.TrimSpace(out) != "" {
+	if out, _ := h.engine("list-clients", "-F", "#{client_name}"); strings.TrimSpace(out) != "" {
 		t.Fatalf("clients left: %q", out)
 	}
 
 	// Quit: the project is recorded and the server ends.
 	h.mustImux("quit", "--yes")
 	h.waitFor("the server gone", 5*time.Second, func() bool {
-		_, err := h.tmux("list-sessions")
+		_, err := h.engine("list-sessions")
 		return err != nil
 	})
 	elsewhere := filepath.Join(h.Homes.Home, "elsewhere")
@@ -89,7 +89,7 @@ func TestExitButton(t *testing.T) {
 	c2.Write("\r")
 	h.run("claude", 2)
 	h.waitFor("the project back", 10*time.Second, func() bool {
-		out, _ := h.tmux("list-sessions", "-F", "#{session_path}")
+		out, _ := h.engine("list-sessions", "-F", "#{session_path}")
 		return strings.Contains(out, h.Homes.Project)
 	})
 }
@@ -112,7 +112,7 @@ func TestStartPicker(t *testing.T) {
 	}
 	c.Write("\r")
 	h.waitFor("a project for the folder", 10*time.Second, func() bool {
-		out, _ := h.tmux("list-sessions", "-F", "#{session_path}")
+		out, _ := h.engine("list-sessions", "-F", "#{session_path}")
 		return strings.Contains(out, dir)
 	})
 	h.run("claude", 2)

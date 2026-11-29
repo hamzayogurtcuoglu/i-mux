@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/oldnames"
 )
 
 // startEnv is the environment the test binary started with: the engine is
@@ -20,12 +22,12 @@ var (
 )
 
 // Engine is the path of an imux-core binary for tests that need a real
-// server (D87: i-mux's only engine): IMUX_TMUX_BIN when set, else one built
+// server (D87: i-mux's only engine): IMUX_ENGINE_BIN when set, else one built
 // once per test binary from go.mod's pin (Go's build cache makes it quick).
 // The test is skipped when it cannot be built.
 func Engine(t testing.TB) string {
 	t.Helper()
-	if b := os.Getenv("IMUX_TMUX_BIN"); b != "" {
+	if b := oldnames.Env("BIN"); b != "" {
 		return b
 	}
 	engineOnce.Do(func() {

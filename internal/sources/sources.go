@@ -35,7 +35,7 @@ func Env(cfg *config.Config) session.Env {
 		OpenCodeHome:    cfg.Agent("opencode").Home,
 	}
 	// OpenCode's sessions are read through its own CLI: find it the way
-	// launches do (config, PATH, then the bin cache: menus run with tmux's
+	// launches do (config, PATH, then the bin cache: menus run with the engine's
 	// PATH).
 	st, _ := state.Read()
 	if r := agent.Resolve(cfg, session.OpenCode, st); r.Installed {

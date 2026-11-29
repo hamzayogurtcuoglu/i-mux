@@ -31,18 +31,18 @@ func TestBuiltins(t *testing.T) {
 		// A light theme's panel is light and its text dark; a dark one's
 		// the other way round.
 		if IsLight(n) != p.PanelBg.Light() || IsLight(n) == p.Text.Light() {
-			t.Errorf("%s: light %v, panel %s, text %s", n, IsLight(n), p.PanelBg.Tmux(), p.Text.Tmux())
+			t.Errorf("%s: light %v, panel %s, text %s", n, IsLight(n), p.PanelBg.Engine(), p.Text.Engine())
 		}
 	}
 	// The default: i-mux's 256 colors as before themes, on the terminal's
-	// background, leaving tmux's styles alone.
+	// background, leaving the engine's styles alone.
 	if p := Builtin("nope"); p.Name != "i-mux" || !p.Classic || p.Accent.Fg() != "\x1b[36m" || p.Subtext0.Fg() != "\x1b[38;5;247m" ||
-		p.SelectionBg.Bg() != "\x1b[48;5;24m" || !p.PanelBg.IsReset() || p.Text.Tmux() != "colour252" {
+		p.SelectionBg.Bg() != "\x1b[48;5;24m" || !p.PanelBg.IsReset() || p.Text.Engine() != "colour252" {
 		t.Errorf("default %+v", p)
 	}
 	// The terminal's own colors; what is quieter in dark gray, which reads
 	// on light and dark terminals.
-	if p := Builtin("terminal"); p.Accent.Tmux() != "blue" || p.Subtext0.Tmux() != "brightblack" || p.Overlay1.Tmux() != "brightblack" || !p.Text.IsReset() {
+	if p := Builtin("terminal"); p.Accent.Engine() != "blue" || p.Subtext0.Engine() != "brightblack" || p.Overlay1.Engine() != "brightblack" || !p.Text.IsReset() {
 		t.Errorf("terminal %+v", p)
 	}
 }
@@ -76,8 +76,8 @@ func TestParseColor(t *testing.T) {
 		"darkgray": "brightblack", "gray": "white", "reset": "default", "transparent": "default", "none": "default",
 	} {
 		c, err := ParseColor(in)
-		if err != nil || c.Tmux() != want {
-			t.Errorf("ParseColor(%q) = %s %v, want %s", in, c.Tmux(), err, want)
+		if err != nil || c.Engine() != want {
+			t.Errorf("ParseColor(%q) = %s %v, want %s", in, c.Engine(), err, want)
 		}
 	}
 	for _, bad := range []string{"", "#12", "#gggggg", "rgb(1,2)", "rgb(1,2,300)", "chartreuse"} {
@@ -91,8 +91,8 @@ func TestParseColor(t *testing.T) {
 	if ANSI(4).Fg() != "\x1b[34m" || ANSI(9).Fg() != "\x1b[91m" || ANSI(8).Bg() != "\x1b[100m" || Reset.Fg() != "\x1b[39m" || Reset.Bg() != "\x1b[49m" {
 		t.Error("ANSI escapes")
 	}
-	if b := Blend(Hex("#000000"), Hex("#ffffff"), 0.5); b.Tmux() != "#808080" {
-		t.Errorf("blend %s", b.Tmux())
+	if b := Blend(Hex("#000000"), Hex("#ffffff"), 0.5); b.Engine() != "#808080" {
+		t.Errorf("blend %s", b.Engine())
 	}
 }
 
@@ -123,15 +123,15 @@ func TestResolve(t *testing.T) {
 	c.Custom.Accent, c.Custom.Light.Accent, c.Custom.Dark.Text = "#a6e3a1", "red", "#ffffff"
 	// A theme of its own: its kind picks the mode's colors (a dark theme
 	// stays dark on a light terminal).
-	if p := Resolve(c, AppearanceLight); p.Name != "tokyo-night" || p.Accent.Tmux() != "#a6e3a1" || p.Text.Tmux() != "#ffffff" {
-		t.Errorf("fixed theme, light terminal: %s %s %s", p.Name, p.Accent.Tmux(), p.Text.Tmux())
+	if p := Resolve(c, AppearanceLight); p.Name != "tokyo-night" || p.Accent.Engine() != "#a6e3a1" || p.Text.Engine() != "#ffffff" {
+		t.Errorf("fixed theme, light terminal: %s %s %s", p.Name, p.Accent.Engine(), p.Text.Engine())
 	}
-	if p := Resolve(Config{Name: "latte", Custom: c.Custom}, AppearanceDark); p.Accent.Tmux() != "red" || p.Text != Builtin("catppuccin-latte").Text {
-		t.Errorf("fixed light theme: %s %s", p.Accent.Tmux(), p.Text.Tmux())
+	if p := Resolve(Config{Name: "latte", Custom: c.Custom}, AppearanceDark); p.Accent.Engine() != "red" || p.Text != Builtin("catppuccin-latte").Text {
+		t.Errorf("fixed light theme: %s %s", p.Accent.Engine(), p.Text.Engine())
 	}
 	c.AutoSwitch = true
-	if p := Resolve(c, AppearanceLight); p.Name != "tokyo-night-day" || p.Accent.Tmux() != "red" {
-		t.Errorf("auto, light: %s %s", p.Name, p.Accent.Tmux())
+	if p := Resolve(c, AppearanceLight); p.Name != "tokyo-night-day" || p.Accent.Engine() != "red" {
+		t.Errorf("auto, light: %s %s", p.Name, p.Accent.Engine())
 	}
 	if p := Resolve(c, AppearanceDark); p.Name != "tokyo-night" {
 		t.Errorf("auto, dark: %s", p.Name)
@@ -185,21 +185,21 @@ func TestTabColors(t *testing.T) {
 		switch {
 		case p.Classic:
 			if strip != Idx(234) || !open.IsReset() {
-				t.Errorf("%s: strip %v open %v", name, strip.Tmux(), open.Tmux())
+				t.Errorf("%s: strip %v open %v", name, strip.Engine(), open.Engine())
 			}
 		case !p.PanelBg.IsRGB():
 			if !strip.IsReset() || open != p.Surface0 {
-				t.Errorf("%s: strip %v open %v", name, strip.Tmux(), open.Tmux())
+				t.Errorf("%s: strip %v open %v", name, strip.Engine(), open.Engine())
 			}
 		default:
 			if open != p.PanelBg {
-				t.Errorf("%s: the open tab %v is not on the panes' %v", name, open.Tmux(), p.PanelBg.Tmux())
+				t.Errorf("%s: the open tab %v is not on the panes' %v", name, open.Engine(), p.PanelBg.Engine())
 			}
 			if c := Contrast(strip, p.PanelBg); c < 1.12 || strip.Luma() >= p.PanelBg.Luma() {
-				t.Errorf("%s: strip %v against the panes' %v: contrast %.2f, not darker", name, strip.Tmux(), p.PanelBg.Tmux(), c)
+				t.Errorf("%s: strip %v against the panes' %v: contrast %.2f, not darker", name, strip.Engine(), p.PanelBg.Engine(), c)
 			}
 			if Contrast(p.Subtext0, strip) < 3 {
-				t.Errorf("%s: the other tabs' names do not read on the strip %v", name, strip.Tmux())
+				t.Errorf("%s: the other tabs' names do not read on the strip %v", name, strip.Engine())
 			}
 		}
 	}

@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // QuitMenu is the tab bar's ⏻ Exit (D48): back to the terminal (this
@@ -14,7 +14,7 @@ import (
 func (w *WS) QuitMenu(p *Pane, client string) *Menu {
 	detach := "detach-client"
 	if client != "" {
-		detach += " -t " + tmux.Quote(client)
+		detach += " -t " + engine.Quote(client)
 	}
 	return &Menu{Title: i18n.T("quit.title"), Items: []MenuItem{
 		{Name: i18n.T("quit.detach"), Key: "b", Cmd: detach},
@@ -33,12 +33,12 @@ func (w *WS) QuitConfirmMenu(ctx context.Context, pane, client string) *Menu {
 
 // AgentCount is how many agents run, in every project.
 func (w *WS) AgentCount(ctx context.Context) int {
-	out, err := w.T.Run(ctx, tmux.Cmd{"list-panes", "-a", "-F", "#{@imux_agent}\t#{pane_dead}"})
+	out, err := w.T.Run(ctx, engine.Cmd{"list-panes", "-a", "-F", "#{@imux_agent}\t#{pane_dead}"})
 	if err != nil {
 		return 0
 	}
 	n := 0
-	for _, r := range tmux.Rows(out, 2) {
+	for _, r := range engine.Rows(out, 2) {
 		if strings.TrimSpace(r[0]) != "" && r[1] != "1" {
 			n++
 		}
@@ -47,7 +47,7 @@ func (w *WS) AgentCount(ctx context.Context) int {
 }
 
 // Quit records the open projects (the next imux offers them back, D49),
-// runs before (stops what lives outside tmux), then ends the tmux server:
+// runs before (stops what lives outside the engine), then ends the engine server:
 // every agent stops and every client returns to its shell.
 func (w *WS) Quit(ctx context.Context, before func()) error {
 	_ = w.SaveSnapshot(ctx)
@@ -57,6 +57,6 @@ func (w *WS) Quit(ctx context.Context, before func()) error {
 	if before != nil {
 		before()
 	}
-	_, err := w.T.Run(ctx, tmux.Cmd{"kill-server"})
+	_, err := w.T.Run(ctx, engine.Cmd{"kill-server"})
 	return err
 }

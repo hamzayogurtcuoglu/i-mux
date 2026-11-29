@@ -17,8 +17,19 @@ All notable changes to i-mux are listed here. The format follows
   writes it only if it did not change meanwhile (an agent writing it too), else asks whether to
   reload or overwrite. Line endings and the file's permissions are kept.
 
+### Changed
+
+- **The engine is named for what it is.** i-mux runs only on its own engine, i-mux-core, so its
+  settings, files and messages now say so: the `[tmux]` section of `config.toml` is
+  `[workspace]`, `~/.imux/tmux.local.conf` is `engine.local.conf` and `IMUX_TMUX_*` are
+  `IMUX_ENGINE_*`. Nothing to do: the old section is renamed in the file by the next `imux`
+  (keys and comments kept), the old local config is renamed, and the old variable names still
+  work.
+
 ### Fixed
 
+- **A setting saved under a section header with a comment** (`[workspace]  # mine`) started a
+  second section of that name, which broke the config file.
 - **The phone's Files and Git showed an empty folder**, and a closed project could be offered
   back as interrupted: the project's folder was read with a target that names no pane.
 

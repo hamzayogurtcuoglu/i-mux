@@ -15,7 +15,7 @@ func TestUnknownAgentPane(t *testing.T) {
 	h := newH(t, sidebarConfig)
 	agentPane, bar := h.startWithSidebar()
 	h.run("claude", 1)
-	h.mustTmux("set-option", "-p", "-t", agentPane, "@imux_agent", "oldagent", ";",
+	h.mustEngine("set-option", "-p", "-t", agentPane, "@imux_agent", "oldagent", ";",
 		"set-option", "-p", "-t", agentPane, "@imux_label", "Old Agent", ";",
 		"set-option", "-p", "-t", agentPane, "@imux_trail", `[{"a":"oldagent","s":1794089033463,"id":"0123"}]`)
 	h.mustImux("__sidebar-refresh")

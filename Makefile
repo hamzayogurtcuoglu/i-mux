@@ -92,13 +92,13 @@ IMUX_CORE_BIN ?= $(CURDIR)/bin/$(CORE)
 e2e: build ## End-to-end tests on the engine (i-mux-core) on a private socket
 	@test -x "$(IMUX_CORE_BIN)" || { echo >&2 "e2e: $(IMUX_CORE_BIN) not found"; exit 2; }
 	"$(IMUX_CORE_BIN)" -V
-	IMUX_E2E_BIN=$(CURDIR)/bin/$(BINARY) IMUX_TMUX_BIN=$(IMUX_CORE_BIN) sh scripts/e2e.sh
+	IMUX_E2E_BIN=$(CURDIR)/bin/$(BINARY) IMUX_ENGINE_BIN=$(IMUX_CORE_BIN) sh scripts/e2e.sh
 
 # The same with the command lines of a system without a POSIX shell (§9.2a):
 # Windows' argv forms, checked here on macOS and Linux.
 e2e-core-argv: build ## End-to-end tests on i-mux-core with Windows' command lines (§9.2a)
 	@test -x "$(IMUX_CORE_BIN)" || { echo >&2 "e2e-core-argv: $(IMUX_CORE_BIN) not found"; exit 2; }
-	IMUX_ARGV_FORM=1 IMUX_E2E_BIN=$(CURDIR)/bin/$(BINARY) IMUX_TMUX_BIN=$(IMUX_CORE_BIN) $(GO) test -tags e2e -count=1 -timeout 20m ./e2e/...
+	IMUX_ARGV_FORM=1 IMUX_E2E_BIN=$(CURDIR)/bin/$(BINARY) IMUX_ENGINE_BIN=$(IMUX_CORE_BIN) $(GO) test -tags e2e -count=1 -timeout 20m ./e2e/...
 
 lint: ## golangci-lint (vet, staticcheck, errcheck, gofumpt, misspell)
 	golangci-lint run ./...

@@ -9,7 +9,7 @@ import (
 type Palette struct {
 	Name string
 	// Classic is the i-mux theme: i-mux's colors before themes, on the
-	// terminal's background, and tmux's own borders, menus and messages.
+	// terminal's background, and the engine's own borders, menus and messages.
 	Classic     bool
 	Accent      Color // buttons, links, the focus mark, typed matches, the active border
 	PanelBg     Color // menus' and popups' background

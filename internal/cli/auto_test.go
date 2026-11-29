@@ -8,12 +8,13 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/auto"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
 // fakeClaude puts a `claude` on PATH that records its arguments, folder
 // and environment in dir and writes dir/out to stdout and dir/stderr to
-// stderr, then exits with dir/exit. No tmux runs: the client's binary is
+// stderr, then exits with dir/exit. No the engine runs: the client's binary is
 // missing.
 func fakeClaude(t *testing.T) string {
 	t.Helper()
@@ -22,7 +23,7 @@ func fakeClaude(t *testing.T) string {
 	script := "#!/bin/sh\n" +
 		"printf '%s\\n' \"$@\" > " + dir + "/argv\n" +
 		"pwd > " + dir + "/pwd\n" +
-		"echo \"${NO_COLOR:-unset} ${TMUX:-unset}\" > " + dir + "/env\n" +
+		"echo \"${NO_COLOR:-unset} ${" + engine.EnvSocket + ":-unset}\" > " + dir + "/env\n" +
 		"cat " + dir + "/out 2>/dev/null\n" +
 		"cat " + dir + "/stderr >&2 2>/dev/null\n" +
 		"exit $(cat " + dir + "/exit 2>/dev/null || echo 0)\n"
@@ -31,8 +32,8 @@ func fakeClaude(t *testing.T) string {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("IMUX_TMUX_BIN", filepath.Join(dir, "no-tmux"))
-	t.Setenv("TMUX", "/tmp/tmux-1/default,1,0")
+	t.Setenv("IMUX_ENGINE_BIN", filepath.Join(dir, "no-engine"))
+	t.Setenv(engine.EnvSocket, "/tmp/imux-core-1/default,1,0")
 	return dir
 }
 
@@ -112,7 +113,7 @@ func TestAutoExec(t *testing.T) {
 		t.Errorf("ran in %q", got)
 	}
 	if got := strings.TrimSpace(readFile(t, filepath.Join(fake, "env"))); got != "1 unset" {
-		t.Errorf("NO_COLOR and TMUX: %q", got)
+		t.Errorf("NO_COLOR and %s: %q", engine.EnvSocket, got)
 	}
 	if log := readFile(t, auto.LogPath(def.ID, r.Log)); log != claudeReply("## v2.3 is out\nThe pipeline started.") {
 		t.Errorf("log:\n%s", log)

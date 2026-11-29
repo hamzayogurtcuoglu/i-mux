@@ -1,4 +1,4 @@
-package tmux
+package engine
 
 import (
 	"fmt"
@@ -8,8 +8,8 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
 )
 
-// OptPaneColors is tmux's palette option for the panes' programs (3.3+).
-const OptPaneColors = "pane-colours" //nolint:misspell // tmux's spelling
+// OptPaneColors is the engine's palette option for the panes' programs (3.3+).
+const OptPaneColors = "pane-colours" //nolint:misspell // the engine's spelling
 
 // OptRemote marks a pane that shows a machine's project (D73): the keys
 // i-mux binds without the prefix go on to it.
@@ -30,14 +30,14 @@ const TabBgToken = "tab_bg"
 // colorRef is a palette color in a format: #{@imux_c_<token>}.
 func colorRef(token string) string { return "#{" + ColorOpt(token) + "}" }
 
-// ThemeOptions are the set-option commands that give tmux the palette: the
+// ThemeOptions are the set-option commands that give the engine the palette: the
 // colors the tab bar reads, and the styles of the status line, borders,
 // messages, the copy mode, popups and menus.
 func ThemeOptions(p theme.Palette, v Version) []Cmd {
 	var out []Cmd
 	for _, t := range theme.Tokens {
 		c, _ := p.Get(t)
-		v := c.Tmux()
+		v := c.Engine()
 		if p.Classic {
 			// The tab bar's grays before themes (only it reads these).
 			switch t {
@@ -54,15 +54,15 @@ func ThemeOptions(p theme.Palette, v Version) []Cmd {
 	// open tab on the panes' color ("terminal" in a format is the
 	// terminal's background; "default" would be the status line's).
 	strip, open := theme.TabColors(p)
-	openBg := open.Tmux()
+	openBg := open.Engine()
 	if open.IsReset() {
 		openBg = "terminal"
 	}
 	out = append(out, Cmd{"set-option", "-g", ColorOpt(TabBgToken), openBg})
 	if p.Classic {
-		// i-mux's look before themes: the tab bar's grays, tmux's own
+		// i-mux's look before themes: the tab bar's grays, the engine's own
 		// borders, messages, popups and menus.
-		style("status-style", "bg="+strip.Tmux()+",fg=colour245")
+		style("status-style", "bg="+strip.Engine()+",fg=colour245")
 		for _, o := range classicUnset(v) {
 			out = append(out, Cmd{"set-option", "-gu", o})
 		}
@@ -73,35 +73,35 @@ func ThemeOptions(p theme.Palette, v Version) []Cmd {
 	// would, the borders and the tab bar on the same panel. A theme on the
 	// terminal's colors (terminal) leaves the panes theirs.
 	if base, _, _ := theme.PaneBase(p); base != "" {
-		pane := "bg=" + p.PanelBg.Tmux() + ",fg=" + p.Text.Tmux()
+		pane := "bg=" + p.PanelBg.Engine() + ",fg=" + p.Text.Engine()
 		style("window-style", pane)
 		style("window-active-style", pane)
 		for i, c := range ANSIColors(p) {
-			out = append(out, Cmd{"set-option", "-g", OptPaneColors + "[" + strconv.Itoa(i) + "]", c.Tmux()})
+			out = append(out, Cmd{"set-option", "-g", OptPaneColors + "[" + strconv.Itoa(i) + "]", c.Engine()})
 		}
-		style("status-style", "bg="+strip.Tmux()+",fg="+p.Subtext0.Tmux())
-		style("pane-border-style", "bg="+p.PanelBg.Tmux()+",fg="+p.Surface1.Tmux())
-		style("pane-active-border-style", "bg="+p.PanelBg.Tmux()+",fg="+p.Accent.Tmux())
+		style("status-style", "bg="+strip.Engine()+",fg="+p.Subtext0.Engine())
+		style("pane-border-style", "bg="+p.PanelBg.Engine()+",fg="+p.Surface1.Engine())
+		style("pane-active-border-style", "bg="+p.PanelBg.Engine()+",fg="+p.Accent.Engine())
 	} else {
 		for _, o := range paneUnset(v) {
 			out = append(out, Cmd{"set-option", "-gu", o})
 		}
-		style("status-style", "bg="+strip.Tmux()+",fg="+p.Subtext0.Tmux())
-		style("pane-border-style", "fg="+p.Surface1.Tmux())
-		style("pane-active-border-style", "fg="+p.Accent.Tmux())
+		style("status-style", "bg="+strip.Engine()+",fg="+p.Subtext0.Engine())
+		style("pane-border-style", "fg="+p.Surface1.Engine())
+		style("pane-active-border-style", "fg="+p.Accent.Engine())
 	}
-	style("message-style", "bg="+p.Surface0.Tmux()+",fg="+p.Text.Tmux())
-	style("message-command-style", "bg="+p.Surface0.Tmux()+",fg="+p.Text.Tmux())
-	style("mode-style", "bg="+p.SelectionBg.Tmux()+",fg="+p.Text.Tmux())
-	style("popup-style", "bg="+p.PanelBg.Tmux()+",fg="+p.Text.Tmux())
-	style("popup-border-style", "bg="+p.PanelBg.Tmux()+",fg="+p.Surface1.Tmux())
-	style("menu-style", "bg="+p.PanelBg.Tmux()+",fg="+p.Text.Tmux())
-	style("menu-selected-style", "bg="+p.SelectionBg.Tmux()+",fg="+p.Text.Tmux())
-	style("menu-border-style", "bg="+p.PanelBg.Tmux()+",fg="+p.Surface1.Tmux())
+	style("message-style", "bg="+p.Surface0.Engine()+",fg="+p.Text.Engine())
+	style("message-command-style", "bg="+p.Surface0.Engine()+",fg="+p.Text.Engine())
+	style("mode-style", "bg="+p.SelectionBg.Engine()+",fg="+p.Text.Engine())
+	style("popup-style", "bg="+p.PanelBg.Engine()+",fg="+p.Text.Engine())
+	style("popup-border-style", "bg="+p.PanelBg.Engine()+",fg="+p.Surface1.Engine())
+	style("menu-style", "bg="+p.PanelBg.Engine()+",fg="+p.Text.Engine())
+	style("menu-selected-style", "bg="+p.SelectionBg.Engine()+",fg="+p.Text.Engine())
+	style("menu-border-style", "bg="+p.PanelBg.Engine()+",fg="+p.Surface1.Engine())
 	return append(out, keepPanes(p, v)...)
 }
 
-// classicUnset are the styles the i-mux theme leaves to tmux.
+// classicUnset are the styles the i-mux theme leaves to the engine.
 func classicUnset(v Version) []string {
 	out := append(paneUnset(v), "pane-border-style", "pane-active-border-style", "message-style", "message-command-style", "mode-style")
 	out = append(out, "popup-style", "popup-border-style")
@@ -121,7 +121,7 @@ func paneUnset(v Version) []string {
 // it (GitHub Copilot CLI sets the background to GitHub's dark with OSC 11);
 // unset otherwise. Last in ThemeOptions and quiet (-q): an older engine
 // server, without the option, fails on it, and a failing command stops the
-// ones after it. tmux has no such option.
+// ones after it.
 func keepPanes(p theme.Palette, v Version) []Cmd {
 	if v.Engine == "" {
 		return nil
@@ -132,7 +132,7 @@ func keepPanes(p theme.Palette, v Version) []Cmd {
 	return []Cmd{{"set-option", "-gqu", OptDefaultColours}}
 }
 
-// OptDefaultColours is i-mux-core's own option (its E19, not tmux's): off,
+// OptDefaultColours is i-mux-core's own option (its E19, not the engine's): off,
 // a pane's program cannot set its default colors (OSC 10/11), so the theme's
 // window-style stays (D96).
 const OptDefaultColours = "allow-default-colours" //nolint:misspell // the engine's spelling
@@ -154,7 +154,7 @@ func TerminalBg(p theme.Palette, follow bool) string {
 	return fmt.Sprintf("rgb:%02x/%02x/%02x", p.PanelBg.R, p.PanelBg.G, p.PanelBg.B)
 }
 
-// TerminalBgOverride is TermBgItem's value for background bg: tmux writes
+// TerminalBgOverride is TermBgItem's value for background bg: the engine writes
 // Enfcs when a client starts (with focus-events on) and Dsfcs when it stops
 // (detached, suspended, the server gone), so OSC 11 after the first gives
 // the terminal bg and OSC 111 before the second gives it its own back. With

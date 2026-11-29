@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitinfo"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // The "No agents" pane lists the agents to start, centered, a key and a
@@ -118,14 +118,14 @@ func TestGatherNoAgents(t *testing.T) {
 	i18n.SetLocale("en")
 	c := realEngine(t)
 	ctx := context.Background()
-	out, err := c.Run(ctx, tmux.Cmd{"new-session", "-d", "-x", "120", "-y", "40", "-c", h.Project, "-P", "-F", "#{pane_id}", "sh"})
+	out, err := c.Run(ctx, engine.Cmd{"new-session", "-d", "-x", "120", "-y", "40", "-c", h.Project, "-P", "-F", "#{pane_id}", "sh"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	empty := strings.TrimSpace(out)
-	out, _ = c.Run(ctx, tmux.Cmd{"split-window", "-h", "-b", "-f", "-d", "-l", "30", "-t", empty, "-P", "-F", "#{pane_id}", "sh"})
+	out, _ = c.Run(ctx, engine.Cmd{"split-window", "-h", "-b", "-f", "-d", "-l", "30", "-t", empty, "-P", "-F", "#{pane_id}", "sh"})
 	bar := strings.TrimSpace(out)
-	cmds := append([]tmux.Cmd{{"set-option", "-p", "-t", bar, OptRole, RoleSidebar}}, EmptyOpts(empty, h.Project)...)
+	cmds := append([]engine.Cmd{{"set-option", "-p", "-t", bar, OptRole, RoleSidebar}}, EmptyOpts(empty, h.Project)...)
 	if _, err := c.Run(ctx, cmds...); err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestGatherNoAgents(t *testing.T) {
 			t.Errorf("%s is current in a pane without agents", a.ID)
 		}
 	}
-	if got, _ := c.Run(ctx, tmux.Cmd{"show-options", "-wqv", "-t", bar, OptTabAuto}); strings.TrimSpace(got) != "No agents" {
+	if got, _ := c.Run(ctx, engine.Cmd{"show-options", "-wqv", "-t", bar, OptTabAuto}); strings.TrimSpace(got) != "No agents" {
 		t.Errorf("tab name %q", got)
 	}
 }

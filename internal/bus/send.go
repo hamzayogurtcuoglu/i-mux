@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/handoff/clean"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -30,7 +30,7 @@ var (
 
 // SendReq is one `imux send`.
 type SendReq struct {
-	From      string          // sender pane ($TMUX_PANE); "" outside tmux
+	From      string          // sender pane (from the environment); "" outside i-mux
 	FromAgent session.AgentID // sender agent ($IMUX_AGENT)
 	Target    string          // "%N" or agent name
 	Msg       string
@@ -147,7 +147,7 @@ func (b *Bus) confirm(ctx context.Context, p *workspace.Pane, req SendReq, text 
 	}
 	// UICommand joins its words for sh: the path is quoted (a home folder
 	// with a space).
-	q := tmux.ShQuote(file)
+	q := engine.ShQuote(file)
 	deliver := []string{"__deliver", q, "--pane", p.ID}
 	if req.NoEnter {
 		deliver = append(deliver, "--no-enter")
@@ -157,7 +157,7 @@ func (b *Bus) confirm(ctx context.Context, p *workspace.Pane, req SendReq, text 
 		from = "user"
 	}
 	m := &workspace.Menu{
-		// tmux cuts a menu title to the width of the items, so the details
+		// The engine cuts a menu title to the width of the items, so the details
 		// are item lines.
 		Title: i18n.T("bus.confirm_menu"),
 		Items: []workspace.MenuItem{

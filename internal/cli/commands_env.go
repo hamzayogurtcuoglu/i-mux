@@ -9,13 +9,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envdialog"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/popmenu"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -33,7 +33,7 @@ func init() {
 // runEnv manages the environments (D84).
 func runEnv(e *Env, args []string) error {
 	fl := newFlags(e, "env")
-	paneF := fl.String("pane", "", "the pane (default: this pane, $TMUX_PANE)")
+	paneF := fl.String("pane", "", "the pane (default: this pane)")
 	clientF := fl.String("client", "", "the client to show it on")
 	yes := fl.Bool("yes", false, "apply, clear: restart an agent without asking")
 	pos, err := parseFlags(fl, args)
@@ -85,7 +85,7 @@ func runEnv(e *Env, args []string) error {
 		// a popup in the middle of the client, New skill's size (T89.7).
 		cw, ch := 80, 24
 		if client != "" {
-			if out, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-c", client, "#{client_width}\t#{client_height}"}); err == nil {
+			if out, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-c", client, "#{client_width}\t#{client_height}"}); err == nil {
 				_, _ = fmt.Sscanf(strings.TrimSpace(out), "%d\t%d", &cw, &ch)
 			}
 		}

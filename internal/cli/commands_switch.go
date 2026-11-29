@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/handoff/clean"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
@@ -28,12 +29,12 @@ func isTerminal(f *os.File) bool {
 	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
 
-// targetPane returns --pane or the caller's TMUX_PANE.
+// targetPane returns --pane or the caller's the pane id.
 func targetPane(flagVal string) (string, error) {
 	if flagVal != "" {
 		return flagVal, nil
 	}
-	if p := os.Getenv("TMUX_PANE"); p != "" {
+	if p := engine.PaneOfEnv(); p != "" {
 		return p, nil
 	}
 	return "", &UsageError{Msg: i18n.T("cli.no_pane")}
@@ -41,11 +42,11 @@ func targetPane(flagVal string) (string, error) {
 
 func runSwitch(e *Env, args []string) error {
 	fs := newFlags(e, "switch")
-	paneF := fs.String("pane", "", "pane to switch (default: this pane, $TMUX_PANE)")
+	paneF := fs.String("pane", "", "pane to switch (default: this pane)")
 	reasonF := fs.String("reason", "", "manual or limit")
 	noResume := fs.Bool("no-resume", false, "never resume the target's earlier session natively")
 	fromF := fs.String("from-session", "", "take the context from this conversation (<agent>:<id>)")
-	clientF := fs.String("client", "", "tmux client to show messages on")
+	clientF := fs.String("client", "", "engine client to show messages on")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err

@@ -22,8 +22,8 @@ func init() {
 }
 
 // runQuit closes i-mux (D48): the open projects are recorded, the live
-// preview servers and the watcher stop, and the tmux server ends with
-// every agent. --menu asks in a tmux menu on --client instead (the tab
+// preview servers and the watcher stop, and the engine server ends with
+// every agent. --menu asks in an engine menu on --client instead (the tab
 // bar's ⏻ Exit).
 func runQuit(e *Env, args []string) error {
 	fs := newFlags(e, "quit")

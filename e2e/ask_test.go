@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 )
 
 // TestAsk (D122): `imux ask` reaches an agent by its project and agent,
@@ -56,7 +58,7 @@ func TestAskAcrossProjects(t *testing.T) {
 	}
 	project := filepath.Base(h.Homes.Project)
 	other := t.TempDir()
-	caller := strings.TrimSpace(h.mustTmux("new-session", "-d", "-s", "other", "-c", other, "-P", "-F", "#{pane_id}"))
+	caller := strings.TrimSpace(h.mustEngine("new-session", "-d", "-s", "other", "-c", other, "-P", "-F", "#{pane_id}"))
 
 	type result struct {
 		out, errOut string
@@ -64,7 +66,7 @@ func TestAskAcrossProjects(t *testing.T) {
 	}
 	done := make(chan result, 1)
 	go func() {
-		o, e, err := h.imuxEnv([]string{"TMUX_PANE=" + caller}, "ask", project+"/claude", "from the other project", "--timeout", "60s")
+		o, e, err := h.imuxEnv([]string{engine.EnvPane + "=" + caller}, "ask", project+"/claude", "from the other project", "--timeout", "60s")
 		done <- result{o, e, err}
 	}()
 	// The request is parked for the user: deliver it as the menu's Deliver.
@@ -89,7 +91,7 @@ func TestAskAcrossProjects(t *testing.T) {
 		[]byte(strings.Replace(h.readFile(filepath.Join(os.Getenv("IMUX_HOME"), "config.toml")), "[bus]\n", "[bus]\ncross_project = \"off\"\n", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, errOut, err := h.imuxEnv([]string{"TMUX_PANE=" + caller}, "ask", project+"/claude", "again"); err == nil || !strings.Contains(errOut, "cross_project") {
+	if _, errOut, err := h.imuxEnv([]string{engine.EnvPane + "=" + caller}, "ask", project+"/claude", "again"); err == nil || !strings.Contains(errOut, "cross_project") {
 		t.Fatalf("with cross_project off: %v %s", err, errOut)
 	}
 }

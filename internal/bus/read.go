@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 )
 
 var ansiRe = regexp.MustCompile("\x1b(?:\\[[0-9;?]*[ -/]*[@-~]|\\][^\x07\x1b]*(?:\x07|\x1b\\\\)|[()][0-9A-Za-z]|[=>78DEHMNOc])")
@@ -20,7 +20,7 @@ func (b *Bus) Read(ctx context.Context, pane string, n int) (string, error) {
 	if n <= 0 {
 		n = 60
 	}
-	out, err := b.W.T.Run(ctx, tmux.Cmd{"capture-pane", "-p", "-J", "-t", pane, "-S", "-" + strconv.Itoa(n)})
+	out, err := b.W.T.Run(ctx, engine.Cmd{"capture-pane", "-p", "-J", "-t", pane, "-S", "-" + strconv.Itoa(n)})
 	if err != nil {
 		return "", err
 	}

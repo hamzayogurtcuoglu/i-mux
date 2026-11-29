@@ -24,7 +24,7 @@ func init() {
 func runLimits(e *Env, args []string) error {
 	fs := newFlags(e, "limits")
 	asJSON := fs.Bool("json", false, "print JSON (schema: docs/LIMITS.md)")
-	paged := fs.Bool("pager", false, "show in a pager (used by the tmux popup)")
+	paged := fs.Bool("pager", false, "show in a pager (used by the engine popup)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err

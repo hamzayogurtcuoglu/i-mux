@@ -15,7 +15,7 @@ import (
 // carries its id and the caller's project.
 func TestAskGuards(t *testing.T) {
 	now := testutil.FrozenTime
-	f := &fakeTmux{
+	f := &fakeEngine{
 		panes:    row("%1", "claude", "api-1", false, now) + row("%2", "", "api-1", false, now) + row("%3", "codex", "web-2", false, now),
 		sessions: "api-1\t/home/test/api\nweb-2\t/home/test/web\n",
 	}

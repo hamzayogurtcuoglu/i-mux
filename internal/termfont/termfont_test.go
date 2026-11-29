@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
@@ -56,7 +57,7 @@ func TestNerdFont(t *testing.T) {
 			t.Errorf("%s with a Nerd Font", prog)
 		}
 	}
-	for prog, want := range map[string]bool{"ghostty": true, "WezTerm": true, "xterm-kitty": true, "": false, "tmux": false} {
+	for prog, want := range map[string]bool{"ghostty": true, "WezTerm": true, "xterm-kitty": true, "": false, engine.TermProgram: false} {
 		if NerdFont(prog) != want {
 			t.Errorf("%q", prog)
 		}

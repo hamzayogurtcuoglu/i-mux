@@ -69,7 +69,7 @@ func TestClick(t *testing.T) {
 	h.run("codex", 1)
 
 	// A plain-shell pane: the agent starts there, fresh without a trail...
-	plain := strings.TrimSpace(h.mustTmux("split-window", "-h", "-t", pane, "-c", h.Homes.Project, "-P", "-F", "#{pane_id}", "sh"))
+	plain := strings.TrimSpace(h.mustEngine("split-window", "-h", "-t", pane, "-c", h.Homes.Project, "-P", "-F", "#{pane_id}", "sh"))
 	click("imux:claude", plain)
 	if argv := h.run("claude", 2); len(argv) != 2 || argv[0] != "--session-id" {
 		t.Fatalf("fresh start argv %q", argv)
@@ -77,8 +77,8 @@ func TestClick(t *testing.T) {
 	// ...and with context from its trail when the last run left a session.
 	claudeTrail := workspace.ParseTrail(h.paneOpt(pane, "#{@imux_trail}"))[0] // closed claude run of the first pane
 	trail := workspace.Trail{claudeTrail}
-	shell := strings.TrimSpace(h.mustTmux("split-window", "-v", "-t", pane, "-c", h.Homes.Project, "-P", "-F", "#{pane_id}", "sh"))
-	h.mustTmux("set-option", "-p", "-t", shell, "@imux_trail", trail.String(), ";", "set-option", "-p", "-t", shell, "@imux_cwd", h.Homes.Project)
+	shell := strings.TrimSpace(h.mustEngine("split-window", "-v", "-t", pane, "-c", h.Homes.Project, "-P", "-F", "#{pane_id}", "sh"))
+	h.mustEngine("set-option", "-p", "-t", shell, "@imux_trail", trail.String(), ";", "set-option", "-p", "-t", shell, "@imux_cwd", h.Homes.Project)
 	click("imux:agy", shell)
 	argv := h.run("antigravity", 2)
 	if len(argv) != 2 || !strings.Contains(argv[1], "fake claude request 1") {

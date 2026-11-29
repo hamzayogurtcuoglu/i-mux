@@ -37,7 +37,7 @@ func TestWatcherLifecycle(t *testing.T) {
 	// The client-attached hook wakes it too.
 	h.attach(100, 30)
 
-	h.mustTmux("kill-server")
+	h.mustEngine("kill-server")
 	h.waitFor("watcher exit after the server is gone", 2*time.Second, func() bool { return len(h.watchers()) == 0 })
 	if out := h.mustImux("__watch", "status"); !strings.Contains(out, "not running") {
 		t.Fatalf("status after exit: %q", out)

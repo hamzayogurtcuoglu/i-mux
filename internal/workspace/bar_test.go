@@ -10,7 +10,7 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
@@ -51,7 +51,7 @@ func TestAgentBarRanges(t *testing.T) {
 	seen := map[string]bool{}
 	for _, m := range ms {
 		if len(m[1]) > MaxRangeBytes {
-			t.Errorf("range %q is %d bytes (tmux limit %d)", m[1], len(m[1]), MaxRangeBytes)
+			t.Errorf("range %q is %d bytes (the engine's limit %d)", m[1], len(m[1]), MaxRangeBytes)
 		}
 		if !strings.HasPrefix(m[1], RangePrefix) {
 			t.Errorf("range %q lacks the imux: prefix", m[1])
@@ -111,29 +111,29 @@ func TestAgentBarOverflow(t *testing.T) {
 
 func TestAgentBarInConf(t *testing.T) {
 	w, _, _ := testWS(t)
-	w.Cfg.Tmux.AgentBar = true // the sidebar is the default since v0.4
-	v34, _ := tmux.ParseVersion("tmux 3.8")
+	w.Cfg.Workspace.AgentBar = true // the sidebar is the default since v0.4
+	v34, _ := engine.ParseVersion("tmux 3.8")
 	if b := agentBar(w, v34); !strings.Contains(b, "range=user|imux:claude") {
 		t.Fatalf("bar not clickable: %.100s", b)
 	}
-	w.Cfg.Tmux.Mouse = false
+	w.Cfg.Workspace.Mouse = false
 	if b := agentBar(w, v34); strings.Contains(b, "range=") {
 		t.Fatal("mouse off: no ranges")
 	}
-	w.Cfg.Tmux.AgentBar = false
+	w.Cfg.Workspace.AgentBar = false
 	if agentBar(w, v34) != "" {
 		t.Fatal("agent_bar = false must disable the bar")
 	}
 }
 
-// Every known agent gets a range tmux accepts (at most 15 bytes; a longer one
+// Every known agent gets a range the engine accepts (at most 15 bytes; a longer one
 // is dropped and the entry cannot be clicked), and a click on it resolves to
 // that agent. "imux:antigravity" is 16 bytes, so Antigravity uses its binary.
 func TestAgentRangeFitsAndResolves(t *testing.T) {
 	for _, id := range session.AllAgents {
 		r := AgentRange(id)
 		if len(r) > MaxRangeBytes {
-			t.Errorf("%s: range %q is %d bytes (tmux limit %d)", id, r, len(r), MaxRangeBytes)
+			t.Errorf("%s: range %q is %d bytes (the engine's limit %d)", id, r, len(r), MaxRangeBytes)
 		}
 		x, _ := strings.CutPrefix(r, RangePrefix)
 		if got, ok := AgentOfRange(x); !ok || got != id {

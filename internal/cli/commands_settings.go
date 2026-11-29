@@ -12,10 +12,10 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/completion"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 func init() {
@@ -48,7 +48,7 @@ type settingKey struct {
 }
 
 var settingKeys = map[string]settingKey{
-	"icons":         {"tmux", "icons", []string{"auto", "nerd", "emoji"}, true},
+	"icons":         {"workspace", "icons", []string{"auto", "nerd", "emoji"}, true},
 	"on_arrival":    {"handoff", "on_arrival", []string{"wait", "continue"}, true},
 	"on_limit":      {"", "on_limit", []string{"ask", "auto", "off"}, true},
 	"on_permission": {"", "on_permission", []string{"wait", "approve"}, true}, // Auto-approve (D112)
@@ -113,14 +113,14 @@ func runSettings(e *Env, args []string) error {
 			return err
 		}
 		if pos[1] == "theme" || pos[1] == "theme_auto" {
-			// tmux's colors at once (D68); the sidebars below, the popups
+			// The engine's colors at once (D68); the sidebars below, the popups
 			// when they start.
 			if w, cfg, err := newWorkspace(e, false); err == nil {
 				_ = w.ApplyTheme(ctx, w.Palette(ctx))
 				_ = cfg
 			}
 		}
-		sidebar.RefreshAll(ctx, tmux.New(paths.TmuxConf()))
+		sidebar.RefreshAll(ctx, engine.New(paths.EngineConf()))
 		return showSettings(e, *paneF, *clientF, "")
 	case "menu":
 		which := ""
@@ -280,7 +280,7 @@ func runCompletion(e *Env, args []string) error {
 			done()
 			return err
 		}
-		sidebar.RefreshAll(context.Background(), tmux.New(paths.TmuxConf()))
+		sidebar.RefreshAll(context.Background(), engine.New(paths.EngineConf()))
 		fmt.Fprintln(e.Stdout, "\n"+i18n.T("completion.ready"))
 		if !*yes && s.Ask("\n"+i18n.T("completion.signin_now")) {
 			return signIn(e, run, done)

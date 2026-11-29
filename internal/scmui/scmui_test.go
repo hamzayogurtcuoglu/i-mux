@@ -11,7 +11,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
-// A folder and refs a shell or tmux would read as commands.
+// A folder and refs a shell or the engine would read as commands.
 const evilDir = "/tmp/a b;#(touch x)$(y)"
 
 // evilBits are pieces of the data above that no command may hold.

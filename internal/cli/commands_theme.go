@@ -16,7 +16,7 @@ func init() {
 	})
 }
 
-// runTheme notes the terminal's light or dark (tmux's client-light-theme
+// runTheme notes the terminal's light or dark (the engine's client-light-theme
 // and client-dark-theme hooks, a sidebar's OSC 11 query, D68): a theme
 // that follows it changes at once.
 func runTheme(e *Env, args []string) error {

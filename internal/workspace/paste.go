@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Paste timing (§9.5): the agent's screen must be unchanged for StableFor
@@ -46,8 +46,8 @@ func (w *WS) WaitStable(ctx context.Context, pane string) error {
 	since := time.Now()
 	for {
 		out, err := w.T.Run(ctx,
-			tmux.Cmd{"display-message", "-p", "-t", pane, "#{pane_dead}"},
-			tmux.Cmd{"capture-pane", "-p", "-t", pane})
+			engine.Cmd{"display-message", "-p", "-t", pane, "#{pane_dead}"},
+			engine.Cmd{"capture-pane", "-p", "-t", pane})
 		if err != nil {
 			return err
 		}
@@ -91,15 +91,15 @@ func (w *WS) Paste(ctx context.Context, pane, text string, enter bool) error {
 	}
 	defer os.Remove(file)
 	if _, err := w.T.Run(ctx,
-		tmux.Cmd{"load-buffer", "-b", name, file},
-		tmux.Cmd{"paste-buffer", "-p", "-d", "-b", name, "-t", pane}); err != nil {
-		_, _ = w.T.Run(ctx, tmux.Cmd{"delete-buffer", "-b", name})
+		engine.Cmd{"load-buffer", "-b", name, file},
+		engine.Cmd{"paste-buffer", "-p", "-d", "-b", name, "-t", pane}); err != nil {
+		_, _ = w.T.Run(ctx, engine.Cmd{"delete-buffer", "-b", name})
 		return err
 	}
 	if !enter {
 		return nil
 	}
 	time.Sleep(enterDelay)
-	_, err := w.T.Run(ctx, tmux.Cmd{"send-keys", "-t", pane, "Enter"})
+	_, err := w.T.Run(ctx, engine.Cmd{"send-keys", "-t", pane, "Enter"})
 	return err
 }

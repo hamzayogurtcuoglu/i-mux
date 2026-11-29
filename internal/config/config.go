@@ -186,7 +186,7 @@ type Explorer struct {
 	ShowHidden bool `toml:"show_hidden"`
 }
 
-// The sidebar's width in columns (tmux.sidebar_width): what the config may
+// The sidebar's width in columns (workspace.sidebar_width): what the config may
 // say and what dragging its edge may give it.
 const (
 	MinSidebarWidth = 20
@@ -201,11 +201,12 @@ type Hooks struct {
 
 // Engine is the [engine] section (D83): what runs everything on screen.
 type Engine struct {
-	Backend string `toml:"backend"` // always i-mux-core (D87); "tmux" is ignored with a warning
+	Backend string `toml:"backend"` // always i-mux-core (D87); any other value is ignored with a warning
 }
 
-// Tmux is the [tmux] section.
-type Tmux struct {
+// Workspace is the [workspace] section (D128): keys, the sidebar, tabs,
+// the mouse and history.
+type Workspace struct {
 	MenuKeyRoot string `toml:"menu_key_root"`
 	// QuickOpenKeyRoot opens Go to File (the editor's Ctrl+P); "" for none.
 	QuickOpenKeyRoot string `toml:"quick_open_key_root"`
@@ -262,7 +263,7 @@ type Config struct {
 	Explorer     Explorer          `toml:"explorer"`
 	Web          Web               `toml:"web"`
 	Engine       Engine            `toml:"engine"`
-	Tmux         Tmux              `toml:"tmux"`
+	Workspace    Workspace         `toml:"workspace"`
 	Theme        theme.Config      `toml:"theme"`
 	Hooks        Hooks             `toml:"hooks"`
 	Agents       map[string]*Agent `toml:"agents"`
@@ -356,7 +357,7 @@ func Default() *Config {
 			RatePerMinute:   20,
 			CrossProject:    "ask",
 		},
-		Tmux: Tmux{
+		Workspace: Workspace{
 			MenuKeyRoot:      `C-\`,
 			QuickOpenKeyRoot: "C-p",
 			MenuKeyPrefix:    "a",
@@ -418,7 +419,8 @@ func Parse(data []byte) (*Config, []string, error) {
 		Agents map[string]toml.Primitive `toml:"agents"`
 		// Git was the ✨ commit messages' section (D29, removed in v0.55:
 		// D65): its keys are read only to be told apart from mistyped ones.
-		Git map[string]toml.Primitive `toml:"git"`
+		Git      map[string]toml.Primitive `toml:"git"`
+		oldNames                           // the sections' old names (D128)
 	}
 	raw.Config = *cfg
 	raw.Config.Agents = nil
@@ -433,6 +435,7 @@ func Parse(data []byte) (*Config, []string, error) {
 	*cfg = raw.Config
 	cfg.Agents = defaultAgents()
 	var warnings []string
+	warnings = append(warnings, raw.read(md, cfg)...)
 	agentKeys := make([]string, 0, len(raw.Agents))
 	for k := range raw.Agents {
 		agentKeys = append(agentKeys, k)
@@ -469,14 +472,17 @@ func Parse(data []byte) (*Config, []string, error) {
 		if removedKeys[k.String()] {
 			continue
 		}
+		if len(k) > 0 && k[0] == oldName {
+			continue // the old-named section, reported by oldNames.read
+		}
 		warnings = append(warnings, fmt.Sprintf("unknown key %q ignored", k.String()))
 	}
 	// i-mux runs on i-mux-core only (D87): a backend left from the opt-in
-	// days is read and ignored; "tmux" is told so.
+	// days is read and ignored; the old multiplexer's name is told so.
 	switch cfg.Engine.Backend {
 	case "", "core":
-	case "tmux":
-		warnings = append(warnings, `engine.backend "tmux" is no longer supported: i-mux runs on i-mux-core`)
+	case oldBackend:
+		warnings = append(warnings, fmt.Sprintf("engine.backend %q is no longer supported: i-mux runs on i-mux-core", oldBackend))
 		cfg.Engine.Backend = "core"
 	default:
 		warnings = append(warnings, fmt.Sprintf("engine.backend %q ignored: i-mux runs on i-mux-core", cfg.Engine.Backend))
@@ -544,7 +550,7 @@ func (c *Config) validate(src []byte) error {
 		{"on_permission", c.OnPermission, []string{"wait", "approve"}},
 		{"on_arrival", c.Handoff.OnArrival, []string{"wait", "continue"}},
 		{"deliver", c.Handoff.Deliver, []string{"file", "inline"}},
-		{"icons", c.Tmux.Icons, []string{"auto", "nerd", "emoji"}},
+		{"icons", c.Workspace.Icons, []string{"auto", "nerd", "emoji"}},
 		{"on_exit", c.OnExit, []string{"shell", "close"}},
 		{"inject", c.Handoff.Inject, []string{"argv", "paste"}},
 		{"locale", c.Locale, []string{"", "en", "tr"}},
@@ -576,7 +582,7 @@ func (c *Config) validate(src []byte) error {
 			return &Error{Line: lineOf(src, p.key), Msg: fmt.Sprintf("%s must be positive", p.key)}
 		}
 	}
-	if c.Tmux.Sidebar && (c.Tmux.SidebarWidth < MinSidebarWidth || c.Tmux.SidebarWidth > MaxSidebarWidth) {
+	if c.Workspace.Sidebar && (c.Workspace.SidebarWidth < MinSidebarWidth || c.Workspace.SidebarWidth > MaxSidebarWidth) {
 		return &Error{Line: lineOf(src, "sidebar_width"), Msg: fmt.Sprintf("sidebar_width must be between %d and %d", MinSidebarWidth, MaxSidebarWidth)}
 	}
 	if c.Handoff.BudgetChars < 2000 {

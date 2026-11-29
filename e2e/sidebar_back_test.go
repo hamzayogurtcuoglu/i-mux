@@ -12,7 +12,7 @@ import (
 // sidebars counts the sidebar panes per window.
 func (h *H) sidebars() map[string]int {
 	n := map[string]int{}
-	for _, l := range strings.Split(strings.TrimSpace(h.mustTmux("list-panes", "-a", "-F", "#{window_id} #{@imux_role}")), "\n") {
+	for _, l := range strings.Split(strings.TrimSpace(h.mustEngine("list-panes", "-a", "-F", "#{window_id} #{@imux_role}")), "\n") {
 		if f := strings.Fields(l); len(f) == 2 && f[1] == "sidebar" {
 			n[f[0]]++
 		}
@@ -28,7 +28,7 @@ func TestSidebarComesBack(t *testing.T) {
 	h := newH(t, sidebarConfig)
 	agent, bar := h.startWithSidebar()
 	h.run("claude", 1)
-	win := strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", agent, "#{window_id}"))
+	win := strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", agent, "#{window_id}"))
 	h.mustImux("__watch", "ensure")
 
 	pid, _ := strconv.Atoi(h.paneOpt(bar, "#{@imux_sidebar_pid}"))

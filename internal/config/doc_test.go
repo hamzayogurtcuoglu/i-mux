@@ -18,7 +18,7 @@ func TestConfigDocUpToDate(t *testing.T) {
 	if string(got) != want {
 		t.Fatal("docs/CONFIG.md is stale; run: go generate ./internal/config")
 	}
-	for _, key := range []string{"`on_limit`", "`handoff.budget_chars`", "`limits.poll_interval`", "`bus.rate_per_minute`", "`tmux.menu_key_root`", "`agents.claude.new_args`", "`agents.codex.resume_args`"} {
+	for _, key := range []string{"`on_limit`", "`handoff.budget_chars`", "`limits.poll_interval`", "`bus.rate_per_minute`", "`workspace.menu_key_root`", "`agents.claude.new_args`", "`agents.codex.resume_args`"} {
 		if !strings.Contains(want, key) {
 			t.Errorf("CONFIG.md lacks %s", key)
 		}

@@ -29,7 +29,7 @@ func TestSplit(t *testing.T) {
 		}
 	}
 	// -h places the antigravity pane beside claude, -v the codex pane below it.
-	layout := h.mustTmux("list-panes", "-t", pane, "-F", "#{pane_id} #{pane_left} #{pane_top} #{@imux_agent}")
+	layout := h.mustEngine("list-panes", "-t", pane, "-F", "#{pane_id} #{pane_left} #{pane_top} #{@imux_agent}")
 	rows := map[string][2]string{}
 	for _, l := range strings.Split(strings.TrimSpace(layout), "\n") {
 		f := strings.Fields(l)

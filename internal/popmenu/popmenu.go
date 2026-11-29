@@ -1,6 +1,6 @@
 // Package popmenu opens i-mux's popups (the quick pick, the Scheduler's
 // views, the environment dialog) and names the files they keep their data
-// in. (It once also drew menus in a popup for tmux before 3.5, D54; i-mux
+// in. (It once also drew menus in a popup for an engine before version 3.5, D54; i-mux
 // runs on i-mux-core only now, D87, whose menus take the mouse.)
 package popmenu
 
@@ -13,36 +13,36 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Popup shows program (argv: the program and its arguments) in a w×h popup
 // at x, y on client, from pane, and does not wait for it; after runs once
-// the popup closed (a popup cannot open over another). The tmux client that
-// shows it starts from pane (TMUX_PANE), as display-menu runs a choice
+// the popup closed (a popup cannot open over another). The engine client that
+// shows it starts from pane (the pane id), as display-menu runs a choice
 // there.
-func Popup(ctx context.Context, c *tmux.Client, client, pane string, w, h int, x, y string, program []string, after ...tmux.Cmd) error {
-	pop := tmux.Cmd{"display-popup"}
+func Popup(ctx context.Context, c *engine.Client, client, pane string, w, h int, x, y string, program []string, after ...engine.Cmd) error {
+	pop := engine.Cmd{"display-popup"}
 	if client != "" {
 		pop = append(pop, "-c", client)
 	}
 	if pane != "" {
 		pop = append(pop, "-t", pane)
 	}
-	pop = append(append(pop, "-E", "-w", strconv.Itoa(w), "-h", strconv.Itoa(h), "-x", x, "-y", y), tmux.Program(program...)...)
+	pop = append(append(pop, "-E", "-w", strconv.Itoa(w), "-h", strconv.Itoa(h), "-x", x, "-y", y), engine.Program(program...)...)
 	// A status-line message freezes the client's terminal, which then draws
 	// none of the popup's output until it goes: one shown with -d 0
 	// ("✨ Writing…") until a key. An empty message that lasts 1 ms
 	// replaces it.
-	clear := tmux.Cmd{"display-message", "-d", "1"}
+	clear := engine.Cmd{"display-message", "-d", "1"}
 	if client != "" {
 		clear = append(clear, "-c", client)
 	}
-	cmds := []tmux.Cmd{append(clear, "")}
+	cmds := []engine.Cmd{append(clear, "")}
 	var env []string
 	if pane != "" {
-		env = []string{"TMUX_PANE=" + pane}
+		env = []string{engine.EnvPane + "=" + pane}
 	}
 	return c.SpawnEnv(env, append(append(cmds, pop), after...)...)
 }

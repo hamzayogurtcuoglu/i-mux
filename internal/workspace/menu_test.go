@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 func TestPaneMenuDisplayMenuArgs(t *testing.T) {
@@ -86,7 +86,7 @@ func TestPaneMenuLimitedCurrentAndShell(t *testing.T) {
 			t.Fatal("preview should be disabled without a trail")
 		}
 	}
-	// Names are escaped for tmux formats.
+	// Names are escaped for engine formats.
 	cmd := (&Menu{Title: "a#b", Items: []MenuItem{{Name: "x#{y}", Key: "1", Cmd: "c"}}}).Cmd("", "")
 	if strings.Join(cmd, " ") != "display-menu -T a##b -x C -y C -- x##{y} 1 c" {
 		t.Fatalf("escaping: %q", cmd)
@@ -97,9 +97,9 @@ func TestPaneMenuLimitedCurrentAndShell(t *testing.T) {
 // argv form, popups their program as separate words, and the handoff
 // preview pages itself.
 func TestPaneMenuArgvForm(t *testing.T) {
-	old := tmux.ArgvForm
-	tmux.ArgvForm = true
-	t.Cleanup(func() { tmux.ArgvForm = old })
+	old := engine.ArgvForm
+	engine.ArgvForm = true
+	t.Cleanup(func() { engine.ArgvForm = old })
 	w, f, _ := testWS(t)
 	p := &Pane{ID: "%3", Agent: "claude", CWD: "/home/test/proj", Trail: Trail{{Agent: "claude"}}}
 	if err := w.Show(context.Background(), w.PaneMenu(p, "/dev/pts/4"), "/dev/pts/4", "%3"); err != nil {

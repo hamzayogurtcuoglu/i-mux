@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 )
 
-// TestThemes (M73, D68, D70): tmux, the sidebar and every pane draw with
+// TestThemes (M73, D68, D70): the engine, the sidebar and every pane draw with
 // the theme (Catppuccin Mocha here): the panes, the agents' too, on its
 // panel and text color with its 16 colors, the sidebar painting itself;
-// following the terminal (tmux 3.6+), its white background turns
+// following the terminal (version 3.6+), its white background turns
 // everything to Catppuccin Latte; a theme chosen in Settings applies at
 // once, and the i-mux theme puts back the look from before themes.
 func TestThemes(t *testing.T) {
@@ -23,10 +23,10 @@ func TestThemes(t *testing.T) {
 	c, _ := h.attach(140, 40)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
 	opt := func(name string) string {
-		return strings.TrimSpace(h.mustTmux("show-options", "-gqv", name))
+		return strings.TrimSpace(h.mustEngine("show-options", "-gqv", name))
 	}
 	colors := func() string {
-		out, _ := h.tmux("capture-pane", "-e", "-p", "-t", bar)
+		out, _ := h.engine("capture-pane", "-e", "-p", "-t", bar)
 		return out
 	}
 	if a, b := opt("@imux_c_accent"), opt("pane-active-border-style"); a != "#89b4fa" || b != "bg=#181825,fg=#89b4fa" {
@@ -34,10 +34,10 @@ func TestThemes(t *testing.T) {
 	}
 	// Every pane on Mocha's panel and text color, with its red; the agent's
 	// pane gets them from the window (no style of its own).
-	if w, r := opt("window-style"), opt(tmux.OptPaneColors+"[1]"); w != "bg=#181825,fg=#cdd6f4" || r != "#f38ba8" {
+	if w, r := opt("window-style"), opt(engine.OptPaneColors+"[1]"); w != "bg=#181825,fg=#cdd6f4" || r != "#f38ba8" {
 		t.Fatalf("panes: %q, red %q", w, r)
 	}
-	if bg := strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", agent, "#{pane_bg}")); bg != "" && bg != "#181825" {
+	if bg := strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", agent, "#{pane_bg}")); bg != "" && bg != "#181825" {
 		t.Logf("the agent's pane_bg %q", bg)
 	}
 	h.waitFor("the sidebar in Mocha's text color on its panel", 5*time.Second, func() bool {
@@ -59,7 +59,7 @@ func TestThemes(t *testing.T) {
 		t.Fatalf("the panes on Latte: %q", w)
 	}
 
-	// Settings → Theme → Nord: tmux at once, and no more following.
+	// Settings → Theme → Nord: the engine at once, and no more following.
 	h.mustImux("__settings", "set", "theme", "nord")
 	if a := opt("@imux_c_accent"); a != "#88c0d0" {
 		t.Fatalf("Nord's accent at once: %q", a)
@@ -68,12 +68,12 @@ func TestThemes(t *testing.T) {
 		return strings.Contains(colors(), "38;2;236;239;244") // #eceff4
 	})
 
-	// Settings → Theme → i-mux: the colors before themes, tmux's own
+	// Settings → Theme → i-mux: the colors before themes, the engine's own
 	// borders and menus, the terminal's background.
 	h.mustImux("__settings", "set", "theme", "i-mux")
-	// (The watcher, restarted by the config's change, loads tmux.conf again;
+	// (The watcher, restarted by the config's change, loads engine.conf again;
 	// a quick second change may land before it.)
-	h.waitFor("i-mux: tmux's own borders, the panes on the terminal's colors", 10*time.Second, func() bool {
+	h.waitFor("i-mux: the engine's own borders, the panes on the terminal's colors", 10*time.Second, func() bool {
 		a, b, w := opt("@imux_c_accent"), opt("pane-active-border-style"), opt("window-style")
 		return a == "cyan" && !strings.Contains(b, "#88c0d0") && w == "default"
 	})
@@ -85,7 +85,7 @@ func TestThemes(t *testing.T) {
 
 // TestThemeTerminalBackground (T82.2, D77): the terminal's own background
 // is the theme's, so its padding is too: a client attaching with Nord gets
-// Nord's panel (OSC 11) from tmux; a theme chosen in Settings reaches the
+// Nord's panel (OSC 11) from the engine; a theme chosen in Settings reaches the
 // attached terminal at once; the i-mux theme gives the terminal its own
 // background back (OSC 111), and so does leaving.
 func TestThemeTerminalBackground(t *testing.T) {
@@ -99,8 +99,8 @@ func TestThemeTerminalBackground(t *testing.T) {
 		h.waitFor(what, timeout, func() bool { return strings.Contains(c.Output()[mark:], seq) })
 	}
 	sent := func(what string, mark int, seq string) { t.Helper(); sentWithin(what, 5*time.Second, mark, seq) }
-	// From tmux, with the focus events it turns on. The harness's terminal
-	// answers no DA query, so tmux writes Enfcs only when its 5 s query timer
+	// From the engine, with the focus events it turns on. The harness's terminal
+	// answers no DA query, so the engine writes Enfcs only when its 5 s query timer
 	// fires (TTY_QUERY_TIMEOUT, tty.c): 5 s after the attach, a real terminal
 	// at once. Waiting 5 s from the first screen left a 0.16 s margin that
 	// macOS runners lost (T91.3).
@@ -117,6 +117,6 @@ func TestThemeTerminalBackground(t *testing.T) {
 	sent("Nord's again", mark, "\x1b]11;rgb:27/2c/36\x07")
 
 	mark = c.Mark()
-	h.mustTmux("detach-client", "-t", client)
+	h.mustEngine("detach-client", "-t", client)
 	sent("the terminal's own background when the client leaves", mark, "\x1b]111\x07\x1b[?1004l")
 }

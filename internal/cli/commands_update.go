@@ -7,11 +7,11 @@ import (
 	"os"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/update"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/version"
 )
@@ -75,7 +75,7 @@ func runUpdate(e *Env, args []string) error {
 		return err
 	}
 	fmt.Fprintln(e.Stdout, "\n"+i18n.T("update.done", latest))
-	t := tmux.New(paths.TmuxConf())
+	t := engine.New(paths.EngineConf())
 	if coreKeepsOld(context.Background(), t) {
 		fmt.Fprintln(e.Stdout, i18n.T("update.core_running"))
 	}
@@ -85,8 +85,8 @@ func runUpdate(e *Env, args []string) error {
 
 // coreKeepsOld reports whether sessions run on an i-mux-core engine: its
 // server keeps the binary it started with until they all end (D83), so the
-// update says so. tmux's server is not i-mux's to update.
-func coreKeepsOld(ctx context.Context, t *tmux.Client) bool {
+// update says so. The engine's server is not i-mux's to update.
+func coreKeepsOld(ctx context.Context, t *engine.Client) bool {
 	v, err := t.BinVersion(ctx)
 	return err == nil && v.Engine != "" && t.Running(ctx)
 }
@@ -110,7 +110,7 @@ func checkUpdates(ctx context.Context) {
 			if latest, err := update.Latest(c); err == nil {
 				remember(latest)
 				if update.Newer(latest, version.Version) {
-					sidebar.RefreshAll(ctx, tmux.New(paths.TmuxConf()))
+					sidebar.RefreshAll(ctx, engine.New(paths.EngineConf()))
 				}
 			}
 			cancel()

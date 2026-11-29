@@ -6,9 +6,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session/antigravity"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Scrollback fallback (§18): when no session file is found, the pane's own
@@ -26,7 +26,7 @@ const ReconstructedWarning = "no session file found; context reconstructed from 
 
 func init() {
 	scrollbackFallback = func(w *WS, ctx context.Context, p *Pane) (*session.Session, error) {
-		out, err := w.T.Run(ctx, tmux.Cmd{"capture-pane", "-p", "-J", "-S", "-" + itoa(scrollbackLines), "-t", p.ID})
+		out, err := w.T.Run(ctx, engine.Cmd{"capture-pane", "-p", "-J", "-S", "-" + itoa(scrollbackLines), "-t", p.ID})
 		if err != nil {
 			return nil, err
 		}

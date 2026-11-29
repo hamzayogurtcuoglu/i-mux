@@ -13,10 +13,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/update"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
@@ -39,7 +39,7 @@ func init() {
 
 // OptRemote marks a pane that shows a machine's project ("name/session"):
 // the keys i-mux binds without the prefix go on to it (D73).
-const OptRemote = tmux.OptRemote
+const OptRemote = engine.OptRemote
 
 // runMachine manages the machines (D73).
 func runMachine(e *Env, args []string) error {
@@ -67,11 +67,11 @@ func runMachine(e *Env, args []string) error {
 	if *fromOpt {
 		slot := promptSlot(*slotF)
 		opt := func(k string) string {
-			out, _ := w.T.Run(mc.ctx, tmux.Cmd{"show-options", "-gqv", slot.Name(k)})
+			out, _ := w.T.Run(mc.ctx, engine.Cmd{"show-options", "-gqv", slot.Name(k)})
 			return strings.TrimSpace(out)
 		}
 		answer := opt(workspace.OptMachineAnswer)
-		_, _ = w.T.Run(mc.ctx, tmux.Cmd{"set-option", "-gu", slot.Name(workspace.OptMachineAnswer)})
+		_, _ = w.T.Run(mc.ctx, engine.Cmd{"set-option", "-gu", slot.Name(workspace.OptMachineAnswer)})
 		mc.pane, mc.client = opt(workspace.OptMachinePane), opt(workspace.OptMachineClient)
 		if answer == "" {
 			return nil // the prompt was left empty
@@ -270,7 +270,7 @@ func (c *machineCmd) ask(q string) bool {
 
 // done waits for Enter in a popup, so its last words can be read.
 func (c *machineCmd) done(err error) error {
-	if isTerminal(os.Stdin) && os.Getenv("TMUX") != "" {
+	if isTerminal(os.Stdin) && engine.SocketOfEnv() != "" {
 		fmt.Print("\n" + i18n.T("limits.press_enter"))
 		_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 	}
@@ -303,10 +303,10 @@ func (c *machineCmd) remove(m machine.Machine) error {
 	if err := machine.Remove(m.Name); err != nil {
 		return c.fail(err)
 	}
-	if out, err := c.w.T.Run(c.ctx, tmux.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{" + OptRemote + "}"}); err == nil {
-		for _, r := range tmux.Rows(out, 2) {
+	if out, err := c.w.T.Run(c.ctx, engine.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{" + OptRemote + "}"}); err == nil {
+		for _, r := range engine.Rows(out, 2) {
 			if strings.HasPrefix(r[1], m.Name+"/") {
-				_, _ = c.w.T.Run(c.ctx, tmux.Cmd{"kill-pane", "-t", r[0]})
+				_, _ = c.w.T.Run(c.ctx, engine.Cmd{"kill-pane", "-t", r[0]})
 			}
 		}
 	}
@@ -360,8 +360,8 @@ func (c *machineCmd) open(m machine.Machine, s, pane string) error {
 		return c.fail(errors.New(i18n.T("machine.no_project", s)))
 	}
 	key := m.Name + "/" + s
-	if out, err := c.w.T.Run(c.ctx, tmux.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{" + OptRemote + "}\t#{window_id}\t#{session_name}"}); err == nil {
-		for _, r := range tmux.Rows(out, 4) {
+	if out, err := c.w.T.Run(c.ctx, engine.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{" + OptRemote + "}\t#{window_id}\t#{session_name}"}); err == nil {
+		for _, r := range engine.Rows(out, 4) {
 			if r[1] == key {
 				return c.show(r[3], r[2])
 			}
@@ -382,7 +382,7 @@ func (c *machineCmd) open(m machine.Machine, s, pane string) error {
 	if pane != "" {
 		argv = append(argv, pane)
 	}
-	out, err := c.w.T.Run(c.ctx, tmux.Cmd(argv))
+	out, err := c.w.T.Run(c.ctx, engine.Cmd(argv))
 	if err != nil {
 		return c.fail(err)
 	}
@@ -392,10 +392,10 @@ func (c *machineCmd) open(m machine.Machine, s, pane string) error {
 	}
 	title := "💻 " + m.Name + " · " + project
 	_, _ = c.w.T.Run(c.ctx,
-		tmux.Cmd{"set-option", "-p", "-t", f[0], OptRemote, key},
-		tmux.Cmd{"set-option", "-w", "-t", f[1], "@imux_sidebar_off", "1"}, // the machine's i-mux has its own
-		tmux.Cmd{"set-option", "-w", "-t", f[1], "@imux_tab", title},
-		tmux.Cmd{"rename-window", "-t", f[1], title})
+		engine.Cmd{"set-option", "-p", "-t", f[0], OptRemote, key},
+		engine.Cmd{"set-option", "-w", "-t", f[1], "@imux_sidebar_off", "1"}, // the machine's i-mux has its own
+		engine.Cmd{"set-option", "-w", "-t", f[1], "@imux_tab", title},
+		engine.Cmd{"rename-window", "-t", f[1], title})
 	return c.show(target, f[1])
 }
 
@@ -403,12 +403,12 @@ func (c *machineCmd) open(m machine.Machine, s, pane string) error {
 // this pane's, else the first one.
 func (c *machineCmd) localSession() (string, error) {
 	if c.client != "" {
-		if out, err := c.w.T.Run(c.ctx, tmux.Cmd{"display-message", "-p", "-c", c.client, "#{session_name}"}); err == nil && strings.TrimSpace(out) != "" {
+		if out, err := c.w.T.Run(c.ctx, engine.Cmd{"display-message", "-p", "-c", c.client, "#{session_name}"}); err == nil && strings.TrimSpace(out) != "" {
 			return strings.TrimSpace(out), nil
 		}
 	}
-	if p := firstNonEmpty(c.pane, os.Getenv("TMUX_PANE")); p != "" {
-		if out, err := c.w.T.Run(c.ctx, tmux.Cmd{"display-message", "-p", "-t", p, "#{session_name}"}); err == nil && strings.TrimSpace(out) != "" {
+	if p := firstNonEmpty(c.pane, engine.PaneOfEnv()); p != "" {
+		if out, err := c.w.T.Run(c.ctx, engine.Cmd{"display-message", "-p", "-t", p, "#{session_name}"}); err == nil && strings.TrimSpace(out) != "" {
 			return strings.TrimSpace(out), nil
 		}
 	}
@@ -420,9 +420,9 @@ func (c *machineCmd) localSession() (string, error) {
 }
 
 func (c *machineCmd) show(sessionName, window string) error {
-	cmds := []tmux.Cmd{{"select-window", "-t", window}}
+	cmds := []engine.Cmd{{"select-window", "-t", window}}
 	if c.client != "" {
-		cmds = append(cmds, tmux.Cmd{"switch-client", "-c", c.client, "-t", "=" + sessionName})
+		cmds = append(cmds, engine.Cmd{"switch-client", "-c", c.client, "-t", "=" + sessionName})
 	}
 	_, err := c.w.T.Run(c.ctx, cmds...)
 	return err
@@ -435,13 +435,13 @@ func (c *machineCmd) terminal(m machine.Machine) error {
 		return c.fail(err)
 	}
 	argv := append([]string{"new-window", "-P", "-F", "#{window_id}", "-t", "=" + target + ":", "-n", "💻 " + m.Name, machine.SSHBin()}, machine.ShellArgs(m)...)
-	out, err := c.w.T.Run(c.ctx, tmux.Cmd(argv))
+	out, err := c.w.T.Run(c.ctx, engine.Cmd(argv))
 	if err != nil {
 		return c.fail(err)
 	}
 	win := strings.TrimSpace(out)
-	_, _ = c.w.T.Run(c.ctx, tmux.Cmd{"set-option", "-w", "-t", win, "@imux_sidebar_off", "1"},
-		tmux.Cmd{"set-option", "-w", "-t", win, "@imux_tab", "💻 " + m.Name})
+	_, _ = c.w.T.Run(c.ctx, engine.Cmd{"set-option", "-w", "-t", win, "@imux_sidebar_off", "1"},
+		engine.Cmd{"set-option", "-w", "-t", win, "@imux_tab", "💻 " + m.Name})
 	return c.show(target, win)
 }
 

@@ -13,8 +13,8 @@
 #
 # Downloads the release for this OS and architecture, verifies its sha256
 # against checksums.txt, installs imux and the i-mux-core engine (both or
-# neither), and puts the install directory on PATH in your shell profile; tmux
-# is not needed, i-mux runs on imux-core (D87). Then it installs the Nerd Font the
+# neither), and puts the install directory on PATH in your shell profile; no
+# other multiplexer is needed, i-mux runs on imux-core (D87). Then it installs the Nerd Font the
 # sidebar's icons need (D90) (imux font install: for your user only; on WSL in
 # Windows, where the terminal runs, with Windows Terminal and VS Code set).
 set -eu
@@ -260,12 +260,13 @@ if [ "$on_path" -eq 0 ]; then
 	fi
 fi
 
-# i-mux runs on its own engine, imux-core, installed beside it (D87): tmux is
-# not needed and stays as it is. Projects an earlier i-mux still runs on tmux
-# move to the engine the next time imux starts (T92.3).
-if have tmux && tmux -L imux has-session >/dev/null 2>&1; then
+# i-mux runs on its own engine, imux-core, installed beside it (D87). Projects
+# an earlier i-mux still runs on the multiplexer it used before move to the
+# engine the next time imux starts (T92.3); that program is left as it is.
+old=tmux # the multiplexer an earlier i-mux ran on (internal/oldnames)
+if have "$old" && "$old" -L imux has-session >/dev/null 2>&1; then
 	say ""
-	say "i-mux now runs on its own engine: the next imux moves your open projects from tmux to it."
+	say "i-mux now runs on its own engine: the next imux moves your open projects to it."
 fi
 
 # The sidebar's icons need a Nerd Font where the terminal draws text (D34);

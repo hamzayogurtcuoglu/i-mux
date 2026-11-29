@@ -63,14 +63,14 @@ func TestSettings(t *testing.T) {
 	mark = c.Mark()
 	c.Write("2")
 	c.waitScreenAfter(h, mark, "Nerd Font", 5*time.Second)
-	if load().Tmux.Icons != "nerd" {
+	if load().Workspace.Icons != "nerd" {
 		t.Fatal("icons not written")
 	}
 	// The sidebar reads the changed config: the editor's icons on the rail.
 	h.waitFor("nerd icons on the rail", 10*time.Second, func() bool {
 		return strings.Contains(h.screen(bar), "")
 	})
-	// q closes the menu at once: tmux 3.8 holds a lone Escape 500 ms while
+	// q closes the menu at once: version 3.8 holds a lone Escape 500 ms while
 	// the terminal has not answered its queries (this one never does), and
 	// then it closed the next menu.
 	c.Write("q")

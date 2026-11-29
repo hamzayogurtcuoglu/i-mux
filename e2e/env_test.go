@@ -11,10 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
-// envSecret is the fake value of the test's environment: no tmux command
+// envSecret is the fake value of the test's environment: no engine command
 // may carry it (D84).
 const envSecret = "e2e-env-value-42"
 
@@ -22,7 +23,7 @@ const envSecret = "e2e-env-value-42"
 // restarts the agent with it, resuming its conversation (after a question,
 // unless --yes); a shell at its prompt gets it at once and the apply file
 // deletes itself; removing it takes it away; a pane that runs another
-// program is left alone; no value is ever on a tmux command line.
+// program is left alone; no value is ever on an engine command line.
 func TestEnvironments(t *testing.T) {
 	h := newH(t, "")
 	testutil.WriteFile(t, filepath.Join(h.Homes.Imux, "env", "glm.env"), []byte("# test\nE2E_ENV_PROBE="+envSecret+"\nPATH=/nowhere\n"))
@@ -72,7 +73,7 @@ func TestEnvironments(t *testing.T) {
 	}
 
 	// A shell at its prompt gets it at once.
-	shell := strings.TrimSpace(h.mustTmux("split-window", "-d", "-t", pane, "-P", "-F", "#{pane_id}", "sh"))
+	shell := strings.TrimSpace(h.mustEngine("split-window", "-d", "-t", pane, "-P", "-F", "#{pane_id}", "sh"))
 	h.waitFor("shell prompt", 5*time.Second, func() bool {
 		cmd := h.paneOpt(shell, "#{pane_current_command}")
 		return (cmd == "sh" || cmd == "bash") &&
@@ -86,7 +87,7 @@ func TestEnvironments(t *testing.T) {
 		m, _ := filepath.Glob(filepath.Join(h.Homes.Imux, "env", ".apply-*"))
 		return len(m) == 0
 	})
-	h.mustTmux("send-keys", "-t", shell, "echo probe=[$E2E_ENV_PROBE]", "Enter")
+	h.mustEngine("send-keys", "-t", shell, "echo probe=[$E2E_ENV_PROBE]", "Enter")
 	h.waitFor("the shell has the variable", 5*time.Second, func() bool {
 		return strings.Contains(h.capture(shell), "probe=["+envSecret+"]")
 	})
@@ -97,7 +98,7 @@ func TestEnvironments(t *testing.T) {
 		m, _ := filepath.Glob(filepath.Join(h.Homes.Imux, "env", ".apply-*"))
 		return len(m) == 0
 	})
-	h.mustTmux("send-keys", "-t", shell, "clear; echo cleared=[$E2E_ENV_PROBE]", "Enter")
+	h.mustEngine("send-keys", "-t", shell, "clear; echo cleared=[$E2E_ENV_PROBE]", "Enter")
 	h.waitFor("the variable is gone", 5*time.Second, func() bool {
 		return strings.Contains(h.capture(shell), "cleared=[]")
 	})
@@ -106,8 +107,8 @@ func TestEnvironments(t *testing.T) {
 	}
 
 	// Another program is left alone.
-	busy := strings.TrimSpace(h.mustTmux("split-window", "-d", "-t", pane, "-P", "-F", "#{pane_id}", "sleep 600"))
-	// Started with a command: busy, whether tmux shows "sleep" or the
+	busy := strings.TrimSpace(h.mustEngine("split-window", "-d", "-t", pane, "-P", "-F", "#{pane_id}", "sleep 600"))
+	// Started with a command: busy, whether the engine shows "sleep" or the
 	// "sh -c" that runs it.
 	h.waitFor("sleep runs", 5*time.Second, func() bool { return h.paneOpt(busy, "#{pane_pid}") != "" })
 	if _, _, err := h.imux("env", "apply", "glm", "--pane", busy); err == nil {
@@ -119,7 +120,7 @@ func TestEnvironments(t *testing.T) {
 
 	for _, r := range h.records() {
 		if strings.Contains(strings.Join(r.Args, " "), envSecret) {
-			t.Fatalf("a value on a tmux command line: %q", r.Args)
+			t.Fatalf("a value on an engine command line: %q", r.Args)
 		}
 	}
 }
@@ -128,7 +129,7 @@ func TestEnvironments(t *testing.T) {
 // Right starts Claude once, with the environment's variable, @imux_env and
 // the border; a terminal split with --env has it at its prompt, and a
 // conversation continued in a new pane with --env too; no value is ever on
-// a tmux command line.
+// an engine command line.
 func TestNewAgentWithEnv(t *testing.T) {
 	h := newH(t, sidebarConfig)
 	testutil.WriteFile(t, filepath.Join(h.Homes.Imux, "env", "glm.env"), []byte("E2E_ENV_PROBE="+envSecret+"\n"))
@@ -156,7 +157,7 @@ func TestNewAgentWithEnv(t *testing.T) {
 	}
 	newPane := ""
 	h.waitFor("the new pane", 5*time.Second, func() bool {
-		for _, l := range strings.Split(h.mustTmux("list-panes", "-a", "-F", "#{pane_id} #{@imux_agent} #{@imux_env}"), "\n") {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_agent} #{@imux_env}"), "\n") {
 			if f := strings.Fields(l); len(f) == 3 && f[0] != pane && f[1] == "claude" && f[2] == "glm" {
 				newPane = f[0]
 			}
@@ -172,7 +173,7 @@ func TestNewAgentWithEnv(t *testing.T) {
 	h.noRun("claude", 3, 1500*time.Millisecond) // started once, not restarted
 
 	// A terminal with it: its shell has the variable at its prompt.
-	h.mustTmux("set-option", "-g", "default-shell", posixShell())
+	h.mustEngine("set-option", "-g", "default-shell", posixShell())
 	shell := strings.TrimSpace(h.mustImux("split", "shell", "-v", "--env", "glm", "--pane", pane))
 	if got := h.paneOpt(shell, "#{@imux_env}"); got != "glm" {
 		t.Fatalf("terminal %q: @imux_env %q", shell, got)
@@ -180,7 +181,7 @@ func TestNewAgentWithEnv(t *testing.T) {
 	h.waitFor("the terminal's prompt", 10*time.Second, func() bool {
 		return strings.ContainsAny(h.capture(shell), "$#")
 	})
-	h.mustTmux("send-keys", "-t", shell, "echo probe=[$E2E_ENV_PROBE]", "Enter")
+	h.mustEngine("send-keys", "-t", shell, "echo probe=[$E2E_ENV_PROBE]", "Enter")
 	h.waitFor("the terminal has the variable", 10*time.Second, func() bool {
 		return strings.Contains(h.capture(shell), "probe=["+envSecret+"]")
 	})
@@ -196,13 +197,13 @@ func TestNewAgentWithEnv(t *testing.T) {
 
 	for _, r := range h.records() {
 		if strings.Contains(strings.Join(r.Args, " "), envSecret) {
-			t.Fatalf("a value on a tmux command line: %q", r.Args)
+			t.Fatalf("a value on an engine command line: %q", r.Args)
 		}
 	}
 }
 
 // TestWorktreeEnvFromAPane (D101): `imux worktree new --env` typed in a
-// pane (TMUX and TMUX_PANE of a shell pane) starts the new project's agent
+// pane (the engine socket variable and the pane id of a shell pane) starts the new project's agent
 // with the environment and gives its own pane the agent's options and
 // @imux_env; the panes of the window it ran in get none of them:
 // new-session -d leaves that window current, so the options name the new
@@ -227,8 +228,8 @@ func TestWorktreeEnvFromAPane(t *testing.T) {
 	pane := h.startSession("claude")
 	h.run("claude", 1)
 	h.attach(120, 30)
-	shell := strings.TrimSpace(h.mustTmux("split-window", "-d", "-t", pane, "-P", "-F", "#{pane_id}", "sh"))
-	inside := []string{"TMUX=" + strings.TrimSpace(h.mustTmux("display-message", "-p", "#{socket_path},#{pid},0")), "TMUX_PANE=" + shell}
+	shell := strings.TrimSpace(h.mustEngine("split-window", "-d", "-t", pane, "-P", "-F", "#{pane_id}", "sh"))
+	inside := []string{engine.EnvSocket + "=" + strings.TrimSpace(h.mustEngine("display-message", "-p", "#{socket_path},#{pid},0")), engine.EnvPane + "=" + shell}
 	if out, errOut, err := h.imuxEnv(inside, "worktree", "new", "fix-env", "claude", "--env", "glm"); err != nil {
 		t.Fatalf("worktree new: %v\n%s%s", err, out, errOut)
 	}
@@ -244,7 +245,7 @@ func TestWorktreeEnvFromAPane(t *testing.T) {
 	}
 	found := ""
 	h.waitFor("the worktree's pane", 5*time.Second, func() bool {
-		for _, l := range strings.Split(h.mustTmux("list-panes", "-a", "-F", "#{pane_id}|#{@imux_agent}|#{@imux_env}|#{session_path}"), "\n") {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id}|#{@imux_agent}|#{@imux_env}|#{session_path}"), "\n") {
 			if f := strings.Split(l, "|"); len(f) == 4 && f[1] == "claude" && f[2] == "glm" && strings.HasSuffix(filepath.ToSlash(f[3]), "/fix-env") {
 				found = f[0]
 			}
@@ -268,7 +269,7 @@ func TestEnvNewPopup(t *testing.T) {
 	_, bar := h.startWithSidebar()
 	c, client := h.attach(140, 40)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
-	h.mustTmux("set-option", "-w", "-t", bar, "@imux_view", "env")
+	h.mustEngine("set-option", "-w", "-t", bar, "@imux_view", "env")
 	_, _, _ = h.imux("__sidebar", "--signal")
 	h.rowOf(bar, "New environment…")
 
@@ -281,7 +282,7 @@ func TestEnvNewPopup(t *testing.T) {
 		c.waitScreenAfter(h, mark, "e.g. glm, work, proxy", 5*time.Second)
 		time.Sleep(200 * time.Millisecond)
 	}
-	// closed waits for the dialog's process to end. tmux 3.3+ holds a lone
+	// closed waits for the dialog's process to end. version 3.3+ holds a lone
 	// Esc 500 ms while a client has not answered its DA queries (this pty
 	// never does): a click before then would reach the popup with it.
 	closed := func() {

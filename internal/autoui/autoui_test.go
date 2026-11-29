@@ -11,7 +11,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
-// A project and a definition name a shell or tmux would read as commands.
+// A project and a definition name a shell or the engine would read as commands.
 const (
 	evilDir  = "/tmp/a b;#(touch x)$(y)"
 	evilName = "tag;$(rm -rf z)#(w)"

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // A pane is working while its screen changed in the last 3 s, blocked when
@@ -119,11 +119,11 @@ func TestPaneEvents(t *testing.T) {
 	}
 }
 
-// A restarted watcher starts from the states tmux has: one that did not
+// A restarted watcher starts from the states the engine has: one that did not
 // change is not written again (its time stays), one that did is.
 func TestPaneStatesLoad(t *testing.T) {
 	f := &fakeServer{panes: "%1\tidle\n%2\tworking\n%3\t\n"}
-	s := &PaneStates{T: &tmux.Client{Bin: "tmux", Socket: "t", Runner: f}}
+	s := &PaneStates{T: &engine.Client{Bin: "imux-core", Socket: "t", Runner: f}}
 	s.Load(context.Background())
 	now := testutil.FrozenTime
 	got := s.Commands(now, map[string]time.Time{"%1": now.Add(-time.Minute), "%2": now.Add(-time.Minute), "%3": now.Add(-time.Minute)}, nil)

@@ -1,12 +1,13 @@
 # Contributing to i-mux
 
-Thanks for helping. i-mux is small on purpose: one static Go binary, tmux for everything on screen,
-and no runtime dependencies besides tmux. Read [ARCHITECTURE.md](ARCHITECTURE.md) for the design
+Thanks for helping. i-mux is small on purpose: one static Go binary and its own engine,
+i-mux-core (`imux-core`), for everything on screen, and no other runtime dependencies. Read [ARCHITECTURE.md](ARCHITECTURE.md) for the design
 and [TASKS.md](TASKS.md) for the plan.
 
 ## Building and testing
 
-You need Go (see `go.mod`), tmux ≥ 3.2 and, for the full check, golangci-lint and shellcheck.
+You need Go (see `go.mod`) and, for the full check, golangci-lint and shellcheck; `make build`
+builds the engine too.
 
 ```sh
 make ci            # every check CI runs, here: run it before you push
@@ -39,7 +40,7 @@ same here, with Go and Git for Windows installed, in PowerShell:
 ```powershell
 go test ./...
 go build -o bin\imux.exe ./cmd/imux; go build -o bin\imux-core.exe ./cmd/imux-core
-$env:IMUX_E2E_BIN = "$PWD\bin\imux.exe"; $env:IMUX_TMUX_BIN = "$PWD\bin\imux-core.exe"
+$env:IMUX_E2E_BIN = "$PWD\bin\imux.exe"; $env:IMUX_ENGINE_BIN = "$PWD\bin\imux-core.exe"
 go test -tags e2e -count=1 ./e2e/...
 ```
 
@@ -77,7 +78,7 @@ document is model-facing and always English.
 ## Screenshots
 
 The images in `docs/images` are real i-mux screens with demo agents (`scripts/screenshots`), not
-mock-ups. After a UI change, regenerate them on Linux or macOS with tmux 3.4+ and python3:
+mock-ups. After a UI change, regenerate them on Linux or macOS with python3:
 
 ```sh
 make build && scripts/screenshots/shoot.sh

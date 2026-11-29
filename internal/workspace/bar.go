@@ -5,12 +5,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
-// Agent-bar ranges (§9.3). tmux limits a range argument to 15 bytes.
+// Agent-bar ranges (§9.3). The engine limits a range argument to 15 bytes.
 const (
 	RangePrefix   = "imux:"
 	RangeSessions = "imux:sessions"
@@ -32,7 +32,7 @@ type BarAgent struct {
 }
 
 // AgentRange is the agent-bar range argument of agent id: "imux:<id>", or
-// "imux:<binary>" when that would exceed tmux's 15-byte limit (tmux drops a
+// "imux:<binary>" when that would exceed the engine's 15-byte limit (the engine drops a
 // longer range, so the entry could not be clicked): "imux:agy" for
 // Antigravity. AgentOfRange maps both forms back.
 func AgentRange(id session.AgentID) string {
@@ -57,7 +57,7 @@ func AgentOfRange(x string) (session.AgentID, bool) {
 }
 
 // AgentBar renders status-format[1] (§9.3): the agent bar for the active
-// pane, highlighted by tmux formats alone (no imux process on focus
+// pane, highlighted by engine formats alone (no imux process on focus
 // changes). With clickable, every region is a `range=user|imux:<x>`.
 //
 // Overflow (Q29): when the client is narrower than the full bar, entries of
@@ -165,11 +165,11 @@ func (w *WS) barAgents() []BarAgent {
 }
 
 func init() {
-	agentBar = func(w *WS, v tmux.Version) string {
-		if !w.Cfg.Tmux.AgentBar {
+	agentBar = func(w *WS, v engine.Version) string {
+		if !w.Cfg.Workspace.AgentBar {
 			return ""
 		}
-		clickable := w.Cfg.Tmux.Mouse
+		clickable := w.Cfg.Workspace.Mouse
 		return AgentBar(w.barAgents(), clickable)
 	}
 }

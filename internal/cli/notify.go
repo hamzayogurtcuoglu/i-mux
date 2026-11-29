@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/notify"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/watch"
 )
 
@@ -23,14 +23,14 @@ const NotifyEvery = 30 * time.Second
 // each kind per pane per NotifyEvery.
 type notifier struct {
 	cfg  config.Notify
-	t    *tmux.Client
+	t    *engine.Client
 	n    *notify.Notifier
 	now  func() time.Time
 	mu   sync.Mutex
 	last map[string]time.Time
 }
 
-func newNotifier(cfg config.Notify, t *tmux.Client) *notifier {
+func newNotifier(cfg config.Notify, t *engine.Client) *notifier {
 	return &notifier{
 		cfg: cfg, t: t, now: time.Now, last: map[string]time.Time{},
 		n: &notify.Notifier{Command: strings.Fields(cfg.Command)},
@@ -43,24 +43,24 @@ func (nf *notifier) Send(ctx context.Context, events []watch.PaneEvent) {
 		return
 	}
 	out, err := nf.t.Run(ctx,
-		tmux.DelimCmd("clients"), tmux.Cmd{"list-clients", "-F", "#{client_tty}\t#{client_name}\t#{window_id}\t#{client_flags}"},
-		tmux.DelimCmd("term"), tmux.Cmd{"show-options", "-gqv", "@imux_terminal"},
-		tmux.DelimCmd("panes"), tmux.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{@imux_agent}\t#{@imux_name}\t#{window_id}\t#{window_index}\t#{@imux_cwd}\t#{@imux_tab}\t#{@imux_tab_auto}"})
+		engine.DelimCmd("clients"), engine.Cmd{"list-clients", "-F", "#{client_tty}\t#{client_name}\t#{window_id}\t#{client_flags}"},
+		engine.DelimCmd("term"), engine.Cmd{"show-options", "-gqv", "@imux_terminal"},
+		engine.DelimCmd("panes"), engine.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{@imux_agent}\t#{@imux_name}\t#{window_id}\t#{window_index}\t#{@imux_cwd}\t#{@imux_tab}\t#{@imux_tab_auto}"})
 	if err != nil {
 		return
 	}
-	sec := tmux.Sections(out)
+	sec := engine.Sections(out)
 	program := strings.TrimSpace(sec["term"])
 	var clients []notify.Client
 	looking := map[string]bool{} // windows a focused terminal shows
-	for _, r := range tmux.Rows(sec["clients"], 4) {
+	for _, r := range engine.Rows(sec["clients"], 4) {
 		clients = append(clients, notify.Client{TTY: r[0], Program: program})
 		if strings.Contains(r[3], "focused") {
 			looking[r[2]] = true
 		}
 	}
 	panes := map[string][]string{}
-	for _, r := range tmux.Rows(sec["panes"], 8) {
+	for _, r := range engine.Rows(sec["panes"], 8) {
 		panes[r[0]] = r
 	}
 	now := nf.now()
@@ -96,8 +96,8 @@ func (nf *notifier) Send(ctx context.Context, events []watch.PaneEvent) {
 		if _, err := nf.n.System(ctx, m); err != nil {
 			nf.n.Terminals(clients, m)
 		}
-		for _, c := range tmux.Rows(sec["clients"], 4) {
-			_, _ = nf.t.Run(ctx, tmux.Cmd{"display-message", "-c", c[1], tmux.EscapeMessage("🔔 " + m.Title)})
+		for _, c := range engine.Rows(sec["clients"], 4) {
+			_, _ = nf.t.Run(ctx, engine.Cmd{"display-message", "-c", c[1], engine.EscapeMessage("🔔 " + m.Title)})
 		}
 	}
 }

@@ -1,6 +1,6 @@
 // Package watch is the limit watcher daemon (§10): a singleton process that
 // polls agent panes for usage-limit messages while a client is attached,
-// sleeps while none is, and exits when imux's tmux server is gone.
+// sleeps while none is, and exits when imux's engine server is gone.
 package watch
 
 import (
@@ -19,10 +19,10 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/selfexec"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // LogMax is the size at which watch.log is rotated (one .1 file is kept).
@@ -168,7 +168,7 @@ func (r *rotatingLog) Write(b []byte) (int, error) {
 }
 
 // Ticker is one poll of the server. attached reports whether a (non
-// control-mode) client is attached; err wrapping tmux.ErrNoServer ends the
+// control-mode) client is attached; err wrapping engine.ErrNoServer ends the
 // daemon.
 type Ticker interface {
 	Tick(ctx context.Context) (attached bool, err error)
@@ -176,7 +176,7 @@ type Ticker interface {
 
 // Daemon is a running watcher.
 type Daemon struct {
-	T            *tmux.Client
+	T            *engine.Client
 	Tick         Ticker
 	PollInterval time.Duration
 	IdleInterval time.Duration
@@ -195,8 +195,8 @@ func (d *Daemon) Loop(ctx context.Context) error {
 			return ErrUpgraded
 		}
 		attached, err := d.Tick.Tick(ctx)
-		if errors.Is(err, tmux.ErrNoServer) {
-			d.Log.Printf("tmux server gone; exiting")
+		if errors.Is(err, engine.ErrNoServer) {
+			d.Log.Printf("engine server gone; exiting")
 			return nil
 		}
 		if err != nil {
@@ -241,7 +241,7 @@ var ErrUpgraded = errors.New("imux binary replaced")
 // Run is `imux __watch run`: take the singleton lock (exit quietly when
 // another watcher holds it), write the pid, tune the runtime for a small
 // footprint and loop with tick.
-func Run(newTicker func(logger *log.Logger) (Ticker, *tmux.Client, time.Duration, time.Duration, error)) error {
+func Run(newTicker func(logger *log.Logger) (Ticker, *engine.Client, time.Duration, time.Duration, error)) error {
 	f, locked, err := lockPid()
 	if err != nil {
 		return err
@@ -268,7 +268,7 @@ func Run(newTicker func(logger *log.Logger) (Ticker, *tmux.Client, time.Duration
 	logger := log.New(io.Writer(rl), fmt.Sprintf("watch[%d] ", os.Getpid()), log.LstdFlags)
 	// The config's time before newTicker reads the config: a change saved
 	// meanwhile is then seen, where noted after it was taken for the one
-	// read, and an older theme stayed in tmux.conf (D66).
+	// read, and an older theme stayed in engine.conf (D66).
 	cfgPath := paths.Config()
 	cfgMod := config.ModTime(cfgPath)
 	tk, tc, poll, idle, err := newTicker(logger)

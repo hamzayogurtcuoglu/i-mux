@@ -34,7 +34,7 @@ If the answer for a system is "it does not apply", say why in the decision.
 |---|---|---|---|
 | Paths | `/`, `$HOME`, `/tmp` (a symlink on macOS) | `\`, `%USERPROFILE%`, `%LOCALAPPDATA%`, drive letters | `filepath`, never string joins; compare resolved paths |
 | Executables | mode bits | `.exe`, `PATHEXT` | `sysx.ExeSuffix`, `sysx.Executable` |
-| Commands | `sh -c` lines | no POSIX shell: argv form (E14, X1) | `tmux.UICommand`, `QuoteProgram`, never a hand-built shell line |
+| Commands | `sh -c` lines | no POSIX shell: argv form (E14, X1) | `engine.UICommand`, `QuoteProgram`, never a hand-built shell line |
 | Processes | cheap `fork`/`exec`, `setsid` | slow starts, job objects, no signals | fewer processes; `sysx` for signals, locks, detaching |
 | Terminal | a pty | ConPTY or the console (K8–K13) | mouse modes, OSC queries, colours ConPTY changes |
 | Fonts | the terminal's settings | Windows Terminal per profile, VS Code, `HKCU\Console` | a font installed *and* chosen; emoji when not |

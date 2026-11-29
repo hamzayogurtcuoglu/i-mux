@@ -75,7 +75,7 @@ func TestSettingsMenu(t *testing.T) {
 	}
 	// Values change the rows.
 	w.Cfg.Completion.Enabled, w.Cfg.Theme.AutoSwitch, w.Cfg.Notify.Sound = true, true, false
-	w.Cfg.Tmux.Icons, w.Cfg.OnLimit, w.Cfg.Handoff.OnArrival = "emoji", "off", "continue"
+	w.Cfg.Workspace.Icons, w.Cfg.OnLimit, w.Cfg.Handoff.OnArrival = "emoji", "off", "continue"
 	w.Cfg.OnPermission = "approve"
 	got = ""
 	for _, it := range w.SettingsMenu("%1", "").Items {
@@ -221,7 +221,7 @@ func TestEditorMenu(t *testing.T) {
 // with a sidebar, or turned off, is not; nothing when sidebars are off.
 func TestWindowsWithoutSidebar(t *testing.T) {
 	w, f, _ := testWS(t)
-	w.Cfg.Tmux.Sidebar = true
+	w.Cfg.Workspace.Sidebar = true
 	f.replies["list-panes"] = "@1\t%1\tsidebar\t\t0\n@1\t%2\t\t\t0\n" + // has one
 		"@2\t%3\t\t\t1\n@2\t%4\t\t\t0\n" + // killed: the live pane
 		"@3\t%5\t\t\t1\n" + // only a dead agent pane
@@ -233,7 +233,7 @@ func TestWindowsWithoutSidebar(t *testing.T) {
 	if want := map[string]string{"@2": "%4", "@3": "%5"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
-	w.Cfg.Tmux.Sidebar = false
+	w.Cfg.Workspace.Sidebar = false
 	if got, _ := w.WindowsWithoutSidebar(context.Background()); len(got) != 0 {
 		t.Fatalf("sidebars off in the config: %v", got)
 	}

@@ -1,4 +1,4 @@
-package tmux
+package engine
 
 import (
 	"os"
@@ -69,11 +69,11 @@ func TestArgvFormCommands(t *testing.T) {
 }
 
 // The generated config without a POSIX shell: every run-shell in the argv
-// form, the Windows paths quoted for tmux.
+// form, the Windows paths quoted for the engine.
 func TestGenerateConfArgvGolden(t *testing.T) {
 	withArgvForm(t)
 	in := confInput("3.8")
 	in.Self = winSelf
-	in.LocalConf = `C:\Users\test\.imux\tmux.local.conf`
-	golden(t, "tmux-3.8-argv.conf.golden", GenerateConf(in))
+	in.LocalConf = `C:\Users\test\.imux\engine.local.conf`
+	golden(t, "engine-argv.conf.golden", GenerateConf(in))
 }

@@ -21,9 +21,9 @@ func TestAutoFontWanted(t *testing.T) {
 		return func(k string) string { return m[k] }
 	}
 	emoji := &config.Config{}
-	emoji.Tmux.Icons = "emoji"
+	emoji.Workspace.Icons = "emoji"
 	auto := &config.Config{}
-	auto.Tmux.Icons = "auto"
+	auto.Workspace.Icons = "auto"
 	failed := func(ago time.Duration) []byte {
 		return []byte("failed " + strconv.FormatInt(now.Add(-ago).Unix(), 10) + "\n")
 	}

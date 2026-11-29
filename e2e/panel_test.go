@@ -27,7 +27,7 @@ func (h *H) closedRowOf(bar, text string) (x, y int) {
 		}
 		return false
 	})
-	pos := strings.Fields(h.mustTmux("display-message", "-p", "-t", bar, "#{pane_left} #{pane_top} #{status-position} #{status}"))
+	pos := strings.Fields(h.mustEngine("display-message", "-p", "-t", bar, "#{pane_left} #{pane_top} #{status-position} #{status}"))
 	left, _ := strconv.Atoi(pos[0])
 	top, _ := strconv.Atoi(pos[1])
 	if pos[2] == "top" && pos[3] != "off" {
@@ -51,7 +51,7 @@ func TestClosePanel(t *testing.T) {
 	c, _ := h.attach(140, 40)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
 	width := func(p string) int {
-		n, _ := strconv.Atoi(strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", p, "#{pane_width}")))
+		n, _ := strconv.Atoi(strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", p, "#{pane_width}")))
 		return n
 	}
 	x, y := h.rowOf(bar, "🤖")
@@ -125,19 +125,19 @@ func TestDragPanelEdge(t *testing.T) {
 	h.run("codex", 1)
 	var bar2 string
 	h.waitFor("the second tab's sidebar", 10*time.Second, func() bool {
-		for _, l := range strings.Split(h.mustTmux("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
 			if f := strings.Fields(l); len(f) == 2 && f[1] == "sidebar" && f[0] != bar {
 				bar2 = f[0]
 			}
 		}
 		return bar2 != ""
 	})
-	h.mustTmux("select-window", "-t", agentPane)
+	h.mustEngine("select-window", "-t", agentPane)
 	c, _ := h.attach(140, 40)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
 	h.rowOf(bar, "🤖") // drawn at its width
 	width := func(p string) int {
-		n, _ := strconv.Atoi(strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", p, "#{pane_width}")))
+		n, _ := strconv.Atoi(strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", p, "#{pane_width}")))
 		return n
 	}
 	if w := width(bar); w != 43 {
@@ -146,7 +146,7 @@ func TestDragPanelEdge(t *testing.T) {
 
 	// Press on the edge (the border column right of the panel), move 17
 	// columns right with the button down, release.
-	pos := strings.Fields(h.mustTmux("display-message", "-p", "-t", bar, "#{pane_left} #{pane_top} #{status-position}"))
+	pos := strings.Fields(h.mustEngine("display-message", "-p", "-t", bar, "#{pane_left} #{pane_top} #{status-position}"))
 	left, _ := strconv.Atoi(pos[0])
 	top, _ := strconv.Atoi(pos[1])
 	if pos[2] == "top" {
@@ -187,7 +187,7 @@ func TestDragPanelEdge(t *testing.T) {
 	h.run("copilot", 1)
 	h.waitFor("a new tab's panel at 60", 10*time.Second, func() bool {
 		n := 0
-		for _, l := range strings.Split(h.mustTmux("list-panes", "-a", "-F", "#{@imux_role} #{pane_width}"), "\n") {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{@imux_role} #{pane_width}"), "\n") {
 			if f := strings.Fields(l); len(f) == 2 && f[0] == "sidebar" && f[1] == "60" {
 				n++
 			}

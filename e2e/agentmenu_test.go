@@ -34,7 +34,7 @@ func TestAgentMenu(t *testing.T) {
 
 	// Close Codex from its row.
 	var codexPane string
-	for _, l := range strings.Split(h.mustTmux("list-panes", "-t", agentPane, "-F", "#{pane_id} #{@imux_agent}"), "\n") {
+	for _, l := range strings.Split(h.mustEngine("list-panes", "-t", agentPane, "-F", "#{pane_id} #{@imux_agent}"), "\n") {
 		if f := strings.Fields(l); len(f) == 2 && f[1] == "codex" {
 			codexPane = f[0]
 		}
@@ -50,7 +50,7 @@ func TestAgentMenu(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	c.Write("y")
 	h.waitFor("codex closed, claude kept", 5*time.Second, func() bool {
-		out := h.mustTmux("list-panes", "-t", agentPane, "-F", "#{pane_id}")
+		out := h.mustEngine("list-panes", "-t", agentPane, "-F", "#{pane_id}")
 		return !strings.Contains(out, codexPane+"\n") && strings.Contains(out, agentPane)
 	})
 }

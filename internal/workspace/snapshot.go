@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // PaneSnap is one agent pane of a saved tab (§9.3 "Recent and restore").
@@ -39,7 +39,7 @@ type TabSnap struct {
 type ProjectSnap struct {
 	Dir    string    `json:"dir"`
 	Tabs   []TabSnap `json:"tabs"`
-	Server string    `json:"server,omitempty"` // the tmux server it was open in
+	Server string    `json:"server,omitempty"` // the engine server it was open in
 	Open   bool      `json:"open,omitempty"`
 	At     int64     `json:"at"` // unix seconds
 }
@@ -102,9 +102,9 @@ func (s *Snapshots) Save() error {
 
 const snapFormat = "#{session_path}\t#{window_index}\t#{@imux_tab}\t#{window_layout}\t#{window_active}\t#{@imux_role}\t#{@imux_agent}\t#{@imux_name}\t#{pane_dead}\t#{@imux_trail}\t#{@imux_env}"
 
-// ServerID identifies the running tmux server ("" when none runs).
+// ServerID identifies the running engine server ("" when none runs).
 func (w *WS) ServerID(ctx context.Context) string {
-	out, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "#{pid}-#{start_time}"})
+	out, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "#{pid}-#{start_time}"})
 	if err != nil {
 		return ""
 	}
@@ -113,14 +113,14 @@ func (w *WS) ServerID(ctx context.Context) string {
 
 // Capture reads every open project of the server.
 func (w *WS) Capture(ctx context.Context) ([]ProjectSnap, error) {
-	out, err := w.T.Run(ctx, tmux.Cmd{"list-panes", "-a", "-F", snapFormat})
+	out, err := w.T.Run(ctx, engine.Cmd{"list-panes", "-a", "-F", snapFormat})
 	if err != nil {
 		return nil, err
 	}
 	var projects []ProjectSnap
 	byDir := map[string]int{}
 	tabOf := map[string]int{} // dir + window index → tab
-	for _, r := range tmux.Rows(out, 11) {
+	for _, r := range engine.Rows(out, 11) {
 		dir := r[0]
 		pi, ok := byDir[dir]
 		if !ok {
@@ -207,7 +207,7 @@ func markClosed(dir string) {
 	}
 }
 
-// Interrupted lists the projects that were open in an earlier tmux server
+// Interrupted lists the projects that were open in an earlier engine server
 // (it went away, e.g. with a reboot or a quit) and are not open now, with
 // or without agents (D75).
 func (s *Snapshots) Interrupted(server string, open map[string]bool) []ProjectSnap {
@@ -244,23 +244,23 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 		first := ""
 		for i, p := range panes {
 			l := Launch{Agent: p.Agent, CWD: snap.Dir, ResumeID: w.resumeID(ctx, f, p, snap.Dir), Env: p.Env}
-			var create func(cmd []string) tmux.Cmd
+			var create func(cmd []string) engine.Cmd
 			target := "" // a split or a window: the options' current pane
 			switch {
 			case i > 0:
-				create = func(cmd []string) tmux.Cmd {
+				create = func(cmd []string) engine.Cmd {
 					// No -d: the options that follow in the batch go to the
 					// new pane, which must be the current one.
-					return append(tmux.Cmd{"split-window", "-h", "-t", first, "-c", snap.Dir, "-P", "-F", "#{pane_id}"}, cmd...)
+					return append(engine.Cmd{"split-window", "-h", "-t", first, "-c", snap.Dir, "-P", "-F", "#{pane_id}"}, cmd...)
 				}
 			case res.Pane == "":
 				target = sessionTarget(name)
-				create = func(cmd []string) tmux.Cmd {
-					return append(tmux.Cmd{"new-session", "-d", "-s", name, "-c", snap.Dir, "-P", "-F", "#{pane_id}"}, cmd...)
+				create = func(cmd []string) engine.Cmd {
+					return append(engine.Cmd{"new-session", "-d", "-s", name, "-c", snap.Dir, "-P", "-F", "#{pane_id}"}, cmd...)
 				}
 			default:
-				create = func(cmd []string) tmux.Cmd {
-					return append(tmux.Cmd{"new-window", "-t", "=" + name + ":", "-c", snap.Dir, "-P", "-F", "#{pane_id}"}, cmd...)
+				create = func(cmd []string) engine.Cmd {
+					return append(engine.Cmd{"new-window", "-t", "=" + name + ":", "-c", snap.Dir, "-P", "-F", "#{pane_id}"}, cmd...)
 				}
 			}
 			pane, err := w.launchNew(ctx, l, target, create)
@@ -281,20 +281,20 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 				}
 			}
 			if p.Name != "" {
-				_, _ = w.T.Run(ctx, tmux.Cmd{"set-option", "-p", "-t", pane, sidebar.OptName, p.Name})
+				_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-p", "-t", pane, sidebar.OptName, p.Name})
 			}
 		}
 		if first == "" {
 			continue
 		}
 		if tab.Name != "" {
-			_, _ = w.T.Run(ctx, tmux.Cmd{"set-option", "-w", "-t", first, "@imux_tab", tab.Name})
+			_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-w", "-t", first, "@imux_tab", tab.Name})
 		}
 		if tab.Sidebar {
 			w.maybeSidebar(ctx, first)
 		}
 		if tab.Layout != "" && len(panes) == len(tab.Panes) {
-			_, _ = w.T.Run(ctx, tmux.Cmd{"select-layout", "-t", first, tab.Layout})
+			_, _ = w.T.Run(ctx, engine.Cmd{"select-layout", "-t", first, tab.Layout})
 		}
 		if tab.Active {
 			activeWin = first
@@ -304,7 +304,7 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 		return w.restoreEmpty(ctx, name, snap)
 	}
 	if activeWin != "" {
-		_, _ = w.T.Run(ctx, tmux.Cmd{"select-window", "-t", activeWin})
+		_, _ = w.T.Run(ctx, engine.Cmd{"select-window", "-t", activeWin})
 	}
 	EnsureWatcher(w)
 	return res, nil
@@ -339,7 +339,7 @@ func (w *WS) startsAgent(snap *ProjectSnap) bool {
 func (w *WS) restoreEmpty(ctx context.Context, name string, snap *ProjectSnap) (*StartResult, error) {
 	// The options that follow in the batch name the new session's pane:
 	// new-session -d does not make it the current one (launchNew).
-	cmds := append([]tmux.Cmd{{"new-session", "-d", "-s", name, "-c", snap.Dir, "-P", "-F", "#{pane_id}", w.Self, "__empty"}},
+	cmds := append([]engine.Cmd{{"new-session", "-d", "-s", name, "-c", snap.Dir, "-P", "-F", "#{pane_id}", w.Self, "__empty"}},
 		sidebar.EmptyOpts(sessionTarget(name), snap.Dir)...)
 	out, err := w.T.Run(ctx, cmds...)
 	if err != nil {
@@ -347,7 +347,7 @@ func (w *WS) restoreEmpty(ctx context.Context, name string, snap *ProjectSnap) (
 	}
 	pane := strings.TrimSpace(strings.SplitN(out, "\n", 2)[0])
 	if !strings.HasPrefix(pane, "%") {
-		return nil, fmt.Errorf("tmux: unexpected new pane id %q", pane)
+		return nil, fmt.Errorf("engine: unexpected new pane id %q", pane)
 	}
 	bar := len(snap.Tabs) == 0
 	for _, t := range snap.Tabs {

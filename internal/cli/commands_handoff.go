@@ -78,7 +78,7 @@ func getwd(flagVal string) (string, error) {
 	return os.Getwd()
 }
 
-// paneHandoff builds a handoff for a tmux pane (set by the workspace layer).
+// paneHandoff builds a handoff for an engine pane (set by the workspace layer).
 var paneHandoff func(e *Env, cfg *config.Config, pane string, to session.AgentID, budget int) (string, error)
 
 func runHandoff(e *Env, args []string) (err error) {
@@ -87,7 +87,7 @@ func runHandoff(e *Env, args []string) (err error) {
 	toF := fs.String("to", "", "target agent")
 	cwdF := fs.String("cwd", "", "project directory (default: current directory)")
 	sessF := fs.String("session", "", "session id, agent:id or file path")
-	paneF := fs.String("pane", "", "build from a tmux pane (%N)")
+	paneF := fs.String("pane", "", "build from an engine pane (%N)")
 	printF := fs.Bool("print", false, "print the document instead of starting the target agent")
 	pagerF := fs.Bool("pager", false, "with --print, show what it prints in a pager (the preview popup without a POSIX shell)")
 	budgetF := fs.Int("budget", 0, "character budget (default: config handoff.budget_chars)")
@@ -124,7 +124,7 @@ func runHandoff(e *Env, args []string) (err error) {
 	}
 	if *paneF != "" {
 		if paneHandoff == nil {
-			return errors.New("--pane needs the tmux workspace")
+			return errors.New("--pane needs the i-mux workspace")
 		}
 		text, err := paneHandoff(e, cfg, *paneF, to, *budgetF)
 		if err != nil {

@@ -1,4 +1,4 @@
-// Package bus lets agents talk to each other through tmux (§12): list
+// Package bus lets agents talk to each other through the engine (§12): list
 // panes, read a pane's screen, send it a message and wait until it is idle.
 // Agents call these commands from their own shell tool; targets are always
 // panes on imux's socket.
@@ -16,10 +16,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -142,12 +142,12 @@ func (n projectNames) of(sess string) string {
 
 // projects reads every session's folder.
 func (b *Bus) projects(ctx context.Context) projectNames {
-	out, err := b.W.T.Run(ctx, tmux.Cmd{"list-sessions", "-F", "#{session_name}\t#{session_path}"})
+	out, err := b.W.T.Run(ctx, engine.Cmd{"list-sessions", "-F", "#{session_name}\t#{session_path}"})
 	n := projectNames{}
 	if err != nil {
 		return n
 	}
-	for _, f := range tmux.Rows(out, 2) {
+	for _, f := range engine.Rows(out, 2) {
 		if f[1] != "" {
 			n[f[0]] = filepath.Base(f[1])
 		}
@@ -279,16 +279,16 @@ func (b *Bus) hashes(ctx context.Context, ids []string) (map[string]uint64, erro
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	var cmds []tmux.Cmd
+	var cmds []engine.Cmd
 	for _, id := range ids {
-		cmds = append(cmds, tmux.DelimCmd(id), tmux.Cmd{"capture-pane", "-p", "-J", "-t", id})
+		cmds = append(cmds, engine.DelimCmd(id), engine.Cmd{"capture-pane", "-p", "-J", "-t", id})
 	}
 	out, err := b.W.T.Run(ctx, cmds...)
 	if err != nil {
 		return nil, err
 	}
 	res := map[string]uint64{}
-	for id, screen := range tmux.Sections(out) {
+	for id, screen := range engine.Sections(out) {
 		h := fnv.New64a()
 		_, _ = h.Write([]byte(screen))
 		res[id] = h.Sum64()

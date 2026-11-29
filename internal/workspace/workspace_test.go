@@ -12,25 +12,25 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/launch"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
-// fakeTmux scripts tmux replies by the first command of each invocation.
-type fakeTmux struct {
+// fakeEngine scripts the engine replies by the first command of each invocation.
+type fakeEngine struct {
 	calls   [][]string
 	replies map[string]string // first command → stdout
 	errs    map[string]string // first command → stderr (failure)
 }
 
-func (f *fakeTmux) Spawn(bin string, args []string) error {
+func (f *fakeEngine) Spawn(bin string, args []string) error {
 	_, _, err := f.Run(context.Background(), bin, args)
 	return err
 }
 
-func (f *fakeTmux) Run(_ context.Context, _ string, args []string) ([]byte, []byte, error) {
+func (f *fakeEngine) Run(_ context.Context, _ string, args []string) ([]byte, []byte, error) {
 	f.calls = append(f.calls, args)
 	cmd := ""
 	for i, a := range args {
@@ -45,13 +45,13 @@ func (f *fakeTmux) Run(_ context.Context, _ string, args []string) ([]byte, []by
 	return []byte(f.replies[cmd]), nil, nil
 }
 
-func testWS(t *testing.T) (*WS, *fakeTmux, *testutil.Homes) {
+func testWS(t *testing.T) (*WS, *fakeEngine, *testutil.Homes) {
 	t.Helper()
 	h := testutil.Isolate(t)
-	f := &fakeTmux{replies: map[string]string{}, errs: map[string]string{}}
+	f := &fakeEngine{replies: map[string]string{}, errs: map[string]string{}}
 	w := &WS{
 		Cfg:  config.Default(),
-		T:    &tmux.Client{Bin: "tmux", Socket: "test", Runner: f},
+		T:    &engine.Client{Bin: "imux-core", Socket: "test", Runner: f},
 		Self: "/opt/imux/bin/imux",
 		Now:  testutil.Clock().Now,
 	}
@@ -185,7 +185,7 @@ func TestLabelAndDefaultAgent(t *testing.T) {
 }
 
 // TestStartBatchesOptions: the new session and its pane options are set in
-// one tmux exec, naming the pane the first command created: new-session -d
+// one the engine exec, naming the pane the first command created: new-session -d
 // does not make it the current pane, so options with no target would go
 // to the caller's pane when imux runs inside one.
 func TestStartBatchesOptions(t *testing.T) {
@@ -252,7 +252,7 @@ func TestStartBatchesOptions(t *testing.T) {
 	}
 }
 
-// TestNewWindowEnsuresWatcher (T3.10, D86): a window opened inside tmux
+// TestNewWindowEnsuresWatcher (T3.10, D86): a window opened inside the engine
 // (`imux <agent>` there) brings the watcher back when it died with the
 // server living on, as Start does.
 func TestNewWindowEnsuresWatcher(t *testing.T) {
@@ -286,7 +286,7 @@ func TestPaneParsing(t *testing.T) {
 	if p.Agent != "" || p.CWD != "/elsewhere" || !p.Dead || p.Trail != nil {
 		t.Fatalf("plain pane %+v", p)
 	}
-	if _, err := w.Pane(context.Background(), "%9"); !errors.Is(err, tmux.ErrNoPane) {
+	if _, err := w.Pane(context.Background(), "%9"); !errors.Is(err, engine.ErrNoPane) {
 		t.Fatalf("mismatched id: %v", err)
 	}
 }

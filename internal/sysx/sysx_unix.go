@@ -126,7 +126,7 @@ const ExeSuffix = ""
 // its engine (§9.2a).
 const POSIXShell = true
 
-// ShellArgv is how the user's interactive shell sh (tmux's default-shell)
+// ShellArgv is how the user's interactive shell sh (the engine's default-shell)
 // starts in a pane: as a login shell.
 func ShellArgv(sh string) []string { return []string{sh, "-l"} }
 

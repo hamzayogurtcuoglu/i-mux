@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 )
 
 // PanesFormat lists the panes of a pane's window (their ids).
@@ -37,10 +37,10 @@ func ClampWidth(w int) int {
 // is a stream of resizes, saved once at its end.
 var SaveAfter = 600 * time.Millisecond
 
-// SaveWidth writes the panel's width into the config (tmux.sidebar_width),
+// SaveWidth writes the panel's width into the config (workspace.sidebar_width),
 // which every sidebar and new windows use; tests replace it.
 var SaveWidth = func(path string, w int) error {
-	return config.Set(path, "tmux", "sidebar_width", strconv.Itoa(w))
+	return config.Set(path, "workspace", "sidebar_width", strconv.Itoa(w))
 }
 
 // settle keeps the sidebar at its width (§9.3 "Resizing the panel"). A width
@@ -67,7 +67,7 @@ func (s *sidebar) settle(ctx context.Context, cur Geom, closed bool) bool {
 		}
 	}
 	if cur.WinW >= want+20 {
-		_, _ = s.t.Run(ctx, tmux.Cmd{"resize-pane", "-t", s.o.Pane, "-x", strconv.Itoa(want)})
+		_, _ = s.t.Run(ctx, engine.Cmd{"resize-pane", "-t", s.o.Pane, "-x", strconv.Itoa(want)})
 	}
 	return took
 }
@@ -89,14 +89,14 @@ func (s *sidebar) saveLater() {
 // sidebars, which read it and take it (every tab has the same panel).
 func (s *sidebar) saveWidth(ctx context.Context) {
 	src := s.o.Source
-	if src.CfgPath == "" || src.Cfg != nil && src.Cfg.Tmux.SidebarWidth == s.o.Width {
+	if src.CfgPath == "" || src.Cfg != nil && src.Cfg.Workspace.SidebarWidth == s.o.Width {
 		return
 	}
 	if err := SaveWidth(src.CfgPath, s.o.Width); err != nil {
 		return // a config that does not load stays as it is; the width holds here
 	}
 	if src.Cfg != nil {
-		src.Cfg.Tmux.SidebarWidth = s.o.Width
+		src.Cfg.Workspace.SidebarWidth = s.o.Width
 	}
 	RefreshAll(ctx, s.t)
 }

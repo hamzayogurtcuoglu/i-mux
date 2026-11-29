@@ -9,12 +9,12 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/nerdfont"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/termfont"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 func init() {
@@ -67,8 +67,8 @@ func runFontCtx(ctx context.Context, e *Env, args []string) error {
 		return &ExitCodeError{Code: ExitError}
 	}
 	icons := "auto"
-	if cfg, err := loadConfig(e); err == nil && cfg.Tmux.Icons != "" {
-		icons = cfg.Tmux.Icons
+	if cfg, err := loadConfig(e); err == nil && cfg.Workspace.Icons != "" {
+		icons = cfg.Workspace.Icons
 	}
 	present := sys.Present()
 	fontStatus(e, sys, icons, present)
@@ -172,7 +172,7 @@ func runFontCtx(ctx context.Context, e *Env, args []string) error {
 		if err := setSetting("icons", want); err != nil {
 			fmt.Fprintln(e.Stdout, i18n.T("settings.failed", err.Error()))
 		} else {
-			sidebar.RefreshAll(ctx, tmux.New(paths.TmuxConf()))
+			sidebar.RefreshAll(ctx, engine.New(paths.EngineConf()))
 		}
 	}
 	fmt.Fprintln(e.Stdout, i18n.T("font.icons", want))

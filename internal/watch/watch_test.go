@@ -14,10 +14,10 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 func TestLogRotation(t *testing.T) {
@@ -117,7 +117,7 @@ func (s *scriptedTicker) calls() int32 { return s.n.Load() }
 
 func (s *scriptedTicker) Tick(context.Context) (bool, error) {
 	if s.n.Add(1) == s.failAt {
-		return false, &tmux.Error{Kind: tmux.ErrNoServer}
+		return false, &engine.Error{Kind: engine.ErrNoServer}
 	}
 	return s.attached, nil
 }
@@ -159,7 +159,7 @@ func TestLoopWakesAndStops(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("SIGTERM did not stop the loop")
 	}
-	if !errors.Is(&tmux.Error{Kind: tmux.ErrNoServer}, tmux.ErrNoServer) {
+	if !errors.Is(&engine.Error{Kind: engine.ErrNoServer}, engine.ErrNoServer) {
 		t.Fatal("sanity")
 	}
 	if !Attached("1\n0\n") || Attached("1\n") || Attached("") {

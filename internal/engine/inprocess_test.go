@@ -1,4 +1,4 @@
-package tmux
+package engine
 
 import (
 	"context"
@@ -51,7 +51,7 @@ func engineFile(t *testing.T) string {
 func TestInProcessWhen(t *testing.T) {
 	(&fakeEngine{handled: true}).install(t)
 	bin := engineFile(t)
-	other := filepath.Join(filepath.Dir(bin), "tmux")
+	other := filepath.Join(filepath.Dir(bin), "other-engine")
 	if err := os.WriteFile(other, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}

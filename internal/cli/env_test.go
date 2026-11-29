@@ -16,7 +16,7 @@ import (
 // runs `imux env new` for that client; with no name and no terminal,
 // `imux env new` is a usage error.
 func TestEnvDialogPopup(t *testing.T) {
-	testutil.SkipOnWindows(t, "the fake tmux is an sh script")
+	testutil.SkipOnWindows(t, "the fake engine is an sh script")
 	testutil.Isolate(t)
 	dir := t.TempDir()
 	log := filepath.Join(dir, "log")
@@ -26,18 +26,18 @@ func TestEnvDialogPopup(t *testing.T) {
 		"*display-message*client_width*) printf '60\\t20\\n' ;;\n" +
 		"*) printf '%s\\n' \"$*\" >> " + log + " ;;\n" +
 		"esac\n"
-	bin := filepath.Join(dir, "tmux")
+	bin := filepath.Join(dir, "imux-core")
 	testutil.WriteFile(t, bin, []byte(script))
 	if err := os.Chmod(bin, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("IMUX_TMUX_BIN", bin)
+	t.Setenv("IMUX_ENGINE_BIN", bin)
 	if _, stderr, code := runCLI(t, "env", "dialog", "--client", "/dev/pts/7"); code != ExitOK {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
 	got := ""
 	for i := 0; i < 250 && !strings.Contains(got, "display-popup"); i++ {
-		time.Sleep(20 * time.Millisecond) // the popup's tmux is not waited for
+		time.Sleep(20 * time.Millisecond) // the popup's engine call is not waited for
 		b, _ := os.ReadFile(log)
 		got = string(b)
 	}

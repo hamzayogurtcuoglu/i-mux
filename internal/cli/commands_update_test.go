@@ -21,10 +21,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/update"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/version"
 )
@@ -46,7 +46,7 @@ func (r engineRunner) Run(_ context.Context, _ string, args []string) ([]byte, [
 }
 
 // TestCoreKeepsOld (T88.4): the update says the engine keeps its old version
-// only when sessions run on i-mux-core; never for tmux, whose server is not
+// only when sessions run on i-mux-core; never for the engine, whose server is not
 // i-mux's.
 func TestCoreKeepsOld(t *testing.T) {
 	for _, c := range []struct {
@@ -59,7 +59,7 @@ func TestCoreKeepsOld(t *testing.T) {
 		{"tmux 3.8", true, false},
 		{"tmux 3.5a", false, false},
 	} {
-		cl := &tmux.Client{Bin: "engine", Socket: "imux", Runner: engineRunner{c.version, c.running}}
+		cl := &engine.Client{Bin: "engine", Socket: "imux", Runner: engineRunner{c.version, c.running}}
 		if got := coreKeepsOld(context.Background(), cl); got != c.want {
 			t.Errorf("%q running=%v: %v, want %v", c.version, c.running, got, c.want)
 		}
@@ -250,7 +250,7 @@ func TestSelfUpdateEndToEnd(t *testing.T) {
 	t.Setenv("IMUX_TEST_SELF_UPDATE", "1")
 	t.Setenv("IMUX_TEST_CORE_RUNNING", "1")
 	t.Setenv("IMUX_UPDATE_URL", srv.URL)
-	t.Setenv("IMUX_TMUX_BIN", "")
+	t.Setenv("IMUX_ENGINE_BIN", "")
 
 	// Start the old imux-core so its executable image is live during the update.
 	hold := exec.Command(corePath, "--hold")

@@ -33,7 +33,7 @@ func TestCopyReachesClipboard(t *testing.T) {
 		t.Fatalf("COPILOT_MULTIPLEXER in the agent's pane: %q", v)
 	}
 	h.waitFor("the copy as a paste buffer", 5*time.Second, func() bool {
-		out, err := h.tmux("show-buffer")
+		out, err := h.engine("show-buffer")
 		return err == nil && out == "copied by copilot"
 	})
 }
@@ -51,9 +51,9 @@ func TestSelectionReachesSystemClipboard(t *testing.T) {
 		return strings.Contains(h.capture(pane), "the relay link is here")
 	})
 	// The whole screen, as a mouse drag over it would select.
-	h.mustTmux("copy-mode", "-t", pane)
+	h.mustEngine("copy-mode", "-t", pane)
 	for _, x := range []string{"history-top", "start-of-line", "begin-selection", "history-bottom", "end-of-line", "copy-pipe-and-cancel"} {
-		h.mustTmux("send", "-t", pane, "-X", x)
+		h.mustEngine("send", "-t", pane, "-X", x)
 	}
 	copied := filepath.Join(h.Log, "copied")
 	h.waitFor("the selection on the system clipboard", 10*time.Second, func() bool {

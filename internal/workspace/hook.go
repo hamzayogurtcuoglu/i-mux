@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agenthook"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Options an agent's hooks write on its pane (D71): its state and when it
@@ -22,7 +22,7 @@ const (
 // pane that runs another agent (or none) is left alone, and so is the
 // trail while a switch holds the pane.
 func (w *WS) ReportHook(ctx context.Context, pane string, agent session.AgentID, r agenthook.Report) error {
-	out, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", pane, "#{" + OptAgent + "}\t#{" + OptLock + "}\t#{" + OptTrail + "}"})
+	out, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", pane, "#{" + OptAgent + "}\t#{" + OptLock + "}\t#{" + OptTrail + "}"})
 	if err != nil {
 		return err
 	}
@@ -30,11 +30,11 @@ func (w *WS) ReportHook(ctx context.Context, pane string, agent session.AgentID,
 	if len(f) < 3 || session.AgentID(f[0]) != agent {
 		return nil
 	}
-	var cmds []tmux.Cmd
+	var cmds []engine.Cmd
 	if r.State != "" {
 		cmds = append(cmds,
-			tmux.Cmd{"set-option", "-p", "-q", "-t", pane, OptHook, r.State},
-			tmux.Cmd{"set-option", "-p", "-q", "-t", pane, OptHookAt, strconv.FormatInt(w.Now().UnixMilli(), 10)})
+			engine.Cmd{"set-option", "-p", "-q", "-t", pane, OptHook, r.State},
+			engine.Cmd{"set-option", "-p", "-q", "-t", pane, OptHookAt, strconv.FormatInt(w.Now().UnixMilli(), 10)})
 	}
 	if r.SessionID != "" && f[1] == "" {
 		trail := ParseTrail(f[2])
@@ -44,7 +44,7 @@ func (w *WS) ReportHook(ctx context.Context, pane string, agent session.AgentID,
 			if r.File != "" {
 				l.File = r.File
 			}
-			cmds = append(cmds, tmux.Cmd{"set-option", "-p", "-q", "-t", pane, OptTrail, trail.String()})
+			cmds = append(cmds, engine.Cmd{"set-option", "-p", "-q", "-t", pane, OptTrail, trail.String()})
 		}
 	}
 	if len(cmds) == 0 {

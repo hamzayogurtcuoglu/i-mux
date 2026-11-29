@@ -13,10 +13,10 @@ import (
 	"os/exec"
 	"path/filepath"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/popmenu"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Item is one row to choose.
@@ -71,7 +71,7 @@ func Size(p *Pick, cw, ch int) (w, h int) {
 }
 
 // Show writes p for the popup and shows it on p.Client, without waiting.
-func Show(ctx context.Context, c *tmux.Client, self string, p *Pick, cw, ch int) error {
+func Show(ctx context.Context, c *engine.Client, self string, p *Pick, cw, ch int) error {
 	id, err := popmenu.NewID()
 	if err != nil {
 		return err
@@ -85,7 +85,7 @@ func Show(ctx context.Context, c *tmux.Client, self string, p *Pick, cw, ch int)
 	}
 	w, h := Size(p, cw, ch)
 	return popmenu.Popup(ctx, c, p.Client, p.Pane, w, h, "C", "C", []string{self, "__quickpick", id},
-		tmux.Cmd{"run-shell", "-b", tmux.EscapeFormat(tmux.ShellLine(self, "__quickpick", "--run", id))})
+		engine.Cmd{"run-shell", "-b", engine.EscapeFormat(engine.ShellLine(self, "__quickpick", "--run", id))})
 }
 
 func file(id string) string { return filepath.Join(paths.Menus(), id+".pick.json") }

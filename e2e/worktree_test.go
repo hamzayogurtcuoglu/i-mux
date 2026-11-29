@@ -60,7 +60,7 @@ func TestWorktree(t *testing.T) {
 	}
 	session := ""
 	h.waitFor("the worktree's project", 10*time.Second, func() bool {
-		for _, l := range strings.Split(h.mustTmux("list-sessions", "-F", "#{session_name}\t#{session_path}"), "\n") {
+		for _, l := range strings.Split(h.mustEngine("list-sessions", "-F", "#{session_name}\t#{session_path}"), "\n") {
 			if f := strings.SplitN(l, "\t", 2); len(f) == 2 && strings.HasSuffix(f[1], "fix-login") {
 				session = f[0]
 			}
@@ -69,7 +69,7 @@ func TestWorktree(t *testing.T) {
 	})
 	// Listed under its repository's project in a sidebar of the worktree.
 	h.waitFor("🌿 under the project", 10*time.Second, func() bool {
-		out := h.mustTmux("list-panes", "-s", "-t", "="+session, "-F", "#{pane_id} #{@imux_role}")
+		out := h.mustEngine("list-panes", "-s", "-t", "="+session, "-F", "#{pane_id} #{@imux_role}")
 		for _, l := range strings.Split(out, "\n") {
 			if f := strings.Fields(l); len(f) == 2 && f[1] == "sidebar" {
 				s := h.screen(f[0])
@@ -98,7 +98,7 @@ func TestWorktree(t *testing.T) {
 		t.Error("the worktree's folder is still there")
 	}
 	h.waitFor("the worktree's project closed", 5*time.Second, func() bool {
-		return !strings.Contains(h.mustTmux("list-sessions", "-F", "#{session_name}"), session)
+		return !strings.Contains(h.mustEngine("list-sessions", "-F", "#{session_name}"), session)
 	})
 	if !strings.Contains(git(p, "branch"), "fix-login") {
 		t.Error("the branch went with the worktree")

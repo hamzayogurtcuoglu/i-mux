@@ -12,8 +12,8 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // States a hook reports (the sidebar's names).
@@ -103,7 +103,7 @@ func ClaudeHooks(hook map[string]any) map[string]any {
 // arguments, which runs with no shell (§7.9).
 func ClaudeHook(self string) map[string]any {
 	if sysx.POSIXShell {
-		return map[string]any{"type": "command", "command": tmux.ShQuote(self) + " __hook claude"}
+		return map[string]any{"type": "command", "command": engine.ShQuote(self) + " __hook claude"}
 	}
 	return map[string]any{"type": "command", "command": self, "args": []string{"__hook", "claude"}}
 }
@@ -115,7 +115,7 @@ func ClaudeHook(self string) map[string]any {
 // (§7.9).
 func ClaudeStatusLine(self string) string {
 	if sysx.POSIXShell {
-		return tmux.ShQuote(self) + " __statusline claude"
+		return engine.ShQuote(self) + " __statusline claude"
 	}
 	p := self
 	if strings.ContainsRune(p, ' ') {

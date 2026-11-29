@@ -12,7 +12,7 @@ import (
 
 // clientSession returns the session the client shows.
 func (h *H) clientSession(client string) string {
-	for _, l := range strings.Split(h.mustTmux("list-clients", "-F", "#{client_name} #{client_session}"), "\n") {
+	for _, l := range strings.Split(h.mustEngine("list-clients", "-F", "#{client_name} #{client_session}"), "\n") {
 		if f := strings.Fields(l); len(f) == 2 && f[0] == client {
 			return f[1]
 		}
@@ -56,7 +56,7 @@ func TestOpenPickerAndClose(t *testing.T) {
 	// The blog project's sidebar: its row opens the menu; Close asks first.
 	var newBar string
 	h.waitFor("blog sidebar", 5*time.Second, func() bool {
-		for _, l := range strings.Split(h.mustTmux("list-panes", "-s", "-t", blog, "-F", "#{pane_id} #{@imux_role}"), "\n") {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-s", "-t", blog, "-F", "#{pane_id} #{@imux_role}"), "\n") {
 			if f := strings.Fields(l); len(f) == 2 && f[1] == "sidebar" {
 				newBar = f[0]
 			}
@@ -74,9 +74,9 @@ func TestOpenPickerAndClose(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	c.Write("y")
 	h.waitFor("blog closed, client back", 5*time.Second, func() bool {
-		out, _ := h.tmux("has-session", "-t", "="+blog)
+		out, _ := h.engine("has-session", "-t", "="+blog)
 		_ = out
-		_, err := h.tmux("has-session", "-t", "="+blog)
+		_, err := h.engine("has-session", "-t", "="+blog)
 		return err != nil && h.clientSession(client) == first
 	})
 }
@@ -90,7 +90,7 @@ func TestCloseTab(t *testing.T) {
 	c, client := h.attach(140, 40)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
 	window := func() string {
-		for _, l := range strings.Split(h.mustTmux("list-clients", "-F", "#{client_name} #{window_index}"), "\n") {
+		for _, l := range strings.Split(h.mustEngine("list-clients", "-F", "#{client_name} #{window_index}"), "\n") {
 			if f := strings.Fields(l); len(f) == 2 && f[0] == client {
 				return f[1]
 			}
@@ -110,6 +110,6 @@ func TestCloseTab(t *testing.T) {
 	time.Sleep(600 * time.Millisecond)
 	c.Write("y")
 	h.waitFor("tab closed", 5*time.Second, func() bool {
-		return strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", agentPane, "#{session_windows}")) == "1" && window() == "0"
+		return strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", agentPane, "#{session_windows}")) == "1" && window() == "0"
 	})
 }

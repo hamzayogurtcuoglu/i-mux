@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Options that carry a new worktree's prompt (D72): a prompt's template
@@ -27,15 +27,15 @@ const (
 // environment env ("" none, D101): a name has no "%", so it can be in the
 // template.
 func (w *WS) WorktreePrompt(pane, client, agent, env string) string {
-	slot := tmux.NewSlot() // the prompt's own options (D124)
-	c := slot.StampLine(time.Now()) + " ; set-option -g " + slot.Name(OptWTPane) + " " + tmux.Quote(pane) +
-		" ; set-option -g " + slot.Name(OptWTClient) + " " + tmux.Quote(client) +
-		" ; set-option -g " + slot.Name(OptWTAgent) + " " + tmux.Quote(agent) + " ; command-prompt"
+	slot := engine.NewSlot() // the prompt's own options (D124)
+	c := slot.StampLine(time.Now()) + " ; set-option -g " + slot.Name(OptWTPane) + " " + engine.Quote(pane) +
+		" ; set-option -g " + slot.Name(OptWTClient) + " " + engine.Quote(client) +
+		" ; set-option -g " + slot.Name(OptWTAgent) + " " + engine.Quote(agent) + " ; command-prompt"
 	if client != "" {
-		c += " -t " + tmux.Quote(client)
+		c += " -t " + engine.Quote(client)
 	}
-	tmpl := "set-option -g " + slot.Name(OptWTBranch) + " \"%%%\" ; " + tmux.RunShell(w.Self, withEnv(append([]string{"worktree", "new", "--from-option"}, slot.Flag()...), env)...)
-	return c + " -p " + tmux.Quote(i18n.T("worktree.prompt")) + " " + tmux.Quote(tmpl)
+	tmpl := "set-option -g " + slot.Name(OptWTBranch) + " \"%%%\" ; " + engine.RunShell(w.Self, withEnv(append([]string{"worktree", "new", "--from-option"}, slot.Flag()...), env)...)
+	return c + " -p " + engine.Quote(i18n.T("worktree.prompt")) + " " + engine.Quote(tmpl)
 }
 
 // ErrNotGit is a worktree asked for outside a git repository.
@@ -95,9 +95,9 @@ func (w *WS) worktreeItems(wt Worktree, s, client, pane string) []MenuItem {
 	tgt := append([]string{"--session", s}, uiTarget(pane, client)...)
 	diff := "display-popup -E -w 90% -h 90%"
 	if client != "" {
-		diff += " -c " + tmux.Quote(client)
+		diff += " -c " + engine.Quote(client)
 	}
-	diff += " -d " + tmux.Quote(tmux.EscapeFormat(wt.Main)) + " " + tmux.QuoteProgram(w.Self, "worktree", "diff", "--session", s)
+	diff += " -d " + engine.Quote(engine.EscapeFormat(wt.Main)) + " " + engine.QuoteProgram(w.Self, "worktree", "diff", "--session", s)
 	return []MenuItem{
 		Separator(),
 		{Name: i18n.T("worktree.diff", wt.Base), Key: "d", Cmd: diff},

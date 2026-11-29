@@ -25,7 +25,7 @@ func (h *H) buttonOf(bar, text, glyph string) (x, y int) {
 	if j < 0 {
 		h.t.Fatalf("no %s on the line %q", glyph, l)
 	}
-	left, _ := strconv.Atoi(strings.TrimSpace(h.mustTmux("display-message", "-p", "-t", bar, "#{pane_left}")))
+	left, _ := strconv.Atoi(strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", bar, "#{pane_left}")))
 	return left + sidebar.DisplayWidth(l[:j]) + 1, y
 }
 

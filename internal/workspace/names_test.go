@@ -77,8 +77,8 @@ func TestConversationNames(t *testing.T) {
 	}
 }
 
-// called reports whether a tmux call holds want (its arguments joined).
-func called(ft *fakeTmux, want string) bool {
+// called reports whether an engine call holds want (its arguments joined).
+func called(ft *fakeEngine, want string) bool {
 	for _, c := range ft.calls {
 		if strings.Contains(strings.Join(c, " "), want) {
 			return true

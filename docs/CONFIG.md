@@ -52,28 +52,28 @@ line number.
 | `web.enabled` | `true` | A click on an HTML file in the explorer asks how to open it: in your browser, served by i-mux on localhost, the page reloading itself when its files change (Live Preview; nothing to install), or to edit or view it. false: the click edits it at once. |
 | `web.open` | `"window"` | How Open Preview and `imux web open` show a page: "window": a window of its own, without tabs or an address bar (Chrome or Edge; under WSL, Windows' own); "tab": a tab of your default browser. |
 | `web.browser` | `""` | A command that opens pages instead, the URL after its words (e.g. "firefox"); "" = the system's browser. |
-| `engine.backend` | `"core"` | What runs everything on screen: i-mux-core, the engine that ships with i-mux (D87), whether tmux is installed or not. The imux-core binary next to the imux binary is used, else the one on the PATH; IMUX_TMUX_BIN overrides both. "tmux", from earlier versions, is ignored with a warning. |
+| `engine.backend` | `"core"` | What runs everything on screen: i-mux-core, the engine that ships with i-mux (D87). The imux-core binary next to the imux binary is used, else the one on the PATH; IMUX_ENGINE_BIN overrides both. Any other value, from earlier versions, is ignored with a warning. |
 | `completion.enabled` | `false` | Copilot-like suggestions while you edit a file (Tab accepts): files open in Neovim with GitHub's copilot.vim, in a profile i-mux keeps (imux-nvim). Settings (⚙ on the rail) → Editor → Neovim + Copilot turns it on, sets it up and signs you in. |
-| `tmux.menu_key_root` | `'C-\'` | Key that opens the pane menu without the prefix. "" disables it. |
-| `tmux.quick_open_key_root` | `"C-p"` | Root key that opens Go to File, the editor's Ctrl+P: type letters of a file's name, Enter opens it. It takes the key from the program in the pane (a shell's or OpenCode's previous command; the up arrow does the same). "" for none. |
-| `tmux.menu_key_prefix` | `"a"` | prefix + key opens the pane menu. |
-| `tmux.picker_key_prefix` | `"S"` | prefix + key opens the session picker. |
-| `tmux.sidebar` | `true` | Sidebar on the left of each window: panes, agents to continue in, split buttons, sessions, limits and keys, all clickable (ARCHITECTURE §9.3). |
-| `tmux.sidebar_width` | `43` | The sidebar's width in columns (20-80); dragging the panel's edge sets it. |
-| `tmux.sidebar_key_prefix` | `"b"` | prefix + key shows or hides the sidebar. |
-| `tmux.split_right_key_prefix` | `"v"` | prefix + key splits the active pane (asks which agent to start). |
-| `tmux.split_down_key_prefix` | `"-"` |  |
-| `tmux.swap_pane_keys` | `true` | prefix + H J K L swaps the active pane with the one on that side (never a sidebar, never around the window's edge); the pane keeps the focus. |
-| `tmux.resize_key_prefix` | `"r"` | prefix + key enters the resize mode: h j k l or the arrows resize the active pane (Shift: 10 at a time) until Esc, Enter or any other key. "" for none. |
-| `tmux.help_key_prefix` | `"?"` | prefix + key opens the keys as a searchable list: type to filter, Enter runs one (the sidebar's ? and the rail's Help open it too). "" for none. |
-| `tmux.direct_pane_keys` | `false` | Ctrl+arrows move to the pane there and Ctrl+Alt+arrows split that way, without the prefix. Off by default: shells and agents use Ctrl+Left/Right to jump words, and macOS uses Ctrl+arrows for its Spaces. |
-| `tmux.icons` | `"auto"` | Icons of the sidebar's rail: "nerd" = the editor's icons (needs a Nerd Font in the terminal: imux font install puts one there), "emoji", or "auto" = nerd when the terminal's font is a Nerd Font (Terminal.app, iTerm2, VS Code, Windows Terminal) or it brings the symbols (Ghostty, WezTerm, kitty), else emoji. |
-| `tmux.tabs` | `true` | Tab bar at the top: each tab (tmux window) with its name and state, and a + that opens a new tab with the agent you pick. |
-| `tmux.new_tab_key_prefix` | `"c"` | prefix + key opens a new tab (asks which agent); prefix + key names the tab. |
-| `tmux.rename_tab_key_prefix` | `","` |  |
-| `tmux.agent_bar` | `false` | Clickable agent bar (second status line), the older alternative to the sidebar. |
-| `tmux.mouse` | `true` | Mouse support (clicks on the agent bar, pane borders and menus). |
-| `tmux.history_limit` | `50000` | Scrollback lines kept per pane. |
+| `workspace.menu_key_root` | `'C-\'` | Key that opens the pane menu without the prefix. "" disables it. |
+| `workspace.quick_open_key_root` | `"C-p"` | Root key that opens Go to File, the editor's Ctrl+P: type letters of a file's name, Enter opens it. It takes the key from the program in the pane (a shell's or OpenCode's previous command; the up arrow does the same). "" for none. |
+| `workspace.menu_key_prefix` | `"a"` | prefix + key opens the pane menu. |
+| `workspace.picker_key_prefix` | `"S"` | prefix + key opens the session picker. |
+| `workspace.sidebar` | `true` | Sidebar on the left of each window: panes, agents to continue in, split buttons, sessions, limits and keys, all clickable (ARCHITECTURE §9.3). |
+| `workspace.sidebar_width` | `43` | The sidebar's width in columns (20-80); dragging the panel's edge sets it. |
+| `workspace.sidebar_key_prefix` | `"b"` | prefix + key shows or hides the sidebar. |
+| `workspace.split_right_key_prefix` | `"v"` | prefix + key splits the active pane (asks which agent to start). |
+| `workspace.split_down_key_prefix` | `"-"` |  |
+| `workspace.swap_pane_keys` | `true` | prefix + H J K L swaps the active pane with the one on that side (never a sidebar, never around the window's edge); the pane keeps the focus. |
+| `workspace.resize_key_prefix` | `"r"` | prefix + key enters the resize mode: h j k l or the arrows resize the active pane (Shift: 10 at a time) until Esc, Enter or any other key. "" for none. |
+| `workspace.help_key_prefix` | `"?"` | prefix + key opens the keys as a searchable list: type to filter, Enter runs one (the sidebar's ? and the rail's Help open it too). "" for none. |
+| `workspace.direct_pane_keys` | `false` | Ctrl+arrows move to the pane there and Ctrl+Alt+arrows split that way, without the prefix. Off by default: shells and agents use Ctrl+Left/Right to jump words, and macOS uses Ctrl+arrows for its Spaces. |
+| `workspace.icons` | `"auto"` | Icons of the sidebar's rail: "nerd" = the editor's icons (needs a Nerd Font in the terminal: imux font install puts one there), "emoji", or "auto" = nerd when the terminal's font is a Nerd Font (Terminal.app, iTerm2, VS Code, Windows Terminal) or it brings the symbols (Ghostty, WezTerm, kitty), else emoji. |
+| `workspace.tabs` | `true` | Tab bar at the top: each tab (a window) with its name and state, and a + that opens a new tab with the agent you pick. |
+| `workspace.new_tab_key_prefix` | `"c"` | prefix + key opens a new tab (asks which agent); prefix + key names the tab. |
+| `workspace.rename_tab_key_prefix` | `","` |  |
+| `workspace.agent_bar` | `false` | Clickable agent bar (second status line), the older alternative to the sidebar. |
+| `workspace.mouse` | `true` | Mouse support (clicks on the agent bar, pane borders and menus). |
+| `workspace.history_limit` | `50000` | Scrollback lines kept per pane. |
 | `hooks.enabled` | `true` | Agents i-mux starts tell it what they do: Claude Code through its hooks, Codex through its notify program (unless your Codex config has one). Their state in the sidebar is then exact; other agents are read from their screen. Your own agent settings files are not changed. |
 | `theme.name` | `"i-mux"` | The colors of the sidebar, popups, menus and tab bar: i-mux (its own colors, on the terminal's background), catppuccin, catppuccin-latte, terminal (the terminal's own colors), tokyo-night, tokyo-night-day, dracula, nord, gruvbox, gruvbox-light, one-dark, one-light, solarized, solarized-light, kanagawa, kanagawa-lotus, rose-pine, rose-pine-dawn, vesper. Settings (⚙) → Theme picks one. |
 | `theme.auto_switch` | `false` | Follow the terminal's light or dark background: light_name on a light one, dark_name on a dark one ("" = name's light or dark sibling, e.g. catppuccin-latte). |
@@ -261,9 +261,9 @@ browser           = ""
 
 [engine]
 # What runs everything on screen: i-mux-core, the engine that ships with
-# i-mux (D87), whether tmux is installed or not. The imux-core binary next to
-# the imux binary is used, else the one on the PATH; IMUX_TMUX_BIN overrides
-# both. "tmux", from earlier versions, is ignored with a warning.
+# i-mux (D87). The imux-core binary next to the imux binary is used, else the
+# one on the PATH; IMUX_ENGINE_BIN overrides both. Any other value, from
+# earlier versions, is ignored with a warning.
 backend           = "core"
 
 [completion]
@@ -273,7 +273,7 @@ backend           = "core"
 # and signs you in.
 enabled           = false
 
-[tmux]
+[workspace]
 # Key that opens the pane menu without the prefix. "" disables it.
 menu_key_root     = 'C-\'
 # Root key that opens Go to File, the editor's Ctrl+P: type letters of a file's
@@ -312,7 +312,7 @@ direct_pane_keys  = false
 # the terminal's font is a Nerd Font (Terminal.app, iTerm2, VS Code, Windows
 # Terminal) or it brings the symbols (Ghostty, WezTerm, kitty), else emoji.
 icons             = "auto"
-# Tab bar at the top: each tab (tmux window) with its name and state, and a
+# Tab bar at the top: each tab (a window) with its name and state, and a
 # + that opens a new tab with the agent you pick.
 tabs              = true
 # prefix + key opens a new tab (asks which agent); prefix + key names the tab.

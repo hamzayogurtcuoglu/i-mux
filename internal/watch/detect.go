@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/limits"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // PaneRow is one pane as seen by a tick.
@@ -27,7 +27,7 @@ type PaneRow struct {
 	// Approved is how many of the pane's prompts i-mux has answered
 	// (@imux_approved): when the pane was looked at the sidebar resets it.
 	Approved int
-	// Unreaped: dead, but tmux has no exit status or signal for it yet,
+	// Unreaped: dead, but the engine has no exit status or signal for it yet,
 	// so the pane-died hook has not run (see reapNudge).
 	Unreaped bool
 	// Hook is the state the agent's hook last reported (D71), and HookAt
@@ -56,7 +56,7 @@ type Event struct {
 
 // Detector looks at the bottom of agent panes once per tick (§10).
 type Detector struct {
-	T        *tmux.Client
+	T        *engine.Client
 	Patterns limits.Set
 	Cfg      config.Limits
 	Now      func() time.Time
@@ -64,7 +64,7 @@ type Detector struct {
 
 	// OnTick runs after the pane list is read (status bar upkeep). The
 	// commands it returns join this tick's second exec.
-	OnTick func(ctx context.Context, panes []PaneRow, clients []Client) []tmux.Cmd
+	OnTick func(ctx context.Context, panes []PaneRow, clients []Client) []engine.Cmd
 	// OnTickFailed runs when the exec carrying OnTick's commands failed.
 	OnTickFailed func()
 	// OnActivity receives, after each attached tick, when each agent pane's
@@ -105,14 +105,14 @@ const (
 	clientFormat = "#{client_name}\t#{client_control_mode}\t#{client_session}\t#{client_activity}"
 )
 
-// reapNudge makes the tmux server reap its exited children. tmux builds that
+// reapNudge makes the engine server reap its exited children. The engine builds that
 // use libutempter (Debian, Ubuntu) can lose the SIGCHLD of a pane's process:
 // when the pane's pty closes, libutempter sets SIGCHLD to SIG_DFL while its
 // helper runs, and a child that exits in that window stays a zombie. The pane
 // is then dead with no exit status, and the pane-died hook (imux __pane-died:
-// shell, close or fallback) never runs. Any child exit makes tmux reap them
+// shell, close or fallback) never runs. Any child exit makes the engine reap them
 // all, so a run-shell job that exits at once is enough.
-var reapNudge = tmux.Cmd{"run-shell", "-b", "true"}
+var reapNudge = engine.Cmd{"run-shell", "-b", "true"}
 
 // maxNudges bounds the nudges sent for one dead pane.
 const maxNudges = 3
@@ -126,14 +126,14 @@ func (d *Detector) Tick(ctx context.Context) (bool, error) {
 		d.screens, d.sizes, d.settle = map[string]string{}, map[string]string{}, map[string]bool{}
 	}
 	out, err := d.T.Run(ctx,
-		tmux.DelimCmd("clients"), tmux.Cmd{"list-clients", "-F", clientFormat},
-		tmux.DelimCmd("panes"), tmux.Cmd{"list-panes", "-a", "-F", listFormat})
+		engine.DelimCmd("clients"), engine.Cmd{"list-clients", "-F", clientFormat},
+		engine.DelimCmd("panes"), engine.Cmd{"list-panes", "-a", "-F", listFormat})
 	if err != nil {
 		return false, err
 	}
-	sec := tmux.Sections(out)
+	sec := engine.Sections(out)
 	var clients []Client
-	for _, r := range tmux.Rows(sec["clients"], 4) {
+	for _, r := range engine.Rows(sec["clients"], 4) {
 		if r[1] == "1" {
 			continue // control mode cannot show prompts
 		}
@@ -143,7 +143,7 @@ func (d *Detector) Tick(ctx context.Context) (bool, error) {
 	var panes, agents []PaneRow
 	nudge := false
 	nudges := map[string]int{}
-	for _, r := range tmux.Rows(sec["panes"], 11) {
+	for _, r := range engine.Rows(sec["panes"], 11) {
 		p := PaneRow{ID: r[0], Agent: session.AgentID(r[1]), Dead: r[3] == "1", Session: r[5], Hook: r[8]}
 		if ms, err := strconv.ParseInt(r[9], 10, 64); err == nil && ms > 0 {
 			p.HookAt = time.UnixMilli(ms)
@@ -156,7 +156,7 @@ func (d *Detector) Tick(ctx context.Context) (bool, error) {
 			p.Start = time.UnixMilli(ms)
 		}
 		panes = append(panes, p)
-		// A few nudges per dead pane: tmux 3.2 has no pane_dead_signal, so
+		// A few nudges per dead pane: version 3.2 has no pane_dead_signal, so
 		// a pane killed by a signal there never shows a status.
 		if p.Unreaped {
 			nudges[p.ID] = d.nudges[p.ID] + 1
@@ -168,11 +168,11 @@ func (d *Detector) Tick(ctx context.Context) (bool, error) {
 	}
 	d.nudges = nudges
 	d.prune(panes)
-	var extra []tmux.Cmd
+	var extra []engine.Cmd
 	if d.OnTick != nil {
 		extra = d.OnTick(ctx, panes, clients)
 	}
-	if nudge && !tmux.ArgvForm { // i-mux-core reaps its children itself (§9.2a)
+	if nudge && !engine.ArgvForm { // i-mux-core reaps its children itself (§9.2a)
 		extra = append(extra, reapNudge)
 	}
 	detached := len(clients) == 0
@@ -190,7 +190,7 @@ func (d *Detector) Tick(ctx context.Context) (bool, error) {
 	// lines are scanned: inline CLIs write from the top, so on a short
 	// session the message is not on the bottom rows of the screen.
 	for _, p := range agents {
-		cmds = append(cmds, tmux.DelimCmd(p.ID), tmux.Cmd{"capture-pane", "-p", "-J", "-t", p.ID})
+		cmds = append(cmds, engine.DelimCmd(p.ID), engine.Cmd{"capture-pane", "-p", "-J", "-t", p.ID})
 	}
 	out, err = d.T.Run(ctx, cmds...)
 	if err != nil {
@@ -199,7 +199,7 @@ func (d *Detector) Tick(ctx context.Context) (bool, error) {
 		}
 		return !detached, err
 	}
-	sec = tmux.Sections(out)
+	sec = engine.Sections(out)
 	for _, p := range agents {
 		screen, ok := sec[p.ID]
 		if !ok {

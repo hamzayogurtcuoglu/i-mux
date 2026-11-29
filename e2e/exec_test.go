@@ -9,10 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/launch"
 )
 
-// TestExecByteExactArgv (T2.3): `imux __exec <spec>` in a tmux pane deletes
+// TestExecByteExactArgv (T2.3): `imux __exec <spec>` in an engine pane deletes
 // the spec, sets IMUX_PANE / IMUX_AGENT / PATH and hands the fake agent its
 // arguments byte for byte, without any shell in between.
 func TestExecByteExactArgv(t *testing.T) {
@@ -35,7 +36,7 @@ func TestExecByteExactArgv(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pane := strings.TrimSpace(h.mustTmux("-f", "/dev/null", "new-session", "-d", "-s", "exec", "-x", "120", "-y", "40",
+	pane := strings.TrimSpace(h.mustEngine("-f", "/dev/null", "new-session", "-d", "-s", "exec", "-x", "120", "-y", "40",
 		"-P", "-F", "#{pane_id}", h.Bin, "__exec", spec))
 	got := h.run("claude", 1)
 	if !reflect.DeepEqual(got, args) {
@@ -49,8 +50,8 @@ func TestExecByteExactArgv(t *testing.T) {
 		t.Fatal("an argument was evaluated by a shell")
 	}
 	env := h.runEnv("claude", 1)
-	if env["IMUX_PANE"] != pane || env["TMUX_PANE"] != pane {
-		t.Errorf("IMUX_PANE=%q TMUX_PANE=%q, want %q", env["IMUX_PANE"], env["TMUX_PANE"], pane)
+	if env["IMUX_PANE"] != pane || env[engine.EnvPane] != pane {
+		t.Errorf("IMUX_PANE=%q %s=%q, want %q", env["IMUX_PANE"], engine.EnvPane, env[engine.EnvPane], pane)
 	}
 	if env["IMUX_AGENT"] != "claude" {
 		t.Errorf("IMUX_AGENT=%q", env["IMUX_AGENT"])

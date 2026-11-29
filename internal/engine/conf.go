@@ -1,4 +1,4 @@
-package tmux
+package engine
 
 import (
 	"context"
@@ -14,39 +14,39 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
 )
 
-// MinVersion is the tmux the engine must speak: i-mux-core reports itself as
-// tmux 3.8 (D87); i-mux no longer has code for older ones.
+// MinVersion is the command language version the engine must speak: i-mux-core reports itself as
+// version 3.8 (D87); i-mux no longer has code for older ones.
 var MinVersion = [2]int{3, 8}
 
-// ConfInput is everything the generated tmux.conf depends on.
+// ConfInput is everything the generated engine.conf depends on.
 type ConfInput struct {
 	// Appearance is the terminal's light or dark, for a theme that follows
 	// it ("" not known: dark).
 	Appearance string
 	Self       string         // absolute path of the imux binary
 	Cfg        *config.Config // effective configuration
-	Version    Version        // tmux version of the server
-	Terminal   string         // default-terminal; "" = tmux-256color
+	Version    Version        // the engine's version
+	Terminal   string         // default-terminal; "" = TermType
 	AgentBar   string         // status-format[1]; "" = no agent bar
-	LocalConf  string         // the user's tmux.local.conf, sourced last
+	LocalConf  string         // the user's engine.local.conf, sourced last
 }
 
 // Clickable reports whether the status line (agent bar, tab bar) gets
 // click handling.
 func (in *ConfInput) Clickable() bool {
-	return (in.AgentBar != "" || in.Cfg.Tmux.Tabs) && in.Cfg.Tmux.Mouse
+	return (in.AgentBar != "" || in.Cfg.Workspace.Tabs) && in.Cfg.Workspace.Mouse
 }
 
 // TabPad is the tab bar's start: a blank as wide as the window's sidebar and
 // its border, so that the tabs begin above the agent's pane (D52); nothing
-// when a pane is zoomed or the window has no sidebar. tmux expands a
+// when a pane is zoomed or the window has no sidebar. The engine expands a
 // modifier's argument given between "/"s (3.2 too), and redraws the bar
 // when a pane is resized or closed.
 const TabPad = "#{?window_zoomed_flag,,#{P:#{?#{==:#{@imux_role},sidebar},#{p/#{e|+:#{pane_width},1}/:},}}}"
 
 // OptMoved names the client a sidebar click just showed another project or
 // tab (D53): while it is set, MouseDown1Pane drops that client's presses on
-// a sidebar. tmux 3.7 and later report a double click's second press as a
+// a sidebar. version 3.7 and later report a double click's second press as a
 // new press once the pane under it changed, so the press that switched
 // would act again in the new sidebar.
 const OptMoved = "@imux_moved"
@@ -55,7 +55,7 @@ const OptMoved = "@imux_moved"
 // second press, and a triple click's third.
 const MovedFor = "0.5"
 
-// MovedCmds mark client as moved by a click (OptMoved) and have tmux clear
+// MovedCmds mark client as moved by a click (OptMoved) and have the engine clear
 // the mark after MovedFor; they run with the commands that switch it.
 func MovedCmds(client string) []Cmd {
 	return []Cmd{
@@ -64,7 +64,7 @@ func MovedCmds(client string) []Cmd {
 	}
 }
 
-// TabFormat is the tab bar (status-format[0] with tmux.tabs): a blank as
+// TabFormat is the tab bar (status-format[0] with workspace.tabs): a blank as
 // wide as the sidebar (TabPad), the session's windows as tabs " <n> <name>
 // <state> ", the current one highlighted, each a window range (a click
 // selects it), then a "+" (range=user|imux:tab), and on the right ⏻ Exit
@@ -75,7 +75,7 @@ func TabFormat() string {
 	// The state glyph always takes its column (a space when idle), so the
 	// × and the next tabs do not move when an agent starts or stops.
 	tab := " #I #{?@imux_tab,#{@imux_tab},#{?@imux_tab_auto,#{@imux_tab_auto},#W}} #{?@imux_tab_state,#{@imux_tab_state}, }"
-	// Every range is followed by a cell outside any range: tmux 3.4 makes a
+	// Every range is followed by a cell outside any range: version 3.4 makes a
 	// range one cell longer than drawn, so a range right after another loses
 	// its first cell (the current tab took the click on its ×). The × takes
 	// 3 columns, like the +.
@@ -95,7 +95,7 @@ func TabFormat() string {
 }
 
 // Silent is appended to every shell command imux's bindings, hooks and menu
-// items run: tmux shows any output of run-shell (or a non-zero exit) in the
+// items run: the engine shows any output of run-shell (or a non-zero exit) in the
 // pane's view mode, so imux reports results with display-message instead.
 const Silent = " >/dev/null 2>&1 || true"
 
@@ -119,7 +119,7 @@ func UICommand(self string, args ...string) string {
 // (D124): imux takes it off and reports a failure in ui.log and on screen.
 const UIFlag = "--ui"
 
-// RunShell returns the tmux command `run-shell -b '<imux> args...'`.
+// RunShell returns the engine command `run-shell -b '<imux> args...'`.
 func RunShell(self string, args ...string) string {
 	return "run-shell -b " + Quote(UICommand(self, args...))
 }
@@ -141,7 +141,7 @@ var SwapKeys = []struct{ Key, Dir string }{
 }
 
 // DirectKeys are the arrows of the keys without the prefix
-// (tmux.direct_pane_keys): Ctrl moves to the pane there, Ctrl+Alt splits
+// (workspace.direct_pane_keys): Ctrl moves to the pane there, Ctrl+Alt splits
 // that way after asking which agent (D67).
 var DirectKeys = []struct{ Arrow, Flag, Split string }{
 	{"Left", "-L", "h"}, {"Down", "-D", "v"}, {"Up", "-U", "v"}, {"Right", "-R", "h"},
@@ -178,7 +178,7 @@ var resizeKeys = []struct {
 // what it does).
 var resizeDone = []string{"Escape", "Enter", "q"}
 
-// ResizeMode is the tmux command that enters the resize mode, saying so on
+// ResizeMode is the engine command that enters the resize mode, saying so on
 // the status line until the next key.
 func ResizeMode() string {
 	return "switch-client -T " + ResizeTable + " ; display-message -d 0 " + Quote(EscapeMessage(i18n.T("resize.mode")))
@@ -187,7 +187,7 @@ func ResizeMode() string {
 // BoundKeys lists the "table key" pairs the config binds, so a reload can
 // unbind keys that a changed config no longer uses.
 func BoundKeys(in *ConfInput) []string {
-	t := in.Cfg.Tmux
+	t := in.Cfg.Workspace
 	var ks []string
 	if t.MenuKeyRoot != "" {
 		ks = append(ks, "root "+t.MenuKeyRoot)
@@ -240,12 +240,12 @@ func BoundKeys(in *ConfInput) []string {
 	return ks
 }
 
-// GenerateConf renders ~/.imux/tmux.conf (§9.2).
+// GenerateConf renders ~/.imux/engine.conf (§9.2).
 func GenerateConf(in *ConfInput) string {
 	cfg := in.Cfg
 	term := in.Terminal
 	if term == "" {
-		term = "tmux-256color"
+		term = TermType
 	}
 	onOff := func(b bool) string {
 		if b {
@@ -258,7 +258,7 @@ func GenerateConf(in *ConfInput) string {
 	w := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
 
 	w("# Generated by imux. Do not edit; put overrides in %s", in.LocalConf)
-	w("# tmux %s, agent bar: %s, clickable: %s", in.Version, onOff(in.AgentBar != ""), onOff(in.Clickable()))
+	w("# engine %s, agent bar: %s, clickable: %s", in.Version, onOff(in.AgentBar != ""), onOff(in.Clickable()))
 	w("")
 	w("set -g  default-terminal %s", Quote(term))
 	w("%%if \"#{!=:#{@imux_loaded},1}\"")
@@ -268,7 +268,7 @@ func GenerateConf(in *ConfInput) string {
 	w("set -g  @imux_loaded 1")
 	w("# Updates of a pane in the background (a sidebar's spinner) reach the terminal as one")
 	w("# synchronized update (DECSET 2026), with the cursor's way back to the active pane: it never")
-	w("# shows in the sidebar mid-update. tmux 3.2's own Sync is an older form; terminals without")
+	w("# shows in the sidebar mid-update. version 3.2's own Sync is an older form; terminals without")
 	w("# 2026 ignore it. Applies to clients that attach after it is set.")
 	w("%%if \"#{!=:#{@imux_sync},1}\"")
 	w("set -as terminal-overrides ',*:Sync=\\E[?2026%%?%%p1%%{1}%%-%%tl%%eh%%;'")
@@ -276,8 +276,8 @@ func GenerateConf(in *ConfInput) string {
 	w("set -g  @imux_sync 1")
 	w("set -s  extended-keys on")
 	w("set -s  escape-time 10")
-	w("set -g  history-limit %d", cfg.Tmux.HistoryLimit)
-	w("set -g  mouse %s", onOff(cfg.Tmux.Mouse))
+	w("set -g  history-limit %d", cfg.Workspace.HistoryLimit)
+	w("set -g  mouse %s", onOff(cfg.Workspace.Mouse))
 	w("# Text a program copies (OSC 52: a CLI's own selection) becomes a buffer and reaches the")
 	w("# terminal's clipboard, as without i-mux (D114).")
 	w("set -s  set-clipboard on")
@@ -291,7 +291,7 @@ func GenerateConf(in *ConfInput) string {
 	w("set -g  status-right-length 80")
 	w("set -g  status-left-length 32") // session names are <dir>-<hash>; the default 10 cuts them
 	w("set -gq @imux_status ''")
-	if cfg.Tmux.Tabs {
+	if cfg.Workspace.Tabs {
 		w("# Tab bar at the top: the session's windows, and + for a new tab.")
 		w("set -g  status-position top")
 		w("set -g  status-format[0] %s", Quote(TabFormat()))
@@ -319,7 +319,7 @@ func GenerateConf(in *ConfInput) string {
 		}
 	}
 	w("# The terminal's own background in the theme's panel while a client shows i-mux, its own")
-	w("# again when the client leaves (D77): with the focus-event strings tmux writes then.")
+	w("# again when the client leaves (D77): with the focus-event strings the engine writes then.")
 	w("set -g  %s %s", TermBgItem, Quote(TerminalBgOverride(TerminalBg(pal, cfg.Theme.AutoSwitch))))
 	w("")
 	w("# Pane menu, session picker.")
@@ -328,17 +328,17 @@ func GenerateConf(in *ConfInput) string {
 	remote := func(k, cmd string) string {
 		return "if-shell -F " + Quote("#{"+OptRemote+"}") + " " + QuoteDouble("send-keys "+Quote(k)) + " " + QuoteDouble(cmd)
 	}
-	if k := cfg.Tmux.MenuKeyRoot; k != "" {
+	if k := cfg.Workspace.MenuKeyRoot; k != "" {
 		w("bind -n %s %s", Quote(k), remote(k, runShell(in.Self, "__menu", pane)))
 	}
-	if k := cfg.Tmux.MenuKeyPrefix; k != "" {
+	if k := cfg.Workspace.MenuKeyPrefix; k != "" {
 		w("bind    %s %s", Quote(k), runShell(in.Self, "__menu", pane))
 	}
-	if k := cfg.Tmux.QuickOpenKeyRoot; k != "" {
+	if k := cfg.Workspace.QuickOpenKeyRoot; k != "" {
 		w("# Go to File, the editor's Ctrl+P (§9.3).")
 		w("bind -n %s %s", Quote(k), remote(k, runShell(in.Self, "__goto", pane)))
 	}
-	if k := cfg.Tmux.PickerKeyPrefix; k != "" {
+	if k := cfg.Workspace.PickerKeyPrefix; k != "" {
 		w("bind    %s %s", Quote(k), runShell(in.Self, "__menu", "--sessions", pane))
 	}
 	if cfg.Paste.Images {
@@ -349,22 +349,22 @@ func GenerateConf(in *ConfInput) string {
 		}
 	}
 	w("# Sidebar on/off, and splits that ask which agent to start.")
-	if k := cfg.Tmux.SidebarKey; k != "" {
+	if k := cfg.Workspace.SidebarKey; k != "" {
 		w("bind    %s %s", Quote(k), runShell(in.Self, "sidebar", "toggle", pane))
 	}
-	if k := cfg.Tmux.SplitRightKey; k != "" {
+	if k := cfg.Workspace.SplitRightKey; k != "" {
 		w("bind    %s %s", Quote(k), runShell(in.Self, "__menu", "--split", "h", pane))
 	}
-	if k := cfg.Tmux.SplitDownKey; k != "" {
+	if k := cfg.Workspace.SplitDownKey; k != "" {
 		w("bind    %s %s", Quote(k), runShell(in.Self, "__menu", "--split", "v", pane))
 	}
 	w("# Panes from the keyboard (D67): swap with the pane on a side, the resize mode, the help.")
-	if cfg.Tmux.SwapPaneKeys {
+	if cfg.Workspace.SwapPaneKeys {
 		for _, sw := range SwapKeys {
 			w("bind    %s %s", Quote(sw.Key), RunShellWait(in.Self, "__pane", "swap", sw.Dir, pane))
 		}
 	}
-	if k := cfg.Tmux.ResizeKey; k != "" {
+	if k := cfg.Workspace.ResizeKey; k != "" {
 		w("bind    %s { %s }", Quote(k), ResizeMode())
 		for _, r := range resizeKeys {
 			w("bind -T %s %s { resize-pane %s %d ; %s }", ResizeTable, Quote(r.key), r.flag, r.n, ResizeMode())
@@ -373,10 +373,10 @@ func GenerateConf(in *ConfInput) string {
 			w("bind -T %s %s { switch-client -T root ; display-message -d 1 '' }", ResizeTable, Quote(k))
 		}
 	}
-	if k := cfg.Tmux.HelpKey; k != "" {
+	if k := cfg.Workspace.HelpKey; k != "" {
 		w("bind    %s %s", Quote(k), runShell(in.Self, "__menu", "--keys", pane))
 	}
-	if cfg.Tmux.DirectPaneKeys {
+	if cfg.Workspace.DirectPaneKeys {
 		w("# Without the prefix: Ctrl+arrows move to the pane there, Ctrl+Alt+arrows split that way.")
 		for _, d := range DirectKeys {
 			w("bind -n C-%s select-pane %s", d.Arrow, d.Flag)
@@ -387,19 +387,19 @@ func GenerateConf(in *ConfInput) string {
 			w("bind -n C-M-%s %s", d.Arrow, runShell(in.Self, append(args, pane)...))
 		}
 	}
-	if cfg.Tmux.Tabs {
+	if cfg.Workspace.Tabs {
 		w("# New tab (asks which agent) and the tab's name.")
-		if k := cfg.Tmux.NewTabKey; k != "" {
+		if k := cfg.Workspace.NewTabKey; k != "" {
 			w("bind    %s %s", Quote(k), runShell(in.Self, "__menu", "--tab", pane))
 		}
-		if k := cfg.Tmux.RenameTabKey; k != "" {
+		if k := cfg.Workspace.RenameTabKey; k != "" {
 			w("bind    %s command-prompt -I %s -p %s %s", Quote(k), Quote("#{@imux_tab}"), Quote(i18n.T("prompt.tab")),
 				Quote("set-option -w @imux_tab \"%%%\""))
 		}
 	}
 	if in.Clickable() {
 		w("# Clicks on imux regions (range=user|imux:<x>) go to imux when the button is released: a menu")
-		w("# opened while it is still down would be closed by the release. Other status clicks keep tmux's default.")
+		w("# opened while it is still down would be closed by the release. Other status clicks keep the engine's default.")
 		w("bind -n MouseDown1Status if-shell -F %s %s",
 			Quote("#{?#{m:imux:*,#{mouse_status_range}},0,1}"),
 			QuoteDouble("switch-client -t ="))
@@ -407,14 +407,14 @@ func GenerateConf(in *ConfInput) string {
 			Quote("#{m:imux:*,#{mouse_status_range}}"),
 			QuoteDouble(runShell(in.Self, "__click", "#{mouse_status_range}", pane)))
 	}
-	if cfg.Tmux.Mouse {
+	if cfg.Workspace.Mouse {
 		w("# Right-click on a pane border opens that pane's menu (-t = is the pane under the mouse).")
 		w("bind -n MouseDown3Border run-shell -t = -b %s", Quote(UICommand(in.Self, "__menu", pane)))
 		w("# A sidebar acts on a click at once, so a double or triple click on it must not select it")
-		w("# (tmux's own bindings do, 300 ms after a double click: the focus went back to the sidebar),")
+		w("# (the engine's own bindings do, 300 ms after a double click: the focus went back to the sidebar),")
 		w("# and the second and third press reach a sidebar only if the first did: a click that showed")
-		w("# another tab or project must not act again in that one's sidebar. Other panes keep tmux's")
-		w("# defaults (tmux's MouseDown1Pane, which also notes the pane, @imux_press). tmux 3.7+ reports")
+		w("# another tab or project must not act again in that one's sidebar. Other panes keep the engine's")
+		w("# defaults (the engine's MouseDown1Pane, which also notes the pane, @imux_press). From version 3.7 the engine reports")
 		w("# a second press in another pane as a new one: while a click that showed this client another")
 		w("# tab or project is fresh (%s, D53), its presses on a sidebar are dropped.", OptMoved)
 		const sidebar = "#{==:#{@imux_role},sidebar}"
@@ -442,7 +442,7 @@ func GenerateConf(in *ConfInput) string {
 	w("# The terminal turned light or dark (DEC mode 2031): the theme may follow it (D68).")
 	w("set-hook -g client-light-theme %s", QuoteDouble(runShell(in.Self, "__theme", "appearance", "light")))
 	w("set-hook -g client-dark-theme %s", QuoteDouble(runShell(in.Self, "__theme", "appearance", "dark")))
-	if cfg.Tmux.Sidebar {
+	if cfg.Workspace.Sidebar {
 		w("# Sidebars redraw when panes change (they sleep otherwise).")
 		for _, h := range SidebarHooks {
 			w("set-hook -g %s %s", h, QuoteDouble(runShell(in.Self, "__sidebar-refresh")))
@@ -549,11 +549,11 @@ func TerminfoExists(name string) bool {
 	return false
 }
 
-// DefaultTerminal picks tmux-256color when its terminfo exists, else
+// DefaultTerminal picks the engine-256color when its terminfo exists, else
 // screen-256color (doctor explains how to install the former).
 func DefaultTerminal() string {
-	if TerminfoExists("tmux-256color") {
-		return "tmux-256color"
+	if TerminfoExists(TermType) {
+		return TermType
 	}
 	return "screen-256color"
 }

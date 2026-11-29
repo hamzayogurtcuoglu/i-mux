@@ -11,12 +11,12 @@ same menu, and `prefix S` opens the session picker.
 - **VS Code:** its integrated terminal sends most keys to the shell, but keybindings can take
   them first. Set `"terminal.integrated.sendKeybindingsToShell": true`, or remove the keybinding
   that uses `Ctrl+\` (`Preferences: Open Keyboard Shortcuts`, search for `ctrl+\`).
-- **Pick another key:** in `~/.imux/config.toml` set `[tmux] menu_key_root = "M-m"` (Alt+m), or
+- **Pick another key:** in `~/.imux/config.toml` set `[workspace] menu_key_root = "M-m"` (Alt+m), or
   `""` to turn the root key off. Run `imux` again to apply it.
 
 ## Clicking the agent bar does nothing
 
-- The terminal must send mouse events: `[tmux] mouse = true` (the default), and in iTerm2
+- The terminal must send mouse events: `[workspace] mouse = true` (the default), and in iTerm2
   "Enable mouse reporting" must be on.
 - Right-click on a pane border opens that pane's menu. A border belongs to the pane on its
   left or above it.
@@ -104,12 +104,14 @@ i-mux runs natively on Windows 10 1809 or newer (the installer or `install.ps1`,
 Under WSL it runs as on Linux; keep the binary on the Linux file system (`~/.local/bin`): binaries
 under `/mnt/c` start much more slowly and are reported as writable by everyone.
 
-## Coming from an i-mux that ran on tmux
+## Coming from an earlier i-mux
 
 i-mux runs only on its own engine, i-mux-core. The first `imux` after the update records the
-projects still open on the old i-mux tmux server, closes that one server and offers **Restore last
-session**, which brings them back on the engine with their agents resuming. tmux itself and any
-other tmux server are left as they are; i-mux no longer uses tmux, and you can keep or remove it.
+projects still open on the earlier i-mux's server (the multiplexer it ran on before), closes that
+one server and offers **Restore last session**, which brings them back on the engine with their
+agents resuming. That program and its other servers are left as they are; i-mux no longer uses
+it, and you can keep or remove it. Settings and files with their old names are read and renamed
+by themselves (`[workspace]` in `config.toml`, `engine.local.conf`).
 
 ## Starting over
 

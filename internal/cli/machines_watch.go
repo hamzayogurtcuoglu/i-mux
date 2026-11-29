@@ -9,12 +9,12 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/notify"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/watch"
 )
 
@@ -28,7 +28,7 @@ var (
 // keepMachines asks each added machine for its report, each on its own
 // (a slow one stalls no other), and follows the list as machines are added
 // and removed.
-func keepMachines(t *tmux.Client, cfg config.Notify, logger *log.Logger) {
+func keepMachines(t *engine.Client, cfg config.Notify, logger *log.Logger) {
 	type run struct {
 		stop   context.CancelFunc
 		target string
@@ -63,7 +63,7 @@ func keepMachines(t *tmux.Client, cfg config.Notify, logger *log.Logger) {
 
 // watchMachine asks m until ctx ends: its state written for the sidebars
 // when it changed, its agents' questions and finished work notified.
-func watchMachine(ctx context.Context, m machine.Machine, t *tmux.Client, cfg config.Notify, logger *log.Logger) {
+func watchMachine(ctx context.Context, m machine.Machine, t *engine.Client, cfg config.Notify, logger *log.Logger) {
 	prev := machine.ReadState(m.Name)
 	seen := false // the first report is no news
 	nt := &remoteNotices{cfg: cfg, t: t, working: map[string]time.Time{}}
@@ -115,7 +115,7 @@ func changed(a, b machine.State) bool {
 // turns to Needs you, or stops after working at least watch.MinWork.
 type remoteNotices struct {
 	cfg     config.Notify
-	t       *tmux.Client
+	t       *engine.Client
 	mu      sync.Mutex
 	working map[string]time.Time // machine/session/pane → since when it works
 }
@@ -171,9 +171,9 @@ func (nt *remoteNotices) send(ctx context.Context, title, machineName, project s
 	m := notify.Message{Title: title + " · " + where, Body: i18n.T("machine.notify_body", where), Sound: nt.cfg.Sound}
 	n := &notify.Notifier{Command: strings.Fields(nt.cfg.Command)}
 	_, _ = n.System(ctx, m)
-	if out, err := nt.t.Run(ctx, tmux.Cmd{"list-clients", "-F", "#{client_name}"}); err == nil {
-		for _, c := range tmux.Rows(out, 1) {
-			_, _ = nt.t.Run(ctx, tmux.Cmd{"display-message", "-c", c[0], tmux.EscapeMessage("🔔 " + m.Title)})
+	if out, err := nt.t.Run(ctx, engine.Cmd{"list-clients", "-F", "#{client_name}"}); err == nil {
+		for _, c := range engine.Rows(out, 1) {
+			_, _ = nt.t.Run(ctx, engine.Cmd{"display-message", "-c", c[0], engine.EscapeMessage("🔔 " + m.Title)})
 		}
 	}
 }

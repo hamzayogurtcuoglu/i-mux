@@ -5,7 +5,7 @@
 //
 // A menu's commands carry no repository data: they run imux with fixed
 // words, the folder is in OptCwd and a chosen value in OptArg. A Quick
-// Pick's items are argv, which no shell or tmux parser reads.
+// Pick's items are argv, which no shell or the engine parser reads.
 package scmui
 
 import (
@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/quickpick"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/textfmt"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -40,7 +40,7 @@ type Ctx struct {
 	Sidebar string // the sidebar's pane
 	X, Y    int    // where the menus open in the sidebar (1-based); 0: centered
 	Now     time.Time
-	Slot    tmux.Slot // the flow's own options (D124); "" the global ones
+	Slot    engine.Slot // the flow's own options (D124); "" the global ones
 }
 
 // Flags are the context's flags for imux commands.
@@ -61,7 +61,7 @@ func (c Ctx) Flags() []string {
 // cmd is a menu item's command: imux with fixed words and the context's
 // flags (the folder: OptCwd).
 func (c Ctx) cmd(args ...string) string {
-	return tmux.RunShell(c.Self, append(args, c.Flags()...)...)
+	return engine.RunShell(c.Self, append(args, c.Flags()...)...)
 }
 
 // scm is the command `imux __scm args`: a menu, prompt, pick or popup,
@@ -71,7 +71,7 @@ func (c Ctx) scm(args ...string) string {
 	if c.X > 0 && c.Y > 0 && c.Sidebar != "" {
 		a = append(a, "--x", strconv.Itoa(c.X), "--y", strconv.Itoa(c.Y))
 	}
-	return tmux.RunShell(c.Self, a...)
+	return engine.RunShell(c.Self, a...)
 }
 
 // file is the command `imux __file op` on @imux_file, as the explorer's
@@ -84,7 +84,7 @@ func (c Ctx) file(op string) string {
 	if c.Pane != "" {
 		a = append(a, "--pane", c.Pane)
 	}
-	return tmux.RunShell(c.Self, a...)
+	return engine.RunShell(c.Self, a...)
 }
 
 // Argv is a Quick Pick item's argv: words, the folder and the context, then

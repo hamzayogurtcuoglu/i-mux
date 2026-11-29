@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/approve"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // Approver answers the agents' prompts when the config says so
@@ -17,7 +17,7 @@ import (
 // and a count on the pane for the row's "✓ N". It is the watcher's, like
 // the states: no process of its own, one engine query per tick that answers.
 type Approver struct {
-	T   *tmux.Client
+	T   *engine.Client
 	On  bool
 	Log *log.Logger
 	// Words are the words that make a choice an approval (D113): the first
@@ -125,15 +125,15 @@ func (a *Approver) Tick(ctx context.Context, panes []PaneRow, screens map[string
 	// highlighted one, so the screens are read once more, with their colors,
 	// to see which that is (capture-pane -e, one engine query for them all).
 	if len(colored) > 0 {
-		cmds := make([]tmux.Cmd, 0, 2*len(colored))
+		cmds := make([]engine.Cmd, 0, 2*len(colored))
 		for _, pd := range colored {
-			cmds = append(cmds, tmux.DelimCmd("ap"+pd.row.ID), tmux.Cmd{"capture-pane", "-p", "-e", "-t", pd.row.ID})
+			cmds = append(cmds, engine.DelimCmd("ap"+pd.row.ID), engine.Cmd{"capture-pane", "-p", "-e", "-t", pd.row.ID})
 		}
 		res, err := a.T.Run(ctx, cmds...)
 		if err != nil {
 			a.logf("colors: %v", err)
 		} else {
-			sec := tmux.Sections(res)
+			sec := engine.Sections(res)
 			for _, pd := range colored {
 				if approve.Highlighted(sec["ap"+pd.row.ID], pd.label) {
 					out = append(out, pd)
@@ -146,7 +146,7 @@ func (a *Approver) Tick(ctx context.Context, panes []PaneRow, screens map[string
 	}
 	// One exec sends the keys and writes the counts; what each prompt became
 	// is kept only once it ran.
-	cmds := make([]tmux.Cmd, 0, 2*len(out))
+	cmds := make([]engine.Cmd, 0, 2*len(out))
 	type sent struct {
 		pd   pending
 		st   *answer
@@ -156,8 +156,8 @@ func (a *Approver) Tick(ctx context.Context, panes []PaneRow, screens map[string
 	for _, pd := range out {
 		st := a.answered[pd.inst]
 		cmds = append(cmds,
-			tmux.Cmd{"send-keys", "-t", pd.row.ID, pd.key},
-			tmux.Cmd{"set-option", "-p", "-q", "-t", pd.row.ID, sidebar.OptApproved, strconv.Itoa(st.count + 1)},
+			engine.Cmd{"send-keys", "-t", pd.row.ID, pd.key},
+			engine.Cmd{"set-option", "-p", "-q", "-t", pd.row.ID, sidebar.OptApproved, strconv.Itoa(st.count + 1)},
 		)
 		sents = append(sents, sent{pd, st, st.count + 1})
 	}

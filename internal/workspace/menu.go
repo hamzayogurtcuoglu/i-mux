@@ -5,18 +5,18 @@ import (
 	"strings"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/textfmt"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // MenuItem is one display-menu entry. An item with an empty Name is a
 // separator.
 type MenuItem struct {
-	Name     string // plain text (escaped for tmux formats when shown)
+	Name     string // plain text (escaped for engine formats when shown)
 	Key      string // mnemonic ("" = none)
-	Cmd      string // tmux command run when chosen
+	Cmd      string // engine command run when chosen
 	Disabled bool
 }
 
@@ -30,8 +30,8 @@ type Menu struct {
 func Separator() MenuItem { return MenuItem{} }
 
 // Cmd returns the display-menu command for client and pane.
-func (m *Menu) Cmd(client, pane string) tmux.Cmd {
-	c := tmux.Cmd{"display-menu"}
+func (m *Menu) Cmd(client, pane string) engine.Cmd {
+	c := engine.Cmd{"display-menu"}
 	if client != "" {
 		c = append(c, "-c", client)
 	}
@@ -40,7 +40,7 @@ func (m *Menu) Cmd(client, pane string) tmux.Cmd {
 	}
 	// "--" ends the options: a disabled first item ("-Claude: limited …")
 	// would otherwise be parsed as flags.
-	c = append(c, "-T", tmux.EscapeFormat(m.Title), "-x", "C", "-y", "C", "--")
+	c = append(c, "-T", engine.EscapeFormat(m.Title), "-x", "C", "-y", "C", "--")
 	for i, it := range m.Items {
 		if it.Name == "" {
 			// No separator at the very start or end, and never two in a row.
@@ -50,7 +50,7 @@ func (m *Menu) Cmd(client, pane string) tmux.Cmd {
 			c = append(c, "")
 			continue
 		}
-		name := tmux.EscapeFormat(it.Name)
+		name := engine.EscapeFormat(it.Name)
 		if it.Disabled {
 			name = "-" + name
 		}
@@ -59,15 +59,15 @@ func (m *Menu) Cmd(client, pane string) tmux.Cmd {
 	return c
 }
 
-// Show displays the menu. display-menu keeps its tmux client waiting until
+// Show displays the menu. display-menu keeps its engine client waiting until
 // the menu closes, so that client is spawned and not waited for.
 func (w *WS) Show(ctx context.Context, m *Menu, client, pane string) error {
 	c := m.Cmd(client, pane)
 	return w.T.ShowMenu(ctx, append(w.T.Menu(ctx), c[1:]...))
 }
 
-// ui returns the tmux command that runs imux silently with args.
-func (w *WS) ui(args ...string) string { return tmux.RunShell(w.Self, args...) }
+// ui returns the engine command that runs imux silently with args.
+func (w *WS) ui(args ...string) string { return engine.RunShell(w.Self, args...) }
 
 // UICommand is ui for other packages (the watcher's prompts).
 func (w *WS) UICommand(args ...string) string { return w.ui(args...) }
@@ -157,20 +157,20 @@ func (w *WS) previewCmd(p *Pane, from string) string {
 	if from != "" {
 		args = []string{w.Self, "handoff", "--session", from, "--cwd", p.CWD, "--print"}
 	}
-	// Menu items run on the client that chose them: no -c (tmux 3.2a
+	// Menu items run on the client that chose them: no -c (version 3.2a
 	// rejects -c inside menu item commands).
 	c := "display-popup -E -w 90% -h 90%"
 	if p.CWD != "" {
-		c += " -d " + tmux.Quote(p.CWD)
+		c += " -d " + engine.Quote(p.CWD)
 	}
-	if tmux.ArgvForm {
+	if engine.ArgvForm {
 		// No pipe without a shell (§9.2a): it pages itself.
-		return c + " " + tmux.QuoteProgram(append(args, "--pager")...)
+		return c + " " + engine.QuoteProgram(append(args, "--pager")...)
 	}
 	// LESSCHARSET: the document is UTF-8 whatever the popup's locale (under
 	// a C locale less shows "·" as <C2><B7>).
-	sh := tmux.ShJoin(args...) + " 2>&1 | LESSCHARSET=utf-8 less -R"
-	return c + " " + tmux.Quote(sh)
+	sh := engine.ShJoin(args...) + " 2>&1 | LESSCHARSET=utf-8 less -R"
+	return c + " " + engine.Quote(sh)
 }
 
 // limitsPanel: `imux limits` exists (M4); false shows "coming soon".
@@ -180,7 +180,7 @@ var limitsPanel = true
 func (w *WS) limitsCmd() string {
 	if limitsPanel {
 		c := "display-popup -E -w 80% -h 60%"
-		return c + " " + tmux.QuoteProgram(w.Self, "limits", "--pager")
+		return c + " " + engine.QuoteProgram(w.Self, "limits", "--pager")
 	}
-	return "display-message " + tmux.Quote(tmux.EscapeMessage(i18n.T("menu.limits_soon")))
+	return "display-message " + engine.Quote(engine.EscapeMessage(i18n.T("menu.limits_soon")))
 }

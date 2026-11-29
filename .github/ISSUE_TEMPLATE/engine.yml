@@ -1,18 +1,18 @@
-name: Engine (beta)
-description: Something looks or behaves differently on the i-mux-core engine than on tmux.
-title: "Engine (beta): "
+name: Engine
+description: Something on screen looks or behaves wrong (drawing, keys, the mouse, copying): the i-mux-core engine.
+title: "Engine: "
 labels: ["engine"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for trying the i-mux-core engine. If you can, try the same thing on tmux
-        (Settings → Engine (beta) → tmux) and tell us what each showed.
+        Thanks for the report. What you did, what you saw and what you expected help
+        most; a screenshot often says it best.
   - type: textarea
     id: what
     attributes:
       label: What happened
-      description: What you did, what i-mux-core showed or did, and what tmux does instead.
+      description: What you did, what i-mux showed or did, and what you expected instead.
     validations:
       required: true
   - type: input

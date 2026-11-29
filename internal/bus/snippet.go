@@ -25,7 +25,7 @@ func Snippet(target string) (string, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "<!-- imux agent bus: pasted into %s by the user. -->\n", file)
 	b.WriteString("## Working with other agents (imux)\n\n")
-	fmt.Fprintf(&b, "You (%s) may be running inside imux, a tmux workspace where other AI coding agents run in\n", you)
+	fmt.Fprintf(&b, "You (%s) may be running inside imux, a terminal workspace where other AI coding agents run in\n", you)
 	b.WriteString("other panes. When the environment variable `IMUX_PANE` is set, you can coordinate with them through\n")
 	b.WriteString("your shell tool:\n\n")
 	b.WriteString("- `imux panes` lists the panes: id (`%N`), agent, idle or busy.\n")

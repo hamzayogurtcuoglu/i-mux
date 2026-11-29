@@ -19,7 +19,7 @@ func init() {
 
 // runPane does the pane keys' work (D67): swap swaps the pane with the one
 // on a side (prefix H/J/K/L), resize puts the client in the resize mode
-// (the help's Resize panes; the key itself is a tmux binding).
+// (the help's Resize panes; the key itself is an engine binding).
 func runPane(e *Env, args []string) error {
 	fs := newFlags(e, "__pane")
 	paneF := fs.String("pane", "", "the pane the key was pressed in")

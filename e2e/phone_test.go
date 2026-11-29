@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // TestPhoneActions (D116, T109.9): what the phone asks done to an agent
@@ -24,8 +24,8 @@ func TestPhoneActions(t *testing.T) {
 	agent, _ := h.startWithSidebar()
 	h.run("claude", 1)
 	ctx := context.Background()
-	eng := &phone.TmuxEngine{
-		T:    tmux.New(paths.TmuxConf()),
+	eng := &phone.CoreEngine{
+		T:    engine.New(paths.EngineConf()),
 		Self: h.Bin,
 		CLIs: []phone.CLI{{ID: "claude", Name: "Claude"}, {ID: "codex", Name: "Codex"}},
 	}
@@ -96,7 +96,7 @@ func TestPhoneActions(t *testing.T) {
 	if err := eng.Act(ctx, phone.Action{Op: "close", Pane: added}); err != nil {
 		t.Fatal(err)
 	}
-	panes := func() []string { return strings.Fields(h.mustTmux("list-panes", "-a", "-F", "#{pane_id}")) }
+	panes := func() []string { return strings.Fields(h.mustEngine("list-panes", "-a", "-F", "#{pane_id}")) }
 	h.waitFor("the closed agent gone", 10*time.Second, func() bool { return !slices.Contains(panes(), added) })
 	if !slices.Contains(panes(), agent) {
 		t.Fatal("closing one agent took another")
@@ -105,7 +105,7 @@ func TestPhoneActions(t *testing.T) {
 	// A project with no agent (D118): listed with a pane, and a new agent
 	// starts from it.
 	dir := t.TempDir()
-	h.mustTmux("new-session", "-d", "-s", "notes", "-c", dir)
+	h.mustEngine("new-session", "-d", "-s", "notes", "-c", dir)
 	var notes phone.Project
 	h.waitFor("the project with no agent", 10*time.Second, func() bool {
 		ps, _ := eng.Projects(ctx)

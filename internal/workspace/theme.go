@@ -7,17 +7,17 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
-// Appearance is the terminal's light or dark as tmux keeps it
+// Appearance is the terminal's light or dark as the engine keeps it
 // (@imux_appearance, D68): "light", "dark", or "" when not known or no
 // server runs.
-func Appearance(ctx context.Context, t *tmux.Client) string {
+func Appearance(ctx context.Context, t *engine.Client) string {
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	out, err := t.Run(ctx, tmux.Cmd{"show-options", "-gqv", tmux.OptAppearance})
+	out, err := t.Run(ctx, engine.Cmd{"show-options", "-gqv", engine.OptAppearance})
 	if err != nil {
 		return ""
 	}
@@ -37,9 +37,9 @@ func (w *WS) Palette(ctx context.Context) theme.Palette {
 	return theme.Resolve(w.Cfg.Theme, a)
 }
 
-// SetAppearance notes that the terminal is light or dark (tmux's
+// SetAppearance notes that the terminal is light or dark (the engine's
 // client-light-theme / client-dark-theme hooks, a sidebar's OSC 11 query).
-// When it changed and the theme follows it, tmux's styles take the other
+// When it changed and the theme follows it, the engine's styles take the other
 // theme and the sidebars redraw with it. It reports whether it changed.
 func (w *WS) SetAppearance(ctx context.Context, appearance string) (bool, error) {
 	if appearance != theme.AppearanceLight && appearance != theme.AppearanceDark {
@@ -48,7 +48,7 @@ func (w *WS) SetAppearance(ctx context.Context, appearance string) (bool, error)
 	if Appearance(ctx, w.T) == appearance {
 		return false, nil
 	}
-	if _, err := w.T.Run(ctx, tmux.Cmd{"set-option", "-g", tmux.OptAppearance, appearance}); err != nil {
+	if _, err := w.T.Run(ctx, engine.Cmd{"set-option", "-g", engine.OptAppearance, appearance}); err != nil {
 		return false, err
 	}
 	if !w.Cfg.Theme.AutoSwitch {
@@ -63,17 +63,17 @@ func (w *WS) SetAppearance(ctx context.Context, appearance string) (bool, error)
 	return true, nil
 }
 
-// ApplyTheme gives a running tmux the palette's colors and styles (the
-// same lines tmux.conf has), and the attached terminals its background
-// (D77) first, before tmux redraws them.
+// ApplyTheme gives a running the engine the palette's colors and styles (the
+// same lines engine.conf has), and the attached terminals its background
+// (D77) first, before the engine redraws them.
 func (w *WS) ApplyTheme(ctx context.Context, p theme.Palette) error {
 	v, err := w.T.BinVersion(ctx)
 	if err != nil {
 		return err
 	}
-	bg := tmux.TerminalBg(p, w.Cfg.Theme.AutoSwitch)
+	bg := engine.TerminalBg(p, w.Cfg.Theme.AutoSwitch)
 	w.PaintTerminals(ctx, bg)
-	cmds := append(tmux.ThemeOptions(p, v), tmux.Cmd{"set-option", "-g", tmux.TermBgItem, tmux.TerminalBgOverride(bg)})
+	cmds := append(engine.ThemeOptions(p, v), engine.Cmd{"set-option", "-g", engine.TermBgItem, engine.TerminalBgOverride(bg)})
 	_, err = w.T.Run(ctx, cmds...)
 	return err
 }
@@ -83,12 +83,12 @@ func (w *WS) ApplyTheme(ctx context.Context, p theme.Palette) error {
 // later gets it from terminal-overrides. A control-mode client has no
 // terminal of its own to paint.
 func (w *WS) PaintTerminals(ctx context.Context, bg string) {
-	out, err := w.T.Run(ctx, tmux.Cmd{"list-clients", "-F", "#{client_control_mode}\t#{client_tty}"})
+	out, err := w.T.Run(ctx, engine.Cmd{"list-clients", "-F", "#{client_control_mode}\t#{client_tty}"})
 	if err != nil {
 		return
 	}
-	seq := tmux.TerminalBgSeq(bg)
-	for _, r := range tmux.Rows(out, 2) {
+	seq := engine.TerminalBgSeq(bg)
+	for _, r := range engine.Rows(out, 2) {
 		if r[0] != "1" && strings.HasPrefix(r[1], "/dev/") {
 			_ = writeTerminal(r[1], seq)
 		}
@@ -96,7 +96,7 @@ func (w *WS) PaintTerminals(ctx context.Context, bg string) {
 }
 
 // writeTerminal writes s to the terminal device tty in one blocking write:
-// the kernel keeps it whole, so tmux's own output cannot land inside it (a
+// the kernel keeps it whole, so the engine's own output cannot land inside it (a
 // non-blocking file may write it in parts). A terminal that does not read
 // is given up on after a second. Tests replace it.
 var writeTerminal = func(tty, s string) error {

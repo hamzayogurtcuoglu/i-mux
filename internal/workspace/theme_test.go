@@ -9,7 +9,7 @@ import (
 )
 
 // TestPaintTerminals (T82.1, D77): a theme applied gives the attached
-// terminals its background at once, before tmux redraws, and the override
+// terminals its background at once, before the engine redraws, and the override
 // for the clients to come; a control-mode client and anything that is not
 // a terminal device are left alone. Following the terminal's light or dark,
 // and quitting, give the terminals their own background back.
@@ -20,7 +20,7 @@ func TestPaintTerminals(t *testing.T) {
 	f.replies["list-clients"] = "0\t/dev/pts/7\n1\t/dev/pts/8\n0\t/tmp/not-a-terminal\n"
 	type write struct {
 		tty, seq string
-		calls    int // tmux calls before it
+		calls    int // engine calls before it
 	}
 	var wrote []write
 	old := writeTerminal
@@ -46,7 +46,7 @@ func TestPaintTerminals(t *testing.T) {
 		t.Fatalf("written %+v", wrote)
 	}
 	if styles := callAt("window-style"); wrote[0].calls > styles {
-		t.Error("the terminal painted after tmux's styles")
+		t.Error("the terminal painted after the engine's styles")
 	}
 	if c := strings.Join(f.calls[callAt("window-style")], " "); !strings.Contains(c, `terminal-overrides[90] *:Enfcs=\E[?1004h\E]11;rgb::27/2c/36\007:`) {
 		t.Errorf("no override for the clients to come: %s", c)

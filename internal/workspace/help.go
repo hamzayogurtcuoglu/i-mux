@@ -6,12 +6,12 @@ import (
 	"strings"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/quickpick"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
-// KeyName is a tmux key as the help writes it: "C-\" is "Ctrl+\", "C-p"
+// KeyName is an engine key as the help writes it: "C-\" is "Ctrl+\", "C-p"
 // "Ctrl+P", "M-v" "Alt+V", "C-M-Left" "Ctrl+Alt+←".
 func KeyName(k string) string {
 	var mods []string
@@ -64,9 +64,9 @@ func keysOr(keys ...string) string {
 
 // KeysPick is the help (D67): the actions with the keys the config binds,
 // in groups, as a Quick Pick that filters them as one types and runs the
-// chosen one for pane p on client. prefix is tmux's prefix key ("C-b").
+// chosen one for pane p on client. prefix is the engine's prefix key ("C-b").
 func (w *WS) KeysPick(p *Pane, client, prefix string) *quickpick.Pick {
-	t := w.Cfg.Tmux
+	t := w.Cfg.Workspace
 	tgt := uiTarget(p.ID, client)
 	argv := func(args ...string) []string { return append(args, tgt...) }
 	pick := &quickpick.Pick{
@@ -114,7 +114,7 @@ func (w *WS) KeysPick(p *Pane, client, prefix string) *quickpick.Pick {
 		add(i18n.T("help.move"), move, nil)
 	}
 	if t.SwapPaneKeys {
-		for _, sw := range tmux.SwapKeys {
+		for _, sw := range engine.SwapKeys {
 			add(i18n.T(swapLabels[sw.Dir]), prefixed(sw.Key), argv("__pane", "swap", sw.Dir))
 		}
 	}
@@ -155,12 +155,12 @@ func prefixedOr(k string) string {
 // Help).
 func (w *WS) ShowKeys(ctx context.Context, p *Pane, client string) error {
 	prefix := "C-b"
-	if out, err := w.T.Run(ctx, tmux.Cmd{"show-options", "-gv", "prefix"}); err == nil && strings.TrimSpace(out) != "" {
+	if out, err := w.T.Run(ctx, engine.Cmd{"show-options", "-gv", "prefix"}); err == nil && strings.TrimSpace(out) != "" {
 		prefix = strings.TrimSpace(out)
 	}
 	cw, ch := 0, 0
 	if client != "" {
-		if out, err := w.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-c", client, "#{client_width}\t#{client_height}"}); err == nil {
+		if out, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-c", client, "#{client_width}\t#{client_height}"}); err == nil {
 			_, _ = fmt.Sscanf(strings.TrimSpace(out), "%d\t%d", &cw, &ch)
 		}
 	}
@@ -168,13 +168,13 @@ func (w *WS) ShowKeys(ctx context.Context, p *Pane, client string) error {
 }
 
 // ResizeMode puts client in the resize mode (the help's Resize panes; the
-// key is tmux.ResizeMode).
+// key is engine.ResizeMode).
 func (w *WS) ResizeMode(ctx context.Context, client string) error {
-	sw := tmux.Cmd{"switch-client", "-T", tmux.ResizeTable}
-	msg := tmux.Cmd{"display-message", "-d", "0", tmux.EscapeMessage(i18n.T("resize.mode"))}
+	sw := engine.Cmd{"switch-client", "-T", engine.ResizeTable}
+	msg := engine.Cmd{"display-message", "-d", "0", engine.EscapeMessage(i18n.T("resize.mode"))}
 	if client != "" {
-		sw = tmux.Cmd{"switch-client", "-c", client, "-T", tmux.ResizeTable}
-		msg = tmux.Cmd{"display-message", "-c", client, "-d", "0", tmux.EscapeMessage(i18n.T("resize.mode"))}
+		sw = engine.Cmd{"switch-client", "-c", client, "-T", engine.ResizeTable}
+		msg = engine.Cmd{"display-message", "-c", client, "-d", "0", engine.EscapeMessage(i18n.T("resize.mode"))}
 	}
 	_, err := w.T.Run(ctx, sw, msg)
 	return err

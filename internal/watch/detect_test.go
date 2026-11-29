@@ -9,9 +9,9 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/clock"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/limits"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // fakeServer answers the detector's two execs.
@@ -27,8 +27,8 @@ func (f *fakeServer) Run(_ context.Context, _ string, args []string) ([]byte, []
 	f.execs = append(f.execs, args)
 	var b strings.Builder
 	for i := 0; i < len(args); i++ {
-		if args[i] == "display-message" && i+2 < len(args) && strings.HasPrefix(args[i+2], tmux.Delim) {
-			b.WriteString(strings.ReplaceAll(args[i+2], "%%", "%") + "\n") // as tmux expands it
+		if args[i] == "display-message" && i+2 < len(args) && strings.HasPrefix(args[i+2], engine.Delim) {
+			b.WriteString(strings.ReplaceAll(args[i+2], "%%", "%") + "\n") // as the engine expands it
 		}
 		switch args[i] {
 		case "list-clients":
@@ -75,7 +75,7 @@ func newHarness(t *testing.T) *harness {
 	}
 	h := &harness{f: &fakeServer{screens: map[string]string{}}, clk: testutil.Clock(), act: true}
 	h.d = &Detector{
-		T:        &tmux.Client{Bin: "tmux", Socket: "t", Runner: h.f},
+		T:        &engine.Client{Bin: "imux-core", Socket: "t", Runner: h.f},
 		Patterns: set, Cfg: cfg.Limits, Now: h.clk.Now,
 		OnEvent: func(_ context.Context, ev Event, _ []Client) bool {
 			h.events = append(h.events, ev)
@@ -125,8 +125,8 @@ func TestDetectorExecBudget(t *testing.T) {
 	}
 }
 
-// TestDetectorReapNudge: a dead pane without exit status or signal (tmux lost
-// its SIGCHLD) gets a run-shell job so tmux reaps it, at most maxNudges
+// TestDetectorReapNudge: a dead pane without exit status or signal (the engine lost
+// its SIGCHLD) gets a run-shell job so the engine reaps it, at most maxNudges
 // times; a dead pane with a status does not.
 func TestDetectorReapNudge(t *testing.T) {
 	h := newHarness(t)

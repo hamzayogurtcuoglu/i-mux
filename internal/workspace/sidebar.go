@@ -6,12 +6,12 @@ import (
 	"strings"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitinfo"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 )
 
 // IsSidebar reports whether p is a sidebar pane.
@@ -25,15 +25,15 @@ func (w *WS) Target(ctx context.Context, p *Pane) (*Pane, error) {
 		return p, nil
 	}
 	out, err := w.T.Run(ctx,
-		tmux.DelimCmd("panes"), tmux.Cmd{"list-panes", "-t", p.ID, "-F", paneFormat},
-		tmux.DelimCmd("last"), tmux.Cmd{"display-message", "-p", "-t", p.ID, "#{" + sidebar.OptLast + "}"})
+		engine.DelimCmd("panes"), engine.Cmd{"list-panes", "-t", p.ID, "-F", paneFormat},
+		engine.DelimCmd("last"), engine.Cmd{"display-message", "-p", "-t", p.ID, "#{" + sidebar.OptLast + "}"})
 	if err != nil {
 		return nil, err
 	}
-	sec := tmux.Sections(out)
+	sec := engine.Sections(out)
 	last := strings.TrimSpace(sec["last"])
 	var first *Pane
-	for _, r := range tmux.Rows(sec["panes"], paneFields) {
+	for _, r := range engine.Rows(sec["panes"], paneFields) {
 		q := parsePane(r)
 		if q.IsSidebar() {
 			continue
@@ -62,12 +62,12 @@ func (w *WS) PaneTarget(ctx context.Context, id string) (*Pane, error) {
 
 // sidebarCmd creates a sidebar left of the window of pane, full height,
 // without taking the focus.
-func (w *WS) sidebarCmd(pane string) tmux.Cmd {
-	width := w.Cfg.Tmux.SidebarWidth
+func (w *WS) sidebarCmd(pane string) engine.Cmd {
+	width := w.Cfg.Workspace.SidebarWidth
 	if width <= 0 {
 		width = 30
 	}
-	return tmux.Cmd{
+	return engine.Cmd{
 		"split-window", "-h", "-b", "-f", "-d", "-l", strconv.Itoa(width), "-t", pane,
 		"-P", "-F", "#{pane_id}", w.Self, "__sidebar",
 	}
@@ -81,29 +81,29 @@ func (w *WS) AddSidebar(ctx context.Context, pane string) (string, error) {
 	}
 	id := strings.TrimSpace(strings.SplitN(out, "\n", 2)[0])
 	_, err = w.T.Run(ctx,
-		tmux.Cmd{"set-option", "-p", "-t", id, sidebar.OptRole, sidebar.RoleSidebar},
-		tmux.Cmd{"set-option", "-p", "-t", id, "remain-on-exit", "off"},
-		tmux.Cmd{"set-option", "-p", "-t", id, "@imux_label", "i-mux"},
-		tmux.Cmd{"set-option", "-w", "-t", pane, sidebar.OptLast, pane})
+		engine.Cmd{"set-option", "-p", "-t", id, sidebar.OptRole, sidebar.RoleSidebar},
+		engine.Cmd{"set-option", "-p", "-t", id, "remain-on-exit", "off"},
+		engine.Cmd{"set-option", "-p", "-t", id, "@imux_label", "i-mux"},
+		engine.Cmd{"set-option", "-w", "-t", pane, sidebar.OptLast, pane})
 	return id, err
 }
 
 // maybeSidebar adds a sidebar to a new window when configured; a failure
 // only costs the sidebar.
 func (w *WS) maybeSidebar(ctx context.Context, pane string) {
-	if w.Cfg.Tmux.Sidebar {
+	if w.Cfg.Workspace.Sidebar {
 		_, _ = w.AddSidebar(ctx, pane)
 	}
 }
 
 // windowPanes lists the panes of pane's window.
 func (w *WS) windowPanes(ctx context.Context, pane string) ([]*Pane, error) {
-	out, err := w.T.Run(ctx, tmux.Cmd{"list-panes", "-t", pane, "-F", paneFormat})
+	out, err := w.T.Run(ctx, engine.Cmd{"list-panes", "-t", pane, "-F", paneFormat})
 	if err != nil {
 		return nil, err
 	}
 	var ps []*Pane
-	for _, r := range tmux.Rows(out, paneFields) {
+	for _, r := range engine.Rows(out, paneFields) {
 		ps = append(ps, parsePane(r))
 	}
 	return ps, nil
@@ -134,13 +134,13 @@ func (w *WS) ToggleSidebar(ctx context.Context, pane, mode string) (bool, error)
 	}
 	if !show {
 		// Remembered, so the watcher does not bring it back.
-		_, _ = w.T.Run(ctx, tmux.Cmd{"set-option", "-w", "-t", pane, OptSidebarOff, "1"})
+		_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-w", "-t", pane, OptSidebarOff, "1"})
 		for _, id := range bars {
-			_, _ = w.T.Run(ctx, tmux.Cmd{"kill-pane", "-t", id})
+			_, _ = w.T.Run(ctx, engine.Cmd{"kill-pane", "-t", id})
 		}
 		return false, nil
 	}
-	_, _ = w.T.Run(ctx, tmux.Cmd{"set-option", "-w", "-u", "-t", pane, OptSidebarOff})
+	_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-w", "-u", "-t", pane, OptSidebarOff})
 	if len(bars) > 0 || target == "" {
 		return len(bars) > 0, nil
 	}
@@ -325,9 +325,9 @@ func (w *WS) ChangesMenu(ctx context.Context, p *Pane, client string) *Menu {
 	for _, r := range rows {
 		c := "display-popup"
 		if client != "" {
-			c += " -c " + tmux.Quote(client)
+			c += " -c " + engine.Quote(client)
 		}
-		c += " -E -w 90% -h 90% -d " + tmux.Quote(p.CWD) + " " + tmux.QuoteProgram(sidebar.DiffArgv(w.Self, r.Status, r.Path)...)
+		c += " -E -w 90% -h 90% -d " + engine.Quote(p.CWD) + " " + engine.QuoteProgram(sidebar.DiffArgv(w.Self, r.Status, r.Path)...)
 		m.Items = append(m.Items, MenuItem{Name: r.Status + "  " + r.Path, Cmd: c})
 	}
 	if more := gi.StatusTotal - len(rows); more > 0 {
@@ -362,24 +362,24 @@ func (w *WS) TabMenu(p *Pane, client, env string) *Menu {
 
 // ShowLimits opens the limits popup on client.
 func (w *WS) ShowLimits(client string) error {
-	c := tmux.Cmd{"display-popup"}
+	c := engine.Cmd{"display-popup"}
 	if client != "" {
 		c = append(c, "-c", client)
 	}
 	c = append(c, "-E", "-w", "80%", "-h", "60%")
-	return w.T.Spawn(append(c, tmux.Program(w.Self, "limits", "--pager")...))
+	return w.T.Spawn(append(c, engine.Program(w.Self, "limits", "--pager")...))
 }
 
 // ShowInstall opens the popup for agent id, which is not installed: what
 // installs it, a button that does, then the chat in pane can continue in it
 // (§9.3 "Not installed").
 func (w *WS) ShowInstall(id session.AgentID, pane, client string) error {
-	c := tmux.Cmd{"display-popup"}
+	c := engine.Cmd{"display-popup"}
 	if client != "" {
 		c = append(c, "-c", client)
 	}
 	args := append([]string{w.Self, "__install", string(id)}, uiTarget(pane, client)...)
-	return w.T.Spawn(append(append(c, "-E", "-w", "72", "-h", "13"), tmux.Program(args...)...))
+	return w.T.Spawn(append(append(c, "-E", "-w", "72", "-h", "13"), engine.Program(args...)...))
 }
 
 // OptSidebarOff marks a window whose sidebar was turned off (prefix b): the
@@ -391,10 +391,10 @@ const OptSidebarOff = "@imux_sidebar_off"
 // to add it next to: a live one first. None when sidebars are off in the
 // config.
 func (w *WS) WindowsWithoutSidebar(ctx context.Context) (map[string]string, error) {
-	if !w.Cfg.Tmux.Sidebar {
+	if !w.Cfg.Workspace.Sidebar {
 		return nil, nil
 	}
-	out, err := w.T.Run(ctx, tmux.Cmd{
+	out, err := w.T.Run(ctx, engine.Cmd{
 		"list-panes", "-a", "-F",
 		"#{window_id}\t#{pane_id}\t#{" + sidebar.OptRole + "}\t#{" + OptSidebarOff + "}\t#{pane_dead}",
 	})
@@ -406,7 +406,7 @@ func (w *WS) WindowsWithoutSidebar(ctx context.Context) (map[string]string, erro
 		live, dead string
 	}
 	wins := map[string]*win{}
-	for _, r := range tmux.Rows(out, 5) {
+	for _, r := range engine.Rows(out, 5) {
 		x := wins[r[0]]
 		if x == nil {
 			x = &win{}
