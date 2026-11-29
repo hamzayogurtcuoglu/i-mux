@@ -1012,6 +1012,15 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M120: Steady before the release (added 2026-11-29)
+
+User request: release what is done, after the e2e that failed on Ubuntu is fixed at its cause (D129).
+
+- [ ] **T120.1 Deleting a skill leaves no link** · S
+  - AC: D129: the folder goes before its links; `Sync` takes back a link whose skill went meanwhile. Unit tests of both; `TestSkillsInJobs` passes repeatedly under load on Ubuntu (Docker, 2 CPUs).
+- [ ] **T120.2 Release v0.81.0** · XS · deps: T120.1
+  - AC: CHANGELOG's Unreleased as 0.81.0, tag pushed, release built, installed here.
+
 ## M119: The engine named for what it is (added 2026-11-29)
 
 User request: i-mux runs on i-mux-core alone; the old multiplexer's name need not appear any more, history aside (D128).
