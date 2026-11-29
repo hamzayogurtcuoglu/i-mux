@@ -34,6 +34,9 @@ var windowsSkips = map[string]string{
 	"TestLivePreview":        "the fake browser is an sh redirect",
 	"TestVersionsInstall":    "the configured install command is sh",
 	"TestSourceControlMenus": "the copy command (IMUX_COPY_COMMAND) is sh",
+	// The hook runs there too (CI saw __clip read the buffer); only the fake
+	// clipboard is sh.
+	"TestSelectionReachesSystemClipboard": "the copy command (IMUX_COPY_COMMAND) is sh",
 
 	// What only macOS and Linux have.
 	"TestClick":                       "macOS and Linux install commands (npm); Windows' are winget's",
