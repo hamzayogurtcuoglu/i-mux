@@ -368,3 +368,7 @@ form { display: flex; align-items: flex-end; gap: 8px; margin: 0; }
 .file-edit { display: block; width: 100%; height: calc(100dvh - 170px); min-height: 240px; margin: 0;
   padding: 10px; border: 0; outline: none; resize: none; background: var(--term-bg); color: var(--term-fg);
   font: 14px/1.4 var(--mono); tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* --- D130: the computer switcher ------------------------------------------ */
+.titles.switch { cursor: pointer; }
+.titles.switch:active { opacity: .7; }

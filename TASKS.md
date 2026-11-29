@@ -1016,10 +1016,16 @@ slow (about a second).
 
 User request: one relay, several computers; the phone should switch between them in one place (D130).
 
-- [ ] **T121.1 The computer switcher** · M
+- [x] **T121.1 The computer switcher** · M
   - AC: D130: hello's `computer`; the app keeps it with its pairing, lists the pairings of its origin, and with more than one shows the computer's name with ▾ and a sheet that opens another; the manifest's scope `../`. Unit test of hello's name; checked at a phone's size with two computers on one origin.
-- [ ] **T121.2 Notifications name the computer** · S
+  - Status: done (`Server.Computer`, `ComputerName`; the app's `computers`, `listTitle`,
+    `computerMenu`; manifest scope `../`). `TestHelloNamesComputer`; checked in Chrome at a phone's
+    size with two servers behind one origin (`/r/a/`, `/r/b/`): one paired shows `i-mux` and its
+    name, two show the name with ▾, the sheet lists both and opens the other.
+- [x] **T121.2 Notifications name the computer** · S
   - AC: D130: the subscription's `many`, sent again when the count changes; with it the notification names its computer (locked too). Unit tests.
+  - Status: done (`Subscription.Many`; `syncMany` after hello and when notifications are turned on;
+    `notification` names the computer). `TestNotificationNamesComputer`.
 
 ## M120: Steady before the release (added 2026-11-29)
 

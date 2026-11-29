@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
@@ -88,7 +89,7 @@ func Serve(ctx context.Context, st *Store, eng Engine, look func() Look) error {
 		case <-ctx.Done():
 		}
 	}()
-	srv := &Server{Store: st, Engine: eng, Look: look, Done: make(chan struct{})}
+	srv := &Server{Store: st, Engine: eng, Look: look, Computer: ComputerName(), Done: make(chan struct{})}
 	srv.Images = paths.Images() // a phone's photos (D118)
 	// Tailscale's https points at this port (D120).
 	if st.Settings().HTTPS {
@@ -219,4 +220,15 @@ func Addresses() []Address {
 // pairing's token and key in the fragment, which browsers never send.
 func PairURL(ip string, port int, p Pending) string {
 	return "http://" + net.JoinHostPort(ip, strconv.Itoa(port)) + "/#p=" + p.Token + "." + p.Key
+}
+
+// ComputerName is this computer's name for the phone (D130): its host
+// name without a domain (hamzas-MacBook-Air, not …MacBook-Air.local).
+func ComputerName() string {
+	h, err := os.Hostname()
+	if err != nil {
+		return ""
+	}
+	name, _, _ := strings.Cut(h, ".")
+	return name
 }

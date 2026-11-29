@@ -3,7 +3,7 @@
   "short_name": "i-mux",
   "description": "Your coding agents, from your phone.",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "background_color": "#11151c",
   "theme_color": "#11151c",

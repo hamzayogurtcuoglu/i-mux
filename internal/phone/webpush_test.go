@@ -288,3 +288,36 @@ func TestPushCommand(t *testing.T) {
 		t.Fatalf("off: %d", code)
 	}
 }
+
+// TestNotificationNamesComputer (D130): a phone paired with several
+// computers is told which one sent it, locked too; with one, nothing changes.
+func TestNotificationNamesComputer(t *testing.T) {
+	s := &Server{Computer: "office-pc"}
+	p := Project{Name: "api"}
+	a := Agent{Pane: "%1", CLI: "claude", Name: "Claude"}
+	one := Device{Push: &Subscription{Lang: "en"}}
+	if n := s.notification(one, p, a); strings.Contains(n.Title+n.Body, "office-pc") {
+		t.Fatalf("one computer named: %+v", n)
+	}
+	many := Device{Push: &Subscription{Lang: "tr", Many: true}}
+	if n := s.notification(many, p, a); n.Title != "Claude · api" || n.Body != "seni bekliyor · office-pc" {
+		t.Fatalf("many: %+v", n)
+	}
+	many.Lock = &Passkey{}
+	if n := s.notification(many, p, a); n.Title != "i-mux · office-pc" || strings.Contains(n.Body, "Claude") {
+		t.Fatalf("many, locked: %+v", n)
+	}
+}
+
+// TestHelloNamesComputer (D130): hello says which computer it is.
+func TestHelloNamesComputer(t *testing.T) {
+	st := &Store{Dir: t.TempDir()}
+	s := &Server{Store: st, Engine: &fakeEngine{}, Computer: "office-pc", Every: 10 * time.Millisecond, AgentsEvery: 10 * time.Millisecond}
+	p := pairWith(t, s)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ch, _ := p.events(ctx)
+	if hello := next(t, ch, "hello"); hello["computer"] != "office-pc" {
+		t.Fatalf("hello: %v", hello)
+	}
+}

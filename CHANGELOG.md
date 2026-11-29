@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Every computer on one phone page.** Computers that use the same relay are listed together on
+  the phone: the title is this computer's name with ▾, and a tap switches to another. With more
+  than one, notifications say which computer they come from.
+
 ## [0.81.0] - 2026-11-29
 
 ### Added

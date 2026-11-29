@@ -37,6 +37,9 @@ type Subscription struct {
 	P256dh   string `json:"p256dh"` // the browser's P-256 public key, uncompressed, base64url
 	Auth     string `json:"auth"`   // its 16-byte auth secret, base64url
 	Lang     string `json:"lang,omitempty"`
+	// Many says the phone is paired with other computers too: what is
+	// sent then names this one (D130).
+	Many bool `json:"many,omitempty"`
 }
 
 var b64u = base64.RawURLEncoding

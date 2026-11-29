@@ -148,7 +148,9 @@ type Server struct {
 	Engine Engine
 	// Look is the desktop's theme, sent in hello (D110); nil for none.
 	Look func() Look
-	Now  func() time.Time
+	// Computer is this computer's name as the phone shows it (D130).
+	Computer string
+	Now      func() time.Time
 	// Every is how often the watched screen is looked at; Agents how often
 	// the agents are (tests shorten them).
 	Every, AgentsEvery time.Duration
@@ -955,6 +957,9 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) []any {
 		_, hello["limits"] = s.Engine.(Limiter)
 		_, hello["folders"] = s.Engine.(Folders)
 		_, hello["conversation"] = s.Engine.(Conversationer)
+		if s.Computer != "" {
+			hello["computer"] = s.Computer
+		}
 		out = append(out, hello)
 	}
 	if !now.Before(f.nextAgents) {

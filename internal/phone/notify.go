@@ -82,13 +82,19 @@ func (s *Server) notifyOnce(ctx context.Context, last map[string]string) map[str
 
 func (s *Server) notification(d Device, p Project, a Agent) Notification {
 	tr := d.Push.Lang == "tr"
+	// A phone paired with several computers is told which one (D130).
+	many := d.Push.Many && s.Computer != ""
 	if d.Lock != nil {
 		// A locked phone's lock screen says no more than this (the pane id,
 		// not shown, opens the agent after the unlock).
+		n := Notification{Title: "i-mux", Body: "An agent needs you", Pane: a.Pane, Tag: a.Pane}
 		if tr {
-			return Notification{Title: "i-mux", Body: "Bir agent seni bekliyor", Pane: a.Pane, Tag: a.Pane}
+			n.Body = "Bir agent seni bekliyor"
 		}
-		return Notification{Title: "i-mux", Body: "An agent needs you", Pane: a.Pane, Tag: a.Pane}
+		if many {
+			n.Title += " · " + s.Computer
+		}
+		return n
 	}
 	name := a.Name
 	if name == "" {
@@ -97,6 +103,9 @@ func (s *Server) notification(d Device, p Project, a Agent) Notification {
 	n := Notification{Title: name + " · " + p.Name, Body: "needs you", Pane: a.Pane, Tag: a.Pane}
 	if tr {
 		n.Body = "seni bekliyor"
+	}
+	if many {
+		n.Body += " · " + s.Computer
 	}
 	return n
 }

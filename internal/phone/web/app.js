@@ -32,6 +32,8 @@ const T = {
   screen_lines: TR ? "Ekranın önceki satırları" : "The screen's earlier lines",
   you: TR ? "Sen" : "You",
   refresh: TR ? "Yenile" : "Refresh",
+  computers: TR ? "Bilgisayarlar" : "Computers",
+  computer_n: TR ? "Bilgisayar %s" : "Computer %s",
   edit: TR ? "Düzenle" : "Edit",
   save: TR ? "Kaydet" : "Save",
   cancel: TR ? "Vazgeç" : "Cancel",
@@ -156,7 +158,59 @@ const KEY = "imux-phone" + (location.pathname === "/" ? "" : ":" + location.path
 function saved() {
   try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; }
 }
-let me = saved(); // {id, key}
+let me = saved(); // {id, key, computer, many}
+function keep() { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch {} }
+
+// The computers this phone is paired with on this origin (D130): a relay's
+// rooms share it, and each keeps its pairing under its own path.
+function computers() {
+  const out = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k !== "imux-phone" && !k.startsWith("imux-phone:/")) continue;
+      let d = null;
+      try { d = JSON.parse(localStorage.getItem(k)); } catch {}
+      if (!d || !d.id || !d.key) continue;
+      out.push({ path: k === "imux-phone" ? "/" : k.slice("imux-phone:".length), name: d.computer || "" });
+    }
+  } catch {}
+  out.sort((a, b) => (a.name || a.path).localeCompare(b.name || b.path));
+  out.forEach((c, i) => { if (!c.name) c.name = T.computer_n.replace("%s", i + 1); });
+  return out;
+}
+function computerMenu() {
+  const list = computers();
+  openSheet(T.computers, [{ items: list.map((c) => ({
+    label: c.name, on: c.path === location.pathname, disabled: c.path === location.pathname,
+    run: () => { location.href = c.path; },
+  })) }]);
+}
+// The list's title: this computer's name, and with others a ▾ to switch.
+function listTitle() {
+  const many = computers().length > 1;
+  setTitle(many ? (me && me.computer || "i-mux") + " ▾" : "i-mux", many ? "" : (me && me.computer) || "");
+  $("#top .titles").classList.toggle("switch", many);
+}
+$("#top .titles").onclick = () => {
+  if (watching || views.length || computers().length < 2) return;
+  tap();
+  computerMenu();
+};
+// A phone paired with several computers says so with its subscription:
+// they then name themselves in what they send (D130).
+async function syncMany() {
+  const many = computers().length > 1;
+  if (!me || !pushOn || me.many === many) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && (await reg.pushManager.getSubscription());
+    if (!sub) return;
+    const j = sub.toJSON();
+    const code = await cmd({ op: "push", push: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: TR ? "tr" : "en", many } });
+    if (code === 204) { me.many = many; keep(); }
+  } catch {}
+}
 let key = null, aad = null;
 function useDevice(d) {
   me = d;
@@ -257,6 +311,8 @@ function handle(m) {
     clis = m.clis || [];
     vapid = m.vapid || "";
     pushOn = !!m.push;
+    if (m.computer && me && me.computer !== m.computer) { me.computer = m.computer; keep(); }
+    syncMany();
     approveOn = typeof m.approve === "boolean" ? m.approve : null;
     canChanges = !!m.changes;
     canLimits = !!m.limits;
@@ -470,7 +526,7 @@ function renderList() {
   only("#list");
   $("#back").hidden = true;
   $("#more").hidden = false; // the app's menu (D118)
-  setTitle("i-mux");
+  listTitle();
   const scroll = list.scrollTop;
   list.replaceChildren();
   const everyone = agents();
@@ -1085,9 +1141,10 @@ async function pushOnNow() {
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uDecode(vapid) });
     const j = sub.toJSON();
-    const code = await cmd({ op: "push", push: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: TR ? "tr" : "en" } });
+    const code = await cmd({ op: "push", push: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: TR ? "tr" : "en", many: computers().length > 1 } });
     if (code !== 204) throw new Error(code);
     pushOn = true;
+    if (me) { me.many = computers().length > 1; keep(); }
     toast(T.notif_done);
   } catch { toast(T.send_failed); }
 }
