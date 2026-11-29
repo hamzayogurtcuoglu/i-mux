@@ -1437,6 +1437,23 @@ turn it on and off from the sidebar (D104).
   - Status: done. `TestExtras`; e2e `TestPhoneActions` starts an agent in a project with none on
     the real engine. The menu, the limits and Auto-approve checked in headless Chromium.
 
+- [ ] **T109.14 Terminals on the phone** · M · deps: T109.13
+  - AC: D119: `Project.shells` (plain panes with their command); watch and send take them; rename
+    and close; `new` with `shell`; the app lists them, opens them like an agent, and the
+    project's menu (Files, Git, Changes, + Agent, + Terminal). Unit tests with a fake engine; e2e
+    for a terminal opened from the phone.
+
+- [ ] **T109.15 The project's files on the phone** · S · deps: T109.14
+  - AC: D119: `files` (a folder's entries) and `file` (text, binary, image) inside the project
+    folder only, symlinks resolved; the app's Files view. Unit tests: `..`, an absolute path and a
+    symlink out are refused; `.git` hidden; caps.
+
+- [ ] **T109.16 Git on the phone** · M · deps: T109.14
+  - AC: D119: `git` (branch, upstream, ahead/behind, changes, 20 commits), `branches`, and
+    `git-do` commit, pull (`--ff-only`), push, checkout, without a terminal and with git's words
+    on failure; read-only refused; the app's Git view. Unit tests on a temporary repository with
+    a bare remote.
+
 - [ ] ~~**T109.5 Anywhere: relay and notifications** · L · deps: T109.3~~ **Moved to M115
   (2026-11-28):** the relay is one the user runs (D115).
 
