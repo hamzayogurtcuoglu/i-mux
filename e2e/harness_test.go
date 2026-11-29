@@ -259,6 +259,7 @@ func (h *H) mustTmux(args ...string) string {
 // waitFor polls cond every 50 ms until it holds or timeout passes.
 func (h *H) waitFor(what string, timeout time.Duration, cond func() bool) {
 	h.t.Helper()
+	timeout = scaled(timeout)
 	deadline := time.Now().Add(timeout)
 	for {
 		if cond() {
@@ -517,3 +518,15 @@ func (h *H) uiRecords() int {
 
 // tomlStr is s as a TOML basic string: Windows paths' backslashes escaped.
 func tomlStr(s string) string { return strconv.Quote(s) }
+
+// waitScale is IMUX_E2E_SCALE (D125): how much longer than here a wait may
+// take, on a loaded machine (CI sets 3); 1 by default.
+var waitScale = func() float64 {
+	if f, err := strconv.ParseFloat(os.Getenv("IMUX_E2E_SCALE"), 64); err == nil && f >= 1 && f <= 20 {
+		return f
+	}
+	return 1
+}()
+
+// scaled is a wait's timeout on this machine.
+func scaled(d time.Duration) time.Duration { return time.Duration(float64(d) * waitScale) }

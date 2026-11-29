@@ -38,7 +38,7 @@ func (h *H) watcherMenus() int {
 // non-limited agent; the handoff names the limit and its reset time.
 func TestLimitAuto(t *testing.T) {
 	h := newH(t, "on_limit = \"auto\"\n"+fastLimits+"grace = \"1s\"\n")
-	h.control("claude", limitLine("claude", "2", "5-hour limit reached ∙ resets 3pm"))
+	h.control("claude", limitLine("claude", "2", limitText()))
 	pane := h.startSession("claude")
 	h.attach(120, 40)
 	h.run("claude", 1)
@@ -62,7 +62,7 @@ func TestLimitAuto(t *testing.T) {
 // client; a repeated line does not prompt again; picking Antigravity switches.
 func TestLimitAsk(t *testing.T) {
 	h := newH(t, fastLimits+"grace = \"1s\"\n")
-	line := "5-hour limit reached ∙ resets 3pm"
+	line := limitText()
 	h.control("claude", limitLine("claude", "2", line)+"sleep 1; echo working; "+"echo '"+line+"'\n")
 	pane := h.startSession("claude")
 	c, client := h.attach(120, 40)
@@ -98,7 +98,7 @@ func TestLimitAsk(t *testing.T) {
 // the agent started (a resumed session re-rendering it) does nothing.
 func TestLimitGrace(t *testing.T) {
 	h := newH(t, "on_limit = \"auto\"\n"+fastLimits+"grace = \"10s\"\n")
-	h.control("claude", limitLine("claude", "0.5", "5-hour limit reached ∙ resets 3pm"))
+	h.control("claude", limitLine("claude", "0.5", limitText()))
 	h.startSession("claude")
 	h.attach(120, 40)
 	h.run("claude", 1)
@@ -162,4 +162,10 @@ func TestLimitsOpenCodeGo(t *testing.T) {
 	if !strings.Contains(js, `"opencode_go"`) || !strings.Contains(js, `"used_percent": 39`) {
 		t.Errorf("json:\n%s", js)
 	}
+}
+
+// limitText is a limit message whose reset is two hours from now: a fixed
+// "resets 3pm" was a past reset (over, D124's fix) from 3pm to 3am.
+func limitText() string {
+	return "5-hour limit reached ∙ resets " + time.Now().Add(2*time.Hour).Format("3pm")
 }

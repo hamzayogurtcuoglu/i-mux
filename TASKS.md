@@ -1037,9 +1037,13 @@ show, and e2e that neither fails under load nor takes five minutes (D124, D125).
     `reportUI`, `ui.log`, `tmux.Said`, `imux doctor`'s list). `TestUILog`, `TestUIArgs`; e2e
     `TestUIFailureShows` (on the client, in ui.log, in doctor). The flag goes last, not first:
     the many tests and bindings that name a command keep their prefix.
-- [ ] **T117.3 Steady and faster e2e** · S
+- [x] **T117.3 Steady and faster e2e** · S
   - AC: D125: waits scaled by `IMUX_E2E_SCALE` (CI 3); `make e2e` in shards (`E2E_SHARDS`);
     CI's e2e jobs in shards. Every test still runs once.
+  - Status: done (`scaled` in the harness, `scripts/e2e.sh`, `make e2e`, CI: 2 shards, scale 3;
+    Windows scale 3). Here the e2e went from 336 s to about 120 s, `make ci` to 257 s. The three
+    latency tests run alone after the shards. Sharding found the limit tests' fixed "resets
+    3pm", a past reset from 3pm to 3am since D124's limit fix: they use a reset two hours ahead.
 
 ## M115: The phone from anywhere, through a relay the user runs (added 2026-11-28)
 

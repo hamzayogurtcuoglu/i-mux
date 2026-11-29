@@ -1,10 +1,11 @@
 package workspace
 
 import (
+	"time"
+
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
-	"time"
 )
 
 // Options that carry a machine's prompts (D73): the answer, and the

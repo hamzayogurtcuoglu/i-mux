@@ -6,6 +6,16 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A menu acts on what it is about.** The explorer's, skill, Source Control and git menus and
+  the rename, name, machine, worktree and web prompts kept their target in one option shared by
+  every menu; another menu, sidebar or terminal meanwhile could change it, so a confirmation could
+  act on another file, skill or branch. Each menu and prompt now has its own.
+- **A key, button or menu item that fails says so.** Their commands' output went nowhere, so a
+  failure looked like nothing happened; now it shows as a message and is kept in
+  `~/.imux/logs/ui.log`, and `imux doctor` lists the last ones.
+
 ## [0.80.0] - 2026-11-29
 
 ### Added
