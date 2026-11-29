@@ -286,6 +286,7 @@ func TestWorktreeMenus(t *testing.T) {
 	if last.Key != "w" || last.Name != "🌿 In a new worktree…" {
 		t.Fatalf("place menu ends with %+v", last)
 	}
+	last.Cmd = unslot(last.Cmd)
 	tmpl := last.Cmd[strings.LastIndex(last.Cmd, "command-prompt"):]
 	if !strings.Contains(last.Cmd, "set-option -g @imux_wt_pane %14") || !strings.Contains(last.Cmd, "set-option -g @imux_wt_agent codex") ||
 		strings.Contains(tmpl, "%14") || !strings.Contains(tmpl, "worktree new --from-option") || !strings.Contains(tmpl, "-t c1") {

@@ -867,8 +867,8 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 	case ActFileOp:
 		// The title's New File… / New Folder…: the root menu's operation in
 		// the selected folder, else the project's (@imux_file, D63).
-		if s.setFileOption(ctx, s.newIn()) {
-			args := []string{"__file", a.Section}
+		if slot, ok := s.setFileOption(ctx, s.newIn()); ok {
+			args := append([]string{"__file", a.Section}, slot.Flag()...)
 			if client != "" {
 				args = append(args, "--client", client)
 			}
@@ -1161,27 +1161,32 @@ func (s *sidebar) confirmDiscard(ctx context.Context, client string, a Action) {
 	case "discard-dir":
 		s.spawn(s.scmArgs(client, "confirm", "discard-dir", "--", a.Path))
 	default:
-		if !s.setFileOption(ctx, a.Path) {
+		slot, ok := s.setFileOption(ctx, a.Path)
+		if !ok {
 			return
 		}
-		var extra []string
+		extra := slot.Flag()
 		if a.Status == "?" {
-			extra = []string{"--untracked"}
+			extra = append(extra, "--untracked")
 		}
 		s.spawn(s.scmArgs(client, "confirm", "discard-file", extra...))
 	}
 }
 
 // setFileOption sets the file a Source Control menu acts on (@imux_file,
-// relative path p in the project folder), as the explorer's menus do.
-func (s *sidebar) setFileOption(ctx context.Context, p string) bool {
+// relative path p in the project folder), as the explorer's menus do, in a
+// slot of its own (D124) its commands name.
+func (s *sidebar) setFileOption(ctx context.Context, p string) (tmux.Slot, bool) {
 	if s.model.CWD == "" {
-		return false
+		return "", false
 	}
+	slot := tmux.NewSlot()
+	tmux.PruneSlots(ctx, s.t, time.Now())
 	_, err := s.t.Run(ctx,
-		tmux.Cmd{"set-option", "-g", OptFile, filepath.Join(s.model.CWD, p)},
-		tmux.Cmd{"set-option", "-g", OptFileRoot, s.model.CWD})
-	return err == nil
+		slot.Stamp(time.Now()),
+		tmux.Cmd{"set-option", "-g", slot.Name(OptFile), filepath.Join(s.model.CWD, p)},
+		tmux.Cmd{"set-option", "-g", slot.Name(OptFileRoot), s.model.CWD})
+	return slot, err == nil
 }
 
 // scmMenu opens Source Control's menu for a (a changed file or a commit) at
@@ -1190,10 +1195,11 @@ func (s *sidebar) scmMenu(ctx context.Context, client string, a Action, x, y int
 	at := []string{"--x", strconv.Itoa(x), "--y", strconv.Itoa(y)}
 	switch a.Kind {
 	case ActDiff:
-		if !s.setFileOption(ctx, a.Path) {
+		slot, ok := s.setFileOption(ctx, a.Path)
+		if !ok {
 			return
 		}
-		extra := append(at, "--side", a.Section, "--status", a.Status)
+		extra := append(append(at, "--side", a.Section, "--status", a.Status), slot.Flag()...)
 		if a.Status == "?" {
 			extra = append(extra, "--untracked")
 		}

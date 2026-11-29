@@ -49,6 +49,7 @@ func runMachine(e *Env, args []string) error {
 	remotePane := fs.String("remote-pane", "", "open: the machine's pane to select")
 	clientF := fs.String("client", "", "the client to show it on")
 	fromOpt := fs.Bool("from-option", false, "project: the folder and machine from the prompt's options")
+	slotF := fs.String("slot", "", "the prompt's own options (D124)")
 	yes := fs.Bool("yes", false, "add: install i-mux there without asking")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
@@ -64,12 +65,13 @@ func runMachine(e *Env, args []string) error {
 	}
 	mc := &machineCmd{e: e, w: w, ctx: context.Background(), client: *clientF, pane: *paneF}
 	if *fromOpt {
+		slot := promptSlot(*slotF)
 		opt := func(k string) string {
-			out, _ := w.T.Run(mc.ctx, tmux.Cmd{"show-options", "-gqv", k})
+			out, _ := w.T.Run(mc.ctx, tmux.Cmd{"show-options", "-gqv", slot.Name(k)})
 			return strings.TrimSpace(out)
 		}
 		answer := opt(workspace.OptMachineAnswer)
-		_, _ = w.T.Run(mc.ctx, tmux.Cmd{"set-option", "-gu", workspace.OptMachineAnswer})
+		_, _ = w.T.Run(mc.ctx, tmux.Cmd{"set-option", "-gu", slot.Name(workspace.OptMachineAnswer)})
 		mc.pane, mc.client = opt(workspace.OptMachinePane), opt(workspace.OptMachineClient)
 		if answer == "" {
 			return nil // the prompt was left empty

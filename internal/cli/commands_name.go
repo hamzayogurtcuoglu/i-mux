@@ -26,6 +26,7 @@ func init() {
 func runNameSession(e *Env, args []string) error {
 	fs := newFlags(e, "__name-session")
 	fromOpt := fs.Bool("from-option", false, "take the conversation, pane, client and name from the prompt's options")
+	slotF := fs.String("slot", "", "the prompt's own options (D124)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -38,16 +39,17 @@ func runNameSession(e *Env, args []string) error {
 	ctx := context.Background()
 	var key, name, pane, client string
 	if *fromOpt {
+		slot := promptSlot(*slotF)
 		out, _ := w.T.Run(ctx,
-			tmux.Cmd{"show-options", "-gqv", workspace.OptNameKey},
-			tmux.Cmd{"show-options", "-gqv", workspace.OptNamePane},
-			tmux.Cmd{"show-options", "-gqv", workspace.OptNameClient},
-			tmux.Cmd{"show-options", "-gqv", workspace.OptNameValue})
+			tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptNameKey)},
+			tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptNamePane)},
+			tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptNameClient)},
+			tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptNameValue)})
 		_, _ = w.T.Run(ctx,
-			tmux.Cmd{"set-option", "-gu", workspace.OptNameKey},
-			tmux.Cmd{"set-option", "-gu", workspace.OptNamePane},
-			tmux.Cmd{"set-option", "-gu", workspace.OptNameClient},
-			tmux.Cmd{"set-option", "-gu", workspace.OptNameValue})
+			tmux.Cmd{"set-option", "-gu", slot.Name(workspace.OptNameKey)},
+			tmux.Cmd{"set-option", "-gu", slot.Name(workspace.OptNamePane)},
+			tmux.Cmd{"set-option", "-gu", slot.Name(workspace.OptNameClient)},
+			tmux.Cmd{"set-option", "-gu", slot.Name(workspace.OptNameValue)})
 		lines := strings.SplitN(out, "\n", 5)
 		for len(lines) < 4 {
 			lines = append(lines, "")

@@ -44,6 +44,7 @@ func runWeb(e *Env, args []string) error {
 	clientF := fs.String("client", "", "the client for messages")
 	as := fs.String("as", "", "open: window or tab (default: [web] open)")
 	fromOpt := fs.Bool("from-option", false, "open: the page, pane and client a prompt left in options")
+	slotF := fs.String("slot", "", "the prompt's own options (D124)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -73,7 +74,7 @@ func runWeb(e *Env, args []string) error {
 		if err != nil {
 			return err
 		}
-		return webOpen(ctx, w, strings.Join(pos[1:], ""), *paneF, *clientF, *as, *fromOpt)
+		return webOpen(ctx, w, strings.Join(pos[1:], ""), *paneF, *clientF, *as, *fromOpt, promptSlot(*slotF))
 	}
 	return usage
 }
@@ -100,18 +101,22 @@ func webStatus(ctx context.Context, e *Env, cfg *config.Config) {
 // webOpen opens a page: a file (or folder) is served from its project with
 // live reload, and an open page of that server shows it; else, as an
 // address, the browser opens it.
-func webOpen(ctx context.Context, w *workspace.WS, what, pane, client, as string, fromOpt bool) error {
+func webOpen(ctx context.Context, w *workspace.WS, what, pane, client, as string, fromOpt bool, slot tmux.Slot) error {
 	if fromOpt {
 		out, err := w.T.Run(ctx,
-			tmux.DelimCmd("url"), tmux.Cmd{"show-options", "-gqv", workspace.OptWebURL},
-			tmux.DelimCmd("pane"), tmux.Cmd{"show-options", "-gqv", workspace.OptWebPane},
-			tmux.DelimCmd("client"), tmux.Cmd{"show-options", "-gqv", workspace.OptWebClient})
+			tmux.DelimCmd("url"), tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptWebURL)},
+			tmux.DelimCmd("pane"), tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptWebPane)},
+			tmux.DelimCmd("client"), tmux.Cmd{"show-options", "-gqv", slot.Name(workspace.OptWebClient)})
 		if err != nil {
 			return err
 		}
 		sec := tmux.Sections(out)
 		val := func(k string) string { return strings.TrimSpace(sec[k]) }
 		what, pane, client = val("url"), val("pane"), val("client")
+		if slot != "" && what != "" {
+			// The page typed last stays the next prompt's start.
+			_, _ = w.T.Run(ctx, tmux.Cmd{"set-option", "-g", workspace.OptWebURL, what})
+		}
 	}
 	if pane == "" && client == "" {
 		if p, err := targetPane(""); err == nil {
@@ -227,4 +232,13 @@ func runWebServe(e *Env, args []string) error {
 		return &UsageError{Msg: i18n.T("cli.usage", "__web-serve <folder>")}
 	}
 	return webview.Serve(context.Background(), pos[0])
+}
+
+// promptSlot is a --slot value, "" (the global options) when it is not one
+// (D124).
+func promptSlot(v string) tmux.Slot {
+	if tmux.ValidSlot(v) {
+		return tmux.Slot(v)
+	}
+	return ""
 }

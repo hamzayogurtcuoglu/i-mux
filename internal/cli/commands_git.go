@@ -52,15 +52,17 @@ type gitCall struct {
 	cwd    string
 	client string
 	pane   string
-	side   string // --sidebar
+	side   string    // --sidebar
+	slot   tmux.Slot // the flow's own options (D124); "" the global ones
 }
 
 func (g *gitCall) opt(name string) string {
-	out, _ := g.w.T.Run(g.ctx, tmux.Cmd{"show-options", "-gqv", name})
+	out, _ := g.w.T.Run(g.ctx, tmux.Cmd{"show-options", "-gqv", g.slot.Name(name)})
 	return strings.TrimSpace(out)
 }
 
 func (g *gitCall) setOpt(name, v string) {
+	name = g.slot.Name(name)
 	if v == "" {
 		_, _ = g.w.T.Run(g.ctx, tmux.Cmd{"set-option", "-gu", name})
 		return
@@ -86,7 +88,7 @@ func (g *gitCall) say(msg string) {
 // scmCtx is the context of the menus a __git call opens.
 func (g *gitCall) scmCtx() scmui.Ctx {
 	self, _ := workspace.Self()
-	return scmui.Ctx{Self: self, Dir: g.cwd, Client: g.client, Pane: g.pane, Sidebar: g.side, Now: time.Now()}
+	return scmui.Ctx{Self: self, Dir: g.cwd, Client: g.client, Pane: g.pane, Sidebar: g.side, Now: time.Now(), Slot: g.slot}
 }
 
 // runGit runs one source-control action of the sidebar (D27, D58) in --cwd
@@ -114,6 +116,7 @@ func runGit(e *Env, args []string) error {
 	newBranch := fs.Bool("new", false, "worktree-add: a new branch")
 	hash := fs.String("hash", "", "a commit")
 	stagedOnly := fs.Bool("staged", false, "stash: the staged changes only")
+	slotF := fs.String("slot", "", "the flow's own options (D124)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -127,6 +130,9 @@ func runGit(e *Env, args []string) error {
 		return err
 	}
 	g := &gitCall{e: e, w: w, ctx: context.Background(), cwd: *cwd, client: *client, pane: *paneF, side: *sidebarF}
+	if tmux.ValidSlot(*slotF) {
+		g.slot = tmux.Slot(*slotF)
+	}
 	ctx := g.ctx
 	if *scmF {
 		if g.cwd = g.opt(scmui.OptCwd); g.cwd == "" {

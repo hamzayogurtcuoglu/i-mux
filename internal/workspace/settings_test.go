@@ -245,7 +245,7 @@ func TestWebPrompt(t *testing.T) {
 	i18n.SetLocale("en")
 	w, f, _ := testWS(t)
 	f.replies["show-options"] = "http://localhost:5173\n"
-	if c := w.WebPrompt("%1", "c1"); !strings.Contains(c, "set-option -g @imux_web_pane %1 ; set-option -g @imux_web_client c1 ; command-prompt -t c1 -I http://localhost:5173") ||
+	if c := unslot(w.WebPrompt("%1", "c1")); !strings.Contains(c, "set-option -g @imux_web_pane %1 ; set-option -g @imux_web_client c1 ; command-prompt -t c1 -I http://localhost:5173") ||
 		!strings.Contains(c, `set-option -g @imux_web_url "%%%"`) || !strings.Contains(c, "web open --from-option") {
 		t.Errorf("open a page: %s", c)
 	}

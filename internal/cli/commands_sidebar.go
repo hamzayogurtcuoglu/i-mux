@@ -224,6 +224,7 @@ func runRename(e *Env, args []string) error {
 	paneF := fs.String("pane", "", "pane to name (default: this pane)")
 	clientF := fs.String("client", "", "client for the message")
 	fromOpt := fs.Bool("from-option", false, "take the pane and the name from the rename prompt's options")
+	slotF := fs.String("slot", "", "the prompt's own options (D124)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -236,12 +237,13 @@ func runRename(e *Env, args []string) error {
 	ctx := context.Background()
 	if *fromOpt {
 		// The prompt left both in global options (sidebar.RenamePrompt).
+		slot := promptSlot(*slotF)
 		out, _ := w.T.Run(ctx,
-			tmux.Cmd{"show-options", "-gqv", sidebar.OptRenamePane},
-			tmux.Cmd{"show-options", "-gqv", sidebar.OptRename})
+			tmux.Cmd{"show-options", "-gqv", slot.Name(sidebar.OptRenamePane)},
+			tmux.Cmd{"show-options", "-gqv", slot.Name(sidebar.OptRename)})
 		_, _ = w.T.Run(ctx,
-			tmux.Cmd{"set-option", "-gu", sidebar.OptRenamePane},
-			tmux.Cmd{"set-option", "-gu", sidebar.OptRename})
+			tmux.Cmd{"set-option", "-gu", slot.Name(sidebar.OptRenamePane)},
+			tmux.Cmd{"set-option", "-gu", slot.Name(sidebar.OptRename)})
 		lines := strings.SplitN(out, "\n", 3)
 		if len(lines) < 2 || strings.TrimSpace(lines[0]) == "" {
 			return errors.New("rename: no pane in " + sidebar.OptRenamePane)

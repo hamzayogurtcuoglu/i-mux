@@ -115,6 +115,7 @@ func TestSessionMenu(t *testing.T) {
 	// Rename… asks for the conversation's name; the pane id stays out of
 	// the prompt's template (command-prompt would turn %4 into the answer).
 	ren := m.Items[len(m.Items)-2]
+	ren.Cmd = unslot(ren.Cmd)
 	if ren.Key != "r" || !strings.Contains(ren.Cmd, "set-option -g @imux_name_key antigravity:g-1") ||
 		!strings.Contains(ren.Cmd, "set-option -g @imux_name_pane %4") || !strings.Contains(ren.Cmd, "command-prompt -t c1 -I '' -p 'Name for this conversation:'") {
 		t.Fatalf("rename item %+v", ren)

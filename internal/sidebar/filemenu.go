@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editor"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -34,15 +35,16 @@ const (
 
 // MenuState is what decides which items an explorer menu has.
 type MenuState struct {
-	Kind    string   // MenuFile, MenuFolder, MenuRoot, MenuMore
-	Agent   bool     // the target pane runs an agent (Add to Agent)
-	Clip    bool     // something was cut or copied (Paste)
-	Compare string   // the file selected for compare, "" for none
-	Path    string   // the menu's path (absolute)
-	Reveal  string   // i18n key of the reveal item, "" without a file manager
-	VSCode  bool     // VS Code's CLI is there
-	Hidden  bool     // hidden files are shown (⋯: ✓ Show Hidden Files)
-	More    []string // the title's buttons ⋯ lists: those that did not fit (OpNewFile ...)
+	Kind    string    // MenuFile, MenuFolder, MenuRoot, MenuMore
+	Agent   bool      // the target pane runs an agent (Add to Agent)
+	Clip    bool      // something was cut or copied (Paste)
+	Compare string    // the file selected for compare, "" for none
+	Path    string    // the menu's path (absolute)
+	Reveal  string    // i18n key of the reveal item, "" without a file manager
+	VSCode  bool      // VS Code's CLI is there
+	Hidden  bool      // hidden files are shown (⋯: ✓ Show Hidden Files)
+	More    []string  // the title's buttons ⋯ lists: those that did not fit (OpNewFile ...)
+	Slot    tmux.Slot // the menu's own options (D124); "" the global ones
 }
 
 // FileMenuItems lists an explorer menu as display-menu arguments: name,
@@ -55,7 +57,7 @@ func FileMenuItems(self, client, pane string, st MenuState) []string {
 		}
 	}
 	cmd := func(op string) string {
-		args := []string{"__file", op}
+		args := append([]string{"__file", op}, st.Slot.Flag()...)
 		if client != "" {
 			args = append(args, "--client", client)
 		}
@@ -126,7 +128,7 @@ func FileMenuItems(self, client, pane string, st MenuState) []string {
 		add("file.compare_select", "k", "compare-select")
 		if st.Compare != "" && st.Compare != st.Path {
 			items = append(items, tmux.EscapeFormat(i18n.T("file.compare_with", filepath.Base(st.Compare))), "K",
-				tmux.RunShell(self, append([]string{"__file", "compare"}, clientArgs(client)...)...))
+				tmux.RunShell(self, append(append([]string{"__file", "compare"}, st.Slot.Flag()...), clientArgs(client)...)...))
 		}
 	}
 	sep()
@@ -176,9 +178,13 @@ func (s *sidebar) fileMenu(ctx context.Context, client string, a Action, x, y in
 	default:
 		abs = filepath.Join(root, a.Path)
 	}
+	// The menu's own slot (D124): another menu meanwhile takes nothing of it.
+	slot := tmux.NewSlot()
+	tmux.PruneSlots(ctx, s.t, time.Now())
 	out, err := s.t.Run(ctx,
-		tmux.Cmd{"set-option", "-g", OptFile, abs},
-		tmux.Cmd{"set-option", "-g", OptFileRoot, root},
+		slot.Stamp(time.Now()),
+		tmux.Cmd{"set-option", "-g", slot.Name(OptFile), abs},
+		tmux.Cmd{"set-option", "-g", slot.Name(OptFileRoot), root},
 		tmux.DelimCmd("clip"), tmux.Cmd{"show-options", "-gqv", OptFileClip},
 		tmux.DelimCmd("cmp"), tmux.Cmd{"show-options", "-gqv", OptCompare})
 	if err != nil {
@@ -194,6 +200,7 @@ func (s *sidebar) fileMenu(ctx context.Context, client string, a Action, x, y in
 		Reveal:  s.revealKey,
 		VSCode:  editor.VSCode() != "",
 		Hidden:  s.o.Source.ShowHidden(),
+		Slot:    slot,
 	}
 	title := filepath.Base(abs)
 	if a.Section == MenuMore {
@@ -214,10 +221,10 @@ func (s *sidebar) fileMenu(ctx context.Context, client string, a Action, x, y in
 // display-menu arguments: open in the browser (its own window) or in a new
 // tab, both live (D47), edit, view. Like the explorer's, its commands are
 // `imux __file`.
-func HTMLMenuItems(self, client, pane string) []string {
+func HTMLMenuItems(self, client, pane string, slot tmux.Slot) []string {
 	var items []string
 	add := func(label, key, op string) {
-		args := []string{"__file", op}
+		args := append([]string{"__file", op}, slot.Flag()...)
 		if client != "" {
 			args = append(args, "--client", client)
 		}
@@ -238,9 +245,11 @@ func HTMLMenuItems(self, client, pane string) []string {
 func (s *sidebar) htmlMenu(ctx context.Context, client string, a Action, x, y int) {
 	root := s.model.CWD
 	abs := filepath.Join(root, a.Path)
+	slot := tmux.NewSlot()
 	if _, err := s.t.Run(ctx,
-		tmux.Cmd{"set-option", "-g", OptFile, abs},
-		tmux.Cmd{"set-option", "-g", OptFileRoot, root}); err != nil {
+		slot.Stamp(time.Now()),
+		tmux.Cmd{"set-option", "-g", slot.Name(OptFile), abs},
+		tmux.Cmd{"set-option", "-g", slot.Name(OptFileRoot), root}); err != nil {
 		return
 	}
 	c := append(s.t.Menu(ctx), "-t", s.o.Pane)
@@ -248,7 +257,7 @@ func (s *sidebar) htmlMenu(ctx context.Context, client string, a Action, x, y in
 		c = append(c, "-c", client)
 	}
 	px, py := MenuAt(x, y)
-	c = append(append(c, "-T", tmux.EscapeFormat(filepath.Base(abs)), "-x", px, "-y", py, "--"), HTMLMenuItems(s.o.Self, client, s.model.Target)...)
+	c = append(append(c, "-T", tmux.EscapeFormat(filepath.Base(abs)), "-x", px, "-y", py, "--"), HTMLMenuItems(s.o.Self, client, s.model.Target, slot)...)
 	_ = s.t.ShowMenu(ctx, c)
 }
 

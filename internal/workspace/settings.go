@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
@@ -376,12 +377,13 @@ func (w *WS) WebPrompt(pane, client string) string {
 			}
 		}
 	}
-	c := "set-option -g " + OptWebPane + " " + tmux.Quote(pane) +
-		" ; set-option -g " + OptWebClient + " " + tmux.Quote(client) + " ; command-prompt"
+	slot := tmux.NewSlot() // the prompt's own options (D124)
+	c := slot.StampLine(time.Now()) + " ; set-option -g " + slot.Name(OptWebPane) + " " + tmux.Quote(pane) +
+		" ; set-option -g " + slot.Name(OptWebClient) + " " + tmux.Quote(client) + " ; command-prompt"
 	if client != "" {
 		c += " -t " + tmux.Quote(client)
 	}
-	tmpl := "set-option -g " + OptWebURL + " \"%%%\" ; " + tmux.RunShell(w.Self, "web", "open", "--from-option")
+	tmpl := "set-option -g " + slot.Name(OptWebURL) + " \"%%%\" ; " + tmux.RunShell(w.Self, append([]string{"web", "open", "--from-option"}, slot.Flag()...)...)
 	return c + " -I " + tmux.Quote(last) + " -p " + tmux.Quote(i18n.T("prompt.web")) + " " + tmux.Quote(tmpl)
 }
 

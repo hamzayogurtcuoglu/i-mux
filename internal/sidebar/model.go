@@ -249,22 +249,23 @@ const (
 
 // renameTemplate is the prompt's template: the answer goes to OptRename,
 // then `imux rename --from-option` names the pane in OptRenamePane.
-func renameTemplate(self, client string) string {
-	args := []string{"rename", "--from-option"}
+func renameTemplate(self, client string, slot tmux.Slot) string {
+	args := append([]string{"rename", "--from-option"}, slot.Flag()...)
 	if client != "" {
 		args = append(args, "--client", client)
 	}
-	return "set-option -g " + OptRename + " \"%%%\" ; " + tmux.RunShell(self, args...)
+	return "set-option -g " + slot.Name(OptRename) + " \"%%%\" ; " + tmux.RunShell(self, args...)
 }
 
 // RenamePrompt is the command line (for a menu item) that asks on client
 // for pane's new name, cur being the current one.
 func RenamePrompt(self, pane, client, cur, label string) string {
-	c := "set-option -g " + OptRenamePane + " " + pane + " ; command-prompt"
+	slot := tmux.NewSlot() // the prompt's own options (D124)
+	c := slot.StampLine(time.Now()) + " ; set-option -g " + slot.Name(OptRenamePane) + " " + pane + " ; command-prompt"
 	if client != "" {
 		c += " -t " + tmux.Quote(client)
 	}
-	return c + " -I " + tmux.Quote(cur) + " -p " + tmux.Quote(label) + " " + tmux.Quote(renameTemplate(self, client))
+	return c + " -I " + tmux.Quote(cur) + " -p " + tmux.Quote(label) + " " + tmux.Quote(renameTemplate(self, client, slot))
 }
 
 // RenameCmds is RenamePrompt as tmux commands.
@@ -273,9 +274,11 @@ func RenameCmds(self, pane, client, cur, label string) []tmux.Cmd {
 	if client != "" {
 		c = append(c, "-t", client)
 	}
+	slot := tmux.NewSlot()
 	return []tmux.Cmd{
-		{"set-option", "-g", OptRenamePane, pane},
-		append(c, "-I", cur, "-p", label, renameTemplate(self, client)),
+		slot.Stamp(time.Now()),
+		{"set-option", "-g", slot.Name(OptRenamePane), pane},
+		append(c, "-I", cur, "-p", label, renameTemplate(self, client, slot)),
 	}
 }
 

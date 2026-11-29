@@ -35,6 +35,7 @@ func runWorktree(e *Env, args []string) error {
 	paneF := fs.String("pane", "", "a pane of the project (new: where it starts from)")
 	clientF := fs.String("client", "", "the client to show it on")
 	fromOpt := fs.Bool("from-option", false, "new: the branch, pane, client and agent from the prompt's options")
+	slotF := fs.String("slot", "", "the prompt's own options (D124)")
 	force := fs.Bool("force", false, "remove: even with changes")
 	envF := fs.String("env", "", "new: the agent starts with this environment (imux env ls)")
 	pos, err := parseFlags(fs, args)
@@ -64,12 +65,13 @@ func runWorktree(e *Env, args []string) error {
 			agentID = pos[2]
 		}
 		if *fromOpt {
+			slot := promptSlot(*slotF)
 			opt := func(k string) string {
-				out, _ := w.T.Run(ctx, tmux.Cmd{"show-options", "-gqv", k})
+				out, _ := w.T.Run(ctx, tmux.Cmd{"show-options", "-gqv", slot.Name(k)})
 				return strings.TrimSpace(out)
 			}
 			branch, agentID, wc.pane, wc.client = opt(workspace.OptWTBranch), opt(workspace.OptWTAgent), opt(workspace.OptWTPane), opt(workspace.OptWTClient)
-			_, _ = w.T.Run(ctx, tmux.Cmd{"set-option", "-gu", workspace.OptWTBranch})
+			_, _ = w.T.Run(ctx, tmux.Cmd{"set-option", "-gu", slot.Name(workspace.OptWTBranch)})
 			if branch == "" {
 				return nil // the prompt was left empty
 			}

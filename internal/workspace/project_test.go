@@ -38,8 +38,8 @@ func TestNewAgentAndPlaceMenus(t *testing.T) {
 		t.Errorf("terminal: %q", c)
 	}
 	// Then a web page (D47): its prompt; the answer opens in the browser.
-	if last := m.Items[len(m.Items)-1]; last.Key != "w" || !strings.Contains(last.Cmd, "set-option -g @imux_web_pane %3") ||
-		!strings.Contains(last.Cmd, "-I http://localhost:3000") || !strings.Contains(last.Cmd, "web open --from-option") {
+	if last := m.Items[len(m.Items)-1]; last.Key != "w" || !strings.Contains(unslot(last.Cmd), "set-option -g @imux_web_pane %3") ||
+		!strings.Contains(last.Cmd, "-I http://localhost:3000") || !strings.Contains(unslot(last.Cmd), "web open --from-option") {
 		t.Errorf("new agent menu ends with %+v", last)
 	}
 	m = w.PlaceMenu(p, "", "codex", "")
@@ -109,7 +109,7 @@ func TestMenusOfferEnvironments(t *testing.T) {
 		"t": "tab claude --env glm --pane %3", "w": "worktree new --from-option --env glm",
 		"0": "__menu --place claude --pane %3 --client c1", "2": "__menu --place claude --env proxy --pane %3",
 	} {
-		if c := cmdOf(m, key); !strings.Contains(c, want) {
+		if c := unslot(cmdOf(m, key)); !strings.Contains(c, want) {
 			t.Errorf("%s: %q, want %q", key, c, want)
 		}
 	}

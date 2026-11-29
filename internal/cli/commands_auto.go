@@ -352,13 +352,16 @@ func (a *autoCmd) skill(op, id string) error {
 	if !t.found || t.def.Kind != auto.KindSkill {
 		return a.gone(t)
 	}
+	// The skill's own slot (D124), which runSkill and its confirmation read.
+	slot := tmux.NewSlot()
 	if _, err := a.w.T.Run(a.ctx,
-		tmux.Cmd{"set-option", "-g", sidebar.OptSkill, filepath.Dir(t.def.File)},
-		tmux.Cmd{"set-option", "-g", sidebar.OptSkillRoot, t.root},
-		tmux.Cmd{"set-option", "-g", sidebar.OptSkillPane, a.c.Pane}); err != nil {
+		slot.Stamp(time.Now()),
+		tmux.Cmd{"set-option", "-g", slot.Name(sidebar.OptSkill), filepath.Dir(t.def.File)},
+		tmux.Cmd{"set-option", "-g", slot.Name(sidebar.OptSkillRoot), t.root},
+		tmux.Cmd{"set-option", "-g", slot.Name(sidebar.OptSkillPane), a.c.Pane}); err != nil {
 		return err
 	}
-	args := []string{op}
+	args := append([]string{op}, slot.Flag()...)
 	if a.c.Client != "" {
 		args = append(args, "--client", a.c.Client)
 	}

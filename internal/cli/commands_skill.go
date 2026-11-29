@@ -41,13 +41,14 @@ type skillCtx struct {
 	e        *Env
 	w        *workspace.WS
 	client   string
-	dir      string // sidebar.OptSkill (the skill's folder, absolute)
-	root     string // sidebar.OptSkillRoot (the project root)
-	pane     string // sidebar.OptSkillPane (the target agent pane)
-	text     string // sidebar.OptSkillText (what the dialog was told)
-	agent    string // --agent: who writes the skill in a new pane
-	here     bool   // --here: the target pane's agent writes it
-	template bool   // --template: the dialog opens at the blank template
+	dir      string    // sidebar.OptSkill (the skill's folder, absolute)
+	root     string    // sidebar.OptSkillRoot (the project root)
+	pane     string    // sidebar.OptSkillPane (the target agent pane)
+	text     string    // sidebar.OptSkillText (what the dialog was told)
+	agent    string    // --agent: who writes the skill in a new pane
+	here     bool      // --here: the target pane's agent writes it
+	template bool      // --template: the dialog opens at the blank template
+	slot     tmux.Slot // the menu's own options (D124); "" the global ones
 	sys      *fileops.System
 }
 
@@ -64,6 +65,7 @@ func runSkill(e *Env, args []string) error {
 	// whole server's, and another menu may set them meanwhile.
 	dirF := fs.String("dir", "", "the skill's folder (instead of @imux_skill)")
 	rootF := fs.String("root", "", "the project root (instead of @imux_skill_root)")
+	slotF := fs.String("slot", "", "the menu's own options (D124)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -76,11 +78,14 @@ func runSkill(e *Env, args []string) error {
 		return err
 	}
 	s := &skillCtx{ctx: context.Background(), e: e, w: w, client: *clientF, agent: *agentF, here: *hereF, template: *templateF, sys: &fileops.System{}}
+	if tmux.ValidSlot(*slotF) {
+		s.slot = tmux.Slot(*slotF)
+	}
 	out, err := w.T.Run(s.ctx,
-		tmux.DelimCmd("dir"), tmux.Cmd{"show-options", "-gqv", sidebar.OptSkill},
-		tmux.DelimCmd("root"), tmux.Cmd{"show-options", "-gqv", sidebar.OptSkillRoot},
-		tmux.DelimCmd("pane"), tmux.Cmd{"show-options", "-gqv", sidebar.OptSkillPane},
-		tmux.DelimCmd("text"), tmux.Cmd{"show-options", "-gqv", sidebar.OptSkillText})
+		tmux.DelimCmd("dir"), tmux.Cmd{"show-options", "-gqv", s.slot.Name(sidebar.OptSkill)},
+		tmux.DelimCmd("root"), tmux.Cmd{"show-options", "-gqv", s.slot.Name(sidebar.OptSkillRoot)},
+		tmux.DelimCmd("pane"), tmux.Cmd{"show-options", "-gqv", s.slot.Name(sidebar.OptSkillPane)},
+		tmux.DelimCmd("text"), tmux.Cmd{"show-options", "-gqv", s.slot.Name(sidebar.OptSkillText)})
 	if err != nil {
 		return err
 	}
@@ -107,7 +112,7 @@ func runSkill(e *Env, args []string) error {
 func (s *skillCtx) say(msg string) { s.w.Message(s.ctx, s.client, s.pane, msg) }
 
 func (s *skillCtx) again(op string) []string {
-	args := []string{"__skill", op}
+	args := append([]string{"__skill", op}, s.slot.Flag()...)
 	if s.client != "" {
 		args = append(args, "--client", s.client)
 	}
@@ -195,7 +200,7 @@ func (s *skillCtx) newSkill() error {
 		if err != nil {
 			return err
 		}
-		_, _ = s.w.T.Run(ctx, tmux.Cmd{"set-option", "-g", sidebar.OptSkill, filepath.Dir(p)})
+		_, _ = s.w.T.Run(ctx, tmux.Cmd{"set-option", "-g", s.slot.Name(sidebar.OptSkill), filepath.Dir(p)})
 		sidebar.RefreshAll(ctx, s.w.T)
 		return runEdit(s.e, []string{s.rel(p)})
 	case skilldialog.NewPane, skilldialog.Here:
@@ -206,7 +211,7 @@ func (s *skillCtx) newSkill() error {
 			args = append(args, "--agent", string(res.Agent))
 		}
 		_, err := s.w.T.Run(ctx,
-			tmux.Cmd{"set-option", "-g", sidebar.OptSkillText, res.Text},
+			tmux.Cmd{"set-option", "-g", s.slot.Name(sidebar.OptSkillText), res.Text},
 			tmux.Cmd{"run-shell", "-b", tmux.UICommand(s.w.Self, args...)})
 		return err
 	}
@@ -323,7 +328,7 @@ func (s *skillCtx) do(op string) error {
 		if err := auto.Move(s.root, s.file(), filepath.Join(dst, skills.File)); err != nil {
 			s.say(i18n.T("file.failed", err.Error()))
 		}
-		_, _ = s.w.T.Run(ctx, tmux.Cmd{"set-option", "-g", sidebar.OptSkill, dst})
+		_, _ = s.w.T.Run(ctx, tmux.Cmd{"set-option", "-g", s.slot.Name(sidebar.OptSkill), dst})
 		sidebar.RefreshAll(ctx, s.w.T)
 		s.say(i18n.T("skills.shared", filepath.Base(dst)))
 		return nil

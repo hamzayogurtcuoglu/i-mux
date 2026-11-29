@@ -4,6 +4,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
+	"time"
 )
 
 // Options that carry a machine's prompts (D73): the answer, and the
@@ -60,13 +61,14 @@ func (w *WS) MachineRemoveMenu(name, pane, client string) *Menu {
 
 // machinePrompt asks a machine's question: a folder to open there.
 func (w *WS) machinePrompt(what, name, pane, client, label string) string {
-	c := "set-option -g " + OptMachineName + " " + tmux.Quote(name) +
-		" ; set-option -g " + OptMachinePane + " " + tmux.Quote(pane) +
-		" ; set-option -g " + OptMachineClient + " " + tmux.Quote(client) + " ; command-prompt"
+	slot := tmux.NewSlot() // the prompt's own options (D124)
+	c := slot.StampLine(time.Now()) + " ; set-option -g " + slot.Name(OptMachineName) + " " + tmux.Quote(name) +
+		" ; set-option -g " + slot.Name(OptMachinePane) + " " + tmux.Quote(pane) +
+		" ; set-option -g " + slot.Name(OptMachineClient) + " " + tmux.Quote(client) + " ; command-prompt"
 	if client != "" {
 		c += " -t " + tmux.Quote(client)
 	}
-	run := tmux.RunShell(w.Self, "machine", what, "--from-option")
-	tmpl := "set-option -g " + OptMachineAnswer + " \"%%%\" ; " + run
+	run := tmux.RunShell(w.Self, append([]string{"machine", what, "--from-option"}, slot.Flag()...)...)
+	tmpl := "set-option -g " + slot.Name(OptMachineAnswer) + " \"%%%\" ; " + run
 	return c + " -p " + tmux.Quote(label) + " " + tmux.Quote(tmpl)
 }

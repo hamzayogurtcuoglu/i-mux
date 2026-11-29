@@ -1017,11 +1017,18 @@ slow (about a second).
 User request: first correctness, then reliability: every menu's target its own, failures that
 show, and e2e that neither fails under load nor takes five minutes (D124, D125).
 
-- [ ] **T117.1 Slots: a menu's or a prompt's target is its own** · M
+- [x] **T117.1 Slots: a menu's or a prompt's target is its own** · M
   - AC: D124: `tmux.Slot`; the explorer's and HTML menus, skills, Source Control and git, the
     rename, name, machine, worktree and web prompts use one per menu or prompt and name it with
     `--slot`; without it the global options as before; old slots pruned. Unit tests of the slot
     and of each menu's commands; e2e of two menus at once not taking each other's target.
+  - Status: done (`tmux.Slot`, `PruneSlots`; the explorer, HTML, skill and Jobs' skill menus,
+    Source Control (`scmui.Ctx.Slot`, the view and sort stay global), git, and the rename, name,
+    machine, worktree and web prompts; `--slot` on `__file`, `__skill`, `__scm`, `__git`,
+    `rename`, `__name-session`, `machine`, `worktree`, `web`). `TestSlot`, `TestPruneSlots`,
+    `TestPromptsHaveSlots`; the menus' tests read prompts through `unslot`; e2e
+    `TestSlotsKeepTargets` (a menu's Move to Trash takes its own file, not another menu's or the
+    global one), and the menus' e2e tests pass.
 - [ ] **T117.2 Failures show** · S · deps: T117.1
   - AC: D124: `imux --ui`; a failure logged to `~/.imux/logs/ui.log` (bounded) and shown unless
     the command already said something; `imux doctor` lists the last ones. Unit tests; e2e of a

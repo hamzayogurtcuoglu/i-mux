@@ -33,12 +33,13 @@ type fileCtx struct {
 	ctx    context.Context
 	w      *workspace.WS
 	client string
-	pane   string // the sidebar's target pane
-	path   string // sidebar.OptFile
-	root   string // sidebar.OptFileRoot
-	name   string // sidebar.OptFileName (a prompt's answer)
-	clip   string // sidebar.OptFileClip
-	cmp    string // sidebar.OptCompare
+	pane   string    // the sidebar's target pane
+	path   string    // sidebar.OptFile
+	root   string    // sidebar.OptFileRoot
+	name   string    // sidebar.OptFileName (a prompt's answer)
+	clip   string    // sidebar.OptFileClip
+	cmp    string    // sidebar.OptCompare
+	slot   tmux.Slot // the menu's own options (D124); "" the global ones
 	sys    *fileops.System
 }
 
@@ -48,6 +49,7 @@ func runFile(e *Env, args []string) error {
 	fs := newFlags(e, "__file")
 	clientF := fs.String("client", "", "client for messages, prompts and popups")
 	paneF := fs.String("pane", "", "the target pane (terminal, side, add)")
+	slotF := fs.String("slot", "", "the menu's own options (D124)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -60,10 +62,13 @@ func runFile(e *Env, args []string) error {
 		return err
 	}
 	f := &fileCtx{ctx: context.Background(), w: w, client: *clientF, pane: *paneF, sys: &fileops.System{}}
+	if tmux.ValidSlot(*slotF) {
+		f.slot = tmux.Slot(*slotF)
+	}
 	out, err := w.T.Run(f.ctx,
-		tmux.DelimCmd("file"), tmux.Cmd{"show-options", "-gqv", sidebar.OptFile},
-		tmux.DelimCmd("root"), tmux.Cmd{"show-options", "-gqv", sidebar.OptFileRoot},
-		tmux.DelimCmd("name"), tmux.Cmd{"show-options", "-gqv", sidebar.OptFileName},
+		tmux.DelimCmd("file"), tmux.Cmd{"show-options", "-gqv", f.slot.Name(sidebar.OptFile)},
+		tmux.DelimCmd("root"), tmux.Cmd{"show-options", "-gqv", f.slot.Name(sidebar.OptFileRoot)},
+		tmux.DelimCmd("name"), tmux.Cmd{"show-options", "-gqv", f.slot.Name(sidebar.OptFileName)},
 		tmux.DelimCmd("clip"), tmux.Cmd{"show-options", "-gqv", sidebar.OptFileClip},
 		tmux.DelimCmd("cmp"), tmux.Cmd{"show-options", "-gqv", sidebar.OptCompare})
 	if err != nil {
@@ -140,7 +145,7 @@ func (f *fileCtx) prompt(label, initial, then string) error {
 	}
 	// The template turns "%1" into the answer, so no pane id goes in it
 	// (%14 would become "<answer>4"); naming needs no pane.
-	tpl := "set-option -g " + sidebar.OptFileName + " \"%%%\" ; " + tmux.RunShell(f.w.Self, f.again(then)...)
+	tpl := "set-option -g " + f.slot.Name(sidebar.OptFileName) + " \"%%%\" ; " + tmux.RunShell(f.w.Self, f.again(then)...)
 	_, err := f.w.T.Run(f.ctx, append(c, "-p", label, tpl))
 	return err
 }
@@ -172,11 +177,11 @@ func (f *fileCtx) do(op string) error {
 		_, err := f.w.T.Run(ctx, append(append(c, "-c", tmux.EscapeFormat(f.root)), f.self("__edit", f.path)...))
 		return err
 	case "preview":
-		return webOpen(ctx, f.w, f.path, f.pane, f.client, "", false)
+		return webOpen(ctx, f.w, f.path, f.pane, f.client, "", false, "")
 	case "preview-window":
-		return webOpen(ctx, f.w, f.path, f.pane, f.client, "window", false)
+		return webOpen(ctx, f.w, f.path, f.pane, f.client, "window", false, "")
 	case "preview-tab":
-		return webOpen(ctx, f.w, f.path, f.pane, f.client, "tab", false)
+		return webOpen(ctx, f.w, f.path, f.pane, f.client, "tab", false, "")
 	case "vscode":
 		code := editor.VSCode()
 		if code == "" {
@@ -270,7 +275,7 @@ func (f *fileCtx) do(op string) error {
 		if err != nil {
 			return err
 		}
-		_, _ = f.w.T.Run(ctx, tmux.Cmd{"set-option", "-g", sidebar.OptFile, p})
+		_, _ = f.w.T.Run(ctx, tmux.Cmd{"set-option", "-g", f.slot.Name(sidebar.OptFile), p})
 		f.reveal(p)
 		return nil
 	case "delete":
@@ -332,7 +337,7 @@ func (f *fileCtx) do(op string) error {
 
 // again is the arguments of another __file operation for the same client.
 func (f *fileCtx) again(op string) []string {
-	args := []string{"__file", op}
+	args := append([]string{"__file", op}, f.slot.Flag()...)
 	if f.client != "" {
 		args = append(args, "--client", f.client)
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -26,13 +27,14 @@ const (
 // environment env ("" none, D101): a name has no "%", so it can be in the
 // template.
 func (w *WS) WorktreePrompt(pane, client, agent, env string) string {
-	c := "set-option -g " + OptWTPane + " " + tmux.Quote(pane) +
-		" ; set-option -g " + OptWTClient + " " + tmux.Quote(client) +
-		" ; set-option -g " + OptWTAgent + " " + tmux.Quote(agent) + " ; command-prompt"
+	slot := tmux.NewSlot() // the prompt's own options (D124)
+	c := slot.StampLine(time.Now()) + " ; set-option -g " + slot.Name(OptWTPane) + " " + tmux.Quote(pane) +
+		" ; set-option -g " + slot.Name(OptWTClient) + " " + tmux.Quote(client) +
+		" ; set-option -g " + slot.Name(OptWTAgent) + " " + tmux.Quote(agent) + " ; command-prompt"
 	if client != "" {
 		c += " -t " + tmux.Quote(client)
 	}
-	tmpl := "set-option -g " + OptWTBranch + " \"%%%\" ; " + tmux.RunShell(w.Self, withEnv([]string{"worktree", "new", "--from-option"}, env)...)
+	tmpl := "set-option -g " + slot.Name(OptWTBranch) + " \"%%%\" ; " + tmux.RunShell(w.Self, withEnv(append([]string{"worktree", "new", "--from-option"}, slot.Flag()...), env)...)
 	return c + " -p " + tmux.Quote(i18n.T("worktree.prompt")) + " " + tmux.Quote(tmpl)
 }
 

@@ -50,7 +50,8 @@ type scm struct {
 	untracked bool
 	side      string
 	status    string
-	x, y      int // a menu's place in the sidebar (1-based); 0: centered
+	x, y      int       // a menu's place in the sidebar (1-based); 0: centered
+	slot      tmux.Slot // the flow's own options (D124)
 }
 
 func runSCM(e *Env, args []string) error {
@@ -68,6 +69,7 @@ func runSCM(e *Env, args []string) error {
 	status := fs.String("status", "", "a file's status letter")
 	x := fs.Int("x", 0, "the menu's column in the sidebar")
 	y := fs.Int("y", 0, "the menu's row in the sidebar")
+	slotF := fs.String("slot", "", "the flow's own options (D124)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -86,15 +88,27 @@ func runSCM(e *Env, args []string) error {
 	if len(pos) > 2 {
 		s.arg = pos[2]
 	}
+	// A flow keeps one slot from its first menu to its last step (D124);
+	// one that starts here (a sidebar's click) makes it, with the folder.
+	fresh := !tmux.ValidSlot(*slotF)
+	if fresh {
+		s.slot = tmux.NewSlot()
+		tmux.PruneSlots(s.ctx, w.T, time.Now())
+		_, _ = w.T.Run(s.ctx, s.slot.Stamp(time.Now()))
+	} else {
+		s.slot = tmux.Slot(*slotF)
+	}
 	if s.hash != "" && !scmui.ValidHash(s.hash) {
 		return &UsageError{Msg: "bad commit: " + s.hash}
 	}
 	dir := *cwd
 	if dir == "" {
 		dir = s.opt(scmui.OptCwd)
-	} else {
-		s.setOpt(scmui.OptCwd, dir)
+		if dir == "" && fresh {
+			dir = s.global(scmui.OptCwd) // a binding of an i-mux from before slots
+		}
 	}
+	s.setOpt(scmui.OptCwd, dir)
 	if dir == "" {
 		return &UsageError{Msg: "no folder"}
 	}
@@ -102,7 +116,7 @@ func runSCM(e *Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	s.c = scmui.Ctx{Self: self, Dir: dir, Client: *client, Pane: *pane, Sidebar: *sidebarF, X: *x, Y: *y, Now: time.Now()}
+	s.c = scmui.Ctx{Self: self, Dir: dir, Client: *client, Pane: *pane, Sidebar: *sidebarF, X: *x, Y: *y, Now: time.Now(), Slot: s.slot}
 	switch verb, name := pos[0], pos[1]; verb {
 	case "menu":
 		return s.menu(name)
@@ -120,13 +134,26 @@ func runSCM(e *Env, args []string) error {
 	return &UsageError{Msg: i18n.T("cli.usage", "__scm menu|pick|ask|confirm|popup|set <name>")}
 }
 
-func (s *scm) opt(name string) string {
+// scoped is name in the flow's slot, but the view and sort, which are the
+// user's (global) choices.
+func (s *scm) scoped(name string) string {
+	if name == scmui.OptView || name == scmui.OptSort {
+		return name
+	}
+	return s.slot.Name(name)
+}
+
+func (s *scm) opt(name string) string { return s.global(s.scoped(name)) }
+
+// global reads an option as it is named.
+func (s *scm) global(name string) string {
 	out, _ := s.w.T.Run(s.ctx, tmux.Cmd{"show-options", "-gqv", name})
 	return strings.TrimSpace(out)
 }
 
-// setOpt sets a global option ("" unsets it).
+// setOpt sets an option of the flow ("" unsets it).
 func (s *scm) setOpt(name, v string) {
+	name = s.scoped(name)
 	if v == "" {
 		_, _ = s.w.T.Run(s.ctx, tmux.Cmd{"set-option", "-gu", name})
 		return
@@ -425,7 +452,8 @@ func (s *scm) ask(op string) error {
 	if initial = strings.TrimSpace(initial); initial != "" && !strings.ContainsAny(initial, ",#") {
 		c = append(c, "-I", initial)
 	}
-	c = append(c, "-p", i18n.T(spec.label), "set-option -g @imux_git \"%%%\" ; "+tmux.RunShell(s.c.Self, then...))
+	then = append(then, s.slot.Flag()...)
+	c = append(c, "-p", i18n.T(spec.label), "set-option -g "+s.slot.Name("@imux_git")+" \"%%%\" ; "+tmux.RunShell(s.c.Self, then...))
 	_, err := s.w.T.Run(s.ctx, c)
 	return err
 }

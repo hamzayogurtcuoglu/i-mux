@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -630,7 +631,10 @@ func TestExplorerTitleActions(t *testing.T) {
 	} {
 		s.selected, r.calls = sel, nil
 		s.do(ctx, Action{Kind: ActFileOp, Section: OpNewFolder})
-		if got := strings.Join(r.calls, "\n"); !strings.Contains(got, "set-option -g @imux_file "+want+" ;") || !strings.Contains(got, "set-option -g @imux_file_root /home/test/p") {
+		// In the menu's own slot (D124), which its command names.
+		got := strings.Join(r.calls, "\n")
+		m := regexp.MustCompile(`set-option -g @imux_slot_([0-9a-f]+)_imux_file (\S+) ;`).FindStringSubmatch(got)
+		if m == nil || m[2] != want || !strings.Contains(got, "set-option -g @imux_slot_"+m[1]+"_imux_file_root /home/test/p") {
 			t.Errorf("selected %q: %s", sel, got)
 		}
 	}
@@ -1521,7 +1525,7 @@ func TestFileMenus(t *testing.T) {
 		}
 	}
 	// A click on an HTML file asks how to open it (D51).
-	html := HTMLMenuItems("/bin/imux", "/dev/ttys1", "%3")
+	html := HTMLMenuItems("/bin/imux", "/dev/ttys1", "%3", "")
 	if got := names(html); got != "Open in browser|Open in a new tab|-|Edit|View" {
 		t.Errorf("html menu %s", got)
 	}

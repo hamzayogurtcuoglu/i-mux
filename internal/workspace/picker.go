@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
@@ -285,13 +286,14 @@ const (
 // one). Nothing but the answer goes through the prompt's template, which
 // would turn a pane id's %1 into the answer.
 func (w *WS) NamePrompt(key, cur, pane, client string) string {
-	c := "set-option -g " + OptNameKey + " " + tmux.Quote(key) +
-		" ; set-option -g " + OptNamePane + " " + tmux.Quote(pane) +
-		" ; set-option -g " + OptNameClient + " " + tmux.Quote(client) + " ; command-prompt"
+	slot := tmux.NewSlot() // the prompt's own options (D124)
+	c := slot.StampLine(time.Now()) + " ; set-option -g " + slot.Name(OptNameKey) + " " + tmux.Quote(key) +
+		" ; set-option -g " + slot.Name(OptNamePane) + " " + tmux.Quote(pane) +
+		" ; set-option -g " + slot.Name(OptNameClient) + " " + tmux.Quote(client) + " ; command-prompt"
 	if client != "" {
 		c += " -t " + tmux.Quote(client)
 	}
-	tmpl := "set-option -g " + OptNameValue + " \"%%%\" ; " + tmux.RunShell(w.Self, "__name-session", "--from-option")
+	tmpl := "set-option -g " + slot.Name(OptNameValue) + " \"%%%\" ; " + tmux.RunShell(w.Self, append([]string{"__name-session", "--from-option"}, slot.Flag()...)...)
 	return c + " -I " + tmux.Quote(cur) + " -p " + tmux.Quote(i18n.T("prompt.name_session")) + " " + tmux.Quote(tmpl)
 }
 

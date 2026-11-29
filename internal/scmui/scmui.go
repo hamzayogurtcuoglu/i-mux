@@ -40,11 +40,12 @@ type Ctx struct {
 	Sidebar string // the sidebar's pane
 	X, Y    int    // where the menus open in the sidebar (1-based); 0: centered
 	Now     time.Time
+	Slot    tmux.Slot // the flow's own options (D124); "" the global ones
 }
 
 // Flags are the context's flags for imux commands.
 func (c Ctx) Flags() []string {
-	var a []string
+	a := c.Slot.Flag()
 	if c.Client != "" {
 		a = append(a, "--client", c.Client)
 	}
@@ -76,7 +77,7 @@ func (c Ctx) scm(args ...string) string {
 // file is the command `imux __file op` on @imux_file, as the explorer's
 // menu runs it.
 func (c Ctx) file(op string) string {
-	a := []string{"__file", op}
+	a := append([]string{"__file", op}, c.Slot.Flag()...)
 	if c.Client != "" {
 		a = append(a, "--client", c.Client)
 	}
