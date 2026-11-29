@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-11-29
+
 ### Added
 
 - **The phone shows an agent's earlier messages.** Claude Code and other CLIs draw on the
@@ -34,7 +36,6 @@ All notable changes to i-mux are listed here. The format follows
   second section of that name, which broke the config file.
 - **The phone's Files and Git showed an empty folder**, and a closed project could be offered
   back as interrupted: the project's folder was read with a target that names no pane.
-
 - **A menu acts on what it is about.** The explorer's, skill, Source Control and git menus and
   the rename, name, machine, worktree and web prompts kept their target in one option shared by
   every menu; another menu, sidebar or terminal meanwhile could change it, so a confirmation could

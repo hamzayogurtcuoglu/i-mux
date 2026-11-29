@@ -1022,8 +1022,9 @@ User request: release what is done, after the e2e that failed on Ubuntu is fixed
     removed; `skills.Sync` takes back a link whose `SKILL.md` went). `TestSyncSkillGone`. In Docker
     (Ubuntu 24.04, 2 CPUs, six at once, scale 3) the test failed 7 times in 30 before, the link to
     the trashed skill left behind; after, 36 in 36 passed.
-- [ ] **T120.2 Release v0.81.0** · XS · deps: T120.1
+- [x] **T120.2 Release v0.81.0** · XS · deps: T120.1
   - AC: CHANGELOG's Unreleased as 0.81.0, tag pushed, release built, installed here.
+  - Status: done (tag v0.81.0 after CI passed on 85972e8).
 
 ## M119: The engine named for what it is (added 2026-11-29)
 
