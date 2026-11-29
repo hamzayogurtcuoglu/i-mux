@@ -892,7 +892,7 @@ var en = map[string]string{
 	"doctor.engine_missing":  "the engine (imux-core) is not found: install i-mux again, which brings it",
 	"doctor.engine_error":    "engine: %v",
 	"doctor.engine_old":      "engine %s is too old; i-mux needs %s or newer",
-	"doctor.engine_ok":       "engine %s (%s)",
+	"doctor.engine_ok":       "engine: %s (commands of version %s)",
 	"doctor.core_ok":         "engine %s",
 	"doctor.core_old":        "engine %s is too old; i-mux needs %s or newer",
 	"doctor.home_missing":    "%s does not exist yet (created on first use)",

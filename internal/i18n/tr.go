@@ -893,7 +893,7 @@ var tr = map[string]string{
 	"doctor.engine_missing":  "motor (imux-core) bulunamadı: i-mux'u yeniden kurun, onu da getirir",
 	"doctor.engine_error":    "motor: %v",
 	"doctor.engine_old":      "motor %s çok eski; i-mux %s ya da daha yenisini gerektirir",
-	"doctor.engine_ok":       "motor %s (%s)",
+	"doctor.engine_ok":       "motor: %s (%s sürümünün komutları)",
 	"doctor.core_ok":         "motor %s",
 	"doctor.core_old":        "motor %s çok eski; i-mux %s ya da daha yenisini gerektirir",
 	"doctor.home_missing":    "%s henüz yok (ilk kullanımda oluşturulur)",

@@ -156,7 +156,7 @@ func checkEngine(ctx context.Context, r *Report, o Options) {
 		r.add(Fail, "doctor.engine_old", v.String(), fmt.Sprintf("%d.%d", engine.MinVersion[0], engine.MinVersion[1]))
 		return
 	}
-	r.add(OK, "doctor.engine_ok", v.String(), path)
+	r.add(OK, "doctor.engine_ok", paths.Shorten(path), fmt.Sprintf("%d.%d", v.Major, v.Minor))
 	if ev := v.EngineVersion(); ev != "" {
 		if compareVersions(ev, engine.MinCoreVersion) < 0 {
 			r.add(Warn, "doctor.core_old", v.Engine, engine.MinCoreVersion)

@@ -89,7 +89,7 @@ func TestDoctor(t *testing.T) {
 		sub   string
 		level Level
 	}{
-		{"engine 3.8", OK},
+		{"commands of version 3.8", OK},
 		{"is private (0700)", OK},
 		{"Claude Code 1.0.110", OK},
 		{"Claude Code 1.0.110 is older than 2.0.0", Warn},
