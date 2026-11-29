@@ -1012,6 +1012,15 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M121: Every computer on one phone page (added 2026-11-29)
+
+User request: one relay, several computers; the phone should switch between them in one place (D130).
+
+- [ ] **T121.1 The computer switcher** · M
+  - AC: D130: hello's `computer`; the app keeps it with its pairing, lists the pairings of its origin, and with more than one shows the computer's name with ▾ and a sheet that opens another; the manifest's scope `../`. Unit test of hello's name; checked at a phone's size with two computers on one origin.
+- [ ] **T121.2 Notifications name the computer** · S
+  - AC: D130: the subscription's `many`, sent again when the count changes; with it the notification names its computer (locked too). Unit tests.
+
 ## M120: Steady before the release (added 2026-11-29)
 
 User request: release what is done, after the e2e that failed on Ubuntu is fixed at its cause (D129).
