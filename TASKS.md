@@ -1012,6 +1012,15 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M118: The phone's conversation and files at hand (added 2026-11-29)
+
+User report: on the phone, an agent's earlier lines never came, and the project's files were not to be found (D126).
+
+- [ ] **T118.1 Earlier messages** · M
+  - AC: D126: `imux __conversation --pane %N` (JSON: the last 80 entries, capped); the phone's `conversation` op for agent panes, hello's `conversation`; the app's Earlier messages view, falling back to earlier lines. Unit tests of the command's JSON and of the op (only agent panes).
+- [ ] **T118.2 Files at hand** · XS
+  - AC: D126: Files, Git and Changes in an agent's ⋯ menu; a Files button in a project's header.
+
 ## M117: Correct and steady (added 2026-11-29)
 
 User request: first correctness, then reliability: every menu's target its own, failures that
