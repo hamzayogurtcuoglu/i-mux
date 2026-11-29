@@ -106,4 +106,23 @@ func TestPhoneActions(t *testing.T) {
 		}
 		return false
 	})
+
+	// A terminal (D119): opened from the phone, listed with its command.
+	shells := func() (n int, cmd string) {
+		ps, _ := eng.Projects(ctx)
+		for _, p := range ps {
+			for _, s := range p.Shells {
+				n, cmd = n+1, s.Cmd
+			}
+		}
+		return n, cmd
+	}
+	before, _ := shells()
+	if err := eng.Act(ctx, phone.Action{Op: "new", Pane: agent, CLI: "shell"}); err != nil {
+		t.Fatal(err)
+	}
+	h.waitFor("the terminal listed", 10*time.Second, func() bool {
+		n, cmd := shells()
+		return n == before+1 && cmd != ""
+	})
 }

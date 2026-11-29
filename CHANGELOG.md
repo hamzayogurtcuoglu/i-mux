@@ -28,6 +28,10 @@ All notable changes to i-mux are listed here. The format follows
   the file's diff.
 - **Send a photo to an agent** with 📎: a screenshot or a picture of an error, kept with your
   pasted images and handed to the agent as one.
+- **Terminals on the phone:** a project's terminals are listed with its agents; open one and type
+  commands, or start a new one.
+- **Files and git on the phone:** a tap on a project's name opens its menu: browse its files,
+  read a file or an image, and see its branch and commits; commit, pull, push and switch branch.
 - **Limits and Auto-approve on the phone**, in the app's menu, and **projects with no agent**
   listed with + to start one.
 

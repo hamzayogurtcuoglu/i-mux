@@ -17,6 +17,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 )
 
 // Agent is an agent pane as the phone lists it.
@@ -35,6 +37,19 @@ type Project struct {
 	Pane    string  `json:"pane,omitempty"`    // a pane a new agent splits (D118)
 	Branch  string  `json:"branch,omitempty"`
 	Agents  []Agent `json:"agents"`
+	Shells  []Shell `json:"shells,omitempty"` // its terminals (D119)
+}
+
+// Shell is a project's terminal: a plain pane (D119).
+type Shell struct {
+	Pane string `json:"pane"`
+	Name string `json:"name,omitempty"`
+	Cmd  string `json:"cmd,omitempty"` // the command it runs now (zsh, npm …)
+}
+
+// Folders gives a project's folder, for its files and git (D119).
+type Folders interface {
+	ProjectDir(ctx context.Context, session string) (string, error)
 }
 
 // Change is a changed file of a project (D118).
@@ -261,6 +276,9 @@ type Cmd struct {
 	Project string `json:"project,omitempty"`
 	Path    string `json:"path,omitempty"`
 	On      *bool  `json:"on,omitempty"`
+	// Message and Branch are git-do's (D119).
+	Message string `json:"message,omitempty"`
+	Branch  string `json:"branch,omitempty"`
 }
 
 // watch is what a device watches: a pane, with lines of scrollback.
@@ -339,7 +357,10 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	newHere := c.Op == "act" && c.Act == "new" && s.isProjectPane(ctx, c.Pane)
-	if c.Pane != "" && !newHere && !s.isAgent(ctx, c.Pane) {
+	// A terminal may be watched, typed into, renamed, closed or split (D119).
+	shellOK := c.Op == "watch" || c.Op == "send" || c.Op == "act" && (c.Act == "close" || c.Act == "rename" || c.Act == "new")
+	known := newHere || s.isAgent(ctx, c.Pane) || shellOK && s.isShell(ctx, c.Pane)
+	if c.Pane != "" && !known {
 		http.Error(w, "no such agent", http.StatusNotFound)
 		return
 	}
@@ -423,6 +444,9 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		}
 		s.reply(w, k, d.ID, map[string]any{"path": c.Path, "diff": diff, "cut": cut})
 		return
+	case "files", "file", "git", "branches", "git-do":
+		s.folder(w, r, k, d, c)
+		return
 	case "limits":
 		l, ok := s.Engine.(Limiter)
 		if !ok {
@@ -483,8 +507,12 @@ func (s *Server) act(ctx context.Context, d *Device, c Cmd) (int, string) {
 	switch c.Act {
 	case "close":
 	case "switch", "new":
-		if !installed(m, c.CLI) {
+		switch {
+		case c.Act == "new" && c.CLI == "shell": // a terminal (D119)
+		case !installed(m, c.CLI):
 			return http.StatusBadRequest, "unknown CLI"
+		case c.Act == "switch" && !s.isAgent(ctx, c.Pane):
+			return http.StatusNotFound, "no such agent"
 		}
 		a.CLI = c.CLI
 	case "rename":
@@ -542,6 +570,78 @@ func (s *Server) isProjectPane(ctx context.Context, pane string) bool {
 		return false
 	}
 	return slices.ContainsFunc(ps, func(p Project) bool { return p.Pane == pane })
+}
+
+// folder answers the project folder's commands (D119): its files and its
+// git.
+func (s *Server) folder(w http.ResponseWriter, r *http.Request, k Key, d *Device, c Cmd) {
+	ctx := r.Context()
+	f, ok := s.Engine.(Folders)
+	if !ok || !s.isProject(ctx, c.Project) {
+		http.Error(w, "no such project", http.StatusNotFound)
+		return
+	}
+	dir, err := f.ProjectDir(ctx, c.Project)
+	if err != nil {
+		http.Error(w, "no such project", http.StatusNotFound)
+		return
+	}
+	switch c.Op {
+	case "files":
+		es, cut, err := listDir(dir, c.Path)
+		if err != nil {
+			http.Error(w, "no such folder", http.StatusNotFound)
+			return
+		}
+		s.reply(w, k, d.ID, map[string]any{"path": c.Path, "entries": es, "cut": cut})
+	case "file":
+		m, err := readFile(dir, c.Path)
+		if err != nil {
+			http.Error(w, "no such file", http.StatusNotFound)
+			return
+		}
+		m["path"] = c.Path
+		s.reply(w, k, d.ID, m)
+	case "git":
+		m, err := gitState(ctx, dir)
+		if err != nil {
+			http.Error(w, "not a git repository", http.StatusUnprocessableEntity)
+			return
+		}
+		s.reply(w, k, d.ID, m)
+	case "branches":
+		bs, cur, err := gitops.Branches(ctx, dir)
+		if err != nil {
+			http.Error(w, "not a git repository", http.StatusUnprocessableEntity)
+			return
+		}
+		s.reply(w, k, d.ID, map[string]any{"branches": bs, "current": cur})
+	case "git-do":
+		if d.ReadOnly {
+			http.Error(w, "this phone only watches", http.StatusForbidden)
+			return
+		}
+		out, err := gitDo(ctx, dir, c.Act, c.Message, c.Branch)
+		if err != nil {
+			s.reply(w, k, d.ID, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		s.reply(w, k, d.ID, map[string]any{"ok": true, "out": out})
+	}
+}
+
+// isShell reports whether pane is a project's terminal (D119).
+func (s *Server) isShell(ctx context.Context, pane string) bool {
+	ps, err := s.Engine.Projects(ctx)
+	if err != nil || pane == "" {
+		return false
+	}
+	for _, p := range ps {
+		if slices.ContainsFunc(p.Shells, func(x Shell) bool { return x.Pane == pane }) {
+			return true
+		}
+	}
+	return false
 }
 
 // isAgent reports whether pane is an agent pane the phone may see.
@@ -743,6 +843,7 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) []any {
 		}
 		_, hello["changes"] = s.Engine.(Changer)
 		_, hello["limits"] = s.Engine.(Limiter)
+		_, hello["folders"] = s.Engine.(Folders)
 		out = append(out, hello)
 	}
 	if !now.Before(f.nextAgents) {

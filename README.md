@@ -274,7 +274,8 @@ See [Configuration](docs/CONFIG.md) for every option.
 
 Turn on **Phone** on the sidebar, scan the QR code, and your phone shows your agents and their
 screens live, readable on a small screen: answer them, send a message or a photo, see what they
-changed, open a new agent, continue one in another CLI, check your limits. It notifies you when an
+changed, use a terminal, browse the project's files, commit and push, open a new agent, continue
+one in another CLI, check your limits. It notifies you when an
 agent needs you and locks with Face ID or a fingerprint. At home on the same Wi-Fi, anywhere with
 [Tailscale](https://tailscale.com). Every message is encrypted with a key only your computer and
 your phone hold. See the [user guide](docs/GUIDE.md#your-phone).

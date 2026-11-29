@@ -274,7 +274,8 @@ Tüm seçenekler için [Configuration](docs/CONFIG.md) belgesine bakın.
 
 Kenar panelde **Phone**'u açın, QR kodu okutun; telefonunuz agent'larınızı ve ekranlarını canlı
 ve küçük ekranda okunur gösterir: cevap verin, mesaj ya da fotoğraf gönderin, neyi değiştirdiklerine
-bakın, yeni agent açın, birini başka bir CLI'da devam ettirin, limitlerinize bakın. Bir agent sizi
+bakın, terminal kullanın, projenin dosyalarına bakın, commit ve push yapın, yeni agent açın, birini
+başka bir CLI'da devam ettirin, limitlerinize bakın. Bir agent sizi
 beklediğinde bildirim gönderir ve Face ID ya da parmak iziyle kilitlenir. Evde aynı Wi-Fi'de, her yerden
 [Tailscale](https://tailscale.com) ile. Her mesaj sadece bilgisayarınızın ve telefonunuzun
 bildiği bir anahtarla şifrelenir. Ayrıntılar [kullanım rehberinde](docs/GUIDE.md#your-phone)

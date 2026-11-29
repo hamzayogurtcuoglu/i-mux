@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -424,4 +425,27 @@ func Ignore(ctx context.Context, dir, p string) error {
 func Init(ctx context.Context, dir string) error {
 	_, err := run(ctx, dir, "init")
 	return err
+}
+
+// NetTimeout bounds a pull or a push run without a terminal (D119).
+var NetTimeout = 90 * time.Second
+
+// Net runs a pull or a push in dir without a terminal, as the phone does
+// (D119): no password prompt (the keychain, a credential helper or an SSH
+// agent answers, or it fails), git's own words as the error.
+func Net(ctx context.Context, dir string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, NetTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "color.ui=false"}, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never")
+	out, err := cmd.CombinedOutput()
+	text := said(string(out))
+	Log(dir, args, text, err)
+	if err != nil {
+		if text == "" {
+			text = err.Error()
+		}
+		return text, errors.New(text)
+	}
+	return text, nil
 }

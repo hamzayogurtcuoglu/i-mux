@@ -295,3 +295,39 @@ form { display: flex; align-items: flex-end; gap: 8px; margin: 0; }
   border: 1px solid var(--line); }
 .empty-project .pname { font-weight: 650; }
 .empty-project .pname small { margin-left: 8px; color: var(--faint); font-weight: 500; font-size: 12.5px; }
+
+/* --- D119: terminals, the project's menu, files and git ----------------------- */
+.mark.shell { --c: var(--muted); font-size: 12px; }
+.phead .pname { background: none; border: 0; padding: 0; margin: 0; color: var(--text); font: inherit;
+  letter-spacing: inherit; text-transform: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.phead .pname::after { content: " ▾"; color: var(--faint); }
+.empty-project .pname { background: none; border: 0; padding: 0; font: inherit; font-weight: 650; color: var(--text); text-align: left; }
+.file-row .ficon { flex: none; width: 22px; text-align: center; color: var(--faint); font-weight: 700; }
+.file-row .ficon.dir { color: var(--accent); }
+.file-image { display: block; max-width: 100%; margin: 8px auto; border-radius: 10px; background: #fff; }
+.code .dl { display: flex; gap: 10px; }
+.code .ln-no { flex: none; min-width: 2.6em; text-align: right; color: var(--faint); user-select: none; -webkit-user-select: none; }
+.git-head { margin: 6px 4px 10px; }
+.git-branch { display: flex; flex-direction: column; }
+.git-branch b { font-size: 20px; }
+.git-branch small { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.git-op { margin-top: 8px; color: var(--yellow); font-weight: 600; }
+.git-out { margin: 0 4px 10px; padding: 10px 12px; border-radius: 10px; font: 12.5px/1.35 var(--mono); white-space: pre-wrap;
+  overflow-wrap: anywhere; background: color-mix(in srgb, var(--green) 14%, var(--panel)); }
+.git-out.bad { background: color-mix(in srgb, var(--red) 16%, var(--panel)); }
+.git-acts { display: flex; gap: 8px; margin: 0 4px 10px; }
+.git-btn { flex: 1; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface);
+  font-weight: 650; font-size: 15px; }
+.git-btn.on { border-color: var(--accent); color: var(--accent); }
+.git-btn:active { filter: brightness(1.25); }
+.git-changes { border-top: 1px solid var(--line); }
+.git-commit { display: flex; gap: 8px; align-items: flex-end; margin: 10px 4px; }
+.git-commit textarea { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); font: 16px/1.35 inherit; font-family: inherit; resize: none; }
+.git-commit .primary { margin: 0; min-width: 0; }
+.git-h { margin: 16px 4px 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.commit { display: flex; gap: 10px; align-items: flex-start; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+.commit .chash { flex: none; font: 600 12px/1.6 var(--mono); color: var(--faint); }
+.commit.out .chash { color: var(--accent); }
+.commit .cpath b { font-weight: 600; white-space: normal; }

@@ -45,7 +45,7 @@ type branch struct {
 func (e *TmuxEngine) Projects(ctx context.Context) ([]Project, error) {
 	out, err := e.T.Run(ctx, tmux.Cmd{
 		"list-panes", "-a", "-F",
-		"#{session_name}\t#{session_path}\t#{pane_id}\t#{@imux_agent}\t#{@imux_name}\t#{@imux_state}\t#{@imux_state_at}\t#{@imux_role}\t#{pane_dead}",
+		"#{session_name}\t#{session_path}\t#{pane_id}\t#{@imux_agent}\t#{@imux_name}\t#{@imux_state}\t#{@imux_state_at}\t#{@imux_role}\t#{pane_dead}\t#{pane_current_command}",
 	})
 	if err != nil {
 		return nil, err
@@ -53,7 +53,7 @@ func (e *TmuxEngine) Projects(ctx context.Context) ([]Project, error) {
 	byName := map[string]*Project{}
 	var order []string
 	paths := map[string]string{}
-	for _, f := range tmux.Rows(out, 9) {
+	for _, f := range tmux.Rows(out, 10) {
 		p := byName[f[0]]
 		if p == nil {
 			p = &Project{Name: filepath.Base(f[1]), Session: f[0], Agents: []Agent{}}
@@ -66,8 +66,12 @@ func (e *TmuxEngine) Projects(ctx context.Context) ([]Project, error) {
 		if f[7] == RoleEmpty || p.Pane == "" && f[7] != RoleSidebar && f[8] != "1" {
 			p.Pane = f[2]
 		}
-		if f[7] == RoleSidebar || f[3] == "" || f[8] == "1" {
-			continue // the UI, a plain shell, or an agent that ended
+		if f[7] == RoleSidebar || f[7] == RoleEmpty || f[8] == "1" {
+			continue // the UI, "No agents", or a pane that ended
+		}
+		if f[3] == "" { // a terminal (D119)
+			p.Shells = append(p.Shells, Shell{Pane: f[2], Name: f[4], Cmd: f[9]})
+			continue
 		}
 		since, _ := strconv.ParseInt(f[6], 10, 64)
 		p.Agents = append(p.Agents, Agent{Pane: f[2], CLI: f[3], Name: f[4], State: f[5], Since: since})
@@ -165,6 +169,11 @@ func (e *TmuxEngine) imux(ctx context.Context, args ...string) error {
 		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// ProjectDir is session's project folder (D119).
+func (e *TmuxEngine) ProjectDir(ctx context.Context, session string) (string, error) {
+	return e.dir(ctx, session)
 }
 
 // dir is session's project folder.

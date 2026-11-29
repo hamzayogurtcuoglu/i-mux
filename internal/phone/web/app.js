@@ -92,6 +92,21 @@ const T = {
   photo_sent: TR ? "Fotoğraf eklendi: mesajını yazıp gönder" : "Photo added: write your message and send",
   photo_failed: TR ? "Fotoğraf gönderilemedi" : "Could not send the photo",
   no_agent_projects: TR ? "Agent'ı olmayan projeler" : "Projects with no agent",
+  terminal: TR ? "Terminal" : "Terminal",
+  command: TR ? "Komut" : "Command",
+  new_terminal: TR ? "Yeni terminal" : "New terminal",
+  files: TR ? "Dosyalar" : "Files",
+  empty_folder: TR ? "Klasör boş" : "Empty folder",
+  binary_file: TR ? "İkili dosya, gösterilmiyor" : "A binary file, not shown",
+  git: TR ? "Git" : "Git",
+  no_repo: TR ? "Bu proje bir git deposu değil" : "This project is not a git repository",
+  pull: TR ? "Pull" : "Pull",
+  push: TR ? "Push" : "Push",
+  branch: TR ? "Branch" : "Branch",
+  commit: TR ? "Commit" : "Commit",
+  commit_msg: TR ? "Commit mesajı" : "Commit message",
+  n_changes: TR ? "%d değişiklik" : "%d changes",
+  commits: TR ? "Son commit'ler" : "Recent commits",
   hint: TR
     ? "<b>Sağa / sola kaydır:</b> diğer agent · <b>Çift dokun:</b> tüm ekran ↔ okunur yazı · <b>Hazır mesaja basılı tut:</b> sil"
     : "<b>Swipe left / right:</b> the next agent · <b>Double tap:</b> whole screen ↔ readable · <b>Hold a quick prompt:</b> remove it",
@@ -202,8 +217,10 @@ let projects = [], watching = null, lines = 0;
 let clis = [], manage = false; // the installed CLIs; whether the server acts (D116)
 // D117, D118: notifications, the lock, and what else the server offers.
 let vapid = "", pushOn = false, hasLock = false, locked = false;
-let approveOn = null, canChanges = false, canLimits = false;
-let overlay = null; // the changes view while it is open: {project, name, file}
+let approveOn = null, canChanges = false, canLimits = false, canFolders = false;
+// The views over the list or a pane (changes, a diff, files, a file, git):
+// each a step back (D118, D119).
+const views = [];
 let pendingOpen = null; // an agent a notification asked to open
 const states = new Map(); // pane → its last state, to see one start waiting
 function setStatus(on) {
@@ -226,16 +243,17 @@ function handle(m) {
     approveOn = typeof m.approve === "boolean" ? m.approve : null;
     canChanges = !!m.changes;
     canLimits = !!m.limits;
+    canFolders = !!m.folders;
     look = m.theme || null;
     applyTheme();
-    if (overlay) return;
+    if (views.length) return;
     if (watching) { watch(); showPane(); } else if (wasLocked) renderList();
   } else if (m.t === "agents") {
     projects = m.projects || [];
     noticeWaiting();
     if (locked) return;
     if (pendingOpen && openPending()) return;
-    if (overlay) return;
+    if (views.length) return;
     if (watching) updatePaneTitle(); else renderList();
   } else if (m.t === "screen" && watching && m.pane === watching.pane) {
     renderScreen(m.screen);
@@ -323,9 +341,9 @@ async function cmd(obj) {
 function watch() { return cmd({ op: "watch", pane: watching.pane, lines }); }
 
 // --- agents ---------------------------------------------------------------
-const MARK = { claude: "Cl", antigravity: "Ag", copilot: "Cp", codex: "Cx", opencode: "Oc" };
+const MARK = { claude: "Cl", antigravity: "Ag", copilot: "Cp", codex: "Cx", opencode: "Oc", shell: ">_" };
 const CLI = { claude: "Claude", antigravity: "Antigravity", copilot: "Copilot", codex: "Codex", opencode: "OpenCode" };
-function label(a) { return a.name || CLI[a.cli] || a.cli; }
+function label(a) { return a.name || (a.cli === "shell" ? T.terminal : CLI[a.cli] || a.cli); }
 function stateOf(a) { return a.state === "working" || a.state === "blocked" ? a.state : "idle"; }
 function ago(since) {
   if (!since) return "";
@@ -336,12 +354,26 @@ function ago(since) {
   return Math.floor(s / 86400) + T.day;
 }
 function stateText(a) {
+  if (a.cli === "shell") return a.cmd || T.terminal;
   const t = ago(a.since);
   return T[stateOf(a)] + (t ? " · " + t : "");
 }
-function all() {
+// agents is every agent; all is them and the terminals (D119), as agents
+// with cli "shell".
+function agents() {
   const out = [];
   for (const p of projects) for (const a of p.agents) out.push({ p, a });
+  return out;
+}
+function shellsOf(p) {
+  return (p.shells || []).map((x) => ({ pane: x.pane, cli: "shell", name: x.name, cmd: x.cmd, state: "idle" }));
+}
+function all() {
+  const out = [];
+  for (const p of projects) {
+    for (const a of p.agents) out.push({ p, a });
+    for (const a of shellsOf(p)) out.push({ p, a });
+  }
   return out;
 }
 function find(pane) { return all().find((x) => x.a.pane === pane); }
@@ -351,7 +383,7 @@ function find(pane) { return all().find((x) => x.a.pane === pane); }
 let bannerPane = null;
 function noticeWaiting() {
   let waiting = 0;
-  for (const { p, a } of all()) {
+  for (const { p, a } of agents()) {
     const st = stateOf(a);
     if (st === "blocked") waiting++;
     const was = states.get(a.pane);
@@ -401,7 +433,7 @@ function agentRow(p, a, withProject) {
   const mark = el("span", "mark " + a.cli, MARK[a.cli] || (a.cli || "?").slice(0, 2));
   const body = el("span", "body");
   const name = el("span", "name", label(a));
-  if (a.name) name.append(el("small", "", CLI[a.cli] || a.cli));
+  if (a.name) name.append(el("small", "", a.cli === "shell" ? T.terminal : CLI[a.cli] || a.cli));
   else if (withProject) name.append(el("small", "", p.name));
   body.append(name, el("span", "sub", stateText(a)));
   row.append(mark, body);
@@ -423,8 +455,8 @@ function renderList() {
   setTitle("i-mux");
   const scroll = list.scrollTop;
   list.replaceChildren();
-  const everyone = all();
-  if (!everyone.length && !(canManage() && clis.length && projects.some((p) => p.pane))) {
+  const everyone = agents();
+  if (!all().length && !(canManage() && clis.length && projects.some((p) => p.pane))) {
     const e = el("div", "empty");
     e.append(el("span", "big", "⌁"), el("div", "", T.no_agents), el("small", "", T.no_agents_hint));
     list.append(e);
@@ -449,10 +481,13 @@ function renderList() {
     list.append(g);
   }
   for (const p of projects) {
-    if (!p.agents.length) continue;
+    if (!p.agents.length && !shellsOf(p).length) continue;
     const box = el("div", "project");
     const h = el("div", "phead");
-    h.append(el("span", "pname", p.name));
+    // The project's name opens its menu: files, git, a new agent (D119).
+    const pn = el("button", "pname", p.name);
+    pn.onclick = () => { tap(); projectMenu(p); };
+    h.append(pn);
     if (p.branch) h.append(el("span", "branch", "⎇ " + p.branch));
     h.append(el("span", "count", String(p.agents.length)));
     if (canManage() && clis.length) {
@@ -464,21 +499,26 @@ function renderList() {
     box.append(h);
     // One that needs you is listed once, above (D116).
     for (const a of p.agents) if (stateOf(a) !== "blocked") box.append(agentRow(p, a, false));
+    for (const a of shellsOf(p)) box.append(agentRow(p, a, false));
     list.append(box);
   }
   // Projects with no agent, with + to start one (D118).
-  const empty = projects.filter((p) => !p.agents.length && p.pane);
-  if (empty.length && canManage() && clis.length) {
+  const empty = projects.filter((p) => !p.agents.length && !shellsOf(p).length && p.pane);
+  if (empty.length && (canManage() || canFolders)) {
     const g = el("div", "group quiet");
     g.append(el("h3", "", T.no_agent_projects));
     for (const p of empty) {
       const row = el("div", "agent-line empty-project");
-      const name = el("span", "pname", p.name);
+      const name = el("button", "pname", p.name);
+      name.onclick = () => { tap(); projectMenu(p); };
       if (p.branch) name.append(el("small", "", "⎇ " + p.branch));
-      const add = el("button", "padd", "+");
-      add.setAttribute("aria-label", T.new_agent);
-      add.onclick = () => { tap(); newAgentMenu(p); };
-      row.append(name, add);
+      row.append(name);
+      if (canManage() && clis.length) {
+        const add = el("button", "padd", "+");
+        add.setAttribute("aria-label", T.new_agent);
+        add.onclick = () => { tap(); newAgentMenu(p); };
+        row.append(add);
+      }
       g.append(row);
     }
     list.append(g);
@@ -504,6 +544,11 @@ function showPane() {
   only("#pane");
   $("#back").hidden = false;
   $("#more").hidden = !(canManage() || canChanges);
+  const x = watching && find(watching.pane);
+  const shell = !!(x && x.a.cli === "shell");
+  $("#attach").hidden = shell; // photos go to agents
+  $("#prompts").hidden = shell; // so do the quick prompts
+  text.placeholder = shell ? T.command : T.message;
   showHint();
   $("#earlier").hidden = lines >= 500;
   $("#controls").hidden = readOnly;
@@ -527,18 +572,21 @@ function leave() {
 $("#back").onclick = () => history.back();
 $("#more").onclick = () => {
   tap();
-  if (overlay) return;
+  if (views.length) return;
   if (!watching) return appMenu();
   const x = find(watching.pane);
   if (x) agentMenu(x.p, x.a);
 };
 addEventListener("popstate", () => {
-  if (overlay && overlay.file) { overlay.file = null; return renderChanges(); }
-  if (overlay) { overlay = null; return watching ? showPane() : renderList(); }
+  if (views.length) {
+    views.pop();
+    if (views.length) return renderView();
+    return watching ? showPane() : renderList();
+  }
   if (watching) leave();
 });
 setInterval(() => {
-  if (document.hidden || !projects.length || locked || overlay) return;
+  if (document.hidden || !projects.length || locked || views.length) return;
   if (watching) updatePaneTitle(); else renderList();
 }, 30000);
 
@@ -873,7 +921,7 @@ $("#sheet-cancel").onclick = closeSheet;
 $("#sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
 
 function agentMenu(p, a) {
-  const others = canManage() ? clis.filter((c) => c.id !== a.cli) : [];
+  const others = canManage() && a.cli !== "shell" ? clis.filter((c) => c.id !== a.cli) : [];
   const sections = [];
   if (canChanges && p.session) sections.push({ items: [{ label: "± " + T.changes, run: () => openChanges(p) }] });
   if (!canManage()) return openSheet(label(a) + " · " + p.name, sections);
@@ -897,9 +945,12 @@ function agentMenu(p, a) {
   openSheet(label(a) + " · " + p.name, sections);
 }
 function newAgentMenu(p) {
-  openSheet(T.new_agent + " · " + p.name, [{ items: clis.map((c) => ({
-    label: c.name, mark: c.id, run: () => act({ act: "new", pane: p.pane || p.agents[0].pane, cli: c.id }),
-  })) }]);
+  openSheet(T.new_agent + " · " + p.name, [
+    { items: clis.map((c) => ({
+      label: c.name, mark: c.id, run: () => act({ act: "new", pane: p.pane || p.agents[0].pane, cli: c.id }),
+    })) },
+    { items: [{ label: T.new_terminal, mark: "shell", run: () => newTerminal(p) }] },
+  ]);
 }
 // act asks the server to do it; true when it did.
 async function act(what) {
@@ -1008,7 +1059,7 @@ function openPending() {
   const x = find(pendingOpen);
   if (!x) return false;
   pendingOpen = null;
-  overlay = null;
+  views.length = 0;
   closeSheet();
   openAgent(x.p, x.a);
   return true;
@@ -1150,61 +1201,240 @@ async function toggleApprove() {
   else toast(T.act_failed);
 }
 
-// --- D118: changes ----------------------------------------------------------
-async function openChanges(p) {
-  overlay = { project: p.session, name: p.name, file: null, list: null };
-  history.pushState({ changes: 1 }, "");
-  renderChanges();
-  const [code, m] = await cmdReply({ op: "changes", project: p.session });
-  if (!overlay || overlay.project !== p.session) return;
-  overlay.list = code === 200 ? m.changes || [] : [];
-  renderChanges();
+// --- D118, D119: the views: changes, a diff, files, a file, git ----------------
+function openView(v) {
+  closeSheet();
+  views.push(v);
+  history.pushState({ view: views.length }, "");
+  renderView();
+  if (v.load) v.load(v);
 }
-function renderChanges() {
-  const o = overlay;
+function renderView() {
+  const v = views[views.length - 1];
   only("#changes");
   $("#back").hidden = false;
-  setTitle(T.changes, o.name);
   const box = $("#changes");
   box.replaceChildren();
-  if (!o.list) { box.append(el("div", "empty", "…")); return; }
-  if (!o.list.length) { box.append(el("div", "empty", T.no_changes)); return; }
-  for (const c of o.list) {
-    const row = el("button", "change");
-    row.append(el("span", "cst st-" + (c.untracked ? "U" : c.status), c.untracked ? "U" : c.status));
-    const name = el("span", "cpath");
-    const slash = c.path.lastIndexOf("/");
-    name.append(el("b", "", c.path.slice(slash + 1)));
-    if (slash > 0) name.append(el("small", "", c.path.slice(0, slash)));
-    row.append(name);
-    const n = el("span", "cnum");
-    if (c.added) n.append(el("i", "add", "+" + c.added));
-    if (c.removed) n.append(el("i", "del", "−" + c.removed));
-    if (c.staged) n.append(el("i", "", T.staged));
-    row.append(n);
-    row.onclick = () => { tap(); showDiff(c); };
-    box.append(row);
+  box.scrollTop = 0;
+  v.render(v, box);
+}
+// load fetches a view's data, then draws it if it is still the one shown.
+async function load(v, obj, done) {
+  const [code, m] = await cmdReply(obj);
+  done(code, m);
+  if (views[views.length - 1] === v) renderView();
+}
+const loading = (box) => box.append(el("div", "empty", "…"));
+
+function openChanges(p) {
+  openView({
+    p, list: null,
+    load: (v) => load(v, { op: "changes", project: p.session }, (code, m) => { v.list = code === 200 ? m.changes || [] : []; }),
+    render: (v, box) => {
+      setTitle(T.changes, p.name);
+      if (!v.list) return loading(box);
+      if (!v.list.length) return box.append(el("div", "empty", T.no_changes));
+      for (const c of v.list) {
+        const row = el("button", "change");
+        row.append(el("span", "cst st-" + (c.untracked ? "U" : c.status), c.untracked ? "U" : c.status));
+        const name = el("span", "cpath");
+        const slash = c.path.lastIndexOf("/");
+        name.append(el("b", "", c.path.slice(slash + 1)));
+        if (slash > 0) name.append(el("small", "", c.path.slice(0, slash)));
+        row.append(name);
+        const n = el("span", "cnum");
+        if (c.added) n.append(el("i", "add", "+" + c.added));
+        if (c.removed) n.append(el("i", "del", "−" + c.removed));
+        if (c.staged) n.append(el("i", "", T.staged));
+        row.append(n);
+        row.onclick = () => { tap(); openDiff(p, c.path); };
+        box.append(row);
+      }
+    },
+  });
+}
+function openDiff(p, path) {
+  openView({
+    p, path, diff: null,
+    load: (v) => load(v, { op: "diff", project: p.session, path }, (code, m) => { v.diff = code === 200 ? m.diff : T.act_failed; v.cut = code === 200 && m.cut; }),
+    render: (v, box) => {
+      setTitle(path.slice(path.lastIndexOf("/") + 1), p.name);
+      if (v.diff === null) return loading(box);
+      const pre = el("pre", "diff");
+      for (const line of v.diff.split("\n")) {
+        let cls = "";
+        if (/^(\+\+\+|---|diff |index |new file|deleted file)/.test(line)) cls = "meta";
+        else if (line.startsWith("@@")) cls = "hunk";
+        else if (line.startsWith("+")) cls = "add";
+        else if (line.startsWith("-")) cls = "del";
+        pre.append(el("div", "dl " + cls, line || "​"));
+      }
+      if (v.cut) pre.append(el("div", "dl meta", T.cut));
+      box.append(pre);
+    },
+  });
+}
+
+// Files (D119): the project folder, read only.
+function size(n) {
+  return n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " KB" : n + " B";
+}
+function openFiles(p, path = "") {
+  openView({
+    p, path, entries: null,
+    load: (v) => load(v, { op: "files", project: p.session, path }, (code, m) => { v.entries = code === 200 ? m.entries || [] : []; v.cut = code === 200 && m.cut; }),
+    render: (v, box) => {
+      setTitle(path ? path.slice(path.lastIndexOf("/") + 1) : T.files, p.name + (path ? " / " + path : ""));
+      if (!v.entries) return loading(box);
+      if (!v.entries.length) return box.append(el("div", "empty", T.empty_folder));
+      for (const e of v.entries) {
+        const row = el("button", "change file-row");
+        row.append(el("span", "ficon" + (e.dir ? " dir" : ""), e.dir ? "▸" : "·"));
+        const name = el("span", "cpath");
+        name.append(el("b", "", e.name));
+        row.append(name);
+        if (!e.dir) row.append(el("span", "cnum", size(e.size || 0)));
+        const sub = path ? path + "/" + e.name : e.name;
+        row.onclick = () => { tap(); e.dir ? openFiles(p, sub) : openFile(p, sub); };
+        box.append(row);
+      }
+      if (v.cut) box.append(el("div", "empty", T.cut));
+    },
+  });
+}
+function openFile(p, path) {
+  openView({
+    p, path, file: null,
+    load: (v) => load(v, { op: "file", project: p.session, path }, (code, m) => { v.file = code === 200 ? m : { error: true }; }),
+    render: (v, box) => {
+      setTitle(path.slice(path.lastIndexOf("/") + 1), p.name + " / " + path);
+      const f = v.file;
+      if (!f) return loading(box);
+      if (f.error) return box.append(el("div", "empty", T.act_failed));
+      if (f.image) {
+        const img = el("img", "file-image");
+        img.src = f.image;
+        img.alt = path;
+        return box.append(img);
+      }
+      if (f.binary) return box.append(el("div", "empty", T.binary_file + " · " + size(f.size || 0)));
+      const pre = el("pre", "diff code");
+      const lines = f.text.split("\n");
+      if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+      lines.forEach((l, i) => {
+        const row = el("div", "dl");
+        row.append(el("span", "ln-no", String(i + 1)), document.createTextNode(l || "​"));
+        pre.append(row);
+      });
+      if (f.cut) pre.append(el("div", "dl meta", T.cut));
+      box.append(pre);
+    },
+  });
+}
+
+// Git (D119): what Source Control shows, and commit, pull, push, a branch.
+function openGit(p) {
+  const v = {
+    p, st: null, msg: "", out: null,
+    load: (v) => load(v, { op: "git", project: p.session }, (code, m) => { v.st = code === 200 ? m : { error: true }; }),
+    render: renderGit,
+  };
+  openView(v);
+}
+function renderGit(v, box) {
+  const p = v.p, st = v.st;
+  setTitle(T.git, p.name);
+  if (!st) return loading(box);
+  if (st.error) return box.append(el("div", "empty", T.no_repo));
+  const head = el("div", "git-head");
+  const b = el("div", "git-branch");
+  b.append(el("b", "", "⎇ " + (st.branch || "HEAD")));
+  if (st.upstream) b.append(el("small", "", st.upstream + (st.ahead ? " · ↑" + st.ahead : "") + (st.behind ? " · ↓" + st.behind : "")));
+  head.append(b);
+  if (st.op) head.append(el("div", "git-op", "⚠ " + st.op));
+  box.append(head);
+  if (v.out) box.append(el("div", "git-out" + (v.out.ok ? "" : " bad"), v.out.text));
+  if (!readOnly) {
+    const acts = el("div", "git-acts");
+    const btn = (label, run, on) => { const x = el("button", "git-btn" + (on ? " on" : ""), label); x.onclick = () => { tap(); run(); }; return x; };
+    acts.append(
+      btn("⇣ " + T.pull + (st.behind ? " " + st.behind : ""), () => gitDo(v, { act: "pull" }), st.behind > 0),
+      btn("⇡ " + T.push + (st.ahead ? " " + st.ahead : ""), () => gitDo(v, { act: "push" }), st.ahead > 0),
+      btn("⎇ " + T.branch, () => branchMenu(v)),
+    );
+    box.append(acts);
+  }
+  const ch = el("button", "change git-changes");
+  ch.append(el("span", "cpath", st.changes ? T.n_changes.replace("%d", st.changes) : T.no_changes));
+  if (st.changes) ch.append(el("span", "chev", "›"));
+  ch.onclick = () => { if (st.changes) { tap(); openChanges(p); } };
+  box.append(ch);
+  if (!readOnly && st.changes) {
+    const f = el("form", "git-commit");
+    const ta = el("textarea");
+    ta.rows = 2;
+    ta.placeholder = T.commit_msg;
+    ta.value = v.msg;
+    ta.oninput = () => { v.msg = ta.value; };
+    const go = el("button", "primary", T.commit);
+    go.type = "submit";
+    f.append(ta, go);
+    f.onsubmit = (e) => { e.preventDefault(); if (ta.value.trim()) gitDo(v, { act: "commit", message: ta.value }); };
+    box.append(f);
+  }
+  if (st.commits && st.commits.length) {
+    box.append(el("h3", "git-h", T.commits));
+    for (const c of st.commits) {
+      const row = el("div", "commit" + (c.out ? " out" : ""));
+      row.append(el("span", "chash", c.hash));
+      const t = el("span", "cpath");
+      t.append(el("b", "", c.subject));
+      t.append(el("small", "", (c.author || "") + (c.when ? " · " + ago(c.when) : "") + (c.out ? " · ↑" : "")));
+      row.append(t);
+      box.append(row);
+    }
   }
 }
-async function showDiff(c) {
-  overlay.file = c.path;
-  history.pushState({ diff: 1 }, "");
-  setTitle(c.path.slice(c.path.lastIndexOf("/") + 1), overlay.name);
-  const box = $("#changes");
-  box.replaceChildren(el("div", "empty", "…"));
-  const [code, m] = await cmdReply({ op: "diff", project: overlay.project, path: c.path });
-  if (!overlay || overlay.file !== c.path) return;
-  const pre = el("pre", "diff");
-  for (const line of (code === 200 ? m.diff : T.act_failed).split("\n")) {
-    let cls = "";
-    if (/^(\+\+\+|---|diff |index |new file|deleted file)/.test(line)) cls = "meta";
-    else if (line.startsWith("@@")) cls = "hunk";
-    else if (line.startsWith("+")) cls = "add";
-    else if (line.startsWith("-")) cls = "del";
-    pre.append(el("div", "dl " + cls, line || "​"));
+async function gitDo(v, what) {
+  toast(T.doing, 95000);
+  const [code, m] = await cmdReply(Object.assign({ op: "git-do", project: v.p.session }, what));
+  $("#toast").hidden = true;
+  if (code === 423) return connect();
+  if (code !== 200) { v.out = { ok: false, text: T.act_failed }; }
+  else if (m.ok) {
+    v.out = { ok: true, text: m.out ? m.out.split("\n").slice(-3).join("\n") : T.done };
+    if (what.act === "commit") v.msg = "";
+  } else v.out = { ok: false, text: m.error || T.act_failed };
+  const [c2, st] = await cmdReply({ op: "git", project: v.p.session });
+  if (c2 === 200) v.st = st;
+  if (views[views.length - 1] === v) renderView();
+}
+async function branchMenu(v) {
+  const [code, m] = await cmdReply({ op: "branches", project: v.p.session });
+  if (code !== 200) return toast(T.act_failed);
+  openSheet(T.branch, [{ items: (m.branches || []).map((b) => ({
+    label: b, on: b === m.current, disabled: b === m.current,
+    run: () => gitDo(v, { act: "checkout", branch: b }),
+  })) }]);
+}
+
+// The project's menu (D119): a tap on its name.
+function projectMenu(p) {
+  const look = [];
+  if (canFolders && p.session) look.push({ label: "▤  " + T.files, run: () => openFiles(p) }, { label: "⎇  " + T.git, run: () => openGit(p) });
+  if (canChanges && p.session) look.push({ label: "±  " + T.changes, run: () => openChanges(p) });
+  const secs = [];
+  if (look.length) secs.push({ items: look });
+  if (canManage() && (p.pane || p.agents.length)) {
+    const add = [];
+    if (clis.length) add.push({ label: "+  " + T.new_agent, run: () => newAgentMenu(p) });
+    add.push({ label: "+  " + T.new_terminal, run: () => newTerminal(p) });
+    secs.push({ items: add });
   }
-  if (code === 200 && m.cut) pre.append(el("div", "dl meta", T.cut));
-  box.replaceChildren(pre);
+  if (secs.length) openSheet(p.name, secs);
+}
+function newTerminal(p) {
+  act({ act: "new", pane: p.pane || p.agents[0].pane, cli: "shell" });
 }
 
 // --- D118: a photo for the agent ---------------------------------------------
