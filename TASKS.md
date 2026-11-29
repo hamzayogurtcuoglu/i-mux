@@ -1486,34 +1486,36 @@ turn it on and off from the sidebar (D104).
 ## M107: Agents ask each other, across projects and CLIs (added 2026-11-24)
 
 User request: an agent can ask another live agent (in another project, in any CLI) a question or
-give it a task, and get the answer back (D102). Builds on the agent bus (M5, docs/AGENT-BUS.md).
-No new panel in this version.
+give it a task, and get the answer back (D102, refined by D122); and every CLI's MCP servers in one
+place on the sidebar (D123). Builds on the agent bus (M5, docs/AGENT-BUS.md).
 
 - [ ] **T107.1 Targets across projects** · S
-  - AC: D102: a target is `<project>/<agent>`, a pane's name, an agent name (the one live pane
-    in the caller's project, else the only one on the server) or a pane id; an ambiguous target
-    fails and lists the matches; `imux panes` shows each pane's address. Unit tests.
+  - AC: D122: `<project>/<agent>`, `<project>/<name>`, a pane's name, an agent name or `%N`; an
+    ambiguous target fails and lists the matches; `imux panes` shows each pane's address. Unit
+    tests.
 - [ ] **T107.2 `imux ask` and `imux task`** · M · deps: T107.1
-  - AC: D102: the request goes to the target's pane as the bus sends it (tagged, size and rate
-    limits, never one's own pane), after the target is idle (a queue per pane); the reply is the
-    target's first complete assistant reply after the request, read from its session file
-    (Claude Code, Antigravity, Copilot, Codex, OpenCode); done when the hooks say so (Claude
-    Code, Codex) or screen and session stay unchanged; `task` adds `git diff --stat` of the
-    target's project; `--json` and `--timeout`; a task chain deeper than two is refused. Unit
-    tests with fake session files; e2e with the fake agents.
-- [ ] **T107.3 Confirmation across projects** · S · deps: T107.2
-  - AC: D102: a request to another project waits for a menu on the target's client (Deliver /
-    Refuse); within one project it goes at once; Settings → Agents → **Agent messages** (On /
-    Ask first / Off, `[bus]` in config.toml) sets it. Unit tests; e2e of the menu.
-- [ ] **T107.4 `imux mcp`: an MCP server for every agent** · M · deps: T107.2
-  - AC: D102: `imux mcp` speaks MCP over stdio with `list_agents`, `ask_agent` and
-    `delegate_task`, each a thin layer over T107.1–T107.3, and knows its caller's pane;
-    `imux mcp install` lists the CLIs found and adds the server to each one's MCP settings only
-    when the user says yes for it, keeping a backup; `imux mcp uninstall` takes it out. Unit
-    tests of the protocol and of each CLI's settings with fakes; no real agent is started.
-- [ ] **T107.5 Docs** · XS · deps: T107.2–T107.4
-  - AC: docs/AGENT-BUS.md, the user guide and the README describe asking and tasks, the
-    addresses, the MCP install and the confirmation.
+  - AC: D122: delivery after the target is idle, tagged; the reply from the target's session file
+    after the request, once it is idle again; a wait for permission said; `task` adds `git diff
+    --stat`; `--json` and `--timeout`; across projects the Deliver / Refuse menu, `[bus]
+    cross_project` (`ask`, `allow`, `off`); a task chain deeper than two refused. Unit tests with
+    fake session files; e2e with the fake agents.
+- [ ] **T107.3 `imux mcp serve`: i-mux's MCP server** · M · deps: T107.2
+  - AC: D122: MCP over stdio (initialize, tools/list, tools/call, ping); `list_agents`,
+    `ask_agent`, `delegate_task`, `get_reply`, a wait of at most 50 s then an id; the caller from
+    `TMUX_PANE`. Unit tests of the protocol; e2e: a request through the server reaches a fake
+    agent and its reply comes back.
+- [ ] **T107.4 Every CLI's MCP servers: read and write** · M
+  - AC: D123: each CLI's files read (user and project levels, home overrides); add, copy and
+    remove through each CLI's own command (OpenCode's remove by i-mux, plain JSON, backup); what a
+    CLI cannot hold said; `imux mcp ls|add|copy|rm|self`. Unit tests with fake homes and the test
+    binary as each fake CLI (the exact arguments); never the real homes.
+- [ ] **T107.5 The MCP view** · M · deps: T107.3, T107.4
+  - AC: D123: the rail's MCP (plug, 🔌), the table, i-mux agents first, a row's menu (copy to one
+    or all, remove), + Add; English and Turkish; the rail still fits (labels only when every item
+    fits). Tests of the view and the rail.
+- [ ] **T107.6 Docs** · XS · deps: T107.2–T107.5
+  - AC: docs/AGENT-BUS.md, the user guide, the README and the CHANGELOG describe asking, tasks,
+    the MCP server and the MCP view.
 
 ## M106: A new agent with an environment (added 2026-11-24)
 
