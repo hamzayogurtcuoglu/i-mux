@@ -139,6 +139,7 @@ set -g  @imux_keys 'root C-\,root C-p,prefix a,prefix S,imux-resize h,imux-resiz
 # Pane lifecycle and watcher.
 set-hook -g pane-died "run-shell -b '/opt/imux/bin/imux __pane-died #{pane_id} #{pane_dead_status} >/dev/null 2>&1 || true'"
 set-hook -g client-attached "run-shell -b '/opt/imux/bin/imux __watch ensure >/dev/null 2>&1 || true'"
+set-hook -g pane-set-clipboard "run-shell -b '/opt/imux/bin/imux __clip >/dev/null 2>&1 || true'"
 # The terminal turned light or dark (DEC mode 2031): the theme may follow it (D68).
 set-hook -g client-light-theme "run-shell -b '/opt/imux/bin/imux __theme appearance light >/dev/null 2>&1 || true'"
 set-hook -g client-dark-theme "run-shell -b '/opt/imux/bin/imux __theme appearance dark >/dev/null 2>&1 || true'"

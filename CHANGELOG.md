@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Text selected in a shell or an SSH session reaches the clipboard** in every terminal. i-mux
+  now writes what you copy to the system clipboard itself too, so it pastes in macOS's Terminal,
+  which ignores the terminal's clipboard request (OSC 52). Copying out of agents already worked.
+
 ## [0.79.0] - 2026-11-29
 
 ### Changed

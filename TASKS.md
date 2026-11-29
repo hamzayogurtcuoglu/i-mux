@@ -1122,10 +1122,12 @@ in the same terminal without i-mux (D114).
   - Status: done.
 - [ ] **T114.3 Copy from a real Copilot (USER)** · XS · deps: T114.1
   - AC: in a Copilot started after the change, text selected with the mouse pastes elsewhere.
-- [ ] **T114.4 i-mux's own copies reach the system clipboard** · S · deps: T114.1
+- [x] **T114.4 i-mux's own copies reach the system clipboard** · S · deps: T114.1
   - AC: D121: the `pane-set-clipboard` hook runs `imux __clip` (golden files), which writes the
     newest paste buffer with `fileops.CopyText`, and does nothing under SSH. An e2e test: a
     selection made in copy mode reaches `IMUX_COPY_COMMAND`.
+  - Status: done (`imux __clip`, the hook in `conf.go`, golden files). e2e
+    `TestSelectionReachesSystemClipboard` fails without the hook and passes with it.
 
 ## M113: Auto-approve's own words (added 2026-11-27)
 

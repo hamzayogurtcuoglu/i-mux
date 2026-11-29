@@ -430,6 +430,9 @@ func GenerateConf(in *ConfInput) string {
 	w("# Pane lifecycle and watcher.")
 	w("set-hook -g pane-died %s", QuoteDouble(runShell(in.Self, "__pane-died", "#{pane_id}", "#{pane_dead_status}")))
 	w("set-hook -g client-attached %s", QuoteDouble(runShell(in.Self, "__watch", "ensure")))
+	// What is copied reaches the system clipboard too, for terminals that
+	// ignore OSC 52 (D121).
+	w("set-hook -g pane-set-clipboard %s", QuoteDouble(runShell(in.Self, "__clip")))
 	w("# The terminal turned light or dark (DEC mode 2031): the theme may follow it (D68).")
 	w("set-hook -g client-light-theme %s", QuoteDouble(runShell(in.Self, "__theme", "appearance", "light")))
 	w("set-hook -g client-dark-theme %s", QuoteDouble(runShell(in.Self, "__theme", "appearance", "dark")))

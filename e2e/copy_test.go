@@ -5,6 +5,7 @@ package e2e
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -34,5 +35,28 @@ func TestCopyReachesClipboard(t *testing.T) {
 	h.waitFor("the copy as a paste buffer", 5*time.Second, func() bool {
 		out, err := h.tmux("show-buffer")
 		return err == nil && out == "copied by copilot"
+	})
+}
+
+// TestSelectionReachesSystemClipboard (D121): text selected in i-mux's own
+// copy mode (a shell, an SSH session) reaches the system clipboard through
+// the pane-set-clipboard hook, for terminals that ignore OSC 52.
+func TestSelectionReachesSystemClipboard(t *testing.T) {
+	t.Setenv("SSH_CONNECTION", "") // as on the desk, not under SSH
+	h := newH(t, "")
+	h.control("claude", "printf 'the relay link is here\\n'\nsleep 60\n")
+	pane := h.startSession("claude")
+	h.run("claude", 1)
+	h.waitFor("the line on screen", 5*time.Second, func() bool {
+		return strings.Contains(h.capture(pane), "the relay link is here")
+	})
+	// The whole screen, as a mouse drag over it would select.
+	h.mustTmux("copy-mode", "-t", pane)
+	for _, x := range []string{"history-top", "start-of-line", "begin-selection", "history-bottom", "end-of-line", "copy-pipe-and-cancel"} {
+		h.mustTmux("send", "-t", pane, "-X", x)
+	}
+	copied := filepath.Join(h.Log, "copied")
+	h.waitFor("the selection on the system clipboard", 10*time.Second, func() bool {
+		return strings.Contains(h.readFile(copied), "the relay link is here")
 	})
 }
