@@ -32,6 +32,16 @@ const T = {
   screen_lines: TR ? "Ekranın önceki satırları" : "The screen's earlier lines",
   you: TR ? "Sen" : "You",
   refresh: TR ? "Yenile" : "Refresh",
+  edit: TR ? "Düzenle" : "Edit",
+  save: TR ? "Kaydet" : "Save",
+  cancel: TR ? "Vazgeç" : "Cancel",
+  saving: TR ? "Kaydediliyor…" : "Saving…",
+  saved: TR ? "Kaydedildi" : "Saved",
+  save_failed: TR ? "Kaydedilemedi" : "Could not save",
+  discard_edits: TR ? "Değişikliklerin kaydedilmedi. Bırakılsın mı?" : "Your edits are not saved. Discard them?",
+  file_changed: TR ? "Dosya sen açtıktan sonra değişti" : "The file changed since you opened it",
+  reload_file: TR ? "Yeniden yükle (değişikliklerim gitsin)" : "Reload (drop my edits)",
+  overwrite: TR ? "Yine de üzerine yaz" : "Overwrite anyway",
   paired_failed: TR ? "Eşleştirme olmadı: " : "Pairing failed: ",
   forgotten: TR ? "Bu telefon artık eşli değil. Yeniden eşleştirin." : "This phone is not paired any more. Pair it again.",
   offline: TR ? "Bağlantı yok, yeniden deneniyor…" : "Offline, trying again…",
@@ -594,6 +604,11 @@ $("#more").onclick = () => {
   if (x) agentMenu(x.p, x.a);
 };
 addEventListener("popstate", () => {
+  const top = views[views.length - 1];
+  if (top && unsaved(top) && !confirm(T.discard_edits)) {
+    history.pushState({ view: views.length }, "");
+    return;
+  }
   if (views.length) {
     views.pop();
     if (views.length) return renderView();
@@ -1416,6 +1431,16 @@ function openFile(p, path) {
         return box.append(img);
       }
       if (f.binary) return box.append(el("div", "empty", T.binary_file + " · " + size(f.size || 0)));
+      // A text file read whole can be edited (D127).
+      if (f.editable && !readOnly) box.append(fileBar(v));
+      if (v.editing) {
+        const ta = el("textarea", "file-edit");
+        ta.value = v.draft;
+        ta.spellcheck = false;
+        for (const [k, x] of [["autocapitalize", "off"], ["autocorrect", "off"], ["autocomplete", "off"]]) ta.setAttribute(k, x);
+        ta.oninput = () => { v.draft = ta.value; };
+        return box.append(ta);
+      }
       const pre = el("pre", "diff code");
       const lines = f.text.split("\n");
       if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
@@ -1428,6 +1453,83 @@ function openFile(p, path) {
       box.append(pre);
     },
   });
+}
+
+// Editing a file (D127): Edit, then Save or Cancel. A save goes in parts
+// (a relay takes 64 KiB a request), with the hash the file was read with:
+// the computer writes only if the file is still that one.
+const SAVE_PART = 6000;
+function unsaved(v) { return !!(v && v.editing && v.file && v.draft !== v.file.text); }
+function fileBar(v) {
+  const bar = el("div", "file-bar");
+  if (!v.editing) {
+    const edit = el("button", "file-btn", "✎  " + T.edit);
+    edit.onclick = () => { tap(); v.editing = true; v.draft = v.file.text; renderView(); };
+    bar.append(edit);
+    return bar;
+  }
+  const cancel = el("button", "file-btn", T.cancel);
+  cancel.onclick = () => {
+    tap();
+    if (unsaved(v) && !confirm(T.discard_edits)) return;
+    v.editing = false;
+    renderView();
+  };
+  const save = el("button", "file-btn file-save", v.saving ? T.saving : T.save);
+  save.disabled = !!v.saving;
+  save.onclick = () => { tap(); saveFile(v); };
+  bar.append(cancel, save);
+  return bar;
+}
+async function saveFile(v) {
+  if (v.saving) return;
+  v.saving = true;
+  renderEdit(v);
+  const f = v.file, text = v.draft;
+  const cps = Array.from(text); // whole characters: a part never splits one
+  const parts = Math.max(1, Math.ceil(cps.length / SAVE_PART));
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+  let code = 0, m = null;
+  for (let i = 0; i < parts; i++) {
+    const c = { op: "file-save", project: v.p.session, path: v.path, hash: f.hash, save: id, part: i, parts,
+      text: cps.slice(i * SAVE_PART, (i + 1) * SAVE_PART).join(""), crlf: !!f.crlf };
+    if (i < parts - 1) {
+      code = await cmd(c);
+      if (code !== 204) break;
+    } else {
+      [code, m] = await cmdReply(c);
+    }
+  }
+  v.saving = false;
+  if (code === 200 && m) {
+    v.file = { ...f, text, hash: m.hash, size: new TextEncoder().encode(text).length };
+    v.editing = false;
+    toast(T.saved);
+    if (views[views.length - 1] === v) renderView();
+    return;
+  }
+  renderEdit(v);
+  if (code === 409) {
+    openSheet(T.file_changed, [{ items: [
+      { label: T.reload_file, run: () => { v.editing = false; v.file = null; renderView(); v.load(v); } },
+      { label: T.overwrite, danger: true, run: () => overwrite(v) },
+    ] }]);
+    return;
+  }
+  toast(T.save_failed);
+}
+// overwrite saves the edits over what the file is now.
+async function overwrite(v) {
+  const [code, m] = await cmdReply({ op: "file", project: v.p.session, path: v.path });
+  if (code !== 200 || !m.editable) return toast(T.save_failed);
+  v.file = { ...v.file, hash: m.hash, crlf: m.crlf, text: m.text };
+  saveFile(v);
+}
+// renderEdit redraws the bar alone: the text box keeps its place.
+function renderEdit(v) {
+  if (views[views.length - 1] !== v) return;
+  const bar = document.querySelector("#changes .file-bar");
+  if (bar) bar.replaceWith(fileBar(v));
 }
 
 // Git (D119): what Source Control shows, and commit, pull, push, a branch.

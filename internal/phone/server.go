@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -168,8 +169,9 @@ type Server struct {
 	feeds map[string]*feed         // device → its polls' feed (D115)
 	Done  chan struct{}            // closed when the server stops
 
-	challenges map[string]challenge // device → its passkey challenge (D117)
-	unlocked   map[string]time.Time // device → when its unlock ends
+	challenges map[string]challenge    // device → its passkey challenge (D117)
+	unlocked   map[string]time.Time    // device → when its unlock ends
+	saves      map[string]*pendingSave // device → its save arriving (D127)
 }
 
 func (s *Server) now() time.Time {
@@ -285,6 +287,31 @@ type Cmd struct {
 	// Message and Branch are git-do's (D119).
 	Message string `json:"message,omitempty"`
 	Branch  string `json:"branch,omitempty"`
+	// Save, Part, Parts, Hash and CRLF are file-save's (D127): Text is the
+	// part, of Parts, of the save Save of Path, read with Hash.
+	Save  string `json:"save,omitempty"`
+	Part  int    `json:"part,omitempty"`
+	Parts int    `json:"parts,omitempty"`
+	Hash  string `json:"hash,omitempty"`
+	CRLF  bool   `json:"crlf,omitempty"`
+}
+
+// A save from the phone comes in parts (D127): a relay takes 64 KiB a
+// request.
+const (
+	SavePart  = 6000 // the most characters of a part
+	SaveParts = 64   // the most parts
+	SaveFor   = 2 * time.Minute
+)
+
+// pendingSave is a save whose parts are arriving.
+type pendingSave struct {
+	id, project, path, hash string
+	crlf                    bool
+	parts                   []string
+	have                    []bool
+	got, size               int
+	at                      time.Time
 }
 
 // watch is what a device watches: a pane, with lines of scrollback.
@@ -450,7 +477,7 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		}
 		s.reply(w, k, d.ID, map[string]any{"path": c.Path, "diff": diff, "cut": cut})
 		return
-	case "files", "file", "git", "branches", "git-do":
+	case "files", "file", "file-save", "git", "branches", "git-do":
 		s.folder(w, r, k, d, c)
 		return
 	case "conversation":
@@ -622,6 +649,8 @@ func (s *Server) folder(w http.ResponseWriter, r *http.Request, k Key, d *Device
 		}
 		m["path"] = c.Path
 		s.reply(w, k, d.ID, m)
+	case "file-save":
+		s.fileSave(w, k, d, c, dir)
 	case "git":
 		m, err := gitState(ctx, dir)
 		if err != nil {
@@ -647,6 +676,67 @@ func (s *Server) folder(w http.ResponseWriter, r *http.Request, k Key, d *Device
 			return
 		}
 		s.reply(w, k, d.ID, map[string]any{"ok": true, "out": out})
+	}
+}
+
+// fileSave takes a part of a save (D127); with the last, the file is
+// written if it is still what the phone read.
+func (s *Server) fileSave(w http.ResponseWriter, k Key, d *Device, c Cmd, dir string) {
+	switch {
+	case d.ReadOnly:
+		http.Error(w, "this phone only watches", http.StatusForbidden)
+		return
+	case c.Save == "" || len(c.Save) > 32 || c.Path == "" || c.Hash == "" ||
+		c.Parts < 1 || c.Parts > SaveParts || c.Part < 0 || c.Part >= c.Parts ||
+		utf8.RuneCountInString(c.Text) > SavePart:
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	now := s.now()
+	s.mu.Lock()
+	if s.saves == nil {
+		s.saves = map[string]*pendingSave{}
+	}
+	p := s.saves[d.ID]
+	if p == nil || p.id != c.Save || now.Sub(p.at) > SaveFor {
+		p = &pendingSave{id: c.Save, project: c.Project, path: c.Path, hash: c.Hash, crlf: c.CRLF, parts: make([]string, c.Parts), have: make([]bool, c.Parts), at: now}
+		s.saves[d.ID] = p
+	}
+	if p.project != c.Project || p.path != c.Path || p.hash != c.Hash || len(p.parts) != c.Parts {
+		delete(s.saves, d.ID)
+		s.mu.Unlock()
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if !p.have[c.Part] {
+		p.have[c.Part] = true
+		p.got++
+	}
+	p.size += len(c.Text) - len(p.parts[c.Part])
+	p.parts[c.Part] = c.Text
+	if p.size > MaxFileText*2 {
+		delete(s.saves, d.ID)
+		s.mu.Unlock()
+		http.Error(w, "too large", http.StatusRequestEntityTooLarge)
+		return
+	}
+	if p.got < len(p.parts) {
+		s.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	delete(s.saves, d.ID)
+	s.mu.Unlock()
+	hash, err := saveFile(dir, p.path, p.hash, strings.Join(p.parts, ""), p.crlf)
+	switch {
+	case errors.Is(err, errChanged):
+		http.Error(w, "the file changed", http.StatusConflict)
+	case errors.Is(err, errNotText):
+		http.Error(w, "not a text file", http.StatusUnprocessableEntity)
+	case err != nil:
+		http.Error(w, "could not save", http.StatusNotFound)
+	default:
+		s.reply(w, k, d.ID, map[string]any{"path": p.path, "hash": hash})
 	}
 }
 

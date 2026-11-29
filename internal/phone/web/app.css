@@ -356,3 +356,15 @@ form { display: flex; align-items: flex-end; gap: 8px; margin: 0; }
 .msg .conv-tools { padding: 6px 0 0; }
 .conv-actions { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
 .conv-actions .earlier { margin: 0; }
+
+/* --- D127: editing a file ----------------------------------------------- */
+.file-bar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: flex-end; gap: 8px;
+  padding: 8px 10px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.file-btn { height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; }
+.file-btn.file-save { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.file-btn:disabled { opacity: .6; }
+.file-btn:active { filter: brightness(1.15); }
+.file-edit { display: block; width: 100%; height: calc(100dvh - 170px); min-height: 240px; margin: 0;
+  padding: 10px; border: 0; outline: none; resize: none; background: var(--term-bg); color: var(--term-fg);
+  font: 14px/1.4 var(--mono); tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere; }

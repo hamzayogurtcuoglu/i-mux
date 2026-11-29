@@ -2,7 +2,9 @@ package phone
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"io"
 	"os"
@@ -10,6 +12,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 // The project's files on the phone (D119): a folder's entries and a file,
@@ -140,5 +143,89 @@ func readFile(root, rel string) (map[string]any, error) {
 	if cut {
 		b = b[:MaxFileText]
 	}
-	return map[string]any{"text": strings.ToValidUTF8(string(b), "�"), "cut": cut, "size": fi.Size()}, nil
+	m := map[string]any{"text": strings.ToValidUTF8(string(b), "�"), "cut": cut, "size": fi.Size()}
+	// Shown whole and as it is: it can be edited (D127).
+	if !cut && utf8.Valid(b) {
+		m["editable"] = true
+		m["hash"] = hashOf(b)
+		if bytes.Contains(b, []byte("\r\n")) {
+			m["crlf"] = true
+		}
+	}
+	return m, nil
+}
+
+// hashOf is b's SHA-256, as the phone's edits name a file's contents.
+func hashOf(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+// Errors of a save (D127).
+var (
+	errChanged = errors.New("phone: the file changed since it was read")
+	errNotText = errors.New("phone: not a text file the phone edits")
+)
+
+// saveFile writes text to rel, an existing text file inside root, when its
+// contents still hash to was (D127): beside it, its mode kept, then renamed
+// over it. It gives the new hash.
+func saveFile(root, rel, was, text string, crlf bool) (string, error) {
+	p, err := inside(root, rel)
+	if err != nil {
+		return "", err
+	}
+	fi, err := os.Stat(p)
+	if err != nil {
+		return "", err
+	}
+	if !fi.Mode().IsRegular() || fi.Size() > MaxFileText {
+		return "", errNotText
+	}
+	old, err := os.ReadFile(p)
+	if err != nil {
+		return "", err
+	}
+	if len(old) > MaxFileText || bytes.IndexByte(old, 0) >= 0 || !utf8.Valid(old) {
+		return "", errNotText
+	}
+	if hashOf(old) != was {
+		return "", errChanged
+	}
+	if crlf {
+		text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\n", "\r\n")
+	}
+	b := []byte(text)
+	if len(b) > MaxFileText || !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
+		return "", errNotText
+	}
+	f, err := os.CreateTemp(filepath.Dir(p), "."+filepath.Base(p)+".imux*")
+	if err != nil {
+		return "", err
+	}
+	tmp := f.Name()
+	ok := false
+	defer func() {
+		if !ok {
+			_ = f.Close()
+			_ = os.Remove(tmp)
+		}
+	}()
+	if err := f.Chmod(fi.Mode().Perm()); err != nil {
+		return "", err
+	}
+	if _, err := f.Write(b); err != nil {
+		return "", err
+	}
+	if err := f.Sync(); err != nil {
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp, p); err != nil {
+		return "", err
+	}
+	ok = true
+	return hashOf(b), nil
 }

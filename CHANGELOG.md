@@ -13,6 +13,9 @@ All notable changes to i-mux are listed here. The format follows
   the button is now Earlier messages, the conversation read from the agent's own session file.
 - **The project's files at hand on the phone:** a Files button on each project, and Files, Git and
   Changes in an agent's ⋯ menu.
+- **Edit a text file on the phone.** A text file the phone shows whole has an Edit button; Save
+  writes it only if it did not change meanwhile (an agent writing it too), else asks whether to
+  reload or overwrite. Line endings and the file's permissions are kept.
 
 ### Fixed
 
