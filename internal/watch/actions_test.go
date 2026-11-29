@@ -200,3 +200,61 @@ func TestPickClient(t *testing.T) {
 		t.Fatal("no clients")
 	}
 }
+
+// TestLimitOverOrAgain: a limit message still on the screen after its reset
+// (read again when the watcher starts) is over: not recorded, no menu; the
+// same limit read again while it holds is kept but not asked about twice;
+// Reconcile drops a record whose reset had passed when it was seen and
+// sets right one read a day late.
+func TestLimitOverOrAgain(t *testing.T) {
+	a, r, _ := newActor(t, "ask")
+	withBins(a)
+	ctx := context.Background()
+
+	over := limitEvent()
+	over.Text = "Usage limit reached · limit resets " + over.At.Add(-time.Minute).Format("3:04pm")
+	if !a.OnEvent(ctx, over, clients) {
+		t.Fatal("an old message should start the cooldown, quietly")
+	}
+	if st, _ := state.Read(); st.Limits["claude"] != nil {
+		t.Fatalf("an old limit recorded: %+v", st.Limits["claude"])
+	}
+	if r.find("display-menu") != nil {
+		t.Fatal("asked about a limit that is over")
+	}
+
+	ev := limitEvent()
+	ev.Text = "Usage limit reached · limit resets " + ev.At.Add(2*time.Hour).Format("3:04pm")
+	a.OnEvent(ctx, ev, clients)
+	if r.find("display-menu") == nil {
+		t.Fatal("a new limit not asked about")
+	}
+	r.calls = nil
+	a.OnEvent(ctx, ev, clients) // the watcher restarted
+	if r.find("display-menu") != nil {
+		t.Fatal("the same limit asked about twice")
+	}
+	if st, _ := state.Read(); st.ActiveLimit("claude", ev.At) == nil {
+		t.Fatal("the limit lost")
+	}
+
+	// Records written before the fix: one a day late, one already over.
+	at := testutil.FrozenTime
+	_ = state.Update(func(s *state.State) error {
+		late := at.Add(-time.Minute)
+		s.SetLimit("codex", &state.Limit{At: at, Text: "limit resets " + late.Format("3:04pm"), ResetAt: late.Add(24 * time.Hour), ExpiresAt: late.Add(24 * time.Hour), Source: "screen", Severity: "limit"})
+		soon := at.Add(time.Hour)
+		s.SetLimit("antigravity", &state.Limit{At: at, Text: "resets " + soon.Format("3:04pm"), ResetAt: soon.Add(24 * time.Hour), ExpiresAt: soon.Add(24 * time.Hour), Source: "screen", Severity: "limit"})
+		return nil
+	})
+	if n := Reconcile(); n != 2 {
+		t.Fatalf("reconciled %d, want 2", n)
+	}
+	st, _ := state.Read()
+	if st.Limits["codex"] != nil {
+		t.Fatalf("an over limit kept: %+v", st.Limits["codex"])
+	}
+	if l := st.Limits["antigravity"]; l == nil || !l.ExpiresAt.Equal(at.Add(time.Hour).Truncate(time.Minute)) {
+		t.Fatalf("a late limit not set right: %+v", l)
+	}
+}

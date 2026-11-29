@@ -138,6 +138,7 @@ func runMCPManage(e *Env, args []string) error {
 	url := fs.String("url", "", "add: a URL server")
 	scope := fs.String("scope", "user", "menu: the row's scope")
 	client := fs.String("client", "", "the tmux client for the result's message (the MCP view)")
+	paged := fs.Bool("pager", false, "info: show it in a pager (the MCP view's popup)")
 	var envs, headers multiFlag
 	fs.Var(&envs, "env", "add: an environment variable KEY=VALUE")
 	fs.Var(&headers, "header", "add: an HTTP header 'Key: Value'")
@@ -182,6 +183,11 @@ func runMCPManage(e *Env, args []string) error {
 		return mcpMenu(e, s, pos[1], *scope, *client)
 	case "dialog":
 		return mcpDialog(e, s)
+	case "info":
+		if len(pos) != 2 {
+			return usage
+		}
+		return mcpInfo(e, s, pos[1], *scope, *paged)
 	case "ls":
 		return mcpList(e, s, *asJSON)
 	case "self":
@@ -371,7 +377,11 @@ func mcpMenu(e *Env, s *mcpconf.Store, name, scope, client string) error {
 	}
 	short := func(c string) string { return session.ShortName(session.AgentID(c)) }
 	title := "🔌 " + name
-	var items []workspace.MenuItem
+	info := workspace.MenuItem{
+		Name: "ℹ " + i18n.T("mcp.info"), Key: "i",
+		Cmd: w.PopupCmd("84%", "80%", "mcp", "info", name, "--scope", scope, "--pager"),
+	}
+	items := []workspace.MenuItem{info, workspace.Separator()}
 	switch {
 	case scope == mcpconf.ScopeProject:
 		title += " · " + i18n.T("mcp.project")
@@ -477,4 +487,128 @@ func mcpDialog(e *Env, s *mcpconf.Store) error {
 	}
 	ask("\n" + i18n.T("phone.press_enter"))
 	return nil
+}
+
+// mcpInfo shows a server (D123's Info): what it is, where it is on, and the
+// tools it offers, asked of it as a CLI asks.
+func mcpInfo(e *Env, s *mcpconf.Store, name, scope string, paged bool) error {
+	var row mcpconf.Row
+	found := false
+	for _, r := range mcpconf.Table(s.List()) {
+		if r.Name == name && r.Scope == scope {
+			row, found = r, true
+		}
+	}
+	var sp mcpconf.Spec
+	for _, c := range mcpconf.CLIs {
+		if x, ok := row.In[c]; ok {
+			sp = x
+			break
+		}
+	}
+	self := name == mcpconf.SelfName && scope == mcpconf.ScopeUser
+	if self && sp.Command == "" {
+		var err error
+		if sp, err = selfSpec(); err != nil {
+			return err
+		}
+	}
+	if !found && !self {
+		return fmt.Errorf("%s", i18n.T("mcp.no_server", name))
+	}
+	var lines []string
+	add := func(f string, a ...any) { lines = append(lines, fmt.Sprintf(f, a...)) }
+	title := name
+	if self {
+		title = i18n.T("mcp.self_row")
+	}
+	add("🔌 %s", title)
+	if self {
+		for _, l := range wrapText(i18n.T("mcp.self_about"), 76) {
+			add("   %s", l)
+		}
+	}
+	add("")
+	if sp.Remote() {
+		add("   URL:      %s", sp.URL)
+		if len(sp.Headers) > 0 {
+			add("   %s %s", i18n.T("mcp.info_headers"), strings.Join(keys(sp.Headers), ", "))
+		}
+	} else {
+		add("   %s %s", i18n.T("mcp.info_command"), strings.TrimSpace(sp.Command+" "+strings.Join(sp.Args, " ")))
+		if len(sp.Env) > 0 {
+			add("   %s %s", i18n.T("mcp.info_env"), strings.Join(keys(sp.Env), ", "))
+		}
+	}
+	var in []string
+	for _, c := range s.Installed() {
+		mark := "–"
+		if x, ok := row.In[c]; ok {
+			mark = "✓"
+			if x.Disabled {
+				mark = i18n.T("mcp.off")
+			}
+		}
+		in = append(in, session.ShortName(session.AgentID(c))+" "+mark)
+	}
+	add("   %s %s", i18n.T("mcp.info_in"), strings.Join(in, " · "))
+	if scope == mcpconf.ScopeProject {
+		add("   %s", i18n.T("mcp.project_note"))
+	}
+	add("")
+	fmt.Fprintln(e.Stderr, i18n.T("mcp.info_asking"))
+	tools, err := mcpconf.Probe(context.Background(), sp)
+	if err != nil {
+		add("%s %v", i18n.T("mcp.info_no_tools"), err)
+	} else {
+		add("%s", i18n.T("mcp.info_tools", len(tools)))
+		for _, t := range tools {
+			d := strings.TrimSpace(strings.SplitN(t.Description, "\n", 2)[0])
+			if r := []rune(d); len(r) > 110 {
+				d = string(r[:110]) + "…"
+			}
+			add("   • %s", t.Name)
+			if d != "" {
+				add("       %s", d)
+			}
+		}
+	}
+	if paged {
+		return page(e, nil, lines, 0)
+	}
+	for _, l := range lines {
+		fmt.Fprintln(e.Stdout, l)
+	}
+	return nil
+}
+
+// keys is m's keys, sorted (never its values).
+func keys(m map[string]string) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// wrapText breaks s at spaces into lines of at most w runes.
+func wrapText(s string, w int) []string {
+	var out []string
+	line := ""
+	for _, word := range strings.Fields(s) {
+		if line != "" && len([]rune(line))+1+len([]rune(word)) > w {
+			out = append(out, line)
+			line = word
+			continue
+		}
+		if line != "" {
+			line += " "
+		}
+		line += word
+	}
+	if line != "" {
+		out = append(out, line)
+	}
+	return out
 }

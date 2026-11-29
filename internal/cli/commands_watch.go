@@ -147,6 +147,11 @@ var newTicker = func(cfg *config.Config, logger *log.Logger) (watch.Ticker, *tmu
 	if d, err := time.ParseDuration(os.Getenv("IMUX_APPROVE_GIVEUP")); err == nil && d > 0 {
 		giveUp = d
 	}
+	// Recorded limits set right by their own reset times (a limit read a
+	// day late, or one already over).
+	if n := watch.Reconcile(); n > 0 {
+		logger.Printf("limits: %d set right from their reset times", n)
+	}
 	approver := &watch.Approver{T: tc, On: cfg.OnPermission == "approve", Log: logger, GiveUp: giveUp, Words: cfg.ApproveWordList()}
 	var lastSnap time.Time
 	// A new binary or config restarts the watcher: the last one's activity

@@ -21,9 +21,13 @@ func TestParseReset(t *testing.T) {
 		{"other zone", "resets 9am (America/New_York)", now, ist, time.Date(2026, 11, 5, 9, 0, 0, 0, ny)},
 		{"24h", "Your limit will reset at 15:00", now, ist, time.Date(2026, 11, 5, 15, 0, 0, 0, ist)},
 		{"rollover past midnight", "resets 1am", now, ist, time.Date(2026, 11, 6, 1, 0, 0, 0, ist)},
-		{"earlier today → tomorrow", "resets 2pm", now, ist, time.Date(2026, 11, 6, 14, 0, 0, 0, ist)},
+		// A time up to 12 hours ago is today's, gone: a limit message still on
+		// the screen after its reset (the watcher reads it again at start).
+		{"just passed: gone, not tomorrow", "resets 2pm", now, ist, time.Date(2026, 11, 5, 14, 0, 0, 0, ist)},
+		{"seen a second after its reset", "Usage limit reached · limit resets 2:32pm", now.Add(time.Second), ist, time.Date(2026, 11, 5, 14, 32, 0, 0, ist)},
+		{"more than 12 h ago → tomorrow", "resets 2am", now, ist, time.Date(2026, 11, 6, 2, 0, 0, 0, ist)},
 		{"12am", "resets 12am", now, ist, time.Date(2026, 11, 6, 0, 0, 0, 0, ist)},
-		{"12pm", "resets 12pm", now, ist, time.Date(2026, 11, 6, 12, 0, 0, 0, ist)},
+		{"12pm", "resets 12pm", now, ist, time.Date(2026, 11, 5, 12, 0, 0, 0, ist)},
 		{"legacy epoch", "Claude AI usage limit reached|1762354800", now, ist, time.Unix(1762354800, 0)},
 		{"dated weekly", "Weekly limit reached ∙ resets Nov 8, 9am", now, ist, time.Date(2026, 11, 8, 9, 0, 0, 0, ist)},
 		{"dated next year", "resets Jan 2, 10:30am", now, ist, time.Date(2027, 1, 2, 10, 30, 0, 0, ist)},

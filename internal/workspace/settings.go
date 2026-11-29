@@ -51,6 +51,12 @@ func settingsTarget(pane, client string) []string {
 }
 
 // popupCmd runs imux with args in a popup with a terminal.
+// PopupCmd is a tmux command that runs imux args in a popup of width ×
+// height (a menu item's command).
+func (w *WS) PopupCmd(width, height string, args ...string) string {
+	return w.popupCmd(width, height, args...)
+}
+
 func (w *WS) popupCmd(width, height string, args ...string) string {
 	return "display-popup -E -w " + width + " -h " + height + " " + tmux.QuoteProgram(append([]string{w.Self}, args...)...)
 }

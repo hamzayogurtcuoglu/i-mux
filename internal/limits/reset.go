@@ -16,6 +16,10 @@ var (
 	partRe  = regexp.MustCompile(`(?i)(\d+)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|h|m|s|d)`)
 )
 
+// StaleFor is how far behind now a reset's time of day may be and still be
+// today's (gone), not tomorrow's.
+const StaleFor = 12 * time.Hour
+
 var months = map[string]time.Month{
 	"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
 	"jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
@@ -26,8 +30,10 @@ var months = map[string]time.Month{
 //
 //   - Claude's legacy "…|<epoch>" (exact);
 //   - "resets Nov 8, 9am" (dated weekly resets);
-//   - "resets 3pm", "resets 3:45pm (Europe/Istanbul)", "reset at 15:00": the
-//     next such time after now, in the named zone or loc;
+//   - "resets 3pm", "resets 3:45pm (Europe/Istanbul)", "reset at 15:00": that
+//     time today, in the named zone or loc, when it is ahead or up to
+//     StaleFor behind (then the limit is over: the reset is in the past),
+//     else tomorrow;
 //   - "try again in 2 days 3 hours".
 //
 // It returns the zero time when nothing is recognized.
@@ -60,7 +66,10 @@ func ParseReset(text string, now time.Time, loc *time.Location) time.Time {
 			l := zone(m[4], loc)
 			n := now.In(l)
 			t := time.Date(n.Year(), n.Month(), n.Day(), h, min, 0, 0, l)
-			if !t.After(now) {
+			// A time of day up to StaleFor ago is that time, already gone: a
+			// limit message still on the screen after its reset (seen again
+			// when the watcher starts). Only an older one is tomorrow's.
+			if now.Sub(t) > StaleFor {
 				t = time.Date(n.Year(), n.Month(), n.Day()+1, h, min, 0, 0, l)
 			}
 			return t

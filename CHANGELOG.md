@@ -18,6 +18,17 @@ All notable changes to i-mux are listed here. The format follows
   CLI's own `mcp` command writes its settings. Also `imux mcp ls`, `copy`, `rm`, `add`, `self`.
 - Targets of `imux send`, `read` and `wait` can be `<project>/<agent>` or a pane's name, and
   `imux panes` shows each pane's address.
+- **Info on an MCP server:** a row's menu in the 🔌 view has **Info**: what the server is, where
+  it is on, and the tools it offers, asked of the server itself.
+- `imux limits clear [<agent>]` forgets recorded limits.
+
+### Fixed
+
+- **An agent stayed red a day after its limit reset.** A limit message still on the screen after
+  its reset time, read again when i-mux restarted, was taken as the next day's limit
+  ("resets 1:30pm" seen at 13:30 became tomorrow 13:30). A reset time up to 12 hours ago is now
+  over, such a message is ignored, the same limit read again is not asked about twice, and limits
+  recorded wrongly before are set right when the watcher starts.
 
 ## [0.79.1] - 2026-11-29
 

@@ -66,12 +66,30 @@ func (a *Actor) OnEvent(ctx context.Context, ev Event, clients []Client) bool {
 	w := a.W
 	w.Refresh() // the watcher lives long: read state and binaries afresh
 	resolve(w)
+	// A message whose reset is already past is over: one left on the screen
+	// after its reset, read again when the watcher starts.
+	if reset := limits.ParseReset(ev.Text, ev.At, time.Local); !reset.IsZero() && !reset.After(ev.At) {
+		a.logf("pane %s %s: %q is over (reset %s); ignored", ev.Pane, ev.Agent, ev.Text, reset.Format(time.Kitchen))
+		return true // the pane's cooldown: it stays on the screen
+	}
+	// The same limit read again (the watcher restarted): kept, not asked
+	// about twice.
+	again := false
+	if st, err := state.Read(); err == nil {
+		if old := st.ActiveLimit(string(ev.Agent), ev.At); old != nil && old.Text == ev.Text && old.Pane == ev.Pane {
+			again = true
+		}
+	}
 	l, err := a.Record(ev)
 	if err != nil {
 		a.logf("record limit for %s: %v", ev.Agent, err)
 	}
 	if ev.Severity != limits.SevLimit {
 		return false
+	}
+	if again {
+		a.logf("pane %s %s: the same limit again; not asked twice", ev.Pane, ev.Agent)
+		return true
 	}
 	name := session.ShortName(ev.Agent)
 	until := ""
@@ -172,4 +190,32 @@ func (a *Actor) logf(format string, args ...any) {
 	if a.Log != nil {
 		a.Log.Printf(format, args...)
 	}
+}
+
+// Reconcile checks the recorded limits against the reset times their own
+// messages give, as ParseReset reads them now: one whose reset was already
+// past when it was seen is dropped, one read a day late is set right
+// (until v0.80, a time just passed was taken as tomorrow's). It returns how
+// many it changed.
+func Reconcile() int {
+	n := 0
+	_ = state.Update(func(s *state.State) error {
+		for agent, l := range s.Limits {
+			if l == nil || l.Source != "screen" {
+				continue
+			}
+			r := limits.ParseReset(l.Text, l.At, time.Local)
+			switch {
+			case r.IsZero():
+			case !r.After(l.At):
+				delete(s.Limits, agent)
+				n++
+			case !r.Equal(l.ResetAt):
+				l.ResetAt, l.ExpiresAt = r, r
+				n++
+			}
+		}
+		return nil
+	})
+	return n
 }
