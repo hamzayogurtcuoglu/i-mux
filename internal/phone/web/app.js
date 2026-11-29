@@ -35,6 +35,10 @@ const T = {
   computers: TR ? "Bilgisayarlar" : "Computers",
   computer_n: TR ? "Bilgisayar %s" : "Computer %s",
   edit: TR ? "Düzenle" : "Edit",
+  download: TR ? "İndir" : "Download",
+  open_file: TR ? "Aç" : "Open",
+  downloading: TR ? "İndiriliyor…" : "Downloading…",
+  too_large: TR ? "Dosya telefona indirmek için çok büyük (en fazla 25 MB)" : "The file is too large to download (25 MB at most)",
   save: TR ? "Kaydet" : "Save",
   cancel: TR ? "Vazgeç" : "Cancel",
   saving: TR ? "Kaydediliyor…" : "Saving…",
@@ -1481,6 +1485,9 @@ function openFile(p, path) {
       const f = v.file;
       if (!f) return loading(box);
       if (f.error) return box.append(el("div", "empty", T.act_failed));
+      // Every file can be downloaded, a PDF opened (D131); a text file read
+      // whole can be edited (D127).
+      box.append(fileBar(v));
       if (f.image) {
         const img = el("img", "file-image");
         img.src = f.image;
@@ -1488,8 +1495,6 @@ function openFile(p, path) {
         return box.append(img);
       }
       if (f.binary) return box.append(el("div", "empty", T.binary_file + " · " + size(f.size || 0)));
-      // A text file read whole can be edited (D127).
-      if (f.editable && !readOnly) box.append(fileBar(v));
       if (v.editing) {
         const ta = el("textarea", "file-edit");
         ta.value = v.draft;
@@ -1520,9 +1525,19 @@ function unsaved(v) { return !!(v && v.editing && v.file && v.draft !== v.file.t
 function fileBar(v) {
   const bar = el("div", "file-bar");
   if (!v.editing) {
-    const edit = el("button", "file-btn", "✎  " + T.edit);
-    edit.onclick = () => { tap(); v.editing = true; v.draft = v.file.text; renderView(); };
-    bar.append(edit);
+    const get = el("button", "file-btn", "↓  " + T.download);
+    get.onclick = () => { tap(); downloadFile(v, false); };
+    bar.append(get);
+    if (/\.pdf$/i.test(v.path)) {
+      const open = el("button", "file-btn", T.open_file);
+      open.onclick = () => { tap(); downloadFile(v, true); };
+      bar.append(open);
+    }
+    if (v.file.editable && !readOnly) {
+      const edit = el("button", "file-btn", "✎  " + T.edit);
+      edit.onclick = () => { tap(); v.editing = true; v.draft = v.file.text; renderView(); };
+      bar.append(edit);
+    }
     return bar;
   }
   const cancel = el("button", "file-btn", T.cancel);
@@ -1575,6 +1590,34 @@ async function saveFile(v) {
   }
   toast(T.save_failed);
 }
+// downloadFile saves the file on the phone, or opens it (a PDF) in the
+// browser's or the system's viewer (D131).
+async function downloadFile(v, open) {
+  if (v.downloading) return;
+  v.downloading = true;
+  toast(T.downloading, 60000);
+  const [code, m] = await cmdReply({ op: "download", project: v.p.session, path: v.path });
+  v.downloading = false;
+  if (code === 413) return toast(T.too_large, 4000);
+  if (code !== 200 || !m || typeof m.data !== "string") return toast(T.act_failed);
+  $("#toast").hidden = true;
+  const raw = atob(m.data);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([bytes], { type: m.mime || "application/octet-stream" }));
+  if (open) {
+    window.open(url, "_blank");
+  } else {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = m.name || v.path.slice(v.path.lastIndexOf("/") + 1);
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+}
+
 // overwrite saves the edits over what the file is now.
 async function overwrite(v) {
   const [code, m] = await cmdReply({ op: "file", project: v.p.session, path: v.path });

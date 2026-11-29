@@ -6,6 +6,11 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Download a project's file to the phone.** Every file the phone opens (text, a picture, a PDF,
+  an archive) has a Download button, and a PDF an Open one; up to 25 MB.
+
 ## [0.82.0] - 2026-11-29
 
 ### Added

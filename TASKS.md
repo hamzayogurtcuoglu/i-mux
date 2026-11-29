@@ -1016,8 +1016,11 @@ slow (about a second).
 
 User request: download a project's file to the phone, any kind, and open a PDF (D131).
 
-- [ ] **T123.1 Download and open** · S
+- [x] **T123.1 Download and open** · S
   - AC: D131: the `download` op (inside the project, at most `MaxDownload`, 413 above); the file view's Download for every file and Open for a PDF. Unit tests: a file's bytes and type, a folder, `.git`, outside the project, too large; checked at a phone's size.
+  - Status: done (`downloadFile`, `MaxDownload`, the `download` op; the file bar's Download, Open
+    for a PDF, Edit as before). `TestDownload`; in Chrome at a phone's size the PDF was saved
+    byte for byte the same as on the computer.
 
 ## M122: What tools like i-mux have and it lacks (added 2026-11-29, planned)
 

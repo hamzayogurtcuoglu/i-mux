@@ -479,7 +479,7 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		}
 		s.reply(w, k, d.ID, map[string]any{"path": c.Path, "diff": diff, "cut": cut})
 		return
-	case "files", "file", "file-save", "git", "branches", "git-do":
+	case "files", "file", "file-save", "download", "git", "branches", "git-do":
 		s.folder(w, r, k, d, c)
 		return
 	case "conversation":
@@ -653,6 +653,16 @@ func (s *Server) folder(w http.ResponseWriter, r *http.Request, k Key, d *Device
 		s.reply(w, k, d.ID, m)
 	case "file-save":
 		s.fileSave(w, k, d, c, dir)
+	case "download":
+		m, err := downloadFile(dir, c.Path)
+		switch {
+		case errors.Is(err, errTooLarge):
+			http.Error(w, "too large", http.StatusRequestEntityTooLarge)
+		case err != nil:
+			http.Error(w, "no such file", http.StatusNotFound)
+		default:
+			s.reply(w, k, d.ID, m)
+		}
 	case "git":
 		m, err := gitState(ctx, dir)
 		if err != nil {

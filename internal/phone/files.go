@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"mime"
 	"os"
 	"path"
 	"path/filepath"
@@ -30,6 +31,8 @@ const (
 	MaxEntries   = 2000
 	MaxFileText  = 256 << 10
 	MaxImageView = 2 << 20
+	// MaxDownload is the largest file the phone may download (D131).
+	MaxDownload = 25 << 20
 )
 
 var errOutside = errors.New("phone: not inside the project")
@@ -153,6 +156,39 @@ func readFile(root, rel string) (map[string]any, error) {
 		}
 	}
 	return m, nil
+}
+
+// errTooLarge is a file over MaxDownload.
+var errTooLarge = errors.New("phone: the file is too large to download")
+
+// downloadFile is rel's name, type and bytes, for the phone to save (D131).
+func downloadFile(root, rel string) (map[string]any, error) {
+	p, err := inside(root, rel)
+	if err != nil {
+		return nil, err
+	}
+	fi, err := os.Stat(p)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, errors.New("phone: not a file")
+	}
+	if fi.Size() > MaxDownload {
+		return nil, errTooLarge
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > MaxDownload {
+		return nil, errTooLarge
+	}
+	typ := mime.TypeByExtension(strings.ToLower(filepath.Ext(p)))
+	if typ == "" {
+		typ = "application/octet-stream"
+	}
+	return map[string]any{"name": filepath.Base(p), "mime": typ, "size": len(b), "data": base64.StdEncoding.EncodeToString(b)}, nil
 }
 
 // hashOf is b's SHA-256, as the phone's edits name a file's contents.
