@@ -60,6 +60,10 @@ func runSkill(e *Env, args []string) error {
 	agentF := fs.String("agent", "", "write: the agent that writes the skill in a new pane")
 	hereF := fs.Bool("here", false, "write: the target pane's agent writes the skill")
 	templateF := fs.Bool("template", false, "dialog: open at the blank template's name")
+	// A confirmation's command names its skill itself: the options are the
+	// whole server's, and another menu may set them meanwhile.
+	dirF := fs.String("dir", "", "the skill's folder (instead of @imux_skill)")
+	rootF := fs.String("root", "", "the project root (instead of @imux_skill_root)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -83,7 +87,14 @@ func runSkill(e *Env, args []string) error {
 	sec := tmux.Sections(out)
 	val := func(k string) string { return strings.TrimRight(sec[k], "\n") }
 	s.dir, s.root, s.pane, s.text = val("dir"), val("root"), val("pane"), val("text")
+	if *dirF != "" {
+		s.dir = *dirF
+	}
+	if *rootF != "" {
+		s.root = *rootF
+	}
 	if s.root == "" {
+		s.say(i18n.T("file.failed", "no project chosen"))
 		return errors.New("no project chosen")
 	}
 	err = s.do(pos[0])
@@ -101,6 +112,13 @@ func (s *skillCtx) again(op string) []string {
 		args = append(args, "--client", s.client)
 	}
 	return args
+}
+
+// named is again with this skill's folder and project root in the
+// arguments: what a confirmation acts on is the skill it asked about.
+func (s *skillCtx) named(op string) []string {
+	// UICommand joins its words for sh: the paths are quoted (a space).
+	return append(s.again(op), "--dir", tmux.ShQuote(s.dir), "--root", tmux.ShQuote(s.root))
 }
 
 func (s *skillCtx) rel(p string) string {
@@ -316,7 +334,7 @@ func (s *skillCtx) do(op string) error {
 			Items: []workspace.MenuItem{
 				{Name: i18n.T("file.delete_text"), Disabled: true},
 				workspace.Separator(),
-				{Name: i18n.T("file.trash"), Key: "y", Cmd: tmux.RunShell(s.w.Self, s.again("trash")...)},
+				{Name: i18n.T("file.trash"), Key: "y", Cmd: tmux.RunShell(s.w.Self, s.named("trash")...)},
 				{Name: i18n.T("click.cancel"), Key: "n"},
 			},
 		}
@@ -331,7 +349,7 @@ func (s *skillCtx) do(op string) error {
 				Items: []workspace.MenuItem{
 					{Name: i18n.T("file.trash_failed", firstLine(err.Error())), Disabled: true},
 					workspace.Separator(),
-					{Name: i18n.T("file.delete_permanently"), Key: "d", Cmd: tmux.RunShell(s.w.Self, s.again("delete-permanently")...)},
+					{Name: i18n.T("file.delete_permanently"), Key: "d", Cmd: tmux.RunShell(s.w.Self, s.named("delete-permanently")...)},
 					{Name: i18n.T("click.cancel"), Key: "n"},
 				},
 			}

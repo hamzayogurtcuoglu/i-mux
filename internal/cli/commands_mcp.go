@@ -20,6 +20,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/tmux"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/version"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
@@ -372,6 +373,9 @@ func mcpMenu(e *Env, s *mcpconf.Store, name, scope, client string) error {
 	cmd := func(args ...string) string {
 		if client != "" {
 			args = append(args, "--client", client)
+		}
+		for i := range args { // UICommand joins its words for sh
+			args[i] = tmux.ShQuote(args[i])
 		}
 		return w.UICommand(args...)
 	}

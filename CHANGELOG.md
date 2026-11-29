@@ -31,6 +31,9 @@ All notable changes to i-mux are listed here. The format follows
   ("resets 1:30pm" seen at 13:30 became tomorrow 13:30). A reset time up to 12 hours ago is now
   over, such a message is ignored, the same limit read again is not asked about twice, and limits
   recorded wrongly before are set right when the watcher starts.
+- **Deleting a skill acts on the skill you asked about.** Its confirmation read the skill again
+  from the server's options, which another sidebar's menu could change meanwhile; it now names
+  the skill itself, and a failure says so instead of doing nothing.
 
 ## [0.79.1] - 2026-11-29
 

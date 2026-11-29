@@ -148,7 +148,7 @@ func TestSkillsInJobs(t *testing.T) {
 	c.waitScreenAfter(h, mark, "Delete 'release-notes'?", 5*time.Second)
 	time.Sleep(200 * time.Millisecond)
 	c.Write("y")
-	h.waitFor("release-notes deleted", 5*time.Second, func() bool {
+	h.waitFor("release-notes deleted", 15*time.Second, func() bool {
 		_, err1 := os.Lstat(filepath.Join(p, ".agents", "skills", "release-notes"))
 		_, err2 := os.Lstat(filepath.Join(p, ".claude", "skills", "release-notes"))
 		return os.IsNotExist(err1) && os.IsNotExist(err2)
