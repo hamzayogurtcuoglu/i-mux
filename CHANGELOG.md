@@ -31,6 +31,11 @@ All notable changes to i-mux are listed here. The format follows
 - **Limits and Auto-approve on the phone**, in the app's menu, and **projects with no agent**
   listed with + to start one.
 
+### Fixed
+
+- **An agent opened again on the phone showed an empty screen** until something on it changed
+  (an idle agent: never). Opening an agent now always brings its screen.
+
 ## [0.78.1] - 2026-11-27
 
 ### Fixed

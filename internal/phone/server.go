@@ -267,6 +267,7 @@ type Cmd struct {
 type watch struct {
 	pane  string
 	lines int
+	gen   int // counts the device's watch commands: each one sends the screen again
 }
 
 func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
@@ -348,7 +349,9 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		if s.watch == nil {
 			s.watch = map[string]watch{}
 		}
-		s.watch[d.ID] = watch{pane: c.Pane, lines: min(max(c.Lines, 0), MaxLines)}
+		// A new watch sends the screen even when it has not changed: the app
+		// showed nothing when it opened an idle agent a second time.
+		s.watch[d.ID] = watch{pane: c.Pane, lines: min(max(c.Lines, 0), MaxLines), gen: s.watch[d.ID].gen + 1}
 		s.mu.Unlock()
 		s.wake(d.ID)
 	case "send":
@@ -689,6 +692,7 @@ func sealJSON(k Key, id string, v any) (string, error) {
 type feed struct {
 	hello                  bool
 	locked                 bool // its hello said locked (D117)
+	lastGen                int  // the watch whose screen was sent last
 	lastAgents, lastScreen [32]byte
 	lastPane               string
 	nextAgents             time.Time
@@ -761,7 +765,8 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) []any {
 	if pane := wt.pane; pane != "" {
 		if sc, err := s.Engine.Screen(ctx, pane, wt.lines); err == nil {
 			b, _ := json.Marshal(sc)
-			if sum := sha256.Sum256(b); sum != f.lastScreen || pane != f.lastPane {
+			if sum := sha256.Sum256(b); sum != f.lastScreen || pane != f.lastPane || wt.gen != f.lastGen {
+				f.lastGen = wt.gen
 				f.lastScreen, f.lastPane = sum, pane
 				out = append(out, map[string]any{"t": "screen", "pane": pane, "screen": sc})
 			}

@@ -644,3 +644,22 @@ func TestNoActions(t *testing.T) {
 		t.Fatalf("act without a Manager: %d", code)
 	}
 }
+
+// TestRewatch: opening the same agent again sends its screen again, even
+// when it has not changed (an idle agent showed nothing).
+func TestRewatch(t *testing.T) {
+	eng := &fakeEngine{screen: "idle screen"}
+	p, _ := newPhone(t, eng)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ch, _ := p.events(ctx)
+	next(t, ch, "hello")
+	for i := 0; i < 2; i++ {
+		if code := p.cmd(map[string]any{"op": "watch", "pane": "%1"}); code != http.StatusNoContent {
+			t.Fatal(code)
+		}
+		if m := next(t, ch, "screen"); m["pane"] != "%1" {
+			t.Fatalf("screen %d: %v", i, m)
+		}
+	}
+}
