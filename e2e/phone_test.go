@@ -78,4 +78,32 @@ func TestPhoneActions(t *testing.T) {
 	if !slices.Contains(panes(), agent) {
 		t.Fatal("closing one agent took another")
 	}
+
+	// A project with no agent (D118): listed with a pane, and a new agent
+	// starts from it.
+	dir := t.TempDir()
+	h.mustTmux("new-session", "-d", "-s", "notes", "-c", dir)
+	var notes phone.Project
+	h.waitFor("the project with no agent", 10*time.Second, func() bool {
+		ps, _ := eng.Projects(ctx)
+		for _, p := range ps {
+			if p.Session == "notes" {
+				notes = p
+				return p.Pane != "" && len(p.Agents) == 0
+			}
+		}
+		return false
+	})
+	if err := eng.Act(ctx, phone.Action{Op: "new", Pane: notes.Pane, CLI: "claude"}); err != nil {
+		t.Fatal(err)
+	}
+	h.waitFor("an agent in it", 10*time.Second, func() bool {
+		ps, _ := eng.Projects(ctx)
+		for _, p := range ps {
+			if p.Session == "notes" {
+				return len(p.Agents) == 1 && p.Agents[0].CLI == "claude"
+			}
+		}
+		return false
+	})
 }

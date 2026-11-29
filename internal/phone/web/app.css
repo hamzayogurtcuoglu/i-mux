@@ -248,3 +248,50 @@ form { display: flex; align-items: flex-end; gap: 8px; margin: 0; }
 .hint b { color: var(--text); }
 .hint button { flex: none; padding: 5px 12px; border-radius: 999px; border: 0; background: var(--accent);
   color: var(--on-accent); font-weight: 700; font-size: 13px; }
+
+/* --- D117, D118: the menu, the lock, changes, limits, photos ---------------- */
+.sheet-text { display: flex; flex-direction: column; min-width: 0; }
+.sheet-text small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.sheet-item.on { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.sheet-item:disabled { opacity: .55; }
+.primary { display: inline-block; margin-top: 10px; min-width: 160px; height: 46px; padding: 0 22px;
+  border-radius: 12px; border: 0; background: var(--accent); color: var(--on-accent); font-size: 16px; font-weight: 700; }
+.primary:active { filter: brightness(1.15); }
+#locked .card p { margin: 6px 0 4px; }
+#changes { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 8px 10px calc(env(safe-area-inset-bottom) + 20px); }
+.change { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 8px;
+  border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; }
+.change:active { background: var(--row); }
+.cst { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px;
+  font: 700 12px var(--mono); background: var(--surface); color: var(--yellow); }
+.cst.st-A, .cst.st-U { color: var(--green); }
+.cst.st-D { color: var(--red); }
+.cpath { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cpath b, .cpath small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cpath small { color: var(--faint); font-size: 12px; }
+.cnum { flex: none; display: flex; gap: 6px; font: 600 12px var(--mono); color: var(--faint); }
+.cnum i { font-style: normal; }
+.cnum .add { color: var(--green); }
+.cnum .del { color: var(--red); }
+.diff { margin: 0; padding: 6px 0; font: 12px/1.35 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--term-bg); color: var(--term-fg); border-radius: 10px; }
+.diff .dl { padding: 0 8px; min-height: 1.35em; }
+.diff .add { background: color-mix(in srgb, var(--green) 18%, transparent); }
+.diff .del { background: color-mix(in srgb, var(--red) 18%, transparent); }
+.diff .hunk { color: var(--blue); }
+.diff .meta { color: var(--faint); }
+.limits { display: flex; flex-direction: column; gap: 8px; }
+.limit { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+.limit-head { display: flex; align-items: center; gap: 10px; }
+.limit-st { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--green); }
+.limit.warn .limit-st { color: var(--yellow); }
+.limit.limited .limit-st { color: var(--red); }
+.limit .muted, .muted { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.attach { flex: none; width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); font-size: 18px; }
+.group.quiet > h3 { color: var(--faint); }
+.empty-project { justify-content: space-between; padding: 10px 10px 10px 14px; background: var(--panel);
+  border: 1px solid var(--line); }
+.empty-project .pname { font-weight: 650; }
+.empty-project .pname small { margin-left: 8px; color: var(--faint); font-weight: 500; font-size: 12.5px; }

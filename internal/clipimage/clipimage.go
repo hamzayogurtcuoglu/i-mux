@@ -196,6 +196,32 @@ func (r *Reader) save(data []byte, ext string) ([]string, error) {
 	return []string{p}, nil
 }
 
+// Save keeps data (an image of type ext, such as ".jpg") as a new file in
+// Dir, as a pasted image is kept, and returns its path (a phone's photo,
+// D118).
+func (r *Reader) Save(data []byte, ext string) (string, error) {
+	r.prune()
+	ps, err := r.save(data, ext)
+	if err != nil {
+		return "", err
+	}
+	return ps[0], nil
+}
+
+// Text is what an agent gets for files: their paths as a dropped file
+// arrives (spaces escaped), "@path" when at (Antigravity), and a space after.
+func Text(at bool, files []string) string {
+	parts := make([]string, 0, len(files))
+	for _, f := range files {
+		f = strings.ReplaceAll(f, " ", `\ `)
+		if at {
+			f = "@" + f
+		}
+		parts = append(parts, f)
+	}
+	return strings.Join(parts, " ") + " "
+}
+
 // prune deletes saved images older than KeepFor.
 func (r *Reader) prune() {
 	entries, err := os.ReadDir(r.Dir)

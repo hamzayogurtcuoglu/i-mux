@@ -219,8 +219,19 @@ GNOME Terminal …). It works with the terminal closed too. Turn it and its soun
    next agent.
 3. **⋯** next to an agent (or at the top of its screen) continues it in another CLI, renames it
    or closes it; **+** on a project opens a new agent of the CLI you pick, as the sidebar would.
-   A phone that only watches has neither.
-4. **At home** the phone reaches i-mux on the same Wi-Fi. **Anywhere**: with
+   A phone that only watches has neither. **⋯ → Changes** lists what the agent's project changed
+   and shows each file's diff; **📎** next to the message box sends a photo or screenshot to the
+   agent (its path is typed in, as a pasted image's; add your words and send). Projects with no
+   agent are listed last, with **+** to start one.
+4. **⋯ at the top of the list** is the app's menu: **Limits** (each CLI's state and usage, as
+   `imux limits`), **Auto-approve** on or off (the setting in Settings; turning it on asks first),
+   **Notify me when an agent needs me** and **Lock with Face ID / fingerprint**. The last two need
+   the app opened from a relay's `https://` address (on an iPhone, from the home screen too):
+   notifications come straight from your computer through your phone's push service, encrypted so
+   that only your phone can read them; a locked app shows nothing until Face ID, a fingerprint or
+   the phone's PIN unlocks it, and locks again after 10 minutes unused. A lost lock: forget the
+   phone on the computer (`f 1` in the Phone popup) and pair it again.
+5. **At home** the phone reaches i-mux on the same Wi-Fi. **Anywhere**: with
    [Tailscale](https://tailscale.com) on the computer and the phone, the QR code carries its
    address and the phone reaches i-mux wherever it is, while the computer is on.
 

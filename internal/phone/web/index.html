@@ -44,6 +44,18 @@
 
   <section id="list" hidden></section>
 
+  <section id="locked" hidden>
+    <div class="card center">
+      <div class="logo">🔒</div>
+      <h2 data-t="locked_title">i-mux is locked</h2>
+      <p data-t="locked_body">Unlock it with this phone's Face ID, fingerprint or PIN.</p>
+      <button id="unlock" class="primary" data-t="unlock">Unlock</button>
+      <p id="lock-error" class="error" hidden></p>
+    </div>
+  </section>
+
+  <section id="changes" hidden></section>
+
   <section id="pane" hidden>
     <div id="hint" class="hint" hidden><span></span><button data-t="ok">OK</button></div>
     <div id="screen-wrap">
@@ -74,6 +86,8 @@
   </div>
   <div id="prompts" class="prompts"></div>
   <form id="say">
+    <button type="button" id="attach" class="attach" aria-label="Photo">📎</button>
+    <input type="file" id="photo" accept="image/*" hidden>
     <textarea id="text" rows="1" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" placeholder="Message"></textarea>
     <button type="submit" class="send" aria-label="Send">➤</button>
   </form>

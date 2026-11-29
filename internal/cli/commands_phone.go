@@ -198,6 +198,11 @@ func runPhoneServe(_ *Env, _ []string) error {
 	if self, err := os.Executable(); err == nil {
 		eng.Self = self
 	}
+	// Auto-approve, as the config says now (D118).
+	eng.ApproveOn = func() bool {
+		cfg, _, err := config.Load(paths.Config())
+		return err == nil && cfg.OnPermission == "approve"
+	}
 	if cfg, _, err := config.Load(paths.Config()); err == nil {
 		for _, a := range agent.Ordered(cfg) {
 			if agent.Resolve(cfg, a.ID, nil).Installed {

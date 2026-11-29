@@ -155,6 +155,13 @@ func newPhoneLook(t *testing.T, eng Engine, look func() Look) (*phone, *Store) {
 	t.Helper()
 	st := &Store{Dir: t.TempDir()}
 	s := &Server{Store: st, Engine: eng, Look: look, Every: 10 * time.Millisecond, AgentsEvery: 10 * time.Millisecond}
+	return pairWith(t, s), st
+}
+
+// pairWith serves s and pairs a phone with it.
+func pairWith(t *testing.T, s *Server) *phone {
+	t.Helper()
+	st := s.Store
 	srv := httptest.NewServer(s.Handler())
 	t.Cleanup(func() { close(s.Done); srv.Close() })
 	p, err := st.NewPairing(time.Now())
@@ -171,7 +178,7 @@ func newPhoneLook(t *testing.T, eng Engine, look func() Look) (*phone, *Store) {
 		t.Fatalf("pair: %s", resp.Status)
 	}
 	k, _ := ParseKey(p.Key)
-	return &phone{t: t, srv: srv, id: out.ID, key: k}, st
+	return &phone{t: t, srv: srv, id: out.ID, key: k}
 }
 
 func (p *phone) seal(v map[string]any) string {

@@ -52,6 +52,46 @@ const T = {
   act_failed: TR ? "Olmadı" : "That did not work",
   keys_open: TR ? "⌨  Tuşlar ve mesaj" : "⌨  Keys and message",
   wrapped: TR ? "Okunur yazı: satırlar ekrana göre" : "Readable: lines wrap to the screen",
+  menu: TR ? "i-mux" : "i-mux",
+  notifications: TR ? "Bildirimler" : "Notifications",
+  notif_on: TR ? "Bildirimler açık — kapat" : "Notifications on — turn off",
+  notif_off: TR ? "Biri seni beklediğinde bildir" : "Notify me when an agent needs me",
+  notif_done: TR ? "Bildirimler açıldı" : "Notifications on",
+  notif_stopped: TR ? "Bildirimler kapandı" : "Notifications off",
+  notif_denied: TR ? "Bildirime izin verilmedi (telefonun ayarlarından açılır)" : "Notifications are blocked (allow them in the phone's settings)",
+  need_https: TR ? "Bildirim ve kilit için uygulamayı relay'in https adresinden açın" : "Open the app from the relay's https address for notifications and the lock",
+  need_home: TR ? "iPhone'da önce Paylaş → Ana Ekrana Ekle, sonra oradan açın" : "On an iPhone, Share → Add to Home Screen first, then open it from there",
+  lock_on: TR ? "Face ID / parmak izi ile kilitle" : "Lock with Face ID / fingerprint",
+  lock_off: TR ? "Kilidi kaldır" : "Remove the lock",
+  lock_done: TR ? "Kilitlendi: açarken Face ID / parmak izi sorulacak" : "Locked: opening asks for Face ID / fingerprint",
+  lock_removed: TR ? "Kilit kaldırıldı" : "Lock removed",
+  lock_failed: TR ? "Kilit kurulamadı" : "Could not set the lock",
+  locked_title: TR ? "i-mux kilitli" : "i-mux is locked",
+  locked_body: TR ? "Bu telefonun Face ID'si, parmak izi ya da şifresiyle açın." : "Unlock it with this phone's Face ID, fingerprint or PIN.",
+  unlock: TR ? "Kilidi aç" : "Unlock",
+  unlock_failed: TR ? "Açılamadı, tekrar deneyin" : "Not unlocked, try again",
+  limits: TR ? "Limitler" : "Limits",
+  limits_none: TR ? "Limit bilgisi yok" : "No limits to show",
+  st_ok: TR ? "sorun yok" : "ok",
+  st_warn: TR ? "limite yaklaşıyor" : "near a limit",
+  st_limited: TR ? "limitte" : "limited",
+  until: TR ? "şu saate kadar" : "until",
+  approve: TR ? "Auto-approve" : "Auto-approve",
+  approve_on: TR ? "Auto-approve açık — kapat" : "Auto-approve on — turn off",
+  approve_off: TR ? "Auto-approve'u aç" : "Turn Auto-approve on",
+  approve_confirm: TR
+    ? "Auto-approve açılsın mı?\n\nAgent'ların izin sorularına i-mux kendisi \"evet\" der: dosya değiştirip silebilir, her komutu çalıştırabilirler."
+    : "Turn Auto-approve on?\n\ni-mux answers the agents' permission prompts with yes itself: they can change and delete files and run any command.",
+  approve_now_on: TR ? "Auto-approve açık" : "Auto-approve is on",
+  approve_now_off: TR ? "Auto-approve kapalı" : "Auto-approve is off",
+  changes: TR ? "Değişiklikler" : "Changes",
+  no_changes: TR ? "Değişiklik yok" : "No changes",
+  staged: TR ? "hazır" : "staged",
+  cut: TR ? "… (devamı kesildi)" : "… (the rest is cut)",
+  photo_sending: TR ? "Fotoğraf gönderiliyor…" : "Sending the photo…",
+  photo_sent: TR ? "Fotoğraf eklendi: mesajını yazıp gönder" : "Photo added: write your message and send",
+  photo_failed: TR ? "Fotoğraf gönderilemedi" : "Could not send the photo",
+  no_agent_projects: TR ? "Agent'ı olmayan projeler" : "Projects with no agent",
   hint: TR
     ? "<b>Sağa / sola kaydır:</b> diğer agent · <b>Çift dokun:</b> tüm ekran ↔ okunur yazı · <b>Hazır mesaja basılı tut:</b> sil"
     : "<b>Swipe left / right:</b> the next agent · <b>Double tap:</b> whole screen ↔ readable · <b>Hold a quick prompt:</b> remove it",
@@ -160,6 +200,11 @@ let es = null, retry = null, hold = null, readOnly = false;
 let polling = false, pollGen = 0;
 let projects = [], watching = null, lines = 0;
 let clis = [], manage = false; // the installed CLIs; whether the server acts (D116)
+// D117, D118: notifications, the lock, and what else the server offers.
+let vapid = "", pushOn = false, hasLock = false, locked = false;
+let approveOn = null, canChanges = false, canLimits = false;
+let overlay = null; // the changes view while it is open: {project, name, file}
+let pendingOpen = null; // an agent a notification asked to open
 const states = new Map(); // pane → its last state, to see one start waiting
 function setStatus(on) {
   const d = $("#status");
@@ -169,15 +214,28 @@ function setStatus(on) {
 }
 function handle(m) {
   if (m.t === "hello") {
+    hasLock = !!m.lock;
+    if (m.locked) { showLocked(); return; }
+    const wasLocked = locked;
+    locked = false;
     readOnly = !!m.read_only;
     manage = Array.isArray(m.clis);
     clis = m.clis || [];
+    vapid = m.vapid || "";
+    pushOn = !!m.push;
+    approveOn = typeof m.approve === "boolean" ? m.approve : null;
+    canChanges = !!m.changes;
+    canLimits = !!m.limits;
     look = m.theme || null;
     applyTheme();
-    if (watching) { watch(); showPane(); }
+    if (overlay) return;
+    if (watching) { watch(); showPane(); } else if (wasLocked) renderList();
   } else if (m.t === "agents") {
     projects = m.projects || [];
     noticeWaiting();
+    if (locked) return;
+    if (pendingOpen && openPending()) return;
+    if (overlay) return;
     if (watching) updatePaneTitle(); else renderList();
   } else if (m.t === "screen" && watching && m.pane === watching.pane) {
     renderScreen(m.screen);
@@ -318,7 +376,7 @@ $("#banner").onclick = () => {
 
 // --- views --------------------------------------------------------------
 function only(id) {
-  for (const s of ["#pair", "#list", "#pane"]) $(s).hidden = s !== id;
+  for (const s of ["#pair", "#list", "#pane", "#locked", "#changes"]) $(s).hidden = s !== id;
   $("#more").hidden = true;
   $("#controls").hidden = $("#watching").hidden = true;
 }
@@ -349,7 +407,7 @@ function agentRow(p, a, withProject) {
   row.append(mark, body);
   row.onclick = () => { tap(); openAgent(p, a); };
   line.append(row);
-  if (canManage()) {
+  if (canManage() || canChanges) {
     const more = el("button", "row-more", "⋯");
     more.setAttribute("aria-label", T.rename + ", " + T.close);
     more.onclick = () => { tap(); agentMenu(p, a); };
@@ -361,12 +419,12 @@ function renderList() {
   const list = $("#list");
   only("#list");
   $("#back").hidden = true;
-  $("#more").hidden = true;
+  $("#more").hidden = false; // the app's menu (D118)
   setTitle("i-mux");
   const scroll = list.scrollTop;
   list.replaceChildren();
   const everyone = all();
-  if (!everyone.length) {
+  if (!everyone.length && !(canManage() && clis.length && projects.some((p) => p.pane))) {
     const e = el("div", "empty");
     e.append(el("span", "big", "⌁"), el("div", "", T.no_agents), el("small", "", T.no_agents_hint));
     list.append(e);
@@ -408,6 +466,23 @@ function renderList() {
     for (const a of p.agents) if (stateOf(a) !== "blocked") box.append(agentRow(p, a, false));
     list.append(box);
   }
+  // Projects with no agent, with + to start one (D118).
+  const empty = projects.filter((p) => !p.agents.length && p.pane);
+  if (empty.length && canManage() && clis.length) {
+    const g = el("div", "group quiet");
+    g.append(el("h3", "", T.no_agent_projects));
+    for (const p of empty) {
+      const row = el("div", "agent-line empty-project");
+      const name = el("span", "pname", p.name);
+      if (p.branch) name.append(el("small", "", "⎇ " + p.branch));
+      const add = el("button", "padd", "+");
+      add.setAttribute("aria-label", T.new_agent);
+      add.onclick = () => { tap(); newAgentMenu(p); };
+      row.append(name, add);
+      g.append(row);
+    }
+    list.append(g);
+  }
   list.scrollTop = scroll;
 }
 function openAgent(p, a) {
@@ -428,7 +503,7 @@ function openAgent(p, a) {
 function showPane() {
   only("#pane");
   $("#back").hidden = false;
-  $("#more").hidden = !canManage();
+  $("#more").hidden = !(canManage() || canChanges);
   showHint();
   $("#earlier").hidden = lines >= 500;
   $("#controls").hidden = readOnly;
@@ -451,11 +526,21 @@ function leave() {
 }
 $("#back").onclick = () => history.back();
 $("#more").onclick = () => {
-  const x = watching && find(watching.pane);
-  if (x) { tap(); agentMenu(x.p, x.a); }
+  tap();
+  if (overlay) return;
+  if (!watching) return appMenu();
+  const x = find(watching.pane);
+  if (x) agentMenu(x.p, x.a);
 };
-addEventListener("popstate", () => { if (watching) leave(); });
-setInterval(() => { if (!document.hidden && projects.length) { if (watching) updatePaneTitle(); else renderList(); } }, 30000);
+addEventListener("popstate", () => {
+  if (overlay && overlay.file) { overlay.file = null; return renderChanges(); }
+  if (overlay) { overlay = null; return watching ? showPane() : renderList(); }
+  if (watching) leave();
+});
+setInterval(() => {
+  if (document.hidden || !projects.length || locked || overlay) return;
+  if (watching) updatePaneTitle(); else renderList();
+}, 30000);
 
 // --- the screen: SGR colours into spans (no inline styles in HTML; the
 // CSSOM is allowed by the CSP) --------------------------------------------
@@ -625,6 +710,7 @@ async function send(what) {
   stick = true;
   const code = await cmd(Object.assign({ op: "send", pane: watching.pane }, what));
   if (code === 204) return;
+  if (code === 423) return connect();
   toast(code === 0 ? T.send_offline : code === 403 ? T.send_readonly : code === 404 ? T.send_gone : T.send_failed);
 }
 let toastTimer = null;
@@ -768,10 +854,14 @@ function openSheet(title, sections) {
     if (sec.title) body.append(el("div", "sheet-sub", sec.title));
     const box = el("div", "sheet-group" + (sec.row ? " row" : ""));
     for (const it of sec.items) {
-      const b = el("button", "sheet-item" + (it.danger ? " danger" : ""));
+      if (it.node) { box.append(it.node); continue; }
+      const b = el("button", "sheet-item" + (it.danger ? " danger" : "") + (it.on ? " on" : ""));
       if (it.mark) b.append(el("span", "mark small " + it.mark, MARK[it.mark] || it.mark.slice(0, 2)));
-      b.append(el("span", "", it.label));
-      b.onclick = () => { tap(); closeSheet(); it.run(); };
+      const text = el("span", "sheet-text", it.label);
+      if (it.note) text.append(el("small", "", it.note));
+      b.append(text);
+      if (it.disabled) b.disabled = true;
+      else b.onclick = () => { tap(); closeSheet(); it.run(); };
       box.append(b);
     }
     body.append(box);
@@ -783,8 +873,10 @@ $("#sheet-cancel").onclick = closeSheet;
 $("#sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
 
 function agentMenu(p, a) {
-  const others = clis.filter((c) => c.id !== a.cli);
+  const others = canManage() ? clis.filter((c) => c.id !== a.cli) : [];
   const sections = [];
+  if (canChanges && p.session) sections.push({ items: [{ label: "± " + T.changes, run: () => openChanges(p) }] });
+  if (!canManage()) return openSheet(label(a) + " · " + p.name, sections);
   if (others.length) {
     sections.push({ title: T.continue_in, row: true, items: others.map((c) => ({
       label: c.name, mark: c.id, run: () => act({ act: "switch", pane: a.pane, cli: c.id }),
@@ -806,7 +898,7 @@ function agentMenu(p, a) {
 }
 function newAgentMenu(p) {
   openSheet(T.new_agent + " · " + p.name, [{ items: clis.map((c) => ({
-    label: c.name, mark: c.id, run: () => act({ act: "new", pane: p.agents[0].pane, cli: c.id }),
+    label: c.name, mark: c.id, run: () => act({ act: "new", pane: p.pane || p.agents[0].pane, cli: c.id }),
   })) }]);
 }
 // act asks the server to do it; true when it did.
@@ -814,6 +906,7 @@ async function act(what) {
   toast(T.doing, 30000);
   const code = await cmd(Object.assign({ op: "act" }, what));
   if (code === 204) { toast(T.done); return true; }
+  if (code === 423) { connect(); return false; }
   toast(code === 0 ? T.send_offline : code === 403 ? T.send_readonly : code === 404 ? T.send_gone : T.act_failed);
   return false;
 }
@@ -838,6 +931,317 @@ function fadeKeys() {
 }
 $("#keys").addEventListener("scroll", fadeKeys, { passive: true });
 addEventListener("resize", fadeKeys);
+
+// --- D117, D118: the app's menu ----------------------------------------------
+// cmdReply sends a command whose answer is sealed: [status, message].
+async function cmdReply(obj) {
+  try {
+    const r = await fetch("api/cmd", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ d: me.id, m: seal(obj) }),
+    });
+    if (r.status !== 200) return [r.status, null];
+    const { m } = await r.json();
+    return [200, unseal(m)];
+  } catch { return [0, null]; }
+}
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+function pushSupport() {
+  if (!isSecureContext || !("serviceWorker" in navigator)) return T.need_https;
+  if (!("PushManager" in window)) return IOS && !standalone() ? T.need_home : T.need_https;
+  return "";
+}
+function lockSupport() {
+  return isSecureContext && window.PublicKeyCredential ? "" : T.need_https;
+}
+function appMenu() {
+  const items = [];
+  if (vapid) {
+    const why = pushSupport();
+    items.push(why
+      ? { label: T.notifications, note: why, disabled: true }
+      : { label: pushOn ? T.notif_on : T.notif_off, on: pushOn, run: () => (pushOn ? pushOff() : pushOnNow()) });
+  }
+  const lw = lockSupport();
+  items.push(lw && !hasLock
+    ? { label: T.lock_on, note: lw, disabled: true }
+    : { label: hasLock ? T.lock_off : T.lock_on, on: hasLock, run: () => (hasLock ? lockOff() : lockOn()) });
+  const more = [];
+  if (canLimits) more.push({ label: T.limits, run: showLimits });
+  if (approveOn !== null && !readOnly) {
+    more.push({ label: approveOn ? T.approve_on : T.approve_off, on: approveOn, danger: !approveOn, run: toggleApprove });
+  }
+  const secs = [{ items }];
+  if (more.length) secs.push({ items: more });
+  openSheet(T.menu, secs);
+}
+
+// --- D117: notifications ------------------------------------------------------
+async function swReady() {
+  await navigator.serviceWorker.register("sw.js");
+  return navigator.serviceWorker.ready;
+}
+async function pushOnNow() {
+  try {
+    if ((await Notification.requestPermission()) !== "granted") return toast(T.notif_denied, 4000);
+    const reg = await swReady();
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uDecode(vapid) });
+    const j = sub.toJSON();
+    const code = await cmd({ op: "push", push: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: TR ? "tr" : "en" } });
+    if (code !== 204) throw new Error(code);
+    pushOn = true;
+    toast(T.notif_done);
+  } catch { toast(T.send_failed); }
+}
+async function pushOff() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && (await reg.pushManager.getSubscription());
+    if (sub) await sub.unsubscribe();
+  } catch {}
+  if ((await cmd({ op: "push" })) === 204) { pushOn = false; toast(T.notif_stopped); }
+}
+// A tap on a notification: the agent it names (#a=…, or a message).
+function openPending() {
+  const x = find(pendingOpen);
+  if (!x) return false;
+  pendingOpen = null;
+  overlay = null;
+  closeSheet();
+  openAgent(x.p, x.a);
+  return true;
+}
+{
+  const m = location.hash.match(/^#a=(.+)$/);
+  if (m) { pendingOpen = decodeURIComponent(m[1]); history.replaceState(null, "", location.pathname); }
+}
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data && e.data.open) { pendingOpen = e.data.open; if (projects.length && !locked) openPending(); }
+  });
+}
+
+// --- D117: the lock -----------------------------------------------------------
+function showLocked() {
+  locked = true;
+  closeSheet();
+  only("#locked");
+  $("#back").hidden = true;
+  setTitle("i-mux");
+  $("#lock-error").hidden = true;
+}
+async function lockOn() {
+  try {
+    const [code, m] = await cmdReply({ op: "lock-challenge" });
+    if (code !== 200) throw new Error(code);
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: b64uDecode(m.challenge),
+      rp: { name: "i-mux", id: location.hostname },
+      user: { id: enc.encode(me.id), name: "i-mux", displayName: "i-mux" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+      attestation: "none",
+      timeout: 60000,
+    } });
+    const r = cred.response;
+    const code2 = await cmd({ op: "lock-set", cred: {
+      id: b64uEncode(new Uint8Array(cred.rawId)),
+      key: b64uEncode(new Uint8Array(r.getPublicKey())),
+      alg: r.getPublicKeyAlgorithm(),
+      client: b64uEncode(new Uint8Array(r.clientDataJSON)),
+      auth: b64uEncode(new Uint8Array(r.getAuthenticatorData())),
+    } });
+    if (code2 !== 204) throw new Error(code2);
+    hasLock = true;
+    toast(T.lock_done, 3000);
+  } catch { toast(T.lock_failed); }
+}
+async function lockOff() {
+  if ((await cmd({ op: "lock-off" })) === 204) { hasLock = false; toast(T.lock_removed); }
+}
+async function unlock() {
+  $("#lock-error").hidden = true;
+  try {
+    const [code, m] = await cmdReply({ op: "lock-challenge" });
+    if (code !== 200 || !m.id) throw new Error(code);
+    const a = await navigator.credentials.get({ publicKey: {
+      challenge: b64uDecode(m.challenge),
+      rpId: location.hostname,
+      allowCredentials: [{ type: "public-key", id: b64uDecode(m.id) }],
+      userVerification: "required",
+      timeout: 60000,
+    } });
+    const r = a.response;
+    const code2 = await cmd({ op: "unlock", cred: {
+      id: b64uEncode(new Uint8Array(a.rawId)),
+      client: b64uEncode(new Uint8Array(r.clientDataJSON)),
+      auth: b64uEncode(new Uint8Array(r.authenticatorData)),
+      sig: b64uEncode(new Uint8Array(r.signature)),
+    } });
+    if (code2 !== 204) throw new Error(code2);
+    connect(); // everything again, unlocked
+  } catch {
+    const e = $("#lock-error");
+    e.textContent = T.unlock_failed;
+    e.hidden = false;
+  }
+}
+$("#unlock").onclick = () => { tap(); unlock(); };
+// Back after 5 minutes away: locked again.
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (hasLock && !locked && me && key && hiddenAt && Date.now() - hiddenAt > 5 * 60 * 1000) {
+    cmd({ op: "lock" }).then(connect);
+  }
+});
+
+// --- D118: limits and Auto-approve -------------------------------------------
+async function showLimits() {
+  toast(T.doing, 30000);
+  const [code, m] = await cmdReply({ op: "limits" });
+  $("#toast").hidden = true;
+  if (code !== 200) return toast(code === 423 ? T.locked_title : T.act_failed);
+  const rows = ((m.limits && m.limits.agents) || []).filter((a) => a.installed !== false);
+  const box = el("div", "limits");
+  if (!rows.length) box.append(el("div", "muted", T.limits_none));
+  for (const a of rows) {
+    const r = el("div", "limit " + (a.status || "ok"));
+    const head = el("div", "limit-head");
+    head.append(el("span", "mark small " + a.agent, MARK[a.agent] || (a.agent || "?").slice(0, 2)),
+      el("b", "", CLI[a.agent] || a.name || a.agent),
+      el("span", "limit-st", T["st_" + (a.status || "ok")] || a.status));
+    r.append(head);
+    const l = a.limit;
+    if (l && l.reset_at) r.append(el("div", "muted", T.until + " " + new Date(l.reset_at).toLocaleString(TR ? "tr-TR" : undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })));
+    if (l && l.text) r.append(el("div", "muted", "“" + l.text + "”"));
+    const u = usageLine(a.usage);
+    if (u) r.append(el("div", "muted", u));
+    box.append(r);
+  }
+  openSheet(T.limits, [{ items: [{ node: box }] }]);
+}
+function usageLine(u) {
+  if (!u) return "";
+  const k = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n));
+  const parts = [];
+  if (u.rate_limits) {
+    const r = u.rate_limits;
+    if (r.PrimaryUsedPercent != null) parts.push("5h " + Math.round(r.PrimaryUsedPercent) + "%");
+    if (r.SecondaryUsedPercent != null) parts.push((TR ? "haftalık " : "weekly ") + Math.round(r.SecondaryUsedPercent) + "%");
+  }
+  if (u.opencode_go) {
+    for (const [n, w] of Object.entries(u.opencode_go)) if (w && w.used_percent != null) parts.push(n.replace("_", " ") + " " + Math.round(w.used_percent) + "%");
+  }
+  if (u.replies) parts.push(u.replies + (TR ? " yanıt" : " replies"));
+  if (u.premium_requests != null) parts.push(u.premium_requests + " premium");
+  if (u.input_tokens || u.output_tokens) parts.push(k(u.input_tokens || 0) + " in / " + k(u.output_tokens || 0) + " out");
+  const win = { "5h": TR ? "son 5 saat" : "last 5 h", today: TR ? "bugün" : "today", month: TR ? "bu ay" : "this month" }[u.window];
+  return (win && parts.length ? win + ": " : "") + parts.join(" · ");
+}
+async function toggleApprove() {
+  const on = !approveOn;
+  if (on && !confirm(T.approve_confirm)) return;
+  const code = await cmd({ op: "approve", on });
+  if (code === 204) { approveOn = on; toast(on ? T.approve_now_on : T.approve_now_off); }
+  else if (code === 423) connect();
+  else toast(T.act_failed);
+}
+
+// --- D118: changes ----------------------------------------------------------
+async function openChanges(p) {
+  overlay = { project: p.session, name: p.name, file: null, list: null };
+  history.pushState({ changes: 1 }, "");
+  renderChanges();
+  const [code, m] = await cmdReply({ op: "changes", project: p.session });
+  if (!overlay || overlay.project !== p.session) return;
+  overlay.list = code === 200 ? m.changes || [] : [];
+  renderChanges();
+}
+function renderChanges() {
+  const o = overlay;
+  only("#changes");
+  $("#back").hidden = false;
+  setTitle(T.changes, o.name);
+  const box = $("#changes");
+  box.replaceChildren();
+  if (!o.list) { box.append(el("div", "empty", "…")); return; }
+  if (!o.list.length) { box.append(el("div", "empty", T.no_changes)); return; }
+  for (const c of o.list) {
+    const row = el("button", "change");
+    row.append(el("span", "cst st-" + (c.untracked ? "U" : c.status), c.untracked ? "U" : c.status));
+    const name = el("span", "cpath");
+    const slash = c.path.lastIndexOf("/");
+    name.append(el("b", "", c.path.slice(slash + 1)));
+    if (slash > 0) name.append(el("small", "", c.path.slice(0, slash)));
+    row.append(name);
+    const n = el("span", "cnum");
+    if (c.added) n.append(el("i", "add", "+" + c.added));
+    if (c.removed) n.append(el("i", "del", "−" + c.removed));
+    if (c.staged) n.append(el("i", "", T.staged));
+    row.append(n);
+    row.onclick = () => { tap(); showDiff(c); };
+    box.append(row);
+  }
+}
+async function showDiff(c) {
+  overlay.file = c.path;
+  history.pushState({ diff: 1 }, "");
+  setTitle(c.path.slice(c.path.lastIndexOf("/") + 1), overlay.name);
+  const box = $("#changes");
+  box.replaceChildren(el("div", "empty", "…"));
+  const [code, m] = await cmdReply({ op: "diff", project: overlay.project, path: c.path });
+  if (!overlay || overlay.file !== c.path) return;
+  const pre = el("pre", "diff");
+  for (const line of (code === 200 ? m.diff : T.act_failed).split("\n")) {
+    let cls = "";
+    if (/^(\+\+\+|---|diff |index |new file|deleted file)/.test(line)) cls = "meta";
+    else if (line.startsWith("@@")) cls = "hunk";
+    else if (line.startsWith("+")) cls = "add";
+    else if (line.startsWith("-")) cls = "del";
+    pre.append(el("div", "dl " + cls, line || "​"));
+  }
+  if (code === 200 && m.cut) pre.append(el("div", "dl meta", T.cut));
+  box.replaceChildren(pre);
+}
+
+// --- D118: a photo for the agent ---------------------------------------------
+$("#attach").onclick = () => { tap(); $("#photo").click(); };
+$("#photo").onchange = async () => {
+  const f = $("#photo").files[0];
+  $("#photo").value = "";
+  if (!f || !watching) return;
+  toast(T.photo_sending, 60000);
+  try {
+    const data = await scaled(f);
+    const body = JSON.stringify({ d: me.id, m: seal({ op: "upload", pane: watching.pane, data }) });
+    const r = await fetch("api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+    if (r.status === 423) { $("#toast").hidden = true; return connect(); }
+    if (r.status !== 204) throw new Error(r.status);
+    toast(T.photo_sent, 3500);
+    text.focus();
+  } catch { toast(T.photo_failed); }
+};
+// scaled is the photo as base64 JPEG, at most 2048 px on its longer side.
+async function scaled(file) {
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); } catch { bmp = null; }
+  if (!bmp) { // a type the browser cannot draw: as it is
+    const b = new Uint8Array(await file.arrayBuffer());
+    let s = "";
+    for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  const k = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k);
+  c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  const url = c.toDataURL("image/jpeg", 0.85);
+  return url.slice(url.indexOf(",") + 1);
+}
 
 // --- start ----------------------------------------------------------------
 for (const e of document.querySelectorAll("[data-t]")) {

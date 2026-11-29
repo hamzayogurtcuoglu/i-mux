@@ -2,6 +2,7 @@ package phone
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os/exec"
 	"path/filepath"
@@ -18,11 +19,17 @@ import (
 // lists (sidebar.RoleSidebar).
 const RoleSidebar = "sidebar"
 
+// RoleEmpty is the @imux_role of a project's "No agents" pane
+// (sidebar.RoleEmpty).
+const RoleEmpty = "empty"
+
 // TmuxEngine is the workspace on i-mux's engine (D87).
 type TmuxEngine struct {
 	T    *tmux.Client
 	Self string // the imux binary the actions run (D116)
 	CLIs []CLI  // the installed agent CLIs, for Continue in and a new agent
+	// ApproveOn reports whether Auto-approve is on (D118); nil: off.
+	ApproveOn func() bool
 
 	mu       sync.Mutex
 	branches map[string]branch // project folder → its branch, read at most every 30 s
@@ -49,10 +56,15 @@ func (e *TmuxEngine) Projects(ctx context.Context) ([]Project, error) {
 	for _, f := range tmux.Rows(out, 9) {
 		p := byName[f[0]]
 		if p == nil {
-			p = &Project{Name: filepath.Base(f[1]), Agents: []Agent{}}
+			p = &Project{Name: filepath.Base(f[1]), Session: f[0], Agents: []Agent{}}
 			byName[f[0]] = p
 			order = append(order, f[0])
 			paths[f[0]] = f[1]
+		}
+		// A new agent starts from this pane (D118): the project's "No agents"
+		// pane, which it takes the place of, else its first.
+		if f[7] == RoleEmpty || p.Pane == "" && f[7] != RoleSidebar && f[8] != "1" {
+			p.Pane = f[2]
 		}
 		if f[7] == RoleSidebar || f[3] == "" || f[8] == "1" {
 			continue // the UI, a plain shell, or an agent that ended
@@ -153,4 +165,78 @@ func (e *TmuxEngine) imux(ctx context.Context, args ...string) error {
 		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// dir is session's project folder.
+func (e *TmuxEngine) dir(ctx context.Context, session string) (string, error) {
+	out, err := e.T.Run(ctx, tmux.Cmd{"display-message", "-p", "-t", "=" + session, "#{session_path}"})
+	if err != nil {
+		return "", err
+	}
+	d := strings.TrimSpace(out)
+	if d == "" {
+		return "", fmt.Errorf("phone: no project %s", session)
+	}
+	return d, nil
+}
+
+// Changes is the project's changed files, as Source Control lists them
+// (D118).
+func (e *TmuxEngine) Changes(ctx context.Context, session string) ([]Change, error) {
+	d, err := e.dir(ctx, session)
+	if err != nil {
+		return nil, err
+	}
+	st, err := gitops.Read(ctx, d)
+	if err != nil {
+		return nil, err
+	}
+	out := []Change{}
+	add := func(cs []gitops.Change, staged bool) {
+		for _, c := range cs {
+			out = append(out, Change{Path: c.Path, Status: c.Status, Added: c.Added, Removed: c.Removed, Staged: staged, Untracked: c.Untracked})
+		}
+	}
+	add(st.Conflicts, false)
+	add(st.Staged, true)
+	add(st.Changes, false)
+	return out, nil
+}
+
+// Diff is one changed file's diff (D118).
+func (e *TmuxEngine) Diff(ctx context.Context, session, path string, untracked bool) (string, bool, error) {
+	d, err := e.dir(ctx, session)
+	if err != nil {
+		return "", false, err
+	}
+	return gitops.FileDiff(ctx, d, path, untracked)
+}
+
+// Limits is `imux limits --json` (D118).
+func (e *TmuxEngine) Limits(ctx context.Context) (json.RawMessage, error) {
+	if e.Self == "" {
+		return nil, fmt.Errorf("phone: no imux to run")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, e.Self, "limits", "--json").Output()
+	if err != nil {
+		return nil, err
+	}
+	if !json.Valid(out) {
+		return nil, fmt.Errorf("phone: imux limits gave no JSON")
+	}
+	return out, nil
+}
+
+// Approving reports whether Auto-approve is on.
+func (e *TmuxEngine) Approving() bool { return e.ApproveOn != nil && e.ApproveOn() }
+
+// SetApprove turns Auto-approve on or off as Settings does (D112).
+func (e *TmuxEngine) SetApprove(ctx context.Context, on bool) error {
+	v := "wait"
+	if on {
+		v = "approve"
+	}
+	return e.imux(ctx, "__settings", "set", "on_permission", v)
 }

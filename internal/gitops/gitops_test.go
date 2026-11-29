@@ -241,3 +241,33 @@ func TestDiscardUntrackedFolder(t *testing.T) {
 		t.Fatal("untracked folder not removed")
 	}
 }
+
+// TestFileDiff (D118): a tracked file's change against HEAD, staged and
+// not, as one; an untracked file as all added; a binary one named; cut at
+// MaxFileDiff.
+func TestFileDiff(t *testing.T) {
+	dir := repo(t)
+	ctx := context.Background()
+	write(t, dir, "a.go", "one\nTWO\n")
+	if _, err := git(ctx, dir, "add", "a.go"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "a.go", "one\nTWO\nthree\n")
+	d, cut, err := FileDiff(ctx, dir, "a.go", false)
+	if err != nil || cut || !strings.Contains(d, "-two") || !strings.Contains(d, "+TWO") || !strings.Contains(d, "+three") {
+		t.Fatalf("tracked: %v %v\n%s", err, cut, d)
+	}
+	write(t, dir, "new.txt", "hello\nworld\n")
+	d, _, err = FileDiff(ctx, dir, "new.txt", true)
+	if err != nil || d != "+++ new.txt\n+hello\n+world\n" {
+		t.Fatalf("untracked: %v %q", err, d)
+	}
+	write(t, dir, "bin.dat", "a\x00b")
+	if d, _, _ := FileDiff(ctx, dir, "bin.dat", true); d != "Binary file\n" {
+		t.Fatalf("binary: %q", d)
+	}
+	write(t, dir, "big.txt", strings.Repeat("x", MaxFileDiff+10))
+	if d, cut, _ := FileDiff(ctx, dir, "big.txt", true); !cut || len(d) > MaxFileDiff+20 {
+		t.Fatalf("big: cut %v, %d bytes", cut, len(d))
+	}
+}

@@ -15,6 +15,22 @@ All notable changes to i-mux are listed here. The format follows
 - **⋯ on an agent** continues it in another CLI, renames it or closes it, and **+ on a project**
   opens a new agent, from the phone. A phone that only watches cannot.
 
+### Added
+
+- **Notifications on the phone** when an agent needs you, sent by your computer itself through the
+  phone's push service and encrypted so only your phone can read them. Turn them on in the app's
+  menu (⋯ on the list); they need the app opened from a relay's `https://` address, and on an
+  iPhone from the home screen.
+- **Lock the phone app with Face ID or a fingerprint.** A locked app shows nothing and does
+  nothing until you unlock it; your computer checks the unlock itself. It locks again after 10
+  minutes unused.
+- **Changes on the phone:** ⋯ → Changes lists what an agent's project changed, and a tap shows
+  the file's diff.
+- **Send a photo to an agent** with 📎: a screenshot or a picture of an error, kept with your
+  pasted images and handed to the agent as one.
+- **Limits and Auto-approve on the phone**, in the app's menu, and **projects with no agent**
+  listed with + to start one.
+
 ## [0.78.1] - 2026-11-27
 
 ### Fixed

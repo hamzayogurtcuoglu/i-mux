@@ -11,6 +11,7 @@ import (
 	"mime"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -29,9 +30,38 @@ type Agent struct {
 
 // Project is a project (an imux session) and its agents.
 type Project struct {
-	Name   string  `json:"name"`
-	Branch string  `json:"branch,omitempty"`
-	Agents []Agent `json:"agents"`
+	Name    string  `json:"name"`
+	Session string  `json:"session,omitempty"` // the key Changes takes (D118)
+	Pane    string  `json:"pane,omitempty"`    // a pane a new agent splits (D118)
+	Branch  string  `json:"branch,omitempty"`
+	Agents  []Agent `json:"agents"`
+}
+
+// Change is a changed file of a project (D118).
+type Change struct {
+	Path      string `json:"path"`
+	Status    string `json:"status"`
+	Added     int    `json:"added,omitempty"`
+	Removed   int    `json:"removed,omitempty"`
+	Staged    bool   `json:"staged,omitempty"`
+	Untracked bool   `json:"untracked,omitempty"`
+}
+
+// Changer shows a project's changes (D118).
+type Changer interface {
+	Changes(ctx context.Context, session string) ([]Change, error)
+	Diff(ctx context.Context, session, path string, untracked bool) (string, bool, error)
+}
+
+// Limiter gives the CLIs' limits, as `imux limits --json` (D118).
+type Limiter interface {
+	Limits(ctx context.Context) (json.RawMessage, error)
+}
+
+// ApproveSetter reads and sets Auto-approve (D118).
+type ApproveSetter interface {
+	Approving() bool
+	SetApprove(ctx context.Context, on bool) error
 }
 
 // Screen is a pane's visible screen, with its colors (SGR escapes).
@@ -100,6 +130,15 @@ type Server struct {
 	// Every is how often the watched screen is looked at; Agents how often
 	// the agents are (tests shorten them).
 	Every, AgentsEvery time.Duration
+	// Vapid is the push key pair (D117); nil: no notifications.
+	Vapid *VAPID
+	// PushClient sends them (tests replace it); NotifyEvery is how often
+	// the agents are read for them.
+	PushClient  *http.Client
+	NotifyEvery time.Duration
+	// Images is where a phone's photos are kept, as pasted images are
+	// (D118); "" takes none.
+	Images string
 
 	guard Guard
 	mu    sync.Mutex
@@ -107,6 +146,9 @@ type Server struct {
 	poke  map[string]chan struct{} // device → its streams' wake-up
 	feeds map[string]*feed         // device → its polls' feed (D115)
 	Done  chan struct{}            // closed when the server stops
+
+	challenges map[string]challenge // device → its passkey challenge (D117)
+	unlocked   map[string]time.Time // device → when its unlock ends
 }
 
 func (s *Server) now() time.Time {
@@ -126,6 +168,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/events", s.events)
 	mux.HandleFunc("POST /api/cmd", s.cmd)
 	mux.HandleFunc("GET /api/poll", s.poll)
+	mux.HandleFunc("POST /api/upload", s.upload)
 	mux.HandleFunc("GET /", s.static)
 	return headers(mux)
 }
@@ -209,6 +252,15 @@ type Cmd struct {
 	Act  string `json:"act,omitempty"`
 	CLI  string `json:"cli,omitempty"`
 	Name string `json:"name,omitempty"`
+	// Push is the device's notifications' subscription; none turns them
+	// off (D117).
+	Push *Subscription `json:"push,omitempty"`
+	// Cred is a passkey or an unlock's assertion (D117).
+	Cred *Cred `json:"cred,omitempty"`
+	// Project and Path are changes' and diff's; On is approve's (D118).
+	Project string `json:"project,omitempty"`
+	Path    string `json:"path,omitempty"`
+	On      *bool  `json:"on,omitempty"`
 }
 
 // watch is what a device watches: a pane, with lines of scrollback.
@@ -235,7 +287,58 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Store.Touch(d.ID, s.now())
 	ctx := r.Context()
-	if c.Pane != "" && !s.isAgent(ctx, c.Pane) {
+	// The lock (D117): a locked device may only unlock.
+	switch c.Op {
+	case "lock-challenge":
+		out := map[string]any{"challenge": b64u.EncodeToString(s.newChallenge(d.ID))}
+		if d.Lock != nil {
+			out["id"] = d.Lock.ID
+		}
+		s.reply(w, k, d.ID, out)
+		return
+	case "unlock":
+		if d.Lock == nil || c.Cred == nil || s.assert(d.ID, d.Lock, *c.Cred) != nil {
+			http.Error(w, "refused", http.StatusForbidden)
+			return
+		}
+		s.keepUnlocked(d.ID)
+		s.wake(d.ID)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	case "lock":
+		s.relock(d.ID)
+		s.wake(d.ID)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if s.isLocked(d) {
+		http.Error(w, "locked", http.StatusLocked)
+		return
+	}
+	if d.Lock != nil {
+		s.keepUnlocked(d.ID)
+	}
+	switch c.Op {
+	case "lock-set":
+		p, err := s.register(d.ID, derefCred(c.Cred))
+		if err != nil || s.Store.SetLock(d.ID, p) != nil {
+			http.Error(w, "refused", http.StatusBadRequest)
+			return
+		}
+		s.keepUnlocked(d.ID)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	case "lock-off":
+		if err := s.Store.SetLock(d.ID, nil); err != nil {
+			http.Error(w, "could not save", http.StatusInternalServerError)
+			return
+		}
+		s.relock(d.ID)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	newHere := c.Op == "act" && c.Act == "new" && s.isProjectPane(ctx, c.Pane)
+	if c.Pane != "" && !newHere && !s.isAgent(ctx, c.Pane) {
 		http.Error(w, "no such agent", http.StatusNotFound)
 		return
 	}
@@ -271,6 +374,82 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.wake(d.ID)
+	case "push":
+		if s.Vapid == nil {
+			http.Error(w, "no notifications here", http.StatusNotImplemented)
+			return
+		}
+		if c.Push != nil {
+			if err := c.Push.Check(); err != nil {
+				http.Error(w, "bad subscription", http.StatusBadRequest)
+				return
+			}
+			if c.Push.Lang != "tr" {
+				c.Push.Lang = "en"
+			}
+		}
+		if err := s.Store.SetPush(d.ID, c.Push); err != nil {
+			http.Error(w, "could not save", http.StatusInternalServerError)
+			return
+		}
+	case "changes", "diff":
+		ch, ok := s.Engine.(Changer)
+		if !ok || !s.isProject(ctx, c.Project) {
+			http.Error(w, "no such project", http.StatusNotFound)
+			return
+		}
+		cs, err := ch.Changes(ctx, c.Project)
+		if err != nil {
+			http.Error(w, "no changes to show", http.StatusUnprocessableEntity)
+			return
+		}
+		if c.Op == "changes" {
+			s.reply(w, k, d.ID, map[string]any{"changes": cs})
+			return
+		}
+		// Only a path the list gave may be read.
+		i := slices.IndexFunc(cs, func(x Change) bool { return x.Path == c.Path })
+		if i < 0 {
+			http.Error(w, "not a changed file", http.StatusNotFound)
+			return
+		}
+		diff, cut, err := ch.Diff(ctx, c.Project, c.Path, cs[i].Untracked)
+		if err != nil {
+			http.Error(w, "no diff", http.StatusUnprocessableEntity)
+			return
+		}
+		s.reply(w, k, d.ID, map[string]any{"path": c.Path, "diff": diff, "cut": cut})
+		return
+	case "limits":
+		l, ok := s.Engine.(Limiter)
+		if !ok {
+			http.Error(w, "no limits here", http.StatusNotImplemented)
+			return
+		}
+		raw, err := l.Limits(ctx)
+		if err != nil {
+			http.Error(w, "no limits", http.StatusBadGateway)
+			return
+		}
+		s.reply(w, k, d.ID, map[string]any{"limits": raw})
+		return
+	case "approve":
+		a, ok := s.Engine.(ApproveSetter)
+		switch {
+		case !ok:
+			http.Error(w, "no Auto-approve here", http.StatusNotImplemented)
+			return
+		case d.ReadOnly:
+			http.Error(w, "this phone only watches", http.StatusForbidden)
+			return
+		case c.On == nil:
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		if err := a.SetApprove(ctx, *c.On); err != nil {
+			http.Error(w, "could not do it", http.StatusBadGateway)
+			return
+		}
 	case "act":
 		if code, msg := s.act(ctx, d, c); code != 0 {
 			http.Error(w, msg, code)
@@ -343,20 +522,42 @@ func validName(name string) bool {
 	return true
 }
 
-// isAgent reports whether pane is an agent pane the phone may see.
-func (s *Server) isAgent(ctx context.Context, pane string) bool {
+// isProject reports whether session is a project the phone may see.
+func (s *Server) isProject(ctx context.Context, session string) bool {
 	ps, err := s.Engine.Projects(ctx)
-	if err != nil {
+	if err != nil || session == "" {
 		return false
+	}
+	return slices.ContainsFunc(ps, func(p Project) bool { return p.Session == session })
+}
+
+// isProjectPane reports whether pane is the one a project offers for a new
+// agent (D118).
+func (s *Server) isProjectPane(ctx context.Context, pane string) bool {
+	ps, err := s.Engine.Projects(ctx)
+	if err != nil || pane == "" {
+		return false
+	}
+	return slices.ContainsFunc(ps, func(p Project) bool { return p.Pane == pane })
+}
+
+// isAgent reports whether pane is an agent pane the phone may see.
+func (s *Server) isAgent(ctx context.Context, pane string) bool { return s.agent(ctx, pane) != nil }
+
+// agent is pane's agent, or nil when it is none the phone may see.
+func (s *Server) agent(ctx context.Context, pane string) *Agent {
+	ps, err := s.Engine.Projects(ctx)
+	if err != nil || pane == "" {
+		return nil
 	}
 	for _, p := range ps {
 		for _, a := range p.Agents {
 			if a.Pane == pane {
-				return true
+				return &a
 			}
 		}
 	}
-	return false
+	return nil
 }
 
 func (s *Server) wake(id string) {
@@ -457,6 +658,24 @@ func (s *Server) every() time.Duration {
 	return 250 * time.Millisecond
 }
 
+// reply answers a command with a sealed message: {"m": sealed}.
+func (s *Server) reply(w http.ResponseWriter, k Key, id string, v any) {
+	sealed, err := sealJSON(k, id, v)
+	if err != nil {
+		http.Error(w, "could not seal", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"m": sealed})
+}
+
+func derefCred(c *Cred) Cred {
+	if c == nil {
+		return Cred{}
+	}
+	return *c
+}
+
 func sealJSON(k Key, id string, v any) (string, error) {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -469,6 +688,7 @@ func sealJSON(k Key, id string, v any) (string, error) {
 // between one poll and the next.
 type feed struct {
 	hello                  bool
+	locked                 bool // its hello said locked (D117)
 	lastAgents, lastScreen [32]byte
 	lastPane               string
 	nextAgents             time.Time
@@ -482,15 +702,43 @@ type feed struct {
 func (s *Server) collect(ctx context.Context, f *feed, d *Device) []any {
 	var out []any
 	now := s.now()
+	// The device as it is now: a lock or an unlock since the stream began
+	// counts (D117).
+	if cur := s.Store.Device(d.ID); cur != nil {
+		d = cur
+	}
+	if s.isLocked(d) {
+		if f.locked && f.hello {
+			return nil
+		}
+		f.hello, f.locked = true, true
+		return []any{map[string]any{"t": "hello", "locked": true, "lock": true}}
+	}
+	if f.locked { // unlocked: everything again
+		f.locked, f.hello = false, false
+		f.lastAgents, f.lastScreen, f.lastPane, f.nextAgents = [32]byte{}, [32]byte{}, "", time.Time{}
+	}
+	if d.Lock != nil {
+		s.keepUnlocked(d.ID) // its stream is open: it is in use
+	}
 	if !f.hello {
 		f.hello = true
-		hello := map[string]any{"t": "hello", "read_only": d.ReadOnly, "name": d.Name}
+		hello := map[string]any{"t": "hello", "read_only": d.ReadOnly, "name": d.Name, "lock": d.Lock != nil}
 		if s.Look != nil {
 			hello["theme"] = s.Look()
 		}
 		if m, ok := s.Engine.(Manager); ok {
 			hello["clis"] = m.Installed()
 		}
+		if s.Vapid != nil {
+			hello["vapid"] = s.Vapid.Public()
+			hello["push"] = d.Push != nil
+		}
+		if a, ok := s.Engine.(ApproveSetter); ok {
+			hello["approve"] = a.Approving()
+		}
+		_, hello["changes"] = s.Engine.(Changer)
+		_, hello["limits"] = s.Engine.(Limiter)
 		out = append(out, hello)
 	}
 	if !now.Before(f.nextAgents) {

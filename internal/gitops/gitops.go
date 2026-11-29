@@ -8,6 +8,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -331,4 +333,51 @@ func Branches(ctx context.Context, dir string) ([]string, string, error) {
 		bs = append(bs, strings.TrimPrefix(l, " "))
 	}
 	return bs, cur, nil
+}
+
+// MaxFileDiff is the most FileDiff returns.
+const MaxFileDiff = 200 << 10
+
+// FileDiff is path's change against HEAD (staged and not, as one), or an
+// untracked file's text as all added; at most MaxFileDiff bytes, cut
+// reporting whether it was cut. path is relative to dir.
+func FileDiff(ctx context.Context, dir, path string, untracked bool) (diff string, cut bool, err error) {
+	if untracked {
+		f, err := os.Open(filepath.Join(dir, filepath.FromSlash(path)))
+		if err != nil {
+			return "", false, err
+		}
+		defer f.Close()
+		b := make([]byte, MaxFileDiff+1)
+		n, _ := io.ReadFull(f, b)
+		b = b[:n]
+		if bytes.IndexByte(b, 0) >= 0 {
+			return "Binary file\n", false, nil
+		}
+		cut = n > MaxFileDiff
+		if cut {
+			b = b[:MaxFileDiff]
+		}
+		var sb strings.Builder
+		fmt.Fprintf(&sb, "+++ %s\n", path)
+		for _, l := range strings.SplitAfter(string(b), "\n") {
+			if l != "" {
+				sb.WriteString("+" + l)
+			}
+		}
+		return sb.String(), cut, nil
+	}
+	out, err := git(ctx, dir, "diff", "--no-ext-diff", "HEAD", "--", path)
+	if err != nil { // no commit yet: what is staged and what is not
+		staged, err2 := git(ctx, dir, "diff", "--no-ext-diff", "--cached", "--", path)
+		if err2 != nil {
+			return "", false, err
+		}
+		work, _ := git(ctx, dir, "diff", "--no-ext-diff", "--", path)
+		out = staged + work
+	}
+	if len(out) > MaxFileDiff {
+		return out[:MaxFileDiff], true, nil
+	}
+	return out, false, nil
 }

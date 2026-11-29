@@ -83,6 +83,12 @@ func Serve(ctx context.Context, st *Store, eng Engine, look func() Look) error {
 		}
 	}()
 	srv := &Server{Store: st, Engine: eng, Look: look, Done: make(chan struct{})}
+	srv.Images = paths.Images() // a phone's photos (D118)
+	// Notifications (D117): the push keys, and the notifier.
+	if v, err := st.VAPID(); err == nil {
+		srv.Vapid = v
+		go srv.Notify(ctx)
+	}
 	h := srv.Handler()
 	hs := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	// The relay, when one is set up (D115): the same handler, from anywhere.

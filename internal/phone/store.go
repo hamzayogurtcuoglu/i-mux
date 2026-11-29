@@ -20,6 +20,10 @@ type Device struct {
 	ReadOnly bool   `json:"read_only,omitempty"`
 	Added    int64  `json:"added"`          // unix seconds
 	Seen     int64  `json:"seen,omitempty"` // unix seconds of its last message
+	// Push is its notifications' subscription (D117); nil when off.
+	Push *Subscription `json:"push,omitempty"`
+	// Lock is its passkey (D117); nil when it is not locked.
+	Lock *Passkey `json:"lock,omitempty"`
 }
 
 // Pending is a pairing the QR code offers: its token and key, until
