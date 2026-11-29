@@ -39,6 +39,8 @@ func (s *Store) Running() *Info {
 // back when imux starts while it is).
 type Settings struct {
 	On bool `json:"on"`
+	// HTTPS serves the phone over Tailscale's https too (D120).
+	HTTPS bool `json:"https,omitempty"`
 }
 
 // Settings reads them (off when never set).
@@ -49,7 +51,11 @@ func (s *Store) Settings() Settings {
 }
 
 // SetOn records whether the server should run.
-func (s *Store) SetOn(on bool) error { return s.write("settings.json", Settings{On: on}) }
+func (s *Store) SetOn(on bool) error {
+	st := s.Settings()
+	st.On = on
+	return s.write("settings.json", st)
+}
 
 // Serve runs the server until a stop signal: on every interface (the
 // phone is on the LAN or Tailscale), at Port or the next free one,
@@ -84,6 +90,14 @@ func Serve(ctx context.Context, st *Store, eng Engine, look func() Look) error {
 	}()
 	srv := &Server{Store: st, Engine: eng, Look: look, Done: make(chan struct{})}
 	srv.Images = paths.Images() // a phone's photos (D118)
+	// Tailscale's https points at this port (D120).
+	if st.Settings().HTTPS {
+		go func() {
+			if ts := FindTailscale(); ts != nil {
+				_ = ts.Serve(ctx, info.Port)
+			}
+		}()
+	}
 	// Notifications (D117): the push keys, and the notifier.
 	if v, err := st.VAPID(); err == nil {
 		srv.Vapid = v

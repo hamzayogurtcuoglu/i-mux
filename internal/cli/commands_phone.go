@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -25,7 +26,7 @@ func init() {
 	register(&command{
 		Name:    "phone",
 		Summary: "cmd.phone",
-		Args:    "[on | off | pair | devices [--json] | readonly <phone> on|off | forget <phone> | relay [<link> | <url> --secret S | off]] [--popup]",
+		Args:    "[on | off | pair | devices [--json] | readonly <phone> on|off | forget <phone> | relay [<link> | <url> --secret S | off] | https [on|off]] [--popup]",
 		Run:     runPhone,
 	})
 	register(&command{
@@ -35,7 +36,7 @@ func init() {
 	})
 }
 
-const phoneUsage = "phone [on | off | pair | devices [--json] | readonly <phone> on|off | forget <phone> | relay [<link> | <url> --secret S | off]] [--popup]"
+const phoneUsage = "phone [on | off | pair | devices [--json] | readonly <phone> on|off | forget <phone> | relay [<link> | <url> --secret S | off] | https [on|off]] [--popup]"
 
 // runPhone is the workspace from a phone (D104): its server on and off,
 // pairing a phone with a QR code, and the paired phones.
@@ -110,6 +111,17 @@ func runPhone(e *Env, args []string) error {
 		}
 		fmt.Fprintln(e.Stdout, i18n.T("phone.forgotten", d.Name))
 		return nil
+	case "https":
+		switch {
+		case len(pos) == 1:
+			phoneHTTPSStatus(e, st)
+			return nil
+		case len(pos) == 2 && pos[1] == "on":
+			return phoneHTTPSOn(e, st, self)
+		case len(pos) == 2 && pos[1] == "off":
+			return phoneHTTPSOff(e, st)
+		}
+		return usage
 	case "relay":
 		switch {
 		case len(pos) == 1:
@@ -230,7 +242,7 @@ func phoneOn(e *Env, st *phone.Store, self string) error {
 		return err
 	}
 	fmt.Fprintln(e.Stdout, i18n.T("phone.turned_on"))
-	printAddresses(e, info.Port)
+	printAddresses(e, st, info.Port)
 	return nil
 }
 
@@ -238,6 +250,70 @@ func phoneOff(st *phone.Store) {
 	_ = st.SetOn(false)
 	st.CancelPairing()
 	st.StopServer()
+	// Tailscale's https goes with it, and comes back with on (D120).
+	if st.Settings().HTTPS {
+		if ts := phone.FindTailscale(); ts != nil {
+			_ = ts.Unserve(context.Background())
+		}
+	}
+}
+
+// phoneHTTPSOn serves the phone over Tailscale's https (D120), after the
+// checks that say what to do when it cannot.
+func phoneHTTPSOn(e *Env, st *phone.Store, self string) error {
+	ts := phone.FindTailscale()
+	if ts == nil {
+		return fmt.Errorf("%s", i18n.T("phone.ts_missing"))
+	}
+	ctx := context.Background()
+	status, err := ts.Status(ctx)
+	switch {
+	case err != nil || !status.Running:
+		return fmt.Errorf("%s", i18n.T("phone.ts_not_running"))
+	case !status.HTTPS:
+		return fmt.Errorf("%s", i18n.T("phone.ts_no_https", phone.TailscaleAdmin))
+	}
+	if err := st.SetOn(true); err != nil {
+		return err
+	}
+	info, err := st.Ensure(self)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(e.Stdout, i18n.T("phone.ts_starting"))
+	var approve *phone.TSApproval
+	switch err := ts.Serve(ctx, info.Port); {
+	case errors.As(err, &approve):
+		return fmt.Errorf("%s", i18n.T("phone.ts_approve", approve.URL))
+	case errors.Is(err, phone.ErrTSOperator):
+		return fmt.Errorf("%s", i18n.T("phone.ts_operator"))
+	case err != nil:
+		return err
+	}
+	if err := st.SetHTTPS(true); err != nil {
+		return err
+	}
+	fmt.Fprintln(e.Stdout, i18n.T("phone.https_on", phone.HTTPSURL(status.Name)))
+	return nil
+}
+
+func phoneHTTPSOff(e *Env, st *phone.Store) error {
+	if ts := phone.FindTailscale(); ts != nil {
+		_ = ts.Unserve(context.Background())
+	}
+	if err := st.SetHTTPS(false); err != nil {
+		return err
+	}
+	fmt.Fprintln(e.Stdout, i18n.T("phone.https_off"))
+	return nil
+}
+
+func phoneHTTPSStatus(e *Env, st *phone.Store) {
+	if u := st.TailscaleHTTPS(context.Background()); u != "" {
+		fmt.Fprintf(e.Stdout, "  %s/  (%s)\n", u, i18n.T("phone.via_https"))
+		return
+	}
+	fmt.Fprintln(e.Stdout, i18n.T("phone.https_none"))
 }
 
 // EnsurePhone brings the phone server back when it is on but not running
@@ -252,7 +328,10 @@ func EnsurePhone() {
 	}
 }
 
-func printAddresses(e *Env, port int) {
+func printAddresses(e *Env, st *phone.Store, port int) {
+	if u := st.TailscaleHTTPS(context.Background()); u != "" {
+		fmt.Fprintf(e.Stdout, "  %s/  (%s)\n", u, i18n.T("phone.via_https"))
+	}
 	addrs := phone.Addresses()
 	if len(addrs) == 0 {
 		fmt.Fprintln(e.Stdout, "  "+i18n.T("phone.no_network"))
@@ -270,7 +349,7 @@ func printAddresses(e *Env, port int) {
 func phoneStatus(e *Env, st *phone.Store) {
 	if i := st.Running(); i != nil {
 		fmt.Fprintln(e.Stdout, i18n.T("phone.status_on"))
-		printAddresses(e, i.Port)
+		printAddresses(e, st, i.Port)
 		if st.Relay() != nil {
 			phoneRelayStatus(e, st)
 		}
@@ -347,7 +426,8 @@ func phonePair(e *Env, st *phone.Store, self string, quiet bool) error {
 	// (Tailscale's first: it reaches the phone anywhere).
 	relay := st.Relay()
 	addrs := phone.Addresses()
-	if relay == nil && len(addrs) == 0 {
+	https := st.TailscaleHTTPS(context.Background()) // D120
+	if relay == nil && len(addrs) == 0 && https == "" {
 		return fmt.Errorf("%s", i18n.T("phone.no_network"))
 	}
 	before, _ := st.Devices()
@@ -359,6 +439,8 @@ func phonePair(e *Env, st *phone.Store, self string, quiet bool) error {
 	switch {
 	case relay != nil:
 		u, note = phone.RelayPairURL(relay, p), i18n.T("phone.relay_pair")
+	case https != "": // D120
+		u, note = https+"/#p="+p.Token+"."+p.Key, i18n.T("phone.https_pair")
 	case addrs[0].Kind == "lan":
 		u, note = phone.PairURL(addrs[0].IP, info.Port, p), i18n.T("phone.lan_only")
 	default:
@@ -408,6 +490,11 @@ func phonePopup(e *Env, st *phone.Store, self string) error {
 		if st.Relay() != nil {
 			fmt.Fprintln(e.Stdout, "  x  "+i18n.T("phone.do_relay_off"))
 		}
+		if st.Settings().HTTPS {
+			fmt.Fprintln(e.Stdout, "  h  "+i18n.T("phone.do_https_off"))
+		} else {
+			fmt.Fprintln(e.Stdout, "  h  "+i18n.T("phone.do_https"))
+		}
 		if ds, _ := st.Devices(); len(ds) > 0 {
 			fmt.Fprintln(e.Stdout, "  r  "+i18n.T("phone.do_readonly"))
 			fmt.Fprintln(e.Stdout, "  f  "+i18n.T("phone.do_forget"))
@@ -454,6 +541,20 @@ func phonePopup(e *Env, st *phone.Store, self string) error {
 			if err := st.ClearRelay(); err != nil {
 				msg = err.Error()
 			}
+		case "h":
+			fmt.Fprintln(e.Stdout)
+			var err error
+			if st.Settings().HTTPS {
+				err = phoneHTTPSOff(e, st)
+			} else {
+				err = phoneHTTPSOn(e, st, self)
+			}
+			if err != nil {
+				msg = err.Error()
+				break
+			}
+			fmt.Fprint(e.Stdout, "\n"+i18n.T("phone.press_enter"))
+			_, _ = in.ReadString('\n')
 		case "r", "f":
 			if len(f) < 2 {
 				msg = i18n.T("phone.which")

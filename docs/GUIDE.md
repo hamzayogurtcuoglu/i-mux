@@ -232,8 +232,10 @@ GNOME Terminal …). It works with the terminal closed too. Turn it and its soun
 5. **⋯ at the top of the list** is the app's menu: **Limits** (each CLI's state and usage, as
    `imux limits`), **Auto-approve** on or off (the setting in Settings; turning it on asks first),
    **Notify me when an agent needs me** and **Lock with Face ID / fingerprint**. The last two need
-   the app opened from a relay's `https://` address (on an iPhone, from the home screen too):
-   notifications come straight from your computer through your phone's push service, encrypted so
+   an `https://` address: a relay's, or Tailscale's with **Phone → h** (`imux phone https on`, then
+   pair the phone again; your tailnet needs HTTPS certificates turned on once, which i-mux points
+   you to). On an iPhone, open the app from the home screen too.
+   Notifications come straight from your computer through your phone's push service, encrypted so
    that only your phone can read them; a locked app shows nothing until Face ID, a fingerprint or
    the phone's PIN unlocks it, and locks again after 10 minutes unused. A lost lock: forget the
    phone on the computer (`f 1` in the Phone popup) and pair it again.

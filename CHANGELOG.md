@@ -28,6 +28,9 @@ All notable changes to i-mux are listed here. The format follows
   the file's diff.
 - **Send a photo to an agent** with 📎: a screenshot or a picture of an error, kept with your
   pasted images and handed to the agent as one.
+- **HTTPS for the phone over Tailscale:** Phone → h (`imux phone https on`) serves i-mux at your
+  machine's `https://….ts.net:7643/` inside your tailnet, so a phone on Tailscale gets
+  notifications and the lock without a relay. It never touches your own `tailscale serve` setup.
 - **Terminals on the phone:** a project's terminals are listed with its agents; open one and type
   commands, or start a new one.
 - **Files and git on the phone:** a tap on a project's name opens its menu: browse its files,
