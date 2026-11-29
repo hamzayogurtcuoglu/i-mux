@@ -1012,6 +1012,17 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M119: The engine named for what it is (added 2026-11-29)
+
+User request: i-mux runs on i-mux-core alone; the old multiplexer's name need not appear any more, history aside (D128).
+
+- [ ] **T119.1 Code** · M
+  - AC: D128: `internal/engine`; types, functions, tests and comments name the engine; external names (`TMUX`, `TMUX_PANE`, the terminal type, the `-V` line) and the old-name readers kept in one place each.
+- [ ] **T119.2 Settings, files and environment** · S · deps: T119.1
+  - AC: D128: `[workspace]` (the old section read, the header renamed once, `[workspace]` wins); `engine.conf`, `engine.local.conf` (renamed once, never overwritten); `IMUX_ENGINE_*` with the old names as fallbacks. Unit tests of each move.
+- [ ] **T119.3 Docs and messages** · S · deps: T119.1
+  - AC: D128: README, docs, CONTRIBUTING, AGENTS, skills, messages, Makefile, scripts and CI name the engine; released CHANGELOG entries, earlier decisions and milestones stay as written.
+
 ## M118: The phone's conversation and files at hand (added 2026-11-29)
 
 User report: on the phone, an agent's earlier lines never came, and the project's files were not to be found (D126).
