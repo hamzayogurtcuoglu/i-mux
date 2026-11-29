@@ -1462,6 +1462,13 @@ turn it on and off from the sidebar (D104).
     repository with a bare origin: commit, push (the origin has it), pull, checkout, git's words
     on a failure, read-only refused. In headless Chromium a commit and a push from the Git view.
 
+- [ ] **T109.17 HTTPS for the phone over Tailscale** · S · deps: T109.10
+  - AC: D120: `imux phone https on|off` and the popup's letter; the checks (running, HTTPS
+    certificates, the serve's approval link, Linux's operator) with what to do in English and
+    Turkish; the setting kept, re-pointed at each start, off with `phone off`; the QR code's https
+    address; only i-mux's serve removed. Unit tests with a fake tailscale CLI (status JSON, serve
+    output, the arguments); tried on this machine's Tailscale.
+
 - [ ] ~~**T109.5 Anywhere: relay and notifications** · L · deps: T109.3~~ **Moved to M115
   (2026-11-28):** the relay is one the user runs (D115).
 
