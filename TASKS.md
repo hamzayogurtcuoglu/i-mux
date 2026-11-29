@@ -1398,6 +1398,29 @@ turn it on and off from the sidebar (D104).
     answers, the keys opened and fading, a rename and a close, wrap and fit by double tap. Not yet
     on a real phone.
 
+- [ ] **T109.10 Notifications when an agent needs you** · M · deps: T109.9, T115.4
+  - AC: D117: VAPID keys made once; `push` stores and drops a device's subscription; while one
+    exists the server reads the agents every 3 s and, when one starts to need you, sends RFC 8291
+    encrypted Web Push with a VAPID JWT to each subscribed device (generic text for a locked one;
+    404/410 drop it); `sw.js` shows it and opens the agent on a tap; the app's menu turns them
+    on and off, and says why where the page is not secure. Unit tests: the payload decrypts as a
+    browser would, the JWT verifies, a state change sends once, 410 drops.
+- [ ] **T109.11 A lock with the phone's Face ID or fingerprint** · M · deps: T109.10
+  - AC: D117: `lock-challenge`, `lock-set`, `unlock`, `lock-off` and `lock`; the server verifies
+    registration and assertion (type, challenge once, origin, RP id hash, UP and UV, signature
+    ES256/RS256); a locked device's hello is `locked` and commands get 423; an unlock ends 10 min
+    after the last request. Unit tests with a software authenticator (ES256 and RS256), replayed
+    and wrong challenges, wrong origin, missing UV.
+- [ ] **T109.12 Changes and photos from the phone** · M · deps: T109.9
+  - AC: D118: `changes` (the list) and `diff` (one listed path, capped); `api/upload` (sealed,
+    8 MB) saves under the images folder and types the path into the agent; the app's Changes
+    view and 📎. Unit tests with a temporary repository and a fake engine; the app checked in
+    headless Chromium.
+- [ ] **T109.13 Limits, Auto-approve and every project on the phone** · S · deps: T109.9
+  - AC: D118: `limits` (the JSON of `imux limits`), `approve` on/off (runs `imux __settings set
+    on_permission`, read-only refused), `hello` says whether it is on; projects with no agent
+    listed with +. Unit tests with a fake engine; e2e for a new agent in a project without one.
+
 - [ ] ~~**T109.5 Anywhere: relay and notifications** · L · deps: T109.3~~ **Moved to M115
   (2026-11-28):** the relay is one the user runs (D115).
 
