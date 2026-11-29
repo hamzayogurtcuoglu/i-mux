@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-11-29
+
 ### Changed
 
 - **The phone app reads well and manages your agents.** An agent's screen is wrapped to the
@@ -19,8 +21,8 @@ All notable changes to i-mux are listed here. The format follows
 
 - **Notifications on the phone** when an agent needs you, sent by your computer itself through the
   phone's push service and encrypted so only your phone can read them. Turn them on in the app's
-  menu (⋯ on the list); they need the app opened from a relay's `https://` address, and on an
-  iPhone from the home screen.
+  menu (⋯ on the list); they need the app opened from an `https://` address (a relay's, or
+  Tailscale's, below), and on an iPhone from the home screen.
 - **Lock the phone app with Face ID or a fingerprint.** A locked app shows nothing and does
   nothing until you unlock it; your computer checks the unlock itself. It locks again after 10
   minutes unused.
