@@ -36,6 +36,7 @@ var tr = map[string]string{
 	"cmd.panes":    "Bölmeleri agent'larıyla ve boşta/meşgul durumlarıyla listeler (agent veri yolu).",
 	"cmd.ask":      "Başka bir agent'a soru sorar ve cevabını yazar (her proje, her CLI).",
 	"cmd.task":     "Başka bir agent'a görev verir; özetini ve diff istatistiğini yazar.",
+	"cmd.mcp":      "i-mux'un MCP sunucusu (serve) ve bütün CLI'ların MCP sunucuları tek yerde.",
 	"cmd.read":     "Başka bir bölmenin son satırlarını yazdırır (agent veri yolu).",
 	"cmd.send":     "Başka bir agent'ın bölmesine mesaj gönderir (agent veri yolu).",
 	"cmd.snippet":  "CLAUDE.md, GEMINI.md ya da AGENTS.md'ye yapıştırmak için agent veri yolu talimatlarını yazdırır.",

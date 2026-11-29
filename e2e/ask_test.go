@@ -5,6 +5,7 @@ package e2e
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -90,5 +91,51 @@ func TestAskAcrossProjects(t *testing.T) {
 	}
 	if _, errOut, err := h.imuxEnv([]string{"TMUX_PANE=" + caller}, "ask", project+"/claude", "again"); err == nil || !strings.Contains(errOut, "cross_project") {
 		t.Fatalf("with cross_project off: %v %s", err, errOut)
+	}
+}
+
+// TestMCPServeAsk (D122): `imux mcp serve`, started as a CLI starts it,
+// answers initialize and asks a live agent through ask_agent, whose answer
+// comes back as the tool's text.
+func TestMCPServeAsk(t *testing.T) {
+	h := newH(t, "[bus]\nidle_after = \"1s\"\n")
+	h.startSession("claude")
+	h.run("claude", 1)
+	if err := os.WriteFile(filepath.Join(h.Log, "claude.converse"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	project := filepath.Base(h.Homes.Project)
+	in := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"e2e"}}}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ask_agent","arguments":{"target":"` + project + `/claude","question":"through mcp","wait_seconds":50}}}`,
+	}, "\n") + "\n"
+	cmd := exec.Command(h.Bin, "mcp", "serve")
+	cmd.Dir = h.Homes.Project
+	cmd.Stdin = strings.NewReader(in)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("mcp serve: %v\n%s", err, out)
+	}
+	var answers []map[string]any
+	for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(l), &m); err != nil {
+			t.Fatalf("not JSON: %s", l)
+		}
+		answers = append(answers, m)
+	}
+	if len(answers) != 2 {
+		t.Fatalf("answers: %s", out)
+	}
+	text := ""
+	for _, m := range answers {
+		if m["id"] == float64(2) {
+			c := m["result"].(map[string]any)["content"].([]any)
+			text = c[0].(map[string]any)["text"].(string)
+		}
+	}
+	if !strings.Contains(text, "fake answer to:") || !strings.Contains(text, "through mcp") {
+		t.Fatalf("ask_agent: %q", text)
 	}
 }

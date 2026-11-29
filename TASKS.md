@@ -1504,11 +1504,14 @@ place on the sidebar (D123). Builds on the agent bus (M5, docs/AGENT-BUS.md).
     `TestAskGuards`, `TestAnswerAfter`; e2e `TestAsk` (an answer and a task's JSON from a fake
     agent's session) and `TestAskAcrossProjects` (parked until Deliver; refused when off). The
     fake agents answer typed lines in their sessions when `<agent>.converse` exists.
-- [ ] **T107.3 `imux mcp serve`: i-mux's MCP server** · M · deps: T107.2
+- [x] **T107.3 `imux mcp serve`: i-mux's MCP server** · M · deps: T107.2
   - AC: D122: MCP over stdio (initialize, tools/list, tools/call, ping); `list_agents`,
     `ask_agent`, `delegate_task`, `get_reply`, a wait of at most 50 s then an id; the caller from
     `TMUX_PANE`. Unit tests of the protocol; e2e: a request through the server reaches a fake
     agent and its reply comes back.
+  - Status: done (`internal/mcpserver`, `imux mcp serve`). `TestServer` (versions, the four
+    tools, a pending question then `get_reply`, a task's diff stat, errors) under -race; e2e
+    `TestMCPServeAsk` asks a fake agent through the server.
 - [ ] **T107.4 Every CLI's MCP servers: read and write** · M
   - AC: D123: each CLI's files read (user and project levels, home overrides); add, copy and
     remove through each CLI's own command (OpenCode's remove by i-mux, plain JSON, backup); what a

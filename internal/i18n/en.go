@@ -35,6 +35,7 @@ var en = map[string]string{
 	"cmd.panes":    "List panes with their agent and idle/busy state (agent bus).",
 	"cmd.ask":      "Ask another agent a question and print its reply (any project, any CLI).",
 	"cmd.task":     "Give another agent a task and print its summary and diff stat.",
+	"cmd.mcp":      "i-mux's MCP server (serve) and every CLI's MCP servers in one place.",
 	"cmd.read":     "Print the last lines of another pane (agent bus).",
 	"cmd.send":     "Send a message to another agent's pane (agent bus).",
 	"cmd.snippet":  "Print agent-bus instructions to paste into CLAUDE.md, GEMINI.md or AGENTS.md.",
