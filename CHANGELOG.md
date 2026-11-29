@@ -28,6 +28,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ### Fixed
 
+- **Deleting a skill could leave its link for Claude behind**, pointing at nothing, when the Jobs
+  view refreshed at that moment.
 - **A setting saved under a section header with a comment** (`[workspace]  # mine`) started a
   second section of that name, which broke the config file.
 - **The phone's Files and Git showed an empty folder**, and a closed project could be offered

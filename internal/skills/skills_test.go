@@ -168,3 +168,24 @@ func TestPrompts(t *testing.T) {
 		t.Error("ImprovePrompt lacks the path")
 	}
 }
+
+// TestSyncSkillGone (D129): a skill deleted while Sync links it leaves no
+// link to nothing behind.
+func TestSyncSkillGone(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, Home, "gone")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, File), []byte("---\nname: gone\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	afterLink = func(string) { _ = os.RemoveAll(dir) }
+	defer func() { afterLink = nil }()
+	if done := Sync(root); len(done) != 0 {
+		t.Fatalf("linked a skill that went: %v", done)
+	}
+	if _, err := os.Lstat(filepath.Join(root, ClaudeDir, "gone")); !os.IsNotExist(err) {
+		t.Fatalf("a link to nothing stayed: %v", err)
+	}
+}

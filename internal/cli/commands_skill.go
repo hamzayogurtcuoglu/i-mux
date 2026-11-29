@@ -345,9 +345,10 @@ func (s *skillCtx) do(op string) error {
 		}
 		return s.w.Show(ctx, m, s.client, "")
 	case "trash":
-		for _, l := range skills.Links(s.root, s.dir) {
-			_ = os.Remove(l)
-		}
+		// The links are found while the folder is there, and taken away
+		// after it went: the Jobs view's refresh links a skill whose link
+		// is missing, so taking them first could leave one to nothing (D129).
+		links := skills.Links(s.root, s.dir)
 		if err := s.sys.Trash(ctx, s.dir); err != nil {
 			m := &workspace.Menu{
 				Title: i18n.T("file.trash_failed_title"),
@@ -360,17 +361,24 @@ func (s *skillCtx) do(op string) error {
 			}
 			return s.w.Show(ctx, m, s.client, "")
 		}
+		removeAll(links)
 		sidebar.RefreshAll(ctx, s.w.T)
 		return nil
 	case "delete-permanently":
-		for _, l := range skills.Links(s.root, s.dir) {
-			_ = os.Remove(l)
-		}
+		links := skills.Links(s.root, s.dir)
 		if err := os.RemoveAll(s.dir); err != nil {
 			return err
 		}
+		removeAll(links)
 		sidebar.RefreshAll(ctx, s.w.T)
 		return nil
 	}
 	return &UsageError{Msg: i18n.T("cli.usage", "__skill <op>")}
+}
+
+// removeAll removes the files at paths, as far as it can.
+func removeAll(paths []string) {
+	for _, p := range paths {
+		_ = os.Remove(p)
+	}
 }

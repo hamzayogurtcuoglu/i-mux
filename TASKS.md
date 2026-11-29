@@ -1016,8 +1016,12 @@ slow (about a second).
 
 User request: release what is done, after the e2e that failed on Ubuntu is fixed at its cause (D129).
 
-- [ ] **T120.1 Deleting a skill leaves no link** · S
+- [x] **T120.1 Deleting a skill leaves no link** · S
   - AC: D129: the folder goes before its links; `Sync` takes back a link whose skill went meanwhile. Unit tests of both; `TestSkillsInJobs` passes repeatedly under load on Ubuntu (Docker, 2 CPUs).
+  - Status: done (`__skill trash` and `delete-permanently`: links found, folder gone, links
+    removed; `skills.Sync` takes back a link whose `SKILL.md` went). `TestSyncSkillGone`. In Docker
+    (Ubuntu 24.04, 2 CPUs, six at once, scale 3) the test failed 7 times in 30 before, the link to
+    the trashed skill left behind; after, 36 in 36 passed.
 - [ ] **T120.2 Release v0.81.0** · XS · deps: T120.1
   - AC: CHANGELOG's Unreleased as 0.81.0, tag pushed, release built, installed here.
 

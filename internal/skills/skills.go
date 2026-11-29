@@ -292,12 +292,25 @@ func Sync(root string) []string {
 		if err := os.MkdirAll(filepath.Join(root, ClaudeDir), 0o755); err != nil {
 			return done
 		}
-		if os.Symlink(filepath.Join("..", "..", Home, name), link) == nil {
-			done = append(done, name)
+		if os.Symlink(filepath.Join("..", "..", Home, name), link) != nil {
+			continue
 		}
+		if afterLink != nil {
+			afterLink(name)
+		}
+		// The skill may have gone meanwhile (deleted while this ran):
+		// then the link would point at nothing (D129).
+		if _, err := os.Stat(filepath.Join(link, File)); err != nil {
+			_ = os.Remove(link)
+			continue
+		}
+		done = append(done, name)
 	}
 	return done
 }
+
+// afterLink runs after Sync made a link: tests delete the skill there.
+var afterLink func(name string)
 
 // ErrExists is returned when a skill of that name is already in .agents/skills.
 var ErrExists = errors.New("a skill with this name already exists")
