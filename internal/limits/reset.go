@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	_ "time/tzdata" // IANA zones named in limit messages ("(Europe/Istanbul)")
 )
 
 var (
