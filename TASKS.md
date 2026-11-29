@@ -1029,10 +1029,14 @@ show, and e2e that neither fails under load nor takes five minutes (D124, D125).
     `TestPromptsHaveSlots`; the menus' tests read prompts through `unslot`; e2e
     `TestSlotsKeepTargets` (a menu's Move to Trash takes its own file, not another menu's or the
     global one), and the menus' e2e tests pass.
-- [ ] **T117.2 Failures show** · S · deps: T117.1
+- [x] **T117.2 Failures show** · S · deps: T117.1
   - AC: D124: `imux --ui`; a failure logged to `~/.imux/logs/ui.log` (bounded) and shown unless
     the command already said something; `imux doctor` lists the last ones. Unit tests; e2e of a
     menu command that fails showing its message.
+  - Status: done (`tmux.UIFlag` ends every UI command, both forms; `cli.Run` takes it off;
+    `reportUI`, `ui.log`, `tmux.Said`, `imux doctor`'s list). `TestUILog`, `TestUIArgs`; e2e
+    `TestUIFailureShows` (on the client, in ui.log, in doctor). The flag goes last, not first:
+    the many tests and bindings that name a command keep their prefix.
 - [ ] **T117.3 Steady and faster e2e** · S
   - AC: D125: waits scaled by `IMUX_E2E_SCALE` (CI 3); `make e2e` in shards (`E2E_SHARDS`);
     CI's e2e jobs in shards. Every test still runs once.

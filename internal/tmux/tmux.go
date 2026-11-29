@@ -257,6 +257,7 @@ func EscapeArg(a string) string {
 
 // Run executes cmds in one tmux invocation and returns stdout.
 func (c *Client) Run(ctx context.Context, cmds ...Cmd) (string, error) {
+	noteSaid(cmds)
 	args := c.Argv(cmds...)
 	c.record(args)
 	to := c.Timeout
@@ -325,6 +326,7 @@ func (c *Client) Spawn(cmds ...Cmd) error { return c.SpawnEnv(nil, cmds...) }
 // (TMUX_PANE: the pane its commands start from). A Spawner that cannot add
 // it gets the commands alone.
 func (c *Client) SpawnEnv(env []string, cmds ...Cmd) error {
+	noteSaid(cmds)
 	args := c.Argv(cmds...)
 	c.record(args)
 	sp := c.Spawner

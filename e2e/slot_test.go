@@ -5,6 +5,7 @@ package e2e
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -37,5 +38,27 @@ func TestSlotsKeepTargets(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(p, kept)); err != nil {
 			t.Fatalf("%s went with a.txt: %v", kept, err)
 		}
+	}
+}
+
+// TestUIFailureShows (D124): a menu's command that fails says so on its
+// client and in ui.log, though its own output goes nowhere; one that said
+// something itself is not reported twice on screen.
+func TestUIFailureShows(t *testing.T) {
+	h := newH(t, "")
+	h.startSession("claude")
+	c, client := h.attach(120, 30)
+	// No file chosen: __file fails without a word of its own.
+	_, _, err := h.imux("__file", "open", "--client", client, "--ui")
+	if err == nil {
+		t.Fatal("a file command with no file worked")
+	}
+	c.waitScreen(h, "did not work: no file chosen", 10*time.Second)
+	log := h.readFile(filepath.Join(os.Getenv("IMUX_HOME"), "logs", "ui.log"))
+	if !strings.Contains(log, "imux __file open --client "+client+": no file chosen") {
+		t.Fatalf("ui.log: %q", log)
+	}
+	if out, _, _ := h.imux("doctor", "--ci"); !strings.Contains(out, "no file chosen") {
+		t.Fatalf("doctor does not list it:\n%s", out)
 	}
 }

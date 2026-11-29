@@ -34,7 +34,7 @@ func TestPaneMenuDisplayMenuArgs(t *testing.T) {
 	until := reset.Local().Format("15:04")
 	wantSeq := []string{
 		"-c\x00/dev/pts/4\x00-t\x00%3\x00-T\x00i-mux · Claude\x00-x\x00C\x00-y\x00C",
-		"Switch to Antigravity (with context) (limited until " + until + ")\x00a\x00run-shell -b '/opt/imux/bin/imux switch antigravity --pane %3 --client /dev/pts/4 >/dev/null 2>&1 || true'",
+		"Switch to Antigravity (with context) (limited until " + until + ")\x00a\x00run-shell -b '/opt/imux/bin/imux switch antigravity --pane %3 --client /dev/pts/4 --ui >/dev/null 2>&1 || true'",
 		"-Switch to Copilot (with context) (not installed)\x00p\x00",
 		"-Switch to Codex (with context) (not installed)\x00x\x00",
 		"Sessions…\x00s\x00run-shell -b '/opt/imux/bin/imux __menu --sessions --pane %3 --client /dev/pts/4",

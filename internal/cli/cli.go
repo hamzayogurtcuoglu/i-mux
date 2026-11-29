@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -70,6 +71,23 @@ func Main(args []string) int {
 // Run dispatches args (without the program name) and returns the exit code.
 func Run(e *Env, args []string) int {
 	setup()
+	// A binding's, hook's or menu's command (D124): its output goes
+	// nowhere, so a failure is reported here.
+	if n := len(args); n > 1 && args[n-1] == tmux.UIFlag {
+		args = args[:n-1]
+		var said bytes.Buffer
+		ui := *e
+		ui.Stderr = io.MultiWriter(e.Stderr, &said)
+		code := run(&ui, args)
+		if code != ExitOK {
+			reportUI(args, said.String())
+		}
+		return code
+	}
+	return run(e, args)
+}
+
+func run(e *Env, args []string) int {
 	if len(args) == 0 {
 		return finish(e, defaultAction(e, nil))
 	}

@@ -7,6 +7,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/doctor"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/nerdfont"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 )
 
 func init() {
@@ -41,6 +42,13 @@ func runDoctor(e *Env, args []string) error {
 	fmt.Fprintln(e.Stdout, i18n.T("doctor.header"))
 	for _, r := range rep.Results {
 		fmt.Fprintf(e.Stdout, "  %s %s\n", r.Level.Symbol(), r.Msg)
+	}
+	// What failed lately in bindings and menus (D124).
+	if last := LastUIFailures(5); len(last) > 0 {
+		fmt.Fprintln(e.Stdout, "\n"+i18n.T("doctor.ui_failures", paths.Shorten(UILog())))
+		for _, l := range last {
+			fmt.Fprintln(e.Stdout, "  "+l)
+		}
 	}
 	if rep.Failed() {
 		return &ExitCodeError{Code: ExitError, Msg: i18n.T("doctor.failed")}

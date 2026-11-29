@@ -47,7 +47,7 @@ func TestArgvFormCommands(t *testing.T) {
 	cases := []struct{ got, want string }{
 		{
 			RunShell(winSelf, "__menu", "--pane #{pane_id} --client #{client_name}"),
-			`run-shell -b '{"argv":["C:\\Users\\test\\AppData\\Local\\Programs\\i-mux\\imux.exe","__menu","--pane","#{pane_id}","--client","#{client_name}"],"quiet":true}'`,
+			`run-shell -b '{"argv":["C:\\Users\\test\\AppData\\Local\\Programs\\i-mux\\imux.exe","__menu","--pane","#{pane_id}","--client","#{client_name}","--ui"],"quiet":true}'`,
 		},
 		{
 			ShellLine(winSelf, "__quickpick", "--run", "a<b"),

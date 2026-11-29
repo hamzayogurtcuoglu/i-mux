@@ -107,11 +107,17 @@ const Silent = " >/dev/null 2>&1 || true"
 // client names, agent-bar ranges, exit statuses, agent:id) need no sh
 // quoting.
 func UICommand(self string, args ...string) string {
+	// UIFlag ends every such command: imux then reports a failure itself,
+	// as its output goes nowhere (D124).
 	if ArgvForm {
-		return argvJSON(append([]string{self}, shWords(args)...), true)
+		return argvJSON(append(append([]string{self}, shWords(args)...), UIFlag), true)
 	}
-	return ShQuote(self) + " " + strings.Join(args, " ") + Silent
+	return ShQuote(self) + " " + strings.Join(args, " ") + " " + UIFlag + Silent
 }
+
+// UIFlag is the last argument of a command a binding, hook or menu runs
+// (D124): imux takes it off and reports a failure in ui.log and on screen.
+const UIFlag = "--ui"
 
 // RunShell returns the tmux command `run-shell -b '<imux> args...'`.
 func RunShell(self string, args ...string) string {

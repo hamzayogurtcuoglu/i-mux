@@ -76,23 +76,23 @@ set -gu menu-border-style
 set -g  terminal-overrides[90] '*:Dsfcs=\E]111\007\E[?1004l'
 
 # Pane menu, session picker.
-bind -n 'C-\' if-shell -F '#{@imux_remote}' "send-keys 'C-\\'" "run-shell -b '/opt/imux/bin/imux __menu --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'"
-bind    a run-shell -b '/opt/imux/bin/imux __menu --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'
+bind -n 'C-\' if-shell -F '#{@imux_remote}' "send-keys 'C-\\'" "run-shell -b '/opt/imux/bin/imux __menu --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'"
+bind    a run-shell -b '/opt/imux/bin/imux __menu --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
 # Go to File, the editor's Ctrl+P (§9.3).
-bind -n C-p if-shell -F '#{@imux_remote}' "send-keys C-p" "run-shell -b '/opt/imux/bin/imux __goto --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'"
-bind    S run-shell -b '/opt/imux/bin/imux __menu --sessions --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'
+bind -n C-p if-shell -F '#{@imux_remote}' "send-keys C-p" "run-shell -b '/opt/imux/bin/imux __goto --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'"
+bind    S run-shell -b '/opt/imux/bin/imux __menu --sessions --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
 # Ctrl+V / Alt+V in an agent's pane paste the clipboard's image; elsewhere, or with no image, the key goes on.
-bind -n C-v if-shell -F '#{@imux_agent}' "run-shell -b '/opt/imux/bin/imux __paste-image --pane #{pane_id} --client #{client_name} --key C-v >/dev/null 2>&1 || true'" 'send-keys C-v'
-bind -n M-v if-shell -F '#{@imux_agent}' "run-shell -b '/opt/imux/bin/imux __paste-image --pane #{pane_id} --client #{client_name} --key M-v >/dev/null 2>&1 || true'" 'send-keys M-v'
+bind -n C-v if-shell -F '#{@imux_agent}' "run-shell -b '/opt/imux/bin/imux __paste-image --pane #{pane_id} --client #{client_name} --key C-v --ui >/dev/null 2>&1 || true'" 'send-keys C-v'
+bind -n M-v if-shell -F '#{@imux_agent}' "run-shell -b '/opt/imux/bin/imux __paste-image --pane #{pane_id} --client #{client_name} --key M-v --ui >/dev/null 2>&1 || true'" 'send-keys M-v'
 # Sidebar on/off, and splits that ask which agent to start.
-bind    b run-shell -b '/opt/imux/bin/imux sidebar toggle --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'
-bind    v run-shell -b '/opt/imux/bin/imux __menu --split h --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'
-bind    - run-shell -b '/opt/imux/bin/imux __menu --split v --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'
+bind    b run-shell -b '/opt/imux/bin/imux sidebar toggle --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
+bind    v run-shell -b '/opt/imux/bin/imux __menu --split h --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
+bind    - run-shell -b '/opt/imux/bin/imux __menu --split v --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
 # Panes from the keyboard (D67): swap with the pane on a side, the resize mode, the help.
-bind    H run-shell '/opt/imux/bin/imux __pane swap left --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'
-bind    J run-shell '/opt/imux/bin/imux __pane swap down --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'
-bind    K run-shell '/opt/imux/bin/imux __pane swap up --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'
-bind    L run-shell '/opt/imux/bin/imux __pane swap right --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'
+bind    H run-shell '/opt/imux/bin/imux __pane swap left --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
+bind    J run-shell '/opt/imux/bin/imux __pane swap down --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
+bind    K run-shell '/opt/imux/bin/imux __pane swap up --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
+bind    L run-shell '/opt/imux/bin/imux __pane swap right --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
 bind    r { switch-client -T imux-resize ; display-message -d 0 'Resize: h j k l or arrows (Shift: faster) · Esc, Enter or q: done' }
 bind -T imux-resize h { resize-pane -L 2 ; switch-client -T imux-resize ; display-message -d 0 'Resize: h j k l or arrows (Shift: faster) · Esc, Enter or q: done' }
 bind -T imux-resize j { resize-pane -D 2 ; switch-client -T imux-resize ; display-message -d 0 'Resize: h j k l or arrows (Shift: faster) · Esc, Enter or q: done' }
@@ -113,16 +113,16 @@ bind -T imux-resize S-Right { resize-pane -R 10 ; switch-client -T imux-resize ;
 bind -T imux-resize Escape { switch-client -T root ; display-message -d 1 '' }
 bind -T imux-resize Enter { switch-client -T root ; display-message -d 1 '' }
 bind -T imux-resize q { switch-client -T root ; display-message -d 1 '' }
-bind    '?' run-shell -b '/opt/imux/bin/imux __menu --keys --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'
+bind    '?' run-shell -b '/opt/imux/bin/imux __menu --keys --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
 # New tab (asks which agent) and the tab's name.
-bind    c run-shell -b '/opt/imux/bin/imux __menu --tab --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'
+bind    c run-shell -b '/opt/imux/bin/imux __menu --tab --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
 bind    , command-prompt -I '#{@imux_tab}' -p 'Tab name:' 'set-option -w @imux_tab "%%%"'
 # Clicks on imux regions (range=user|imux:<x>) go to imux when the button is released: a menu
 # opened while it is still down would be closed by the release. Other status clicks keep tmux's default.
 bind -n MouseDown1Status if-shell -F '#{?#{m:imux:*,#{mouse_status_range}},0,1}' "switch-client -t ="
-bind -n MouseUp1Status if-shell -F '#{m:imux:*,#{mouse_status_range}}' "run-shell -b '/opt/imux/bin/imux __click #{mouse_status_range} --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'"
+bind -n MouseUp1Status if-shell -F '#{m:imux:*,#{mouse_status_range}}' "run-shell -b '/opt/imux/bin/imux __click #{mouse_status_range} --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'"
 # Right-click on a pane border opens that pane's menu (-t = is the pane under the mouse).
-bind -n MouseDown3Border run-shell -t = -b '/opt/imux/bin/imux __menu --pane #{pane_id} --client #{client_name} >/dev/null 2>&1 || true'
+bind -n MouseDown3Border run-shell -t = -b '/opt/imux/bin/imux __menu --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
 # A sidebar acts on a click at once, so a double or triple click on it must not select it
 # (tmux's own bindings do, 300 ms after a double click: the focus went back to the sidebar),
 # and the second and third press reach a sidebar only if the first did: a click that showed
@@ -137,17 +137,17 @@ bind -n TripleClick1Pane if -F -t= '#{==:#{@imux_role},sidebar}' { if -F -t= '#{
 set -g  @imux_keys 'root C-\,root C-p,prefix a,prefix S,imux-resize h,imux-resize j,imux-resize k,imux-resize l,imux-resize Left,imux-resize Down,imux-resize Up,imux-resize Right,imux-resize H,imux-resize J,imux-resize K,imux-resize L,imux-resize S-Left,imux-resize S-Down,imux-resize S-Up,imux-resize S-Right,imux-resize Escape,imux-resize Enter,imux-resize q,prefix b,prefix v,prefix -,prefix r,prefix ?,prefix H,prefix J,prefix K,prefix L,prefix c,prefix ,,root MouseDown1Status,root MouseUp1Status,root MouseDown3Border,root MouseDown1Pane,root SecondClick1Pane,root DoubleClick1Pane,root TripleClick1Pane,root C-v,root M-v'
 
 # Pane lifecycle and watcher.
-set-hook -g pane-died "run-shell -b '/opt/imux/bin/imux __pane-died #{pane_id} #{pane_dead_status} >/dev/null 2>&1 || true'"
-set-hook -g client-attached "run-shell -b '/opt/imux/bin/imux __watch ensure >/dev/null 2>&1 || true'"
-set-hook -g pane-set-clipboard "run-shell -b '/opt/imux/bin/imux __clip >/dev/null 2>&1 || true'"
+set-hook -g pane-died "run-shell -b '/opt/imux/bin/imux __pane-died #{pane_id} #{pane_dead_status} --ui >/dev/null 2>&1 || true'"
+set-hook -g client-attached "run-shell -b '/opt/imux/bin/imux __watch ensure --ui >/dev/null 2>&1 || true'"
+set-hook -g pane-set-clipboard "run-shell -b '/opt/imux/bin/imux __clip --ui >/dev/null 2>&1 || true'"
 # The terminal turned light or dark (DEC mode 2031): the theme may follow it (D68).
-set-hook -g client-light-theme "run-shell -b '/opt/imux/bin/imux __theme appearance light >/dev/null 2>&1 || true'"
-set-hook -g client-dark-theme "run-shell -b '/opt/imux/bin/imux __theme appearance dark >/dev/null 2>&1 || true'"
+set-hook -g client-light-theme "run-shell -b '/opt/imux/bin/imux __theme appearance light --ui >/dev/null 2>&1 || true'"
+set-hook -g client-dark-theme "run-shell -b '/opt/imux/bin/imux __theme appearance dark --ui >/dev/null 2>&1 || true'"
 # Sidebars redraw when panes change (they sleep otherwise).
-set-hook -g pane-focus-in "run-shell -b '/opt/imux/bin/imux __sidebar-refresh >/dev/null 2>&1 || true'"
-set-hook -g after-split-window "run-shell -b '/opt/imux/bin/imux __sidebar-refresh >/dev/null 2>&1 || true'"
-set-hook -g after-kill-pane "run-shell -b '/opt/imux/bin/imux __sidebar-refresh >/dev/null 2>&1 || true'"
-set-hook -g pane-exited "run-shell -b '/opt/imux/bin/imux __sidebar-refresh >/dev/null 2>&1 || true'"
-set-hook -g window-pane-changed "run-shell -b '/opt/imux/bin/imux __sidebar-refresh >/dev/null 2>&1 || true'"
+set-hook -g pane-focus-in "run-shell -b '/opt/imux/bin/imux __sidebar-refresh --ui >/dev/null 2>&1 || true'"
+set-hook -g after-split-window "run-shell -b '/opt/imux/bin/imux __sidebar-refresh --ui >/dev/null 2>&1 || true'"
+set-hook -g after-kill-pane "run-shell -b '/opt/imux/bin/imux __sidebar-refresh --ui >/dev/null 2>&1 || true'"
+set-hook -g pane-exited "run-shell -b '/opt/imux/bin/imux __sidebar-refresh --ui >/dev/null 2>&1 || true'"
+set-hook -g window-pane-changed "run-shell -b '/opt/imux/bin/imux __sidebar-refresh --ui >/dev/null 2>&1 || true'"
 
 source-file -q /home/test/.imux/tmux.local.conf
