@@ -248,8 +248,9 @@ func TestRailSchedule(t *testing.T) {
 				}
 			}
 		}
-		// Env (D84) is the seventh: under 14 rows it is below the pane.
-		want := 6
+		// Env (D84) and MCP (D123) are the seventh and eighth: under 14
+		// rows they are below the pane.
+		want := 7
 		if h < 14 {
 			want = 5
 		}

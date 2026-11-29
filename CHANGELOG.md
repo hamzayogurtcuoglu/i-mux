@@ -6,6 +6,19 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Agents ask each other.** An agent asks another live agent a question, or gives it a task, in
+  any project and any CLI, and gets the answer back, read from that agent's own conversation (a
+  task's ends with `git diff --stat`). Turn on **i-mux agents** in the new 🔌 MCP view and your
+  agents get the tools; `imux ask api/codex "…"` and `imux task …` do it from a terminal. A
+  request to another project waits for your **Deliver** (`[bus] cross_project`).
+- **The MCP view (🔌 on the sidebar):** every CLI's MCP servers in one table, a column per CLI.
+  Copy a server to the CLIs without it, remove it from one, or add one to several at once; each
+  CLI's own `mcp` command writes its settings. Also `imux mcp ls`, `copy`, `rm`, `add`, `self`.
+- Targets of `imux send`, `read` and `wait` can be `<project>/<agent>` or a pane's name, and
+  `imux panes` shows each pane's address.
+
 ## [0.79.1] - 2026-11-29
 
 ### Fixed

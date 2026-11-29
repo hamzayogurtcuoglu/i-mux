@@ -61,6 +61,8 @@ const (
 	ActEnvApply               // apply environment Path to the target pane (D84)
 	ActEnvMenu                // the menu of environment Path (D84)
 	ActEnvNew                 // a new environment: the New environment dialog asks its name (D84, T89.7)
+	ActMCPMenu                // the menu of MCP server Path (Section: its scope) (D123)
+	ActMCPAdd                 // add an MCP server: the dialog in a popup (D123)
 )
 
 // Action is a row's action.
@@ -850,6 +852,8 @@ func Render(m Model, w, h int, sel Item) Screen {
 		content, list = renderRemote(m, cw, h)
 	case ViewEnv:
 		content, list = renderEnv(m, cw, h)
+	case ViewMCP:
+		content, list = renderMCP(m, cw, h)
 	default:
 		content = renderAgents(m, cw, h)
 	}

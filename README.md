@@ -131,6 +131,16 @@ and where the work stopped. No re-explaining, no copy-paste.
       No account, no telemetry, no API keys. Your data stays on your machine.
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/images/icons/robot.svg" width="16" alt=""> <b>Agents ask each other</b><br>
+      Claude asks Codex in another project, or hands it a task, and gets the answer back.
+    </td>
+    <td valign="top">
+      <img src="docs/images/icons/package.svg" width="16" alt=""> <b>MCP in one place</b><br>
+      Every CLI's MCP servers in one table: copy one to the CLIs without it in a click.
+    </td>
+  </tr>
 </table>
 
 ## Installation

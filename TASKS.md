@@ -1522,13 +1522,18 @@ place on the sidebar (D123). Builds on the agent bus (M5, docs/AGENT-BUS.md).
     `TestHomes`; e2e `TestMCPSelf` with the fakes logging their `mcp` commands. Each CLI's file
     and command were checked by running the installed CLIs in an empty home. `opencode mcp add`
     is used (it exits 0); only `opencode mcp list` starts its service.
-- [ ] **T107.5 The MCP view** · M · deps: T107.3, T107.4
+- [x] **T107.5 The MCP view** · M · deps: T107.3, T107.4
   - AC: D123: the rail's MCP (plug, 🔌), the table, i-mux agents first, a row's menu (copy to one
     or all, remove), + Add; English and Turkish; the rail still fits (labels only when every item
     fits). Tests of the view and the rail.
-- [ ] **T107.6 Docs** · XS · deps: T107.2–T107.5
+  - Status: done (`sidebar/mcpview.go`, the rail's 🔌 / codicon plug, `imux mcp menu` and
+    `imux mcp dialog`; the menu's actions report as a message and redraw the sidebars).
+    `TestMCPView`; the rail tests now count eight views.
+- [x] **T107.6 Docs** · XS · deps: T107.2–T107.5
   - AC: docs/AGENT-BUS.md, the user guide, the README and the CHANGELOG describe asking, tasks,
     the MCP server and the MCP view.
+  - Status: done (AGENT-BUS.md "Asking and tasks", the guide's "Agents ask each other" and the
+    🔌 row, both READMEs' features, CHANGELOG).
 
 ## M106: A new agent with an environment (added 2026-11-24)
 

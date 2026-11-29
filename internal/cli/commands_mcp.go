@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -20,6 +21,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/version"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
 func init() {
@@ -134,6 +136,8 @@ func runMCPManage(e *Env, args []string) error {
 	from := fs.String("from", "", "rm: the CLIs to remove from (a,b or all)")
 	only := fs.String("cli", "", "self: the CLIs (a,b or all)")
 	url := fs.String("url", "", "add: a URL server")
+	scope := fs.String("scope", "user", "menu: the row's scope")
+	client := fs.String("client", "", "the tmux client for the result's message (the MCP view)")
 	var envs, headers multiFlag
 	fs.Var(&envs, "env", "add: an environment variable KEY=VALUE")
 	fs.Var(&headers, "header", "add: an HTTP header 'Key: Value'")
@@ -150,14 +154,34 @@ func runMCPManage(e *Env, args []string) error {
 		return err
 	}
 	ctx := context.Background()
+	var done []string
 	report := func(cli string, err error) {
+		name := session.ShortName(session.AgentID(cli))
+		line := "✓ " + name
 		if err != nil {
-			fmt.Fprintf(e.Stdout, "  ✗ %s: %v\n", cli, err)
+			line = "✗ " + name + ": " + err.Error()
+		}
+		done = append(done, line)
+		fmt.Fprintln(e.Stdout, "  "+line)
+	}
+	// From the MCP view: the result as a message, and the sidebars redrawn.
+	defer func() {
+		if *client == "" || len(done) == 0 {
 			return
 		}
-		fmt.Fprintf(e.Stdout, "  ✓ %s\n", cli)
-	}
+		if w, _, err := newWorkspace(e, false); err == nil {
+			w.RefreshSidebars(ctx)
+			w.Message(ctx, *client, "", "MCP: "+strings.Join(done, " · "))
+		}
+	}()
 	switch pos[0] {
+	case "menu":
+		if len(pos) != 2 {
+			return usage
+		}
+		return mcpMenu(e, s, pos[1], *scope, *client)
+	case "dialog":
+		return mcpDialog(e, s)
 	case "ls":
 		return mcpList(e, s, *asJSON)
 	case "self":
@@ -321,3 +345,136 @@ type multiFlag []string
 
 func (m *multiFlag) String() string     { return strings.Join(*m, ",") }
 func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
+
+// mcpMenu is a row's menu in the MCP view (D123): i-mux's own on or off per
+// CLI; another server copied to the CLIs without it or removed from one; a
+// project's server only said where it is.
+func mcpMenu(e *Env, s *mcpconf.Store, name, scope, client string) error {
+	w, _, err := newWorkspace(e, false)
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	row, _ := findRow(s, name)
+	if scope == mcpconf.ScopeProject {
+		for _, r := range mcpconf.Table(s.List()) {
+			if r.Name == name && r.Scope == scope {
+				row = r
+			}
+		}
+	}
+	cmd := func(args ...string) string {
+		if client != "" {
+			args = append(args, "--client", client)
+		}
+		return w.UICommand(args...)
+	}
+	short := func(c string) string { return session.ShortName(session.AgentID(c)) }
+	title := "🔌 " + name
+	var items []workspace.MenuItem
+	switch {
+	case scope == mcpconf.ScopeProject:
+		title += " · " + i18n.T("mcp.project")
+		items = append(items, workspace.MenuItem{Name: i18n.T("mcp.project_note"), Disabled: true})
+	case name == mcpconf.SelfName:
+		title = "🔌 " + i18n.T("mcp.self_row")
+		items = append(items, workspace.MenuItem{Name: i18n.T("mcp.self_note"), Disabled: true}, workspace.Separator())
+		var missing, present int
+		for _, c := range s.Installed() {
+			if _, ok := row.In[c]; ok {
+				present++
+				items = append(items, workspace.MenuItem{Name: i18n.T("mcp.self_off", short(c)), Cmd: cmd("mcp", "self", "off", "--cli", c)})
+			} else {
+				missing++
+				items = append(items, workspace.MenuItem{Name: i18n.T("mcp.self_on", short(c)), Cmd: cmd("mcp", "self", "on", "--cli", c)})
+			}
+		}
+		if missing > 0 {
+			items = append(items, workspace.Separator(), workspace.MenuItem{Name: i18n.T("mcp.self_all"), Key: "a", Cmd: cmd("mcp", "self", "on")})
+		}
+	default:
+		var missing []string
+		for _, c := range s.Installed() {
+			if _, ok := row.In[c]; !ok {
+				missing = append(missing, c)
+			}
+		}
+		if _, ok := row.Source(); ok && len(missing) > 0 {
+			if len(missing) > 1 {
+				items = append(items, workspace.MenuItem{Name: i18n.T("mcp.copy_all"), Key: "a", Cmd: cmd("mcp", "copy", name)})
+			}
+			for _, c := range missing {
+				items = append(items, workspace.MenuItem{Name: i18n.T("mcp.copy_to", short(c)), Cmd: cmd("mcp", "copy", name, "--to", c)})
+			}
+			items = append(items, workspace.Separator())
+		}
+		for _, c := range s.Installed() {
+			if sp, ok := row.In[c]; ok && sp.Scope == mcpconf.ScopeUser {
+				items = append(items, workspace.MenuItem{Name: i18n.T("mcp.remove_from", short(c)), Cmd: cmd("mcp", "rm", name, "--from", c)})
+			}
+		}
+	}
+	return w.Show(ctx, &workspace.Menu{Title: title, Items: items}, client, "")
+}
+
+// mcpDialog adds an MCP server, asked line by line in a popup (the MCP
+// view's +).
+func mcpDialog(e *Env, s *mcpconf.Store) error {
+	in := bufio.NewReader(e.Stdin)
+	ask := func(q string) string {
+		fmt.Fprint(e.Stdout, q)
+		l, _ := in.ReadString('\n')
+		return strings.TrimSpace(l)
+	}
+	fmt.Fprintln(e.Stdout, i18n.T("mcp.dialog_title")+"\n")
+	name := ask(i18n.T("mcp.dialog_name"))
+	if name == "" {
+		return nil
+	}
+	what := ask(i18n.T("mcp.dialog_what"))
+	if what == "" {
+		return nil
+	}
+	sp := mcpconf.Spec{Name: name}
+	if strings.HasPrefix(what, "https://") || strings.HasPrefix(what, "http://") {
+		sp.URL = what
+	} else {
+		f := strings.Fields(what)
+		sp.Command, sp.Args = f[0], f[1:]
+	}
+	fmt.Fprintln(e.Stdout, i18n.T("mcp.dialog_vars"))
+	var vars []string
+	for {
+		l := ask("  ")
+		if l == "" {
+			break
+		}
+		vars = append(vars, l)
+	}
+	if sp.Remote() {
+		sp.Headers = kv(vars, ":")
+		if len(sp.Headers) == 0 {
+			sp.Headers = kv(vars, "=")
+		}
+	} else {
+		sp.Env = kv(vars, "=")
+	}
+	clis, err := pickCLIs(s, ask(i18n.T("mcp.dialog_clis", strings.Join(s.Installed(), ","))))
+	if err != nil {
+		fmt.Fprintln(e.Stdout, err)
+	} else {
+		ctx := context.Background()
+		for _, c := range clis {
+			line := "✓ " + c
+			if err := s.Add(ctx, c, sp); err != nil {
+				line = "✗ " + c + ": " + err.Error()
+			}
+			fmt.Fprintln(e.Stdout, "  "+line)
+		}
+		if w, _, err := newWorkspace(e, false); err == nil {
+			w.RefreshSidebars(ctx)
+		}
+	}
+	ask("\n" + i18n.T("phone.press_enter"))
+	return nil
+}

@@ -18,9 +18,28 @@ Busy or idle: agents redraw spinners and timers while they work, so a screen tha
 means the agent is waiting. `imux panes` uses the watcher's record of screen changes when it is
 running, and otherwise samples each screen twice, one second apart.
 
+## Asking and tasks (D122)
+
+| Command | What it does |
+|---|---|
+| `imux ask <target> "<question>" [--timeout 10m] [--json]` | Sends the question when the target is free and prints its answer, read from the target's own session file. |
+| `imux task <target> "<task>" [--timeout 30m] [--json]` | The same for a task; the reply ends with `git diff --stat` of the target's project. |
+| `imux mcp serve` | i-mux's MCP server (stdio): `list_agents`, `ask_agent`, `delegate_task`, `get_reply`. A call waits at most 50 s, then returns an id for `get_reply`, so no CLI's tool timeout cuts a long task. |
+| `imux mcp self on\|off [--cli a,b]` | Adds i-mux's server to (or removes it from) the installed CLIs, with each CLI's own `mcp` command. `imux mcp ls`, `copy`, `rm` and `add` manage every CLI's MCP servers (D123). |
+
+The request reaches the target as a bus message, `[from <agent> <project>] (i-mux request <id>:
+…) <text>`, and the reply is the target's last assistant text after the message holding that id,
+once the target is idle again. A target that starts to wait for its user's permission says so
+(`needs_permission`); ask again later. Across projects the user delivers each request first
+(`bus.cross_project`, below); a task's target may give a task once more, no further
+(`@imux_task_depth`).
+
 ## Targets
 
 - `%N`: a pane id as shown by `imux panes` (`%3`). It must be a pane of i-mux's tmux server.
+- `<project>/<agent>` or `<project>/<name>`: the project is its folder's name (`api/codex`,
+  `web/reviewer`); `imux panes` shows each pane's address.
+- A pane's name (the sidebar's Rename).
 - An agent name (`claude`, `antigravity`, `copilot`, `codex`): the one live pane running that agent in
   the caller's tmux session, else on the whole server. When several panes match, the command fails
   and lists them: use the pane id.
@@ -56,6 +75,7 @@ files.**
 | `idle_after` | `"5s"` | How long a screen must stay unchanged to count as idle. |
 | `max_message_bytes` | `16384` | Largest message. |
 | `rate_per_minute` | `20` | Messages per minute per sending pane. |
+| `cross_project` | `"ask"` | A question or task from another project: `ask` (Deliver / Discard on its screen), `allow`, `off`. |
 
 ## Security notes
 

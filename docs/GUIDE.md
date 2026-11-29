@@ -50,6 +50,7 @@ them) switches its view.
 | 🔀 | **Git:** VS Code's Source Control, every action of it. **⋯** opens its menu: Pull, Push, Clone, Checkout to, Fetch, Show Git Output and the Commit (amend, signed off, undo), Changes, Pull/Push, Branch (merge, rebase, create, rename, delete, publish), Remote, Stash, Tags and Worktrees submenus, and View & Sort (list or tree; by name, path or status). Branches, tags, stashes and remotes are chosen in a Quick Pick you type to filter. Merge, staged and unstaged changes (each file's name, then its folder in gray) with stage, unstage and discard (asks first) on each file, folder and all; VS Code's message box above **Commit**: click it, type the message, Enter commits (Ctrl+J for a new line; the message is kept per project until it is committed), with ▾ (Commit & Push, Commit & Sync, Amend) and Continue during a rebase; pull / push / sync with ↑↓ counts, Publish for a new branch; a click on the branch: Checkout to…; a right-click on a file or a commit: its menu (Add to .gitignore, Cherry Pick, Revert, Create Tag…); the history as a graph with branch and tag labels. A click on a file shows the whole file with the changes highlighted, side by side when the window is wide |
 | ⏰ | **Jobs:** the project's own agents (Claude Code's `.claude/agents/`, Copilot's `.github/agents/`, OpenCode's, `.agents/agents/` for any CLI, and your personal ones) and its skills, run now or on a schedule while i-mux is open, with nothing to fill in: what to do is in the agent or skill already written. **🚀** opens one Run panel where everything is chosen already: the installed CLI (Claude, Antigravity, Copilot, Codex, OpenCode; the agent's own first), the model (the CLI's list, or a name you type), when (now, every 5 or 15 minutes, every hour, every day at 09:00, or one such as `10m`, `2h`, `09:00 18:30`) and the access; **Enter** runs it. Its output opens and follows the run: each tool it calls with its result, then its answer; **s** stops it, **Esc** leaves it running. It runs headless in the project; the sidebar shows each one's time, CLI and model, its last report's first line (✓, or ✗ when it failed) and its next run, with a spinner and a badge on ⏰ while one runs; a click shows its output. A report notifies you; "nothing new" does not. **⋯** on every row (or a right-click): Run / Stop, Output, History, Continue in a pane, Schedule (or Change schedule), Pause, Open definition, Remove; for a skill also Add to Agent, Improve with Agent, Share with all agents and Delete skill. **✨** in the title writes a new skill (an agent you pick, or a blank `SKILL.md`); a skill whose front matter has a problem shows ⚠ and what is wrong |
 | 🔑 | **Env:** environments: sets of variables for any program in a pane, such as an API key or a token, a proxy, or another endpoint for an agent, each a `KEY=VALUE` file in `~/.imux/env/` (values are never shown). **+** opens a popup that asks the new one's name, then the editor in that popup, with examples (a token, a proxy; Claude Code on Z.ai's GLM Coding Plan or on OpenRouter, beside your own Claude subscription in other panes). Click one to apply it to the pane you are in: an agent asks first, then restarts with it and continues the same conversation; a shell at its prompt gets it at once. Everything i-mux starts in that pane later (a switch, the shell an agent exits to, a restored session) keeps it, and its border shows `🔑 name`. Click the pane's own (● this pane), or right-click any, for its menu: Remove from this pane, **New agent with it…**, Edit, Delete. A new agent can also start with one from the start: Agents' **+** → the agent → **🔑 With name…** → where (no restart). Also `imux env ls`, `imux env apply <name>`, `imux env clear`, `imux split <agent> --env <name>` |
+| 🔌 | **MCP:** every CLI's MCP servers in one table: a row per server, a column per installed CLI (✓ on, ○ off, – not there); the project's own (`.mcp.json`, `opencode.json`) are marked and only shown. A click opens a row's menu: **Copy to** the CLIs without it (one or all) or **Remove from** one; **+** adds a server (a command or a URL, its variables or headers) to the CLIs you pick. Each CLI's own `mcp` command writes its settings, so nothing else in them changes (OpenCode has no remove: i-mux takes the entry out of `opencode.json`, keeping a `.bak`). The first row, **i-mux agents**, is i-mux's own server: turn it on and your agents can ask each other (below) |
 | 📊 · ❓ | usage limits · every key |
 
 ## Keys
@@ -202,6 +203,22 @@ are not looking at it, a notification comes: macOS's notification center, the Li
 (`notify-send`), or, over SSH or on a server, your terminal's own (iTerm2, Ghostty, WezTerm, kitty,
 GNOME Terminal …). It works with the terminal closed too. Turn it and its sound off in Settings, or set
 `[notify] command` to send it anywhere (a push to your phone).
+
+## Agents ask each other
+
+An agent can ask another live agent a question, or give it a task, in any project and any CLI,
+and get the answer back: Claude asks Codex in another project how its API works, or hands it a
+review. Turn on **i-mux agents** in the 🔌 MCP view (or `imux mcp self on`), restart the agents,
+and they have four tools: `list_agents`, `ask_agent`, `delegate_task` and `get_reply`. Just say
+"ask the codex in api why …". From a terminal: `imux ask api/codex "…"` and
+`imux task api/codex "…"`. An agent is named `<project>/<agent>`, by its name, or by `%N`
+(`imux panes` lists them).
+
+The request waits until that agent is free, arrives tagged `[from claude web]`, and its reply is
+read from that agent's own conversation, not its screen; a task's reply ends with `git diff --stat`
+of its project. A request to **another project** waits for you: a menu on that project's screen,
+**Deliver** or **Discard** (`[bus] cross_project`: `ask` by default, `allow`, `off`). A task's
+target may hand on a task once more, no further. Details: [the agent bus](AGENT-BUS.md).
 
 ## Your phone
 

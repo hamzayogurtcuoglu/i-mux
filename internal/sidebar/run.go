@@ -406,7 +406,7 @@ func (s *sidebar) draw() {
 // isMenu reports actions that open a menu.
 func isMenu(k ActionKind) bool {
 	switch k {
-	case ActFileMenu, ActSkillMenu, ActProjectMenu, ActAgentMenu, ActSettings, ActSCMMenuAt, ActAutoMenu, ActMachineMenu, ActEnvMenu:
+	case ActFileMenu, ActSkillMenu, ActProjectMenu, ActAgentMenu, ActSettings, ActSCMMenuAt, ActAutoMenu, ActMachineMenu, ActEnvMenu, ActMCPMenu:
 		return true
 	}
 	return false
@@ -563,6 +563,8 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 			menu = Action{Kind: ActMachineMenu, Path: a.Path}
 		case ActEnvApply, ActEnvMenu:
 			menu = Action{Kind: ActEnvMenu, Path: a.Path}
+		case ActMCPMenu:
+			menu = a
 		case ActToggleDir:
 			menu = Action{Kind: ActFileMenu, Path: a.Path, Section: MenuFolder}
 			s.selected = a.Path
@@ -999,6 +1001,15 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 		return
 	case ActMachineAdd:
 		s.popup(client, "80%", "60%", "machine", "add")
+		return
+	case ActMCPAdd:
+		// Add an MCP server: its dialog in a popup (D123).
+		s.popup(client, "76", "70%", "mcp", "dialog")
+		return
+	case ActMCPMenu:
+		// An MCP server's menu: copy it to a CLI, remove it, i-mux's own on
+		// or off (D123).
+		s.spawn(append([]string{"mcp", "menu", a.Path, "--scope", a.Section}, clientArgs(client)...))
 		return
 	case ActEnvNew:
 		// The New environment dialog, in a popup (T89.7).

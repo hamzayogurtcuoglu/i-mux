@@ -131,6 +131,16 @@ işin kaldığı yer. Yeniden anlatmak yok, kopyala-yapıştır yok.
       Hesap yok, telemetri yok, API anahtarı yok. Verileriniz makinenizde kalır.
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/images/icons/robot.svg" width="16" alt=""> <b>Agent'lar birbirine sorar</b><br>
+      Claude başka projedeki Codex'e sorar ya da iş verir, cevabı geri alır.
+    </td>
+    <td valign="top">
+      <img src="docs/images/icons/package.svg" width="16" alt=""> <b>MCP tek yerde</b><br>
+      Bütün CLI'ların MCP sunucuları tek tabloda: olmayanlara tek tıkla kopyalayın.
+    </td>
+  </tr>
 </table>
 
 ## Kurulum

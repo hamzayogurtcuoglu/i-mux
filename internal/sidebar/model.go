@@ -197,6 +197,8 @@ type Model struct {
 	Auto      []AutoItem      // the project's agents and skills with their schedules (Scheduler view)
 	Machines  []MachineView   // other computers and their projects (D73)
 	Envs      []EnvRow        // the environments (Env view, D84)
+	MCP       []MCPRow        // every CLI's MCP servers (MCP view, D123)
+	MCPCLIs   []string        // the installed CLIs, the MCP view's columns
 	TargetEnv string          // the target pane's environment (@imux_env)
 	AutoRoot  string          // the Scheduler's project root
 	// AutoRunning counts the scheduled runs going on, in every project (the
@@ -424,7 +426,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		win.Appearance = strings.TrimSpace(rows[0][20])
 		if v := rows[0][9]; v == "skills" {
 			view = ViewAuto // the Skills view went into Jobs (v0.56, D66)
-		} else if v == ViewExplorer || v == ViewChanges || v == ViewAuto || v == ViewRemote || v == ViewEnv {
+		} else if v == ViewExplorer || v == ViewChanges || v == ViewAuto || v == ViewRemote || v == ViewEnv || v == ViewMCP {
 			view = v
 		}
 		closed, program = rows[0][10] == "1", rows[0][11]
@@ -708,6 +710,9 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	gatherAuto(&m, cwd, skills.Root)
 	if m.View == ViewEnv {
 		m.Envs = gatherEnvs()
+	}
+	if m.View == ViewMCP {
+		m.MCP, m.MCPCLIs = gatherMCP(s.Cfg, bins, cwd)
 	}
 	return m, win, nil
 }
