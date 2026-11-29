@@ -1012,6 +1012,54 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M122: What tools like i-mux have and it lacks (added 2026-11-29, planned)
+
+User request: a list of what similar tools for parallel coding agents offer that i-mux does not,
+to pick from next. Each task gets its decision in ARCHITECTURE.md when it starts. Recommended
+first: T122.1, T122.2 and T122.4.
+
+- [ ] **T122.1 A worktree comes ready** · M
+  - Seen in: Conductor, Superset (setup and run scripts per workspace).
+  - AC: a project's setup (e.g. `.imux/setup` or a config key) runs when a worktree is made:
+    the files it names (`.env` and the like) copied from the main checkout, its install command
+    run, and each worktree's dev server given a port of its own; failures shown, not hidden.
+- [ ] **T122.2 One task to several agents, the best one kept** · L · deps: T122.1
+  - Seen in: Cursor (best-of-N).
+  - AC: one prompt goes to two or more CLIs at once, each in its own worktree; their results
+    side by side (changes, tests, the agents' last words); the one picked is merged and the
+    others' worktrees removed.
+- [ ] **T122.3 An agent hands work to a new agent** · M
+  - Seen in: workmux (`/worktree`), Omnara (sub-agents).
+  - AC: i-mux's MCP server lets an agent start another agent (a CLI it names or the default)
+    in a new worktree with a prompt, within the bus's guards (D122), and later read its result.
+- [ ] **T122.4 Pull requests and CI** · M
+  - Seen in: Conductor, Claude Squad.
+  - AC: a worktree's branch opens a pull request in one step (`gh`); its checks (passing,
+    failing, running) show in the sidebar and on the phone; review comments can be sent to
+    the agent. Without `gh`, the step says how to get it.
+- [ ] **T122.5 A conversation in two branches** · M
+  - Seen in: Nimbalyst (sessions branched).
+  - AC: from History, a conversation continues as a second one (the CLI's own fork where it
+    has one, else a handoff), the first left as it was; both listed, each with its origin.
+- [ ] **T122.6 Agents in a box** · L
+  - Seen in: workmux (Docker, Podman, Apple Container, Lima).
+  - AC: an agent can run in a container that sees only its worktree (and the CLI's own
+    login); Auto-approve offers it; macOS, Linux and Windows each say what they use or that
+    it is not there.
+- [ ] **T122.7 Agents on a server** · L
+  - Seen in: Superset 2.0 (remote workspaces), Omnara.
+  - AC: a project's agents run on a server of the user's (the relay's, or another over SSH,
+    building on D73's machines) and keep running when the laptop sleeps; the sidebar and
+    the phone show and drive them as local ones.
+- [ ] **T122.8 Worktrees nobody uses, cleaned up** · S
+  - Seen in: agent-deck (`worktree cleanup`).
+  - AC: worktrees and branches left by closed work are listed (merged or not, last change)
+    and removed in one step, never one with uncommitted changes without asking.
+- [ ] **T122.9 A worktree's branch named from its task** · S
+  - Seen in: workmux.
+  - AC: a new worktree's branch name is made from its prompt (`fix-login-page`), short, valid
+    and free; the user can change it before it is made.
+
 ## M121: Every computer on one phone page (added 2026-11-29)
 
 User request: one relay, several computers; the phone should switch between them in one place (D130).
