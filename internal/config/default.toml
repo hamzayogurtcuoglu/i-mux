@@ -102,6 +102,10 @@ idle_after        = "5s"
 max_message_bytes = 16384
 # Messages per minute per sending pane (stops agent ping-pong loops).
 rate_per_minute   = 20
+# A question or task from an agent in another project (imux ask, imux task, i-mux's MCP tools):
+# "ask" shows Deliver / Refuse on that project's screen first, "allow" delivers it, "off" refuses
+# it. Within a project they go at once.
+cross_project     = "ask"
 
 [notify]
 # A notification when an agent finishes (after working 10 s or more) or asks

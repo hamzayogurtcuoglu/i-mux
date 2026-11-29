@@ -256,13 +256,21 @@ func run(args []string) int {
 
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(make([]byte, 64<<10), 16<<20)
+	lineNo := 0
 	for sc.Scan() {
+		lineNo++
 		line := strings.TrimSuffix(sc.Text(), "\r")
 		if strings.HasPrefix(line, "/exit ") {
 			code, _ := strconv.Atoi(strings.TrimPrefix(line, "/exit "))
 			return code
 		}
 		appendLine(filepath.Join(log, agent+"-"+ns+".stdin"), line)
+		// A conversation (D122's tests): each line typed is a request in the
+		// session, answered there.
+		if exists(filepath.Join(log, agent+".converse")) && strings.TrimSpace(line) != "" {
+			esc := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(line)
+			writeSession(agent, log, ns+"-"+strconv.Itoa(lineNo), args, pwd, esc, "fake answer to: "+esc, time.Now().UTC().Format("2006-01-02T15:04:05Z"), ocdir)
+		}
 	}
 	if s := os.Getenv("FAKE_EXIT_STATUS"); s != "" {
 		code, _ := strconv.Atoi(s)

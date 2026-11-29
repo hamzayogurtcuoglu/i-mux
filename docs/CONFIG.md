@@ -42,6 +42,7 @@ line number.
 | `bus.idle_after` | `"5s"` | A pane counts as idle once its screen did not change for this long. |
 | `bus.max_message_bytes` | `16384` | Largest message `imux send` delivers. |
 | `bus.rate_per_minute` | `20` | Messages per minute per sending pane (stops agent ping-pong loops). |
+| `bus.cross_project` | `"ask"` | A question or task from an agent in another project (imux ask, imux task, i-mux's MCP tools): "ask" shows Deliver / Refuse on that project's screen first, "allow" delivers it, "off" refuses it. Within a project they go at once. |
 | `notify.enabled` | `true` | A notification when an agent finishes (after working 10 s or more) or asks you something, unless you are looking at it: macOS's notification center, the Linux desktop's, or your terminal's own when there is no desktop. |
 | `notify.sound` | `true` |  |
 | `notify.command` | `""` | Run this instead, with the title and the message as arguments (e.g. a push to your phone); "" = the system's notifications. |
@@ -211,6 +212,10 @@ idle_after        = "5s"
 max_message_bytes = 16384
 # Messages per minute per sending pane (stops agent ping-pong loops).
 rate_per_minute   = 20
+# A question or task from an agent in another project (imux ask, imux task, i-mux's MCP tools):
+# "ask" shows Deliver / Refuse on that project's screen first, "allow" delivers it, "off" refuses
+# it. Within a project they go at once.
+cross_project     = "ask"
 
 [notify]
 # A notification when an agent finishes (after working 10 s or more) or asks

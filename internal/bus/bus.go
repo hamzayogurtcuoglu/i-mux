@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -38,8 +39,9 @@ var ErrAmbiguous = errors.New("ambiguous target")
 // ErrNoTarget means nothing matched.
 var ErrNoTarget = errors.New("no such pane")
 
-// Resolve turns a target ("%N" or an agent name) into a pane. An agent name
-// resolves to the unique live pane running it in the caller's session, then
+// Resolve turns a target into a pane (D122): "%N"; "<project>/<agent>" or
+// "<project>/<name>" (the project is its folder's name); a pane's name; an
+// agent name, the unique live pane running it in the caller's session, then
 // server-wide.
 func (b *Bus) Resolve(ctx context.Context, target, caller string) (*workspace.Pane, error) {
 	all, err := b.agentPanes(ctx)
@@ -54,7 +56,30 @@ func (b *Bus) Resolve(ctx context.Context, target, caller string) (*workspace.Pa
 		}
 		return nil, fmt.Errorf("%w: %s", ErrNoTarget, target)
 	}
+	if proj, who, ok := strings.Cut(target, "/"); ok {
+		projects := b.projects(ctx)
+		var set []*workspace.Pane
+		for _, p := range all {
+			if p.Dead || !strings.EqualFold(projects.of(p.Session), proj) {
+				continue
+			}
+			if p.Agent != "" && string(p.Agent) == who || p.Name != "" && strings.EqualFold(p.Name, who) {
+				set = append(set, p)
+			}
+		}
+		return one(target, set)
+	}
 	if !session.Known(target) {
+		// A pane's name (the sidebar's Rename).
+		var set []*workspace.Pane
+		for _, p := range all {
+			if !p.Dead && p.Name != "" && strings.EqualFold(p.Name, target) {
+				set = append(set, p)
+			}
+		}
+		if len(set) > 0 {
+			return one(target, set)
+		}
 		return nil, fmt.Errorf("%w: %s", ErrNoTarget, i18n.T("bus.bad_target", target))
 	}
 	var callerSession string
@@ -90,9 +115,64 @@ func (b *Bus) Resolve(ctx context.Context, target, caller string) (*workspace.Pa
 	return nil, fmt.Errorf("%w: %s", ErrNoTarget, i18n.T("bus.no_agent_pane", target))
 }
 
+// one is the single pane of set, or why there is none or several.
+func one(target string, set []*workspace.Pane) (*workspace.Pane, error) {
+	switch len(set) {
+	case 0:
+		return nil, fmt.Errorf("%w: %s", ErrNoTarget, i18n.T("bus.no_agent_pane", target))
+	case 1:
+		return set[0], nil
+	}
+	var c []string
+	for _, p := range set {
+		c = append(c, p.ID+" ("+p.Session+")")
+	}
+	return nil, fmt.Errorf("%w: %s", ErrAmbiguous, i18n.T("bus.ambiguous", target, strings.Join(c, ", ")))
+}
+
+// projectNames maps a session to its project's name: its folder's name.
+type projectNames map[string]string
+
+func (n projectNames) of(sess string) string {
+	if name := n[sess]; name != "" {
+		return name
+	}
+	return sess
+}
+
+// projects reads every session's folder.
+func (b *Bus) projects(ctx context.Context) projectNames {
+	out, err := b.W.T.Run(ctx, tmux.Cmd{"list-sessions", "-F", "#{session_name}\t#{session_path}"})
+	n := projectNames{}
+	if err != nil {
+		return n
+	}
+	for _, f := range tmux.Rows(out, 2) {
+		if f[1] != "" {
+			n[f[0]] = filepath.Base(f[1])
+		}
+	}
+	return n
+}
+
+// Address is how a request names pane (D122): "<project>/<name or agent>",
+// "" for a plain shell without a name.
+func Address(project string, p *workspace.Pane) string {
+	who := p.Name
+	if who == "" {
+		who = string(p.Agent)
+	}
+	if who == "" {
+		return ""
+	}
+	return project + "/" + who
+}
+
 // Info is one pane as `imux panes` shows it.
 type Info struct {
 	Pane    string          `json:"pane"`
+	Address string          `json:"address,omitempty"` // "<project>/<agent>" (D122)
+	Project string          `json:"project,omitempty"`
 	Agent   session.AgentID `json:"agent,omitempty"`
 	Label   string          `json:"label,omitempty"`
 	CWD     string          `json:"cwd"`
@@ -165,8 +245,10 @@ func (b *Bus) Panes(ctx context.Context) ([]Info, error) {
 		}
 	}
 	var out []Info
+	projects := b.projects(ctx)
 	for _, p := range all {
-		in := Info{Pane: p.ID, Agent: p.Agent, Label: p.Label, CWD: p.CWD, Session: p.Session}
+		proj := projects.of(p.Session)
+		in := Info{Pane: p.ID, Address: Address(proj, p), Project: proj, Agent: p.Agent, Label: p.Label, CWD: p.CWD, Session: p.Session}
 		switch {
 		case p.Dead:
 			in.State = "exited"

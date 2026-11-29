@@ -64,7 +64,11 @@ func runPanes(e *Env, args []string) error {
 		if a == "" {
 			a = "-"
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%ds\t%s\n", id, a, p.Session, p.State, p.IdleSeconds, paths.Shorten(p.CWD))
+		addr := p.Address
+		if addr == "" {
+			addr = "-"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%ds\t%s\n", id, addr, a, p.Session, p.State, p.IdleSeconds, paths.Shorten(p.CWD))
 	}
 	return tw.Flush()
 }

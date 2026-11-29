@@ -33,6 +33,8 @@ var en = map[string]string{
 	"cmd.doctor":   "Check tmux, the agent CLIs and ~/.imux; print key hints.",
 	"cmd.limits":   "Show detected limits and local usage of each agent.",
 	"cmd.panes":    "List panes with their agent and idle/busy state (agent bus).",
+	"cmd.ask":      "Ask another agent a question and print its reply (any project, any CLI).",
+	"cmd.task":     "Give another agent a task and print its summary and diff stat.",
 	"cmd.read":     "Print the last lines of another pane (agent bus).",
 	"cmd.send":     "Send a message to another agent's pane (agent bus).",
 	"cmd.snippet":  "Print agent-bus instructions to paste into CLAUDE.md, GEMINI.md or AGENTS.md.",
@@ -930,7 +932,7 @@ var en = map[string]string{
 	"limits.win_5h":              "5-hour",
 
 	// agent bus
-	"bus.bad_target":    "%q is neither a pane id (%%N) nor an agent name",
+	"bus.bad_target":    "%q is not a pane id (%%N), a project/agent, a pane name nor an agent name",
 	"bus.ambiguous":     "several panes run %s: %s; use a pane id",
 	"bus.no_agent_pane": "no pane runs %s",
 	"bus.disabled":      "the agent bus is disabled (bus.enabled = false)",
@@ -946,7 +948,18 @@ var en = map[string]string{
 	"bus.deliver":       "Deliver",
 	"bus.discard":       "Discard",
 	"bus.bad_file":      "not a parked bus message",
-	"panes.header":      "PANE\tAGENT\tSESSION\tSTATE\tIDLE\tCWD",
+	"ask.chain":         "a task's target may give a task once more, no deeper (%d levels)",
+	"ask.cross_off":     "requests to an agent in another project are off (bus.cross_project = \"off\")",
+	"ask.intro_ask":     "(i-mux request %s: another agent asks you this. Answer it here; your answer goes back to it.)",
+	"ask.intro_task":    "(i-mux request %s: another agent gives you this task. Do it, then end with a short summary; it goes back to it.)",
+	"ask.note_queued":   "waiting for the agent to be free",
+	"ask.note_confirm":  "waiting for the user to deliver it (a request to another project)",
+	"ask.note_working":  "the agent is working on it",
+	"ask.gone":          "the agent's pane is gone",
+	"ask.refused":       "the user did not deliver it",
+	"ask.permission":    "the agent waits for its user's permission; ask for the reply again later",
+	"ask.timeout":       "no reply in time; the agent may still be working (request %s)",
+	"panes.header":      "PANE\tADDRESS\tAGENT\tSESSION\tSTATE\tIDLE\tCWD",
 
 	// config command
 	"config.exists":      "%s already exists (use --force to overwrite)",

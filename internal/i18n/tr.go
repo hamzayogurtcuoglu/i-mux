@@ -34,6 +34,8 @@ var tr = map[string]string{
 	"cmd.doctor":   "tmux'u, agent CLI'larını ve ~/.imux'u denetler; tuş ipuçlarını yazdırır.",
 	"cmd.limits":   "Algılanan limitleri ve her agent'ın yerel kullanımını gösterir.",
 	"cmd.panes":    "Bölmeleri agent'larıyla ve boşta/meşgul durumlarıyla listeler (agent veri yolu).",
+	"cmd.ask":      "Başka bir agent'a soru sorar ve cevabını yazar (her proje, her CLI).",
+	"cmd.task":     "Başka bir agent'a görev verir; özetini ve diff istatistiğini yazar.",
 	"cmd.read":     "Başka bir bölmenin son satırlarını yazdırır (agent veri yolu).",
 	"cmd.send":     "Başka bir agent'ın bölmesine mesaj gönderir (agent veri yolu).",
 	"cmd.snippet":  "CLAUDE.md, GEMINI.md ya da AGENTS.md'ye yapıştırmak için agent veri yolu talimatlarını yazdırır.",
@@ -931,7 +933,7 @@ var tr = map[string]string{
 	"limits.win_5h":              "5 saatlik",
 
 	// agent bus
-	"bus.bad_target":    "%q ne bir bölme kimliği (%%N) ne de bir agent adı",
+	"bus.bad_target":    "%q bir bölme kimliği (%%N), proje/agent, bölme adı ya da agent adı değil",
 	"bus.ambiguous":     "%s birden fazla bölmede çalışıyor: %s; bir bölme kimliği kullanın",
 	"bus.no_agent_pane": "%s çalıştıran bölme yok",
 	"bus.disabled":      "agent veri yolu kapalı (bus.enabled = false)",
@@ -947,7 +949,18 @@ var tr = map[string]string{
 	"bus.deliver":       "Teslim et",
 	"bus.discard":       "At",
 	"bus.bad_file":      "bekleyen bir veri yolu mesajı değil",
-	"panes.header":      "BÖLME\tAGENT\tOTURUM\tDURUM\tBOŞTA\tDİZİN",
+	"ask.chain":         "bir görevin hedefi yalnızca bir kez daha görev verebilir, daha derine inilemez (%d seviye)",
+	"ask.cross_off":     "başka projedeki bir agent'a istek kapalı (bus.cross_project = \"off\")",
+	"ask.intro_ask":     "(i-mux isteği %s: başka bir agent sana bunu soruyor. Burada cevapla; cevabın ona geri gider.)",
+	"ask.intro_task":    "(i-mux isteği %s: başka bir agent sana bu görevi veriyor. Yap, sonra kısa bir özetle bitir; özet ona geri gider.)",
+	"ask.note_queued":   "agent'ın boşalması bekleniyor",
+	"ask.note_confirm":  "kullanıcının teslim etmesi bekleniyor (başka projeye istek)",
+	"ask.note_working":  "agent üzerinde çalışıyor",
+	"ask.gone":          "agent'ın bölmesi kapanmış",
+	"ask.refused":       "kullanıcı teslim etmedi",
+	"ask.permission":    "agent kullanıcısının iznini bekliyor; cevabı sonra tekrar iste",
+	"ask.timeout":       "zamanında cevap gelmedi; agent hâlâ çalışıyor olabilir (istek %s)",
+	"panes.header":      "BÖLME\tADRES\tAGENT\tOTURUM\tDURUM\tBOŞTA\tDİZİN",
 
 	// config command
 	"config.exists":      "%s zaten var (üzerine yazmak için --force kullanın)",

@@ -271,10 +271,23 @@ echo "argc $# · last argument $(printf %s "$last" | wc -c | tr -d ' ') bytes"
 [ -f "$log/$agent.sh" ] && . "$log/$agent.sh"
 [ -n "${FAKE_SCRIPT:-}" ] && eval "$FAKE_SCRIPT"
 
+k=0
 while IFS= read -r line; do
 	case "$line" in
 	"/exit "*) exit "${line#/exit }" ;; # tests end a run with a given status
 	esac
 	printf '%s\n' "$line" >>"$log/$agent-$n.stdin"
+	# A conversation (D122's tests): each line typed is a request in the
+	# session, answered there.
+	if [ -e "$log/$agent.converse" ] && [ -n "$line" ]; then
+		k=$((k + 1))
+		req=$(printf '%s' "$line" | jstr)
+		reply="fake answer to: $req"
+		ts=$(now)
+		run=$n
+		n="$run-$k"
+		write_session "$@"
+		n=$run
+	fi
 done
 exit "${FAKE_EXIT_STATUS:-0}"

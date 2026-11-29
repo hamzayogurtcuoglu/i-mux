@@ -147,6 +147,9 @@ type Bus struct {
 	IdleAfter       Duration `toml:"idle_after"`
 	MaxMessageBytes int      `toml:"max_message_bytes"`
 	RatePerMinute   int      `toml:"rate_per_minute"`
+	// CrossProject is what a request from another project does (D122):
+	// ask, allow or off.
+	CrossProject string `toml:"cross_project"`
 }
 
 // Notify is the [notify] section: notifications when an agent finishes or
@@ -351,6 +354,7 @@ func Default() *Config {
 			IdleAfter:       D(5 * time.Second),
 			MaxMessageBytes: 16384,
 			RatePerMinute:   20,
+			CrossProject:    "ask",
 		},
 		Tmux: Tmux{
 			MenuKeyRoot:      `C-\`,
@@ -545,6 +549,7 @@ func (c *Config) validate(src []byte) error {
 		{"inject", c.Handoff.Inject, []string{"argv", "paste"}},
 		{"locale", c.Locale, []string{"", "en", "tr"}},
 		{"open", c.Web.Open, []string{"window", "tab"}},
+		{"cross_project", c.Bus.CrossProject, []string{"ask", "allow", "off"}},
 	}
 	for _, e := range enums {
 		if !slices.Contains(e.allowed, e.val) {

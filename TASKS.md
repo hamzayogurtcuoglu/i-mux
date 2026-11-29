@@ -1489,16 +1489,21 @@ User request: an agent can ask another live agent (in another project, in any CL
 give it a task, and get the answer back (D102, refined by D122); and every CLI's MCP servers in one
 place on the sidebar (D123). Builds on the agent bus (M5, docs/AGENT-BUS.md).
 
-- [ ] **T107.1 Targets across projects** · S
+- [x] **T107.1 Targets across projects** · S
   - AC: D122: `<project>/<agent>`, `<project>/<name>`, a pane's name, an agent name or `%N`; an
     ambiguous target fails and lists the matches; `imux panes` shows each pane's address. Unit
     tests.
-- [ ] **T107.2 `imux ask` and `imux task`** · M · deps: T107.1
+  - Status: done (`bus.Resolve`, `bus.Address`, `imux panes`' ADDRESS). `TestResolveAcrossProjects`.
+- [x] **T107.2 `imux ask` and `imux task`** · M · deps: T107.1
   - AC: D122: delivery after the target is idle, tagged; the reply from the target's session file
     after the request, once it is idle again; a wait for permission said; `task` adds `git diff
     --stat`; `--json` and `--timeout`; across projects the Deliver / Refuse menu, `[bus]
     cross_project` (`ask`, `allow`, `off`); a task chain deeper than two refused. Unit tests with
     fake session files; e2e with the fake agents.
+  - Status: done (`internal/bus/ask.go`, `imux ask`, `imux task`, `[bus] cross_project`).
+    `TestAskGuards`, `TestAnswerAfter`; e2e `TestAsk` (an answer and a task's JSON from a fake
+    agent's session) and `TestAskAcrossProjects` (parked until Deliver; refused when off). The
+    fake agents answer typed lines in their sessions when `<agent>.converse` exists.
 - [ ] **T107.3 `imux mcp serve`: i-mux's MCP server** · M · deps: T107.2
   - AC: D122: MCP over stdio (initialize, tools/list, tools/call, ping); `list_agents`,
     `ask_agent`, `delegate_task`, `get_reply`, a wait of at most 50 s then an id; the caller from

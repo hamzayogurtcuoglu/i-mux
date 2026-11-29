@@ -17,10 +17,12 @@ import (
 // fakeTmux answers list-panes / display-message and serves screens that can
 // change between captures.
 type fakeTmux struct {
-	panes   string            // list-panes rows (workspace pane format)
-	screens map[string]string // pane → screen
-	onCap   func()            // after each capture exec
-	calls   [][]string
+	panes    string            // list-panes rows (workspace pane format)
+	sessions string            // list-sessions rows: name, folder
+	options  string            // show-options' answer
+	screens  map[string]string // pane → screen
+	onCap    func()            // after each capture exec
+	calls    [][]string
 }
 
 func (f *fakeTmux) Run(_ context.Context, _ string, args []string) ([]byte, []byte, error) {
@@ -31,6 +33,10 @@ func (f *fakeTmux) Run(_ context.Context, _ string, args []string) ([]byte, []by
 		switch args[i] {
 		case "list-panes":
 			b.WriteString(f.panes)
+		case "list-sessions":
+			b.WriteString(f.sessions)
+		case "show-options":
+			b.WriteString(f.options)
 		case "display-message":
 			if i+2 < len(args) && strings.HasPrefix(args[i+2], tmux.Delim) {
 				b.WriteString(strings.ReplaceAll(args[i+2], "%%", "%") + "\n") // as tmux expands it
@@ -161,5 +167,65 @@ func TestPanesFromWatcherActivity(t *testing.T) {
 	// Stale activity is ignored.
 	if ReadActivity(now.Add(time.Minute), 6*time.Second) != nil {
 		t.Fatal("stale activity used")
+	}
+}
+
+// named is row with a pane name (the sidebar's Rename).
+func named(id, agent, session, name string) string {
+	f := strings.Split(strings.TrimSuffix(row(id, agent, session, false, testutil.FrozenTime), "\n"), "\t")
+	for len(f) < 15 {
+		f = append(f, "")
+	}
+	f[14] = name
+	return strings.Join(f, "\t") + "\n"
+}
+
+// TestResolveAcrossProjects (D122): "<project>/<agent>" and
+// "<project>/<name>" by the project's folder name, a pane's name, and the
+// matches listed when a target is ambiguous.
+func TestResolveAcrossProjects(t *testing.T) {
+	now := testutil.FrozenTime
+	f := &fakeTmux{
+		panes: row("%1", "claude", "api-1a2b", false, now) + named("%2", "codex", "web-3c4d", "reviewer") +
+			row("%3", "codex", "web-3c4d", false, now) + row("%4", "claude", "web-3c4d", true, now),
+		sessions: "api-1a2b\t/home/test/api\nweb-3c4d\t/home/test/web\n",
+	}
+	b, _ := newBus(t, f)
+	ctx := context.Background()
+	cases := []struct {
+		target, want string
+		err          error
+	}{
+		{"api/claude", "%1", nil},
+		{"API/claude", "%1", nil},
+		{"web/reviewer", "%2", nil},
+		{"web/codex", "", ErrAmbiguous}, // %2 and %3 run codex
+		{"web/claude", "", ErrNoTarget}, // %4 ended
+		{"reviewer", "%2", nil},
+		{"nobody", "", ErrNoTarget},
+		{"nope/claude", "", ErrNoTarget},
+	}
+	for _, c := range cases {
+		p, err := b.Resolve(ctx, c.target, "%1")
+		if c.err != nil {
+			if !errors.Is(err, c.err) {
+				t.Errorf("%s: err %v, want %v", c.target, err, c.err)
+			}
+			continue
+		}
+		if err != nil || p.ID != c.want {
+			t.Errorf("%s: %v %v, want %s", c.target, p, err, c.want)
+		}
+	}
+	ps, err := b.Panes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := map[string]string{}
+	for _, p := range ps {
+		addr[p.Pane] = p.Address
+	}
+	if addr["%1"] != "api/claude" || addr["%2"] != "web/reviewer" || addr["%3"] != "web/codex" {
+		t.Fatalf("addresses: %v", addr)
 	}
 }

@@ -184,8 +184,21 @@ func (b *Bus) Deliver(ctx context.Context, file, pane string, enter, discard boo
 	}
 	text, err := os.ReadFile(file)
 	os.Remove(file)
+	// A request waiting for the user's choice (D122) reads it from here.
+	result := func(s string) {
+		if _, serr := os.Stat(file + ".ask"); serr == nil {
+			_ = os.Remove(file + ".ask")
+			_ = paths.WriteFile(file+".result", []byte(s))
+		}
+	}
 	if err != nil || discard {
+		result("discarded")
 		return err
 	}
-	return b.W.Paste(ctx, pane, string(text), enter)
+	if err := b.W.Paste(ctx, pane, string(text), enter); err != nil {
+		result("discarded")
+		return err
+	}
+	result("delivered")
+	return nil
 }
