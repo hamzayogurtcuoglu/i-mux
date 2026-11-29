@@ -1512,11 +1512,16 @@ place on the sidebar (D123). Builds on the agent bus (M5, docs/AGENT-BUS.md).
   - Status: done (`internal/mcpserver`, `imux mcp serve`). `TestServer` (versions, the four
     tools, a pending question then `get_reply`, a task's diff stat, errors) under -race; e2e
     `TestMCPServeAsk` asks a fake agent through the server.
-- [ ] **T107.4 Every CLI's MCP servers: read and write** · M
+- [x] **T107.4 Every CLI's MCP servers: read and write** · M
   - AC: D123: each CLI's files read (user and project levels, home overrides); add, copy and
     remove through each CLI's own command (OpenCode's remove by i-mux, plain JSON, backup); what a
     CLI cannot hold said; `imux mcp ls|add|copy|rm|self`. Unit tests with fake homes and the test
     binary as each fake CLI (the exact arguments); never the real homes.
+  - Status: done (`internal/mcpconf`, `imux mcp ls|self|copy|rm|add`). `TestList`, `TestTable`,
+    `TestAdd` (each CLI's exact command), `TestRemove` (OpenCode's backup, JSONC refused),
+    `TestHomes`; e2e `TestMCPSelf` with the fakes logging their `mcp` commands. Each CLI's file
+    and command were checked by running the installed CLIs in an empty home. `opencode mcp add`
+    is used (it exits 0); only `opencode mcp list` starts its service.
 - [ ] **T107.5 The MCP view** · M · deps: T107.3, T107.4
   - AC: D123: the rail's MCP (plug, 🔌), the table, i-mux agents first, a row's menu (copy to one
     or all, remove), + Add; English and Turkish; the rail still fits (labels only when every item

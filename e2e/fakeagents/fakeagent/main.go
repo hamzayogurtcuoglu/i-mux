@@ -155,6 +155,11 @@ func run(args []string) int {
 		fmt.Fprintf(out, "%s is up to date\n", agent)
 		return 0
 	}
+	// MCP settings (D123's `<cli> mcp add|remove`) are not runs.
+	if len(args) > 0 && args[0] == "mcp" {
+		appendLine(filepath.Join(log, agent+".mcp"), joinArgs(args))
+		return 0
+	}
 	if len(args) == 1 && args[0] == "models" {
 		fmt.Fprint(out, "fake-model-1\tFake Model One\nfake-model-2\tFake Model Two\n")
 		appendLine(filepath.Join(log, "version-probes"), agent+" models")

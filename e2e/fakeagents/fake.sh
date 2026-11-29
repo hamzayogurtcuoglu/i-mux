@@ -33,6 +33,12 @@ if [ "${1:-}" = update ] || [ "${1:-}" = upgrade ]; then
 	echo "$agent is up to date"
 	exit 0
 fi
+# MCP settings (D123's `<cli> mcp add|remove`) are not runs: logged, one
+# line each, as $IMUX_FAKE_LOG/A.mcp.
+if [ "${1:-}" = mcp ]; then
+	printf '%s\n' "$*" >>"$log/$agent.mcp"
+	exit 0
+fi
 # Model lists (the Scheduler's model menu: agy models, opencode models) are
 # not runs either.
 if [ "$#" -eq 1 ] && [ "$1" = models ]; then
