@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.83.2] - 2026-11-30
+
 ### Fixed
 
 - **Switching computers on the phone works across versions again.** After 0.83.1 moved a
