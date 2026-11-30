@@ -96,15 +96,27 @@ var ErrStale = errors.New("phone: stale or repeated message")
 // Guard refuses replays: a message must carry a time within Window, and
 // its nonce is accepted once.
 type Guard struct {
-	mu   sync.Mutex
-	seen map[string]time.Time
+	// Start is when the server started: the nonces seen before it are
+	// gone, so a message sealed earlier than StartGrace before it is
+	// refused (D132). Zero checks no start.
+	Start time.Time
+	mu    sync.Mutex
+	seen  map[string]time.Time
 }
 
+// StartGrace is how long before the server's start a message may have been
+// sealed: the phone's clock may lag a little.
+const StartGrace = 5 * time.Second
+
 // Check accepts a message sealed with nonce at ts (unix ms) when now is
-// within Window of it and the nonce is new.
+// within Window of it, it was sealed after the server started, and the
+// nonce is new.
 func (g *Guard) Check(nonce string, ts int64, now time.Time) error {
 	at := time.UnixMilli(ts)
 	if at.Before(now.Add(-Window)) || at.After(now.Add(Window)) {
+		return ErrStale
+	}
+	if !g.Start.IsZero() && at.Before(g.Start.Add(-StartGrace)) {
 		return ErrStale
 	}
 	g.mu.Lock()

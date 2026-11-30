@@ -14,8 +14,10 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -192,6 +194,7 @@ func TestNotify(t *testing.T) {
 	svc := &pushService{}
 	ps := httptest.NewTLSServer(svc)
 	defer ps.Close()
+	letPushHost(t, ps.URL)
 	eng := &statesEngine{state: map[string]string{"%1": "working", "%2": "blocked"}}
 	p, st := newPhone(t, eng)
 	v, err := st.VAPID()
@@ -267,7 +270,7 @@ func TestPushCommand(t *testing.T) {
 	if hello["vapid"] != v.Public() || hello["push"] != false {
 		t.Fatalf("hello: %v", hello)
 	}
-	_, sub := newBrowser(t, "https://push.example.net/x")
+	_, sub := newBrowser(t, "https://fcm.googleapis.com/fcm/send/x")
 	m := map[string]any{"endpoint": sub.Endpoint, "p256dh": sub.P256dh, "auth": sub.Auth, "lang": "de"}
 	if code := p.cmd(map[string]any{"op": "push", "push": m}); code != http.StatusNoContent {
 		t.Fatalf("push: %d", code)
@@ -276,7 +279,8 @@ func TestPushCommand(t *testing.T) {
 		t.Fatalf("stored: %+v", d.Push)
 	}
 	for _, bad := range []map[string]any{
-		{"endpoint": "http://push.example.net/x", "p256dh": sub.P256dh, "auth": sub.Auth},
+		{"endpoint": "http://fcm.googleapis.com/fcm/send/x", "p256dh": sub.P256dh, "auth": sub.Auth},
+		{"endpoint": "https://10.0.0.1:8443/x", "p256dh": sub.P256dh, "auth": sub.Auth},
 		{"endpoint": sub.Endpoint, "p256dh": "AAAA", "auth": sub.Auth},
 		{"endpoint": sub.Endpoint, "p256dh": sub.P256dh, "auth": "AAAA"},
 	} {
@@ -319,5 +323,77 @@ func TestHelloNamesComputer(t *testing.T) {
 	ch, _ := p.events(ctx)
 	if hello := next(t, ch, "hello"); hello["computer"] != "office-pc" {
 		t.Fatalf("hello: %v", hello)
+	}
+}
+
+// letPushHost lets the test's push service at rawURL in, as a browser's.
+func letPushHost(t *testing.T, rawURL string) {
+	t.Helper()
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testPushHost = func(h string) bool { return h == u.Host }
+	t.Cleanup(func() { testPushHost = nil })
+}
+
+// TestPushServices (D132): a push goes only to a browser's push service on
+// port 443, never to an address, a LAN name or another host.
+func TestPushServices(t *testing.T) {
+	for _, ok := range []string{
+		"https://fcm.googleapis.com/fcm/send/abc",
+		"https://android.googleapis.com/gcm/send/abc",
+		"https://updates.push.services.mozilla.com/wpush/v2/abc",
+		"https://web.push.apple.com/abc",
+		"https://wns2-par02p.notify.windows.com/w/?token=abc",
+		"https://FCM.googleapis.com./fcm/send/abc",
+		"https://fcm.googleapis.com:443/fcm/send/abc",
+	} {
+		u, _ := url.Parse(ok)
+		if !atPushService(u) {
+			t.Errorf("refused %s", ok)
+		}
+	}
+	for _, bad := range []string{
+		"https://10.0.0.1/x",
+		"https://127.0.0.1/x",
+		"https://[::1]/x",
+		"https://192.168.1.10:8443/x",
+		"https://router.local/x",
+		"https://example.com/x",
+		"https://fcm.googleapis.com:8443/x",
+		"https://evilpush.apple.com/x",
+		"https://push.apple.com.example.com/x",
+		"https://googleapis.com/x",
+	} {
+		u, _ := url.Parse(bad)
+		if atPushService(u) {
+			t.Errorf("took %s", bad)
+		}
+	}
+}
+
+// TestPushNoRedirect (D132): a push service's redirect is not followed.
+func TestPushNoRedirect(t *testing.T) {
+	var elsewhere atomic.Int32
+	ps := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/elsewhere" {
+			elsewhere.Add(1)
+			w.WriteHeader(http.StatusCreated)
+			return
+		}
+		http.Redirect(w, r, "/elsewhere", http.StatusTemporaryRedirect)
+	}))
+	defer ps.Close()
+	letPushHost(t, ps.URL)
+	st := &Store{Dir: t.TempDir()}
+	v, err := st.VAPID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, sub := newBrowser(t, ps.URL+"/push/abc")
+	err = v.Push(context.Background(), ps.Client(), sub, []byte(`{}`), "", time.Now())
+	if err == nil || elsewhere.Load() != 0 {
+		t.Fatalf("a redirect followed: %v, %d", err, elsewhere.Load())
 	}
 }

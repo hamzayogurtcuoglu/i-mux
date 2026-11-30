@@ -58,11 +58,22 @@ func (s *Store) SetOn(on bool) error {
 	return s.write("settings.json", st)
 }
 
-// Serve runs the server until a stop signal: on every interface (the
-// phone is on the LAN or Tailscale), at Port or the next free one,
-// recorded in server.json. look is the desktop's theme (D110).
+// ListenHost is where the server listens (D132): this computer alone while
+// a relay or Tailscale's https reaches it (both come in from here), else
+// every interface, the LAN's plain HTTP being then the only way in.
+func (s *Store) ListenHost() string {
+	if s.Relay() != nil || s.Settings().HTTPS {
+		return "127.0.0.1"
+	}
+	return ""
+}
+
+// Serve runs the server until a stop signal: where ListenHost says, moved
+// when that changes, at Port or the next free one, recorded in
+// server.json. look is the desktop's theme (D110).
 func Serve(ctx context.Context, st *Store, eng Engine, look func() Look) error {
-	ln, err := listen(Port)
+	host := st.ListenHost()
+	ln, err := listen(host, Port)
 	if err != nil {
 		return err
 	}
@@ -90,7 +101,8 @@ func Serve(ctx context.Context, st *Store, eng Engine, look func() Look) error {
 		}
 	}()
 	srv := &Server{Store: st, Engine: eng, Look: look, Computer: ComputerName(), Done: make(chan struct{})}
-	srv.Images = paths.Images() // a phone's photos (D118)
+	srv.guard.Start = time.Now() // no replay of what came before (D132)
+	srv.Images = paths.Images()  // a phone's photos (D118)
 	// Tailscale's https points at this port (D120).
 	if st.Settings().HTTPS {
 		go func() {
@@ -109,26 +121,73 @@ func Serve(ctx context.Context, st *Store, eng Engine, look func() Look) error {
 	// The relay, when one is set up (D115): the same handler, from anywhere.
 	ver, _, _ := version.Info()
 	go RunRelay(ctx, st, h, ver, nil)
+	shut := make(chan struct{})
 	go func() {
 		<-ctx.Done()
 		close(srv.Done) // ends the event streams
 		sctx, c := context.WithTimeout(context.Background(), 2*time.Second)
 		defer c()
 		_ = hs.Shutdown(sctx)
+		close(shut)
 	}()
-	if err := hs.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+	errc := make(chan error, 1)
+	serve := func(l net.Listener) {
+		go func() {
+			if err := hs.Serve(l); err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, net.ErrClosed) {
+				select {
+				case errc <- err:
+				default:
+				}
+			}
+		}()
+	}
+	serve(ln)
+	go follow(ctx, st, ln, host, info.Port, serve)
+	select {
+	case <-ctx.Done():
+		<-shut
+		return nil
+	case err := <-errc:
+		cancel()
+		<-shut
 		return err
 	}
-	return nil
 }
 
-func listen(port int) (net.Listener, error) {
+// follow moves the server's listener when ListenHost changes (a relay or
+// Tailscale's https set up or removed), on the same port, within relayPoll.
+func follow(ctx context.Context, st *Store, ln net.Listener, host string, port int, serve func(net.Listener)) {
+	t := time.NewTicker(relayPoll)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		want := st.ListenHost()
+		if want == host {
+			continue
+		}
+		_ = ln.Close()
+		nl, err := net.Listen("tcp", net.JoinHostPort(want, strconv.Itoa(port)))
+		if err != nil {
+			// Tried again at the next tick; the relay needs no port.
+			fmt.Fprintf(os.Stderr, "phone: cannot listen on port %d: %v\n", port, err)
+			continue
+		}
+		ln, host = nl, want
+		serve(nl)
+	}
+}
+
+func listen(host string, port int) (net.Listener, error) {
 	for p := port; p < port+20; p++ {
-		if ln, err := net.Listen("tcp", ":"+strconv.Itoa(p)); err == nil {
+		if ln, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(p))); err == nil {
 			return ln, nil
 		}
 	}
-	return net.Listen("tcp", ":0")
+	return net.Listen("tcp", net.JoinHostPort(host, "0"))
 }
 
 // Ensure starts the server (`self __phone-serve`, detached) unless it runs.

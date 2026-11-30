@@ -32,6 +32,22 @@ func TestDownload(t *testing.T) {
 	if b, err := base64.StdEncoding.DecodeString(m["data"].(string)); err != nil || !bytes.Equal(b, pdf) {
 		t.Fatalf("bytes: %q %v", b, err)
 	}
+	// The type is the content's (D132): HTML named .pdf, or a .pdf that links
+	// to HTML, is only bytes to save; a PDF under any name is a PDF.
+	writeFile(t, filepath.Join(dir, "fake.pdf"), "<html><script>1</script></html>")
+	writeFile(t, filepath.Join(dir, "page.html"), "<html></html>")
+	writeFile(t, filepath.Join(dir, "spec.data"), string(pdf))
+	cases := map[string]string{"fake.pdf": "application/octet-stream", "page.html": "application/octet-stream", "spec.data": "application/pdf"}
+	if err := os.Symlink("page.html", filepath.Join(dir, "manual.pdf")); err == nil {
+		cases["manual.pdf"] = "application/octet-stream"
+	} else {
+		t.Logf("no symlink here: %v", err) // Windows without the right to make one
+	}
+	for path, want := range cases {
+		if code, m := p.reply(map[string]any{"op": "download", "project": "api", "path": path}); code != 200 || m["mime"] != want {
+			t.Errorf("%s: %d %v, want %s", path, code, m["mime"], want)
+		}
+	}
 	if code, _ := p.reply(map[string]any{"op": "download", "project": "api", "path": "blob.bin"}); code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("too large: %d", code)
 	}

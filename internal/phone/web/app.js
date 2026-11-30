@@ -175,7 +175,7 @@ function computers() {
       if (k !== "imux-phone" && !k.startsWith("imux-phone:/")) continue;
       let d = null;
       try { d = JSON.parse(localStorage.getItem(k)); } catch {}
-      if (!d || !d.id || !d.key) continue;
+      if (!d || !d.id || (!d.key && !d.k)) continue;
       out.push({ path: k === "imux-phone" ? "/" : k.slice("imux-phone:".length), name: d.computer || "" });
     }
   } catch {}
@@ -215,24 +215,65 @@ async function syncMany() {
     if (code === 204) { me.many = many; keep(); }
   } catch {}
 }
-let key = null, aad = null;
-function useDevice(d) {
-  me = d;
-  key = b64uDecode(d.key);
-  aad = enc.encode(d.id);
+// A secure page (https, localhost) keeps the device key in WebCrypto, which
+// no code can read it out of, stored in IndexedDB (D132); a plain-HTTP page
+// has no WebCrypto and keeps it in localStorage, as does a browser that
+// refuses IndexedDB.
+const SUBTLE = window.isSecureContext && crypto.subtle ? crypto.subtle : null;
+function keyStore(mode, f) {
+  return new Promise((ok, fail) => {
+    const open = indexedDB.open("imux-phone", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("keys");
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction("keys", mode);
+      const req = f(tx.objectStore("keys"));
+      tx.oncomplete = () => { db.close(); ok(req.result); };
+      tx.onerror = tx.onabort = () => { db.close(); fail(tx.error); };
+    };
+  });
 }
-function seal(obj) {
+let key = null, aad = null; // a CryptoKey, or the raw key's bytes
+// useDevice takes a pairing's key: on a secure page from IndexedDB, where a
+// raw key kept before is moved (this page's own only: another computer's
+// page may be an older i-mux's, which reads the raw key).
+async function useDevice(d) {
+  me = d;
+  aad = enc.encode(d.id);
+  key = null;
+  if (SUBTLE) {
+    try {
+      if (d.key) {
+        key = await SUBTLE.importKey("raw", b64uDecode(d.key), "AES-GCM", false, ["encrypt", "decrypt"]);
+        await keyStore("readwrite", (s) => s.put(key, KEY));
+        delete d.key;
+        d.k = 1;
+      } else if (d.k) {
+        key = (await keyStore("readonly", (s) => s.get(KEY))) || null;
+      }
+    } catch { key = null; }
+  }
+  if (!key && d.key) key = b64uDecode(d.key);
+  keep();
+}
+async function seal(obj) {
   obj.ts = Date.now();
   const nonce = crypto.getRandomValues(new Uint8Array(12));
-  const ct = gcm(key, nonce, aad).encrypt(enc.encode(JSON.stringify(obj)));
+  const plain = enc.encode(JSON.stringify(obj));
+  const ct = key instanceof Uint8Array ? gcm(key, nonce, aad).encrypt(plain)
+    : new Uint8Array(await SUBTLE.encrypt({ name: "AES-GCM", iv: nonce, additionalData: aad }, key, plain));
   const out = new Uint8Array(12 + ct.length);
   out.set(nonce);
   out.set(ct, 12);
   return b64uEncode(out);
 }
-function unseal(s) {
+async function unseal(s) {
   const b = b64uDecode(s);
-  return JSON.parse(dec.decode(gcm(key, b.subarray(0, 12), aad).decrypt(b.subarray(12))));
+  const iv = b.subarray(0, 12), ct = b.subarray(12);
+  const plain = key instanceof Uint8Array ? gcm(key, iv, aad).decrypt(ct)
+    : new Uint8Array(await SUBTLE.decrypt({ name: "AES-GCM", iv, additionalData: aad }, key, ct));
+  return JSON.parse(dec.decode(plain));
 }
 
 // --- pairing ----------------------------------------------------------
@@ -250,9 +291,7 @@ async function pairFromFragment() {
     });
     if (!r.ok) throw new Error((await r.text()).trim());
     const { id } = await r.json();
-    const d = { id, key: m[2] };
-    localStorage.setItem(KEY, JSON.stringify(d));
-    me = d;
+    await useDevice({ id, key: m[2] });
   } catch (e) {
     const p = $("#pair-error");
     p.textContent = T.paired_failed + e.message;
@@ -337,14 +376,19 @@ function handle(m) {
     renderScreen(m.screen);
   }
 }
-function connect() {
+let connGen = 0;
+async function connect() {
   clearTimeout(retry);
   clearTimeout(hold);
   $("#status").hidden = false;
   if (polling) return startPolling();
-  if (es) es.close();
+  if (es) { es.close(); es = null; }
+  const gen = ++connGen; // a newer connect wins over this one
+  let a;
+  try { a = await seal({ op: "events" }); } catch { return; }
+  if (gen !== connGen || polling || !me) return;
   let heard = false;
-  const u = "api/events?d=" + encodeURIComponent(me.id) + "&a=" + encodeURIComponent(seal({ op: "events" }));
+  const u = "api/events?d=" + encodeURIComponent(me.id) + "&a=" + encodeURIComponent(a);
   es = new EventSource(u);
   es.onopen = () => {
     setStatus(true);
@@ -357,11 +401,14 @@ function connect() {
       startPolling();
     }, 4000);
   };
+  let order = Promise.resolve(); // messages handled in the order they came
   es.onmessage = (e) => {
     heard = true;
-    let m;
-    try { m = unseal(e.data); } catch { return; }
-    handle(m);
+    order = order.then(async () => {
+      let m;
+      try { m = await unseal(e.data); } catch { return; }
+      handle(m);
+    });
   };
   es.onerror = async () => {
     clearTimeout(hold);
@@ -381,7 +428,7 @@ function startPolling() {
   const next = async () => {
     if (gen !== pollGen || !me) return;
     try {
-      const r = await fetch("api/poll?d=" + encodeURIComponent(me.id) + "&a=" + encodeURIComponent(seal({ op: "poll", first })));
+      const r = await fetch("api/poll?d=" + encodeURIComponent(me.id) + "&a=" + encodeURIComponent(await seal({ op: "poll", first })));
       if (gen !== pollGen) return;
       if (r.status === 401 && !(await r.text()).includes("refused")) return forgotten();
       if (!r.ok) throw new Error(r.status);
@@ -389,7 +436,7 @@ function startPolling() {
       first = false;
       setStatus(true);
       for (const s of m || []) {
-        try { handle(unseal(s)); } catch {}
+        try { handle(await unseal(s)); } catch {}
       }
       next();
     } catch {
@@ -404,6 +451,8 @@ function startPolling() {
 function forgotten() {
   localStorage.removeItem(KEY);
   me = null;
+  key = null;
+  if (SUBTLE) keyStore("readwrite", (s) => s.delete(KEY)).catch(() => {});
   showPair(T.forgotten);
 }
 async function cmd(obj) {
@@ -411,7 +460,7 @@ async function cmd(obj) {
     const r = await fetch("api/cmd", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ d: me.id, m: seal(obj) }),
+      body: JSON.stringify({ d: me.id, m: await seal(obj) }),
     });
     return r.status;
   } catch { return 0; }
@@ -1095,11 +1144,11 @@ async function cmdReply(obj) {
     const r = await fetch("api/cmd", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ d: me.id, m: seal(obj) }),
+      body: JSON.stringify({ d: me.id, m: await seal(obj) }),
     });
     if (r.status !== 200) return [r.status, null];
     const { m } = await r.json();
-    return [200, unseal(m)];
+    return [200, await unseal(m)];
   } catch { return [0, null]; }
 }
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -1604,8 +1653,11 @@ async function downloadFile(v, open) {
   const raw = atob(m.data);
   const bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  const url = URL.createObjectURL(new Blob([bytes], { type: m.mime || "application/octet-stream" }));
-  if (open) {
+  // Only a PDF opens (D132): the computer names the type by the content,
+  // and anything else is saved, never shown as a page of this origin.
+  const pdf = m.mime === "application/pdf";
+  const url = URL.createObjectURL(new Blob([bytes], { type: pdf ? "application/pdf" : "application/octet-stream" }));
+  if (open && pdf) {
     window.open(url, "_blank");
   } else {
     const a = document.createElement("a");
@@ -1746,7 +1798,7 @@ $("#photo").onchange = async () => {
   toast(T.photo_sending, 60000);
   try {
     const data = await scaled(f);
-    const body = JSON.stringify({ d: me.id, m: seal({ op: "upload", pane: watching.pane, data }) });
+    const body = JSON.stringify({ d: me.id, m: await seal({ op: "upload", pane: watching.pane, data }) });
     const r = await fetch("api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body });
     if (r.status === 423) { $("#toast").hidden = true; return connect(); }
     if (r.status !== 204) throw new Error(r.status);
@@ -1782,10 +1834,11 @@ for (const e of document.querySelectorAll("[data-t]")) {
 text.placeholder = T.message;
 renderPrompts();
 await pairFromFragment();
-if (me && me.id && me.key) {
-  useDevice(me);
+if (me && me.id && !key && (me.key || me.k)) await useDevice(me);
+if (me && me.id && key) {
   connect();
 } else {
+  if (me) { localStorage.removeItem(KEY); me = null; } // its key is gone
   showPair();
 }
 document.addEventListener("visibilitychange", () => {

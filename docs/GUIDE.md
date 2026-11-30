@@ -258,12 +258,23 @@ target may hand on a task once more, no further. Details: [the agent bus](AGENT-
    phone on the computer (`f 1` in the Phone popup) and pair it again.
 6. **At home** the phone reaches i-mux on the same Wi-Fi. **Anywhere**: with
    [Tailscale](https://tailscale.com) on the computer and the phone, the QR code carries its
-   address and the phone reaches i-mux wherever it is, while the computer is on.
+   address and the phone reaches i-mux wherever it is, while the computer is on; or through a
+   relay you run on a server of your own
+   ([i-mux-relay](https://github.com/hamzayogurtcuoglu/i-mux-relay), **Phone → c**).
 
 Every message between the two is encrypted with a key that only they hold (it is in the QR code
-and never crosses the network). In the Phone popup, `r 1` makes phone 1 only watch, `f 1` forgets
-it, `o` turns phone access off. The first time, Windows and macOS ask whether imux may accept
-incoming connections: allow it on private networks.
+and never crosses the network); on an `https://` address the phone keeps it where not even the
+app's own code can read it out. In the Phone popup, `r 1` makes phone 1 only watch, `f 1` forgets
+it, `o` turns phone access off. While a relay or Tailscale's https is set up, i-mux serves the
+phone only to this computer (they reach it from here), so the Wi-Fi's address no longer opens
+it; with neither, it listens on the Wi-Fi, and the first time Windows and macOS ask whether imux
+may accept incoming connections: allow it on private networks.
+
+**Trust your relay as you trust your computer.** The relay cannot read the messages, but it
+passes the app itself to your phone, so whoever controls its server could hand your phone a
+changed app. Run it on a server kept for it alone, give it a domain of your own rather than the
+`sslip.io` name (whoever runs a name's DNS can get a certificate for it), and keep its link as you
+would a password: a computer that has it can use the relay.
 
 ## Pasting images
 

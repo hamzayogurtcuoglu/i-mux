@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -53,6 +54,9 @@ func (s Subscription) Check() error {
 	u, err := url.Parse(s.Endpoint)
 	if err != nil || u.Scheme != "https" || u.Host == "" || len(s.Endpoint) > 2048 {
 		return errors.New("phone: a push endpoint must be an https URL")
+	}
+	if !atPushService(u) {
+		return errors.New("phone: a push endpoint must be a browser's push service")
 	}
 	pub, err := decodeB64u(s.P256dh)
 	if err != nil {
@@ -246,7 +250,9 @@ func (v *VAPID) Push(ctx context.Context, c *http.Client, sub Subscription, payl
 		req.Header.Set("Topic", b64u.EncodeToString(t[:24])) // 32 characters
 	}
 	req.Header.Set("Authorization", "vapid t="+tok+", k="+v.Public())
-	resp, err := c.Do(req)
+	nc := *c
+	nc.CheckRedirect = noRedirect
+	resp, err := nc.Do(req)
 	if err != nil {
 		return err
 	}
@@ -266,3 +272,37 @@ func (v *VAPID) Push(ctx context.Context, c *http.Client, sub Subscription, payl
 func pushClient() *http.Client {
 	return &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment}}
 }
+
+// pushServices are the browsers' push services, the only hosts a push goes
+// to (D132): Google's (Chrome, Android and most others), Mozilla's
+// (Firefox), Apple's (Safari) and Microsoft's (Edge on Windows). A leading
+// dot takes the names under it.
+var pushServices = []string{"fcm.googleapis.com", "android.googleapis.com", ".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com"}
+
+// testPushHost lets a test's push service (host:port) in; nil otherwise.
+var testPushHost func(hostport string) bool
+
+// atPushService reports whether u is at a browser's push service: on port
+// 443, a name on the list, never an IP address.
+func atPushService(u *url.URL) bool {
+	if testPushHost != nil && testPushHost(u.Host) {
+		return true
+	}
+	if p := u.Port(); p != "" && p != "443" {
+		return false
+	}
+	h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if net.ParseIP(h) != nil {
+		return false
+	}
+	for _, s := range pushServices {
+		if h == s || (strings.HasPrefix(s, ".") && strings.HasSuffix(h, s)) {
+			return true
+		}
+	}
+	return false
+}
+
+// noRedirect keeps a push where its endpoint is: a push service answers,
+// it does not send the computer elsewhere (D132).
+func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }

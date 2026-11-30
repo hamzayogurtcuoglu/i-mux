@@ -287,13 +287,16 @@ ve küçük ekranda okunur gösterir: cevap verin, mesaj ya da fotoğraf gönder
 bakın, terminal kullanın, projenin dosyalarına bakın, commit ve push yapın, yeni agent açın, birini
 başka bir CLI'da devam ettirin, limitlerinize bakın. Bir agent sizi
 beklediğinde bildirim gönderir ve Face ID ya da parmak iziyle kilitlenir. Evde aynı Wi-Fi'de, her yerden
-[Tailscale](https://tailscale.com) ile. Her mesaj sadece bilgisayarınızın ve telefonunuzun
-bildiği bir anahtarla şifrelenir. Ayrıntılar [kullanım rehberinde](docs/GUIDE.md#your-phone)
-(İngilizce).
+[Tailscale](https://tailscale.com) ile ya da kendi sunucunuzda çalıştırdığınız bir
+[relay](https://github.com/hamzayogurtcuoglu/i-mux-relay) üzerinden. Her mesaj sadece
+bilgisayarınızın ve telefonunuzun bildiği bir anahtarla şifrelenir; relay uygulamanın kendisini
+telefona taşıdığı için ona bilgisayarınıza güvendiğiniz kadar güvenin. Ayrıntılar
+[kullanım rehberinde](docs/GUIDE.md#your-phone) (İngilizce).
 
 ### WSL2'de telefon bağlantısı
 
-Aynı Wi-Fi'deki telefon WSL2'de çalışan i-mux'a bağlanamıyorsa, Windows'ta
+Relay ya da Tailscale'in https'i kuruluysa bunların hiçbiri gerekmez: i-mux telefonu o zaman
+yalnızca bu bilgisayara sunar. Aynı Wi-Fi'deki telefon WSL2'de çalışan i-mux'a bağlanamıyorsa, Windows'ta
 `%UserProfile%\.wslconfig` dosyasına mirrored ağ ayarını ekleyin:
 
 ```ini

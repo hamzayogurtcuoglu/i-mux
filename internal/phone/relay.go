@@ -23,11 +23,13 @@ import (
 const RelayVersion = "imux-relay.v1"
 
 // Relay is the relay this computer uses: its address, its secret, and this
-// computer's room on it.
+// computer's room on it with the room's key, which keeps the room this
+// computer's (D132).
 type Relay struct {
-	URL    string `json:"url"`
-	Secret string `json:"secret"`
-	Room   string `json:"room"`
+	URL     string `json:"url"`
+	Secret  string `json:"secret"`
+	Room    string `json:"room"`
+	RoomKey string `json:"room_key,omitempty"`
 }
 
 // RelayState is what the server last knew of the relay, for the Phone popup
@@ -48,18 +50,36 @@ func (s *Store) Relay() *Relay {
 }
 
 // SetRelay saves the relay; the running server takes it within seconds.
-// A room is made unless the relay is the one already set (its paired
-// phones keep their address).
+// A room and its key are made unless the relay is the one already set (its
+// paired phones keep their address), or it refused the room for another
+// key, which only a new room gets past.
 func (s *Store) SetRelay(rawURL, secret string) (*Relay, error) {
 	u, err := NormalizeRelayURL(rawURL)
 	if err != nil {
 		return nil, err
 	}
-	r := &Relay{URL: u, Secret: secret, Room: randomID(16)}
-	if old := s.Relay(); old != nil && old.URL == u && validRoom(old.Room) {
+	r := &Relay{URL: u, Secret: secret, Room: randomID(16), RoomKey: randomID(32)}
+	rs := s.RelayState()
+	taken := rs.State == "refused" && rs.Error == ErrRelayRoom.Error()
+	if old := s.Relay(); old != nil && old.URL == u && validRoom(old.Room) && !taken {
 		r.Room = old.Room
+		if validRoomKey(old.RoomKey) {
+			r.RoomKey = old.RoomKey
+		}
 	}
 	return r, s.write("relay.json", r)
+}
+
+// keyedRelay is the relay set up, with a key made for a room that was set
+// up before rooms had keys (D132).
+func (s *Store) keyedRelay() *Relay {
+	r := s.Relay()
+	if r == nil || validRoomKey(r.RoomKey) {
+		return r
+	}
+	r.RoomKey = randomID(32)
+	_ = s.write("relay.json", r)
+	return r
 }
 
 // ClearRelay stops using a relay.
@@ -83,6 +103,13 @@ func (s *Store) RelayState() RelayState {
 func validRoom(r string) bool {
 	b, err := b64.DecodeString(r)
 	return err == nil && len(r) == 22 && len(b) == 16
+}
+
+// validRoomKey reports whether k is a room key: 32 bytes in URL-safe base64
+// without padding.
+func validRoomKey(k string) bool {
+	b, err := b64.DecodeString(k)
+	return err == nil && len(k) == 43 && len(b) == 32
 }
 
 // ErrRelayURL means the relay's address is not one i-mux uses.
@@ -131,6 +158,10 @@ func RelayPairURL(r *Relay, p Pending) string {
 
 // ErrRelaySecret means the relay refused the secret.
 var ErrRelaySecret = errors.New("phone: the relay refused the secret")
+
+// ErrRelayRoom means the relay keeps this computer's room for another key
+// (D132): someone else connected to it first, and only a new room helps.
+var ErrRelayRoom = errors.New("phone: the relay keeps this computer's room for another computer's key; connect the relay again for a new room")
 
 // relayClient is the HTTP client that reaches a relay: HTTP/1.1 only (the
 // relay takes the connection over), through the environment's proxy.
@@ -190,6 +221,9 @@ func dialRelay(ctx context.Context, c *http.Client, r *Relay, version string) (i
 	req.Header.Set("Sec-WebSocket-Version", "13")
 	req.Header.Set("Sec-WebSocket-Key", key)
 	req.Header.Set("Sec-WebSocket-Protocol", RelayVersion)
+	if r.RoomKey != "" {
+		req.Header.Set("X-Imux-Room-Key", r.RoomKey)
+	}
 	req.Header.Set("User-Agent", "imux/"+version)
 	resp, err := c.Do(req)
 	if err != nil {
@@ -207,6 +241,8 @@ func dialRelay(ctx context.Context, c *http.Client, r *Relay, version string) (i
 	switch resp.StatusCode {
 	case http.StatusUnauthorized:
 		return nil, errRefused{ErrRelaySecret.Error()}
+	case http.StatusConflict:
+		return nil, errRefused{ErrRelayRoom.Error()}
 	case http.StatusUpgradeRequired, http.StatusBadRequest:
 		return nil, errRefused{fmt.Sprintf("phone: the relay does not speak %s (%s)", RelayVersion, resp.Status)}
 	}
@@ -235,7 +271,7 @@ func RunRelay(ctx context.Context, st *Store, h http.Handler, version string, no
 	backoff := relayMinBackoff
 	var refused *Relay // the relay as it was when it refused
 	for ctx.Err() == nil {
-		r := st.Relay()
+		r := st.keyedRelay()
 		if r == nil || (refused != nil && *refused == *r) {
 			if !sleepCtx(ctx, relayPoll) {
 				return

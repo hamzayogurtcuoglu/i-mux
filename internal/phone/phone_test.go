@@ -68,6 +68,27 @@ func TestGuard(t *testing.T) {
 	}
 }
 
+// TestGuardRestart (D132): a server that started anew forgot the nonces it
+// saw, so a message sealed before its start is refused (a lagging clock's
+// few seconds aside), while what comes after it is taken once.
+func TestGuardRestart(t *testing.T) {
+	start := time.Unix(1_800_000_000, 0)
+	g := Guard{Start: start}
+	now := start.Add(10 * time.Second)
+	if err := g.Check("before", start.Add(-30*time.Second).UnixMilli(), now); !errors.Is(err, ErrStale) {
+		t.Error("a message from before the restart was taken")
+	}
+	if err := g.Check("lag", start.Add(-StartGrace/2).UnixMilli(), now); err != nil {
+		t.Errorf("a clock a little behind: %v", err)
+	}
+	if err := g.Check("after", start.Add(time.Second).UnixMilli(), now); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Check("after", start.Add(time.Second).UnixMilli(), now); !errors.Is(err, ErrStale) {
+		t.Error("a replay after the restart was taken")
+	}
+}
+
 // TestPairing: a pairing is used once and only in time; devices can be
 // made read-only and forgotten.
 func TestPairing(t *testing.T) {

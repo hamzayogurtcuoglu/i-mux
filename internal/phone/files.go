@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
-	"mime"
 	"os"
 	"path"
 	"path/filepath"
@@ -184,9 +183,12 @@ func downloadFile(root, rel string) (map[string]any, error) {
 	if len(b) > MaxDownload {
 		return nil, errTooLarge
 	}
-	typ := mime.TypeByExtension(strings.ToLower(filepath.Ext(p)))
-	if typ == "" {
-		typ = "application/octet-stream"
+	// The type is the content's, never the name's (D132): a PDF opens on the
+	// phone, anything else is only saved, so no page of the app's origin is
+	// ever HTML or SVG from a project.
+	typ := "application/octet-stream"
+	if bytes.HasPrefix(b, []byte("%PDF-")) {
+		typ = "application/pdf"
 	}
 	return map[string]any{"name": filepath.Base(p), "mime": typ, "size": len(b), "data": base64.StdEncoding.EncodeToString(b)}, nil
 }

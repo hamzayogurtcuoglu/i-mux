@@ -24,13 +24,15 @@ type fakeRelay struct {
 	secret   string
 	mu       sync.Mutex
 	rooms    map[string]*http.ClientConn
+	keys     map[string]string // each room's key, once it was connected with one (D132)
 	connects int
 	agents   []string // User-Agent of each connection
+	sent     []string // X-Imux-Room-Key of each connection
 }
 
 func newFakeRelay(t *testing.T, secret string) *fakeRelay {
 	t.Helper()
-	fr := &fakeRelay{t: t, secret: secret, rooms: map[string]*http.ClientConn{}}
+	fr := &fakeRelay{t: t, secret: secret, rooms: map[string]*http.ClientConn{}, keys: map[string]string{}}
 	fr.srv = httptest.NewServer(http.HandlerFunc(fr.serve))
 	t.Cleanup(func() {
 		fr.mu.Lock()
@@ -68,6 +70,18 @@ func (fr *fakeRelay) serve(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(426)
 			return
 		}
+		room, rk := r.URL.Query().Get("room"), r.Header.Get("X-Imux-Room-Key")
+		fr.mu.Lock()
+		fr.sent = append(fr.sent, rk)
+		held, claimed := fr.keys[room]
+		if !claimed && rk != "" {
+			fr.keys[room] = rk
+		}
+		fr.mu.Unlock()
+		if claimed && held != rk {
+			w.WriteHeader(409)
+			return
+		}
 		conn, brw, err := http.NewResponseController(w).Hijack()
 		if err != nil {
 			fr.t.Error(err)
@@ -91,7 +105,6 @@ func (fr *fakeRelay) serve(w http.ResponseWriter, r *http.Request) {
 			fr.t.Error(err)
 			return
 		}
-		room := r.URL.Query().Get("room")
 		fr.mu.Lock()
 		if old := fr.rooms[room]; old != nil {
 			_ = old.Close()
@@ -225,7 +238,7 @@ func TestSetRelay(t *testing.T) {
 		t.Fatal("a relay with none set")
 	}
 	r1, err := st.SetRelay("https://relay.example.com/", "s1")
-	if err != nil || !validRoom(r1.Room) || r1.URL != "https://relay.example.com" {
+	if err != nil || !validRoom(r1.Room) || !validRoomKey(r1.RoomKey) || r1.URL != "https://relay.example.com" {
 		t.Fatalf("%+v %v", r1, err)
 	}
 	if runtime.GOOS != "windows" {
@@ -234,12 +247,20 @@ func TestSetRelay(t *testing.T) {
 		}
 	}
 	r2, _ := st.SetRelay("https://relay.example.com", "s2")
-	if r2.Room != r1.Room || st.Relay().Secret != "s2" {
-		t.Errorf("same relay, new room: %+v", r2)
+	if r2.Room != r1.Room || r2.RoomKey != r1.RoomKey || st.Relay().Secret != "s2" {
+		t.Errorf("same relay, new room or key: %+v", r2)
 	}
 	r3, _ := st.SetRelay("https://other.example.com", "s2")
-	if r3.Room == r1.Room {
-		t.Error("another relay kept the room")
+	if r3.Room == r1.Room || r3.RoomKey == r1.RoomKey {
+		t.Error("another relay kept the room or its key")
+	}
+	// A room set up before rooms had keys keeps its address and gets a key.
+	old := Relay{URL: "https://other.example.com", Secret: "s2", Room: r3.Room}
+	if err := st.write("relay.json", old); err != nil {
+		t.Fatal(err)
+	}
+	if r4, _ := st.SetRelay("https://other.example.com", "s3"); r4.Room != old.Room || !validRoomKey(r4.RoomKey) {
+		t.Errorf("an old room: %+v", r4)
 	}
 	if _, err := st.SetRelay("http://relay.example.com", "s"); err == nil {
 		t.Error("plain HTTP accepted")
@@ -382,4 +403,58 @@ func TestRunRelay(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Error("still connected after the relay was cleared")
+}
+
+// TestRelayRoomKey (D132): a room set up before rooms had keys gets one and
+// sends it with every connection; a relay that keeps the room for another
+// key refuses the computer, which stops dialing until the relay is set up
+// again, and that makes a new room.
+func TestRelayRoomKey(t *testing.T) {
+	fastRelay(t)
+	fr := newFakeRelay(t, "right")
+	st := &Store{Dir: t.TempDir()}
+	old := Relay{URL: fr.srv.URL, Secret: "right", Room: randomID(16)}
+	if err := st.write("relay.json", old); err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{Store: st, Engine: &fakeEngine{}, Every: 10 * time.Millisecond, AgentsEvery: 10 * time.Millisecond}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { RunRelay(ctx, st, s.Handler(), "v9.9.9", nil); close(done) }()
+	defer func() { cancel(); close(s.Done); <-done }()
+	waitState(t, st, "connected")
+	r := st.Relay()
+	if r.Room != old.Room || !validRoomKey(r.RoomKey) {
+		t.Fatalf("the old room's key: %+v", r)
+	}
+	fr.mu.Lock()
+	sent := fr.sent[0]
+	fr.mu.Unlock()
+	if sent != r.RoomKey {
+		t.Errorf("sent %q, kept %q", sent, r.RoomKey)
+	}
+
+	// Another computer took the room: refused, and no dialing again.
+	fr.mu.Lock()
+	fr.keys[r.Room] = randomID(32)
+	fr.mu.Unlock()
+	fr.kick(r.Room)
+	if s := waitState(t, st, "refused"); s.Error != ErrRelayRoom.Error() {
+		t.Errorf("refused: %+v", s)
+	}
+	n := fr.count()
+	time.Sleep(200 * time.Millisecond)
+	if fr.count() != n {
+		t.Errorf("dialed %d more times after a refusal", fr.count()-n)
+	}
+
+	// Set up again: a new room and key, which the relay takes.
+	r2, err := st.SetRelay(fr.srv.URL, "right")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r2.Room == r.Room || r2.RoomKey == r.RoomKey {
+		t.Errorf("set up again, the same room: %+v", r2)
+	}
+	waitState(t, st, "connected")
 }

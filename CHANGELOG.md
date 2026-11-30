@@ -6,6 +6,24 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **A relay's room is its computer's.** The computer proves a room key of its own each time it
+  connects, so another computer that holds the relay's link can no longer take its room and
+  serve its phones (needs i-mux-relay with room keys; older relays still work as before).
+- **The phone server leaves the LAN when it is not the way in.** While a relay or Tailscale's
+  https is set up it listens on this computer only, and moves back to the Wi-Fi when both are
+  removed, without a restart.
+- **The phone's key cannot be read out.** On an `https://` address the app keeps the device key
+  in the browser's WebCrypto, where no page can copy it; a pairing kept before moves there when
+  its page opens. Plain `http://` pages work as before.
+- **Only a real PDF opens on the phone.** A downloaded file's type is its content's; anything
+  but a PDF is saved, never shown as a page.
+- **Notifications go only to browsers' push services** (Google's, Mozilla's, Apple's,
+  Microsoft's), never to an address on your network, and no redirect is followed.
+- **A message seen before a restart cannot be sent again after it.**
+- The guide and READMEs say what a relay is trusted with, and to give it a domain of your own.
+
 ## [0.83.0] - 2026-11-29
 
 ### Added

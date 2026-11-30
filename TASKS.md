@@ -1025,29 +1025,43 @@ User request: after a security review of the relay and the phone, fix everything
     a malformed key is 400; a replaced connection is logged. Tests: claim, the same key
     replaces, another key and no key are refused, no key on a free room, kept across a restart,
     malformed, the claims' limit.
-- [ ] **T124.2 Room keys on the computer** · S · deps: T124.1
+- [x] **T124.2 Room keys on the computer** · S · deps: T124.1
   - AC: D132: `Relay.RoomKey` made with a room (and for a room set up before), sent with every
     connection; 409 stops the dialing with a message that says to connect the relay again.
     Tests: the header, the key kept with the room, a key made for an old `relay.json`, 409.
-- [ ] **T124.3 The LAN only when it is the way in** · S
+  - Status: done. `keyedRelay` gives an old `relay.json` its key; `ErrRelayRoom`; connecting
+    the relay again after a 409 makes a new room. `TestSetRelay`, `TestRelayRoomKey` against
+    the fake relay, which now keeps room keys as the protocol says.
+- [x] **T124.3 The LAN only when it is the way in** · S
   - AC: D132: 127.0.0.1 while a relay or Tailscale's https is set up, every interface
     otherwise, switched without a restart; the Phone popup's LAN addresses follow. Tests: the
     host for each setting, the switch.
-- [ ] **T124.4 Keys the page cannot read** · M
+  - Status: done. `Store.ListenHost`; `follow` moves the listener on the same port within
+    `relayPoll`; `printAddresses` lists the LAN only while the server listens there.
+    `TestListenHost`, `TestFollow`. Not tried on a Windows or macOS machine (same calls).
+- [x] **T124.4 Keys the page cannot read** · M
   - AC: D132: on a secure page the key is a non-extractable WebCrypto key in IndexedDB, sealing
     and opening async and in order; a raw key kept before is moved when its own page opens;
     `http://` pages and a refused IndexedDB keep the raw key; forgetting removes both. Checked
     in a browser: pairing, the stream, a command, moving an old pairing, the `http://` path.
-- [ ] **T124.5 Only a PDF opens** · XS
+  - Status: done. Checked in Chromium and Firefox (Playwright) against a test server: a new
+    pairing keeps only `{id, k}` in localStorage and a CryptoKey whose export fails; a reload
+    and a moved old pairing watch a pane and send text; the LAN's `http://` page keeps the raw
+    key and works. Safari (WebKit) could not run here.
+- [x] **T124.5 Only a PDF opens** · XS
   - AC: D132: a download's type from its content (`%PDF-`), else `application/octet-stream`;
     Open only for `application/pdf`. Tests: a PDF, HTML named `.pdf`, a `.pdf` symlink to HTML.
-- [ ] **T124.6 Pushes go to push services** · XS
+  - Status: done. `TestDownload` (the symlink case is skipped where symlinks cannot be made).
+- [x] **T124.6 Pushes go to push services** · XS
   - AC: D132: the endpoint's host from the push services' list, port 443, no IP address,
     checked on save and on send; no redirects. Tests: each service, an IP, a LAN name, a port,
     a redirect not followed.
-- [ ] **T124.7 No replay across a restart** · XS
+  - Status: done. `atPushService`, `noRedirect` on whatever client sends. `TestPushServices`,
+    `TestPushNoRedirect`, `TestPushCommand`.
+- [x] **T124.7 No replay across a restart** · XS
   - AC: D132: a message sealed more than 5 s before the server's start is refused. Tests: before
     and after the start, the nonce still once.
+  - Status: done. `Guard.Start`, `StartGrace`. `TestGuardRestart`.
 - [ ] **T124.8 Docs** · XS · deps: T124.1–T124.7
   - AC: D132, docs/RELAY-PROTOCOL.md, GUIDE, README, the relay's README, CHANGELOG (Unreleased).
 - [ ] **T124.9 (USER) The relay updated, on a domain of its own** · XS · deps: T124.1

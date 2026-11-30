@@ -287,12 +287,16 @@ screens live, readable on a small screen: answer them, send a message or a photo
 changed, use a terminal, browse the project's files, commit and push, open a new agent, continue
 one in another CLI, check your limits. It notifies you when an
 agent needs you and locks with Face ID or a fingerprint. At home on the same Wi-Fi, anywhere with
-[Tailscale](https://tailscale.com). Every message is encrypted with a key only your computer and
-your phone hold. See the [user guide](docs/GUIDE.md#your-phone).
+[Tailscale](https://tailscale.com) or a [relay](https://github.com/hamzayogurtcuoglu/i-mux-relay)
+you run on your own server. Every message is encrypted with a key only your computer and your
+phone hold; the relay passes the app itself, so trust it as you trust your computer. See the
+[user guide](docs/GUIDE.md#your-phone).
 
 ### Phone on WSL2
 
-If a phone on your Wi-Fi cannot reach i-mux running in WSL2, enable mirrored networking in
+With a relay or Tailscale's https set up, the phone needs none of this: i-mux then serves it only
+to this computer. If a phone on your Wi-Fi cannot reach i-mux running in WSL2, enable mirrored
+networking in
 `%UserProfile%\.wslconfig` on Windows:
 
 ```ini
