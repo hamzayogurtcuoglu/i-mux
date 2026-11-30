@@ -15,6 +15,10 @@ understand is a new version (v2), never a change to v1.
 - **A room** is one computer's address on a relay: 16 random bytes in URL-safe base64 without
   padding (22 characters, `[A-Za-z0-9_-]{22}`), made by the computer when the relay is set up and
   kept with it.
+- **A room key** is the computer's: 32 random bytes in URL-safe base64 without padding (43
+  characters), made with its room and kept with it. Once a room was connected with a key, the
+  relay takes that room only with the same key, so a computer that holds the relay's secret
+  cannot take another's room (D132).
 - **The secret** is the relay's: 32 random bytes in URL-safe base64 without padding (43
   characters), made on the relay's first start. Only holders of it may connect a computer. The
   relay compares it in constant time.
@@ -50,18 +54,29 @@ Upgrade: websocket
 Sec-WebSocket-Version: 13
 Sec-WebSocket-Key: <16 random bytes, base64>
 Sec-WebSocket-Protocol: imux-relay.v1
+X-Imux-Room-Key: <room key>
 User-Agent: imux/<version>
 ```
+
+`X-Imux-Room-Key` came after the first relays (D132) and stays in v1: an older relay ignores it,
+and an older computer does not send it. The relay keeps the SHA-256 of the first key a room is
+connected with, across its restarts, and compares keys in constant time:
+
+| The room | A connection with a key | A connection without a key |
+|---|---|---|
+| has no key yet | taken; the key is kept | taken, as before |
+| has a key | taken when it is that key, else `409` | `409` |
+
 
 The relay answers:
 
 - `101 Switching Protocols` with `Upgrade: websocket`, the `Sec-WebSocket-Accept` of RFC 6455 and
   `Sec-WebSocket-Protocol: imux-relay.v1`: the connection is now the room's. The computer checks
   both headers.
-- `400` the room is not well formed; `401` the secret is wrong; `426` the request is not a
-  WebSocket of version 13 or names no subprotocol the relay speaks (its answer's
-  `Sec-WebSocket-Protocol` lists the ones it does); `429` the relay has as many rooms as it
-  allows.
+- `400` the room or the room key is not well formed; `401` the secret is wrong; `409` the room
+  has another key; `426` the request is not a WebSocket of version 13 or names no subprotocol the
+  relay speaks (its answer's `Sec-WebSocket-Protocol` lists the ones it does); `429` the relay has
+  as many rooms connected, or keys kept, as it allows.
 
 After `101` the WebSocket carries a byte stream: the payloads of its **binary** messages, in
 order (a text message ends the connection). The computer masks its frames and the relay does
@@ -70,14 +85,16 @@ that stream **the relay is an HTTP/2 client and the computer an HTTP/2 server**,
 knowledge (no TLS inside, no `h2c` upgrade: the relay sends the HTTP/2 preface first). The
 computer serves the same handler it serves on the LAN. A frame's payload is at most 1 MiB.
 
-- One connection per room. A new one for a room that has one replaces it: the relay closes the
-  older one (a computer that woke from sleep is the usual case).
+- One connection per room. A new one for a room that has one replaces it, once it passed the
+  room key's check: the relay closes the older one (a computer that woke from sleep is the usual
+  case) and logs that it did.
 - The relay sends an HTTP/2 PING when nothing came from the computer for 30 s (which also keeps
   proxies from closing an idle WebSocket), and drops a connection that does not answer within
   15 s. The computer, on any loss, dials again after 1 s, doubling up to 60 s, back to 1 s after
   a connection that lasted a minute.
-- A `401` or `426` stops the computer dialing; it reports it (the Phone popup, `imux phone
-  relay`) until the relay is set up again.
+- A `401`, `409` or `426` stops the computer dialing; it reports it (the Phone popup, `imux phone
+  relay`) until the relay is set up again. After a `409` the relay is connected again from
+  scratch (`imux phone relay off`, then its link), which makes a new room and key.
 
 ## Forwarding
 
@@ -102,9 +119,11 @@ A request to `/r/R/<path>?<query>` goes to room `R`'s computer as `/<path>?<quer
 Every message between a paired phone and the computer is sealed with the device's key (D104),
 which only the two hold; the relay passes ciphertext. It can still see the addresses and times
 of the phone and the computer, the sizes of what passes, the room, the device ids in requests,
-and a pairing token (valid once for two minutes, useless without the key in the QR code's
-fragment, which no browser sends). It also passes the app's own files (HTML, JavaScript, CSS),
-which it could change: **use a relay you run or trust.**
+a pairing token (valid once for two minutes, useless without the key in the QR code's
+fragment, which no browser sends), and each computer's room key (it keeps only its hash). It also passes the app's own files (HTML, JavaScript, CSS),
+which it could change: a page it changed could use the keys while it is open (a secure page keeps
+them where its code cannot read them, D132). **Use a relay you run or trust**, on a domain of your
+own: whoever controls the name's DNS can get a certificate for it.
 
 ## Versions
 

@@ -1012,6 +1012,48 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M124: The phone and the relay trust less (added 2026-11-30)
+
+User request: after a security review of the relay and the phone, fix everything it found
+(D132).
+
+- [ ] **T124.1 Room keys on the relay** · S · (i-mux-relay)
+  - AC: D132, docs/RELAY-PROTOCOL.md: a connection with `X-Imux-Room-Key` claims a room that
+    has no key (its SHA-256 kept in `<data>/rooms`, 0600, written atomically, loaded at start; a
+    file that cannot be read stops the relay with its name); a claimed room is taken only with
+    its key (409 otherwise, logged without the key); no key takes an unclaimed room as before;
+    a malformed key is 400; a replaced connection is logged. Tests: claim, the same key
+    replaces, another key and no key are refused, no key on a free room, kept across a restart,
+    malformed, the claims' limit.
+- [ ] **T124.2 Room keys on the computer** · S · deps: T124.1
+  - AC: D132: `Relay.RoomKey` made with a room (and for a room set up before), sent with every
+    connection; 409 stops the dialing with a message that says to connect the relay again.
+    Tests: the header, the key kept with the room, a key made for an old `relay.json`, 409.
+- [ ] **T124.3 The LAN only when it is the way in** · S
+  - AC: D132: 127.0.0.1 while a relay or Tailscale's https is set up, every interface
+    otherwise, switched without a restart; the Phone popup's LAN addresses follow. Tests: the
+    host for each setting, the switch.
+- [ ] **T124.4 Keys the page cannot read** · M
+  - AC: D132: on a secure page the key is a non-extractable WebCrypto key in IndexedDB, sealing
+    and opening async and in order; a raw key kept before is moved when its own page opens;
+    `http://` pages and a refused IndexedDB keep the raw key; forgetting removes both. Checked
+    in a browser: pairing, the stream, a command, moving an old pairing, the `http://` path.
+- [ ] **T124.5 Only a PDF opens** · XS
+  - AC: D132: a download's type from its content (`%PDF-`), else `application/octet-stream`;
+    Open only for `application/pdf`. Tests: a PDF, HTML named `.pdf`, a `.pdf` symlink to HTML.
+- [ ] **T124.6 Pushes go to push services** · XS
+  - AC: D132: the endpoint's host from the push services' list, port 443, no IP address,
+    checked on save and on send; no redirects. Tests: each service, an IP, a LAN name, a port,
+    a redirect not followed.
+- [ ] **T124.7 No replay across a restart** · XS
+  - AC: D132: a message sealed more than 5 s before the server's start is refused. Tests: before
+    and after the start, the nonce still once.
+- [ ] **T124.8 Docs** · XS · deps: T124.1–T124.7
+  - AC: D132, docs/RELAY-PROTOCOL.md, GUIDE, README, the relay's README, CHANGELOG (Unreleased).
+- [ ] **T124.9 (USER) The relay updated, on a domain of its own** · XS · deps: T124.1
+  - AC: the owner's relay runs the release with room keys, on its own domain, and both phones
+    pair again there.
+
 ## M123: Files from the computer to the phone (added 2026-11-29)
 
 User request: download a project's file to the phone, any kind, and open a PDF (D131).
