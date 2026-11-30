@@ -1012,6 +1012,32 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M126: Auto-approve under a long change (added 2026-11-30)
+
+User request: Auto-approve gets stuck when code arrives or a long text asks approval — the one
+in the list is not approved; link prompts (WebFetch and the like) get no key either (D134).
+
+- [x] **T126.1 The prompt is read under a long change** · S
+  - AC: `approve`: the lines above the choices are kept up to 50 — OpenCode's "Permission
+    required" header sits above what it asks about, and a long command or a code diff pushed it
+    out of the old 12 — and its buttons are looked for among the last 6 lines. Unit tests with
+    synthetic long-change screens (paths under /home/test).
+  - Status: done. `aboveLines` 12 → 50 (`approve.go`), the button window 4 → 6 lines
+    (`openCodeLines` call). `TestAnswer`'s "opencode under a long change" fails on the old
+    window and passes now.
+- [x] **T126.2 What is left to the user is said** · S · deps: T126.1
+  - AC: the Approver writes one line per screen to its log when Auto-approve is on and a screen
+    that asks the user something gets no answer: no prompt ends the screen, no choice holds one
+    of the words (the words named), or OpenCode's colors show another button. Nothing of a
+    screen is written, as D112 keeps. Unit tests: each note once per screen, keyed by the
+    screen's hash.
+  - Status: done. `Approver.note` (`watch/approve.go`), an FNV hash of the screen per pane
+    instance; `TestApproverNotes` covers the three notes and their once-per-screen rule.
+- [x] **T126.3 Docs** · XS · deps: T126.2
+  - AC: D134, CHANGELOG (Unreleased).
+  - Status: done. The next prompt left to the user names its reason in `~/.imux/watch.log`, so
+    the owner's report ("a link", "code", "a long text") meets the parser's word for it.
+
 ## M125: Phone access off from the phone (added 2026-11-30)
 
 User request: a button on the phone's main screen that turns phone access off on the computer,
