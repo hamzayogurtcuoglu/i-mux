@@ -1012,6 +1012,20 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M127: A new agent from the phone in a tab of its own (added 2026-11-30)
+
+User request: the phone showed about 10 lines of an agent: another agent had been opened beside
+it, and a pane shows on the phone at its own size. A new agent (or terminal) from the phone's +
+opens in a new tab instead, behind the desktop's (D116, refined).
+
+- [ ] **T127.1 `imux tab --behind`, and the phone uses it** · S
+  - AC: D116: `imux tab <agent|shell> --behind` opens the tab without showing it (`new-window
+    -d`); the phone's `new` runs it instead of `imux split`. e2e: a new agent and a terminal
+    from the phone are in tabs of their own, the agent's pane keeps its height and the
+    session's current tab does not change. Every system: the same engine command everywhere.
+- [ ] **T127.2 Docs** · XS · deps: T127.1
+  - AC: D116, GUIDE, CHANGELOG (Unreleased).
+
 ## M126: Auto-approve under a long change (added 2026-11-30)
 
 User request: Auto-approve gets stuck when code arrives or a long text asks approval — the one
