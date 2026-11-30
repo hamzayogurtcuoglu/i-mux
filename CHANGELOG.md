@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.84.0] - 2026-11-30
+
 ### Added
 
 - **Turn phone access off from the phone.** ⏻ at the top of the phone's list turns this
