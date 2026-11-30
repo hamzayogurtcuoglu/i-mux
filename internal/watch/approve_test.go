@@ -228,3 +228,32 @@ func TestApproverNotes(t *testing.T) {
 		t.Fatalf("notes so far: %d, want 3:\n%s", got, buf.String())
 	}
 }
+
+// A screen still changing writes no note (D134): an agent writing about
+// permissions, "Allow once" in its text, is no prompt yet; once its screen
+// holds still the note comes, once.
+func TestApproverNoteStill(t *testing.T) {
+	clk := testutil.Clock()
+	f := &fakeServer{screens: map[string]string{}, screensE: map[string]string{}}
+	var buf bytes.Buffer
+	a := &Approver{
+		T:     &engine.Client{Bin: "imux-core", Socket: "t", Runner: f},
+		On:    true,
+		Words: config.DefaultApproveWords,
+		Log:   log.New(&buf, "", 0),
+	}
+	cl := PaneRow{ID: "%1", Agent: session.Claude, Start: clk.Now()}
+	tick := func() { a.Tick(context.Background(), []PaneRow{cl}, f.screens, clk.Now()) }
+	for i := range 5 {
+		f.screens["%1"] = "Auto-approve answers \"Allow once\" for you.\nline " + strconv.Itoa(i) + "\n"
+		tick()
+	}
+	if buf.Len() != 0 {
+		t.Fatalf("notes while the screen changed:\n%s", buf.String())
+	}
+	tick()
+	tick()
+	if n := strings.Count(buf.String(), "no prompt ends it"); n != 1 {
+		t.Fatalf("the screen once still: %d notes, want 1:\n%s", n, buf.String())
+	}
+}

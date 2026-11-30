@@ -1033,11 +1033,13 @@ in the list is not approved; link prompts (WebFetch and the like) get no key eit
     screen's hash.
   - Status: done. `Approver.note` (`watch/approve.go`), an FNV hash of the screen per pane
     instance; `TestApproverNotes` covers the three notes and their once-per-screen rule.
-- [ ] **T126.4 A note only for a screen that holds still** · XS · deps: T126.2
+- [x] **T126.4 A note only for a screen that holds still** · XS · deps: T126.2
   - AC: D134: the Approver keeps each pane's last screen hash and notes only a screen that is
     the same as at the last tick, so an agent writing text that reads like a question ("Allow
     once", "Do you want to proceed?") while its screen changes writes nothing. Unit test: a
     changing screen writes no note; the same screen once still writes one.
+  - Status: done. `Approver.seen`, `screenSum`; `TestApproverNoteStill` wrote five notes for
+    five changing screens before and none now; `TestApproverNotes` passes unchanged.
 - [x] **T126.3 Docs** · XS · deps: T126.2
   - AC: D134, CHANGELOG (Unreleased).
   - Status: done. The next prompt left to the user names its reason in `~/.imux/watch.log`, so

@@ -13,8 +13,9 @@ All notable changes to i-mux are listed here. The format follows
   looked for only among the 12 non-blank lines above them: a long command or a big diff hid it,
   and a prompt the owner could see on his screen was left to him with nothing said. Up to 50
   lines are read now, and the buttons are looked for among the last 6.
-- **A prompt Auto-approve leaves says why in the watcher's log.** One line per screen, naming
-  the pane, the agent and the words: the choices do not end the screen, none of them holds one
+- **A prompt Auto-approve leaves says why in the watcher's log.** One line per screen, once it
+  holds still (an agent still writing about permissions writes none), naming the pane, the
+  agent and the words: the choices do not end the screen, none of them holds one
   of the words, or OpenCode's colors show another button. Nothing of a screen is written to the
   log, as before; the next stuck prompt — a link prompt, code, a long text — names its reason
   there, so it can be fixed where it hurts.
