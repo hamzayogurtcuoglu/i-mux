@@ -6,6 +6,14 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Switching computers on the phone works across versions again.** After 0.83.1 moved a
+  computer's key, a page served by an older i-mux on the same relay no longer listed that
+  computer, so the phone could not switch back to it. Older pages list it again, and the list
+  says when a computer is off or asleep instead of opening a page that cannot load.
+- `imux phone on` names the relay's address where it lists how a phone reaches i-mux.
+
 ## [0.83.1] - 2026-11-30
 
 ### Security

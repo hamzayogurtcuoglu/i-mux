@@ -34,6 +34,7 @@ const T = {
   refresh: TR ? "Yenile" : "Refresh",
   computers: TR ? "Bilgisayarlar" : "Computers",
   computer_n: TR ? "Bilgisayar %s" : "Computer %s",
+  computer_away: TR ? "Bu bilgisayar şu an relay'e bağlı değil (kapalı ya da uykuda)." : "That computer is not connected to the relay now (off or asleep).",
   edit: TR ? "Düzenle" : "Edit",
   download: TR ? "İndir" : "Download",
   open_file: TR ? "Aç" : "Open",
@@ -187,8 +188,17 @@ function computerMenu() {
   const list = computers();
   openSheet(T.computers, [{ items: list.map((c) => ({
     label: c.name, on: c.path === location.pathname, disabled: c.path === location.pathname,
-    run: () => { location.href = c.path; },
+    run: () => switchTo(c.path),
   })) }]);
+}
+// switchTo opens another computer's page, once the relay says it is there:
+// a computer that is off or asleep is said to be away, not left for (D132).
+async function switchTo(path) {
+  try {
+    const r = await fetch(path, { method: "HEAD", cache: "no-store" });
+    if (r.status === 503 || r.status === 404) return toast(T.computer_away, 4000);
+  } catch { return toast(T.computer_away, 4000); }
+  location.href = path;
 }
 // The list's title: this computer's name, and with others a ▾ to switch.
 function listTitle() {
@@ -235,6 +245,10 @@ function keyStore(mode, f) {
   });
 }
 let key = null, aad = null; // a CryptoKey, or the raw key's bytes
+// A moved pairing's "key" is this word, no key: an older i-mux's page on
+// the same relay lists only pairings that have a "key" (D130, D132).
+const MOVED = "idb";
+const rawKey = (d) => !!d.key && d.key !== MOVED;
 // useDevice takes a pairing's key: on a secure page from IndexedDB, where a
 // raw key kept before is moved (this page's own only: another computer's
 // page may be an older i-mux's, which reads the raw key).
@@ -244,17 +258,18 @@ async function useDevice(d) {
   key = null;
   if (SUBTLE) {
     try {
-      if (d.key) {
+      if (d.k) {
+        key = (await keyStore("readonly", (s) => s.get(KEY))) || null;
+        d.key = MOVED;
+      } else if (rawKey(d)) {
         key = await SUBTLE.importKey("raw", b64uDecode(d.key), "AES-GCM", false, ["encrypt", "decrypt"]);
         await keyStore("readwrite", (s) => s.put(key, KEY));
-        delete d.key;
+        d.key = MOVED;
         d.k = 1;
-      } else if (d.k) {
-        key = (await keyStore("readonly", (s) => s.get(KEY))) || null;
       }
     } catch { key = null; }
   }
-  if (!key && d.key) key = b64uDecode(d.key);
+  if (!key && !d.k && rawKey(d)) key = b64uDecode(d.key);
   keep();
 }
 async function seal(obj) {
