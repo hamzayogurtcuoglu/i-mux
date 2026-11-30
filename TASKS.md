@@ -1017,7 +1017,7 @@ slow (about a second).
 User request: after a security review of the relay and the phone, fix everything it found
 (D132).
 
-- [ ] **T124.1 Room keys on the relay** · S · (i-mux-relay)
+- [x] **T124.1 Room keys on the relay** · S · (i-mux-relay)
   - AC: D132, docs/RELAY-PROTOCOL.md: a connection with `X-Imux-Room-Key` claims a room that
     has no key (its SHA-256 kept in `<data>/rooms`, 0600, written atomically, loaded at start; a
     file that cannot be read stops the relay with its name); a claimed room is taken only with
@@ -1025,6 +1025,11 @@ User request: after a security review of the relay and the phone, fix everything
     a malformed key is 400; a replaced connection is logged. Tests: claim, the same key
     replaces, another key and no key are refused, no key on a free room, kept across a restart,
     malformed, the claims' limit.
+  - Status: done in i-mux-relay (`keys.go`, `--max-keys`, keys in `<data>/rooms`). Its tests
+    also found that replacing a connection could hang (the room's HTTP/2 state hook closed the
+    room again inside the same `sync.Once`), fixed there. Checked with the real binary and
+    i-mux's computer side: another key and no key get 409, the room's own key is taken, and
+    all of it holds after the relay restarts.
 - [x] **T124.2 Room keys on the computer** · S · deps: T124.1
   - AC: D132: `Relay.RoomKey` made with a room (and for a room set up before), sent with every
     connection; 409 stops the dialing with a message that says to connect the relay again.
@@ -1062,8 +1067,9 @@ User request: after a security review of the relay and the phone, fix everything
   - AC: D132: a message sealed more than 5 s before the server's start is refused. Tests: before
     and after the start, the nonce still once.
   - Status: done. `Guard.Start`, `StartGrace`. `TestGuardRestart`.
-- [ ] **T124.8 Docs** · XS · deps: T124.1–T124.7
+- [x] **T124.8 Docs** · XS · deps: T124.1–T124.7
   - AC: D132, docs/RELAY-PROTOCOL.md, GUIDE, README, the relay's README, CHANGELOG (Unreleased).
+  - Status: done.
 - [ ] **T124.9 (USER) The relay updated, on a domain of its own** · XS · deps: T124.1
   - AC: the owner's relay runs the release with room keys, on its own domain, and both phones
     pair again there.

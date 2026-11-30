@@ -110,8 +110,9 @@ A request to `/r/R/<path>?<query>` goes to room `R`'s computer as `/<path>?<quer
   serves TLS itself.
 - No computer connected for `R` (or `R` not well formed): `503` (`404` for a malformed room)
   with a short page: "This computer is not connected to the relay."
-- Limits (the relay's flags change them): 100 rooms; 100 requests at once per room; per client
-  address 20 requests a second with bursts of 40 (`429` beyond); 10 s to send request headers.
+- Limits (the relay's flags change them): 100 rooms; 1000 rooms' keys kept; 100 requests at once
+  per room; per client address 20 requests a second with bursts of 40 (`429` beyond); 10 s to
+  send request headers.
   Streams have no time limit while both ends are there.
 
 ## What a relay can see
