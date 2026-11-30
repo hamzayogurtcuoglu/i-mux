@@ -166,6 +166,18 @@ func TestAnswer(t *testing.T) {
 			"Enter",
 		},
 		{
+			// OpenCode asks about a long change (a code patch) and its
+			// header sits far above the buttons (D134): farther than the
+			// old 12-line window, still within a pane's screen.
+			"opencode under a long change",
+			"opencode",
+			"△ Permission required\n" +
+				" edit file: /home/test/src/app.go\n" +
+				strings.Repeat("│ + a line of the change\n", 20) +
+				" Allow once  Allow always  Reject  enter confirm\n",
+			"Enter",
+		},
+		{
 			"an agent i-mux has no rules of its own for",
 			"aider",
 			"Do you want to proceed?\n" +

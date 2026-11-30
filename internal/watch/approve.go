@@ -2,8 +2,10 @@ package watch
 
 import (
 	"context"
+	"hash/fnv"
 	"log"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/approve"
@@ -29,6 +31,7 @@ type Approver struct {
 	GiveUp time.Duration
 
 	answered map[string]*answer // pane instance → the prompt it answers
+	noted    map[string]uint64  // pane instance → the last screen said about (D134)
 }
 
 // answer is what became of one prompt, and how many the pane's agent has
@@ -96,6 +99,12 @@ func (a *Approver) Tick(ctx context.Context, panes []PaneRow, screens map[string
 			if st.hash != 0 {
 				st.hash, st.failed, st.at = 0, false, time.Time{}
 			}
+			if Asking(screen) {
+				// A screen that asks the user something, but no prompt
+				// ends it (D134): said once, so the owner knows why no
+				// answer came.
+				a.note(inst, screen, "pane %s %s: the screen asks, but no prompt ends it; left to the user", p.ID, p.Agent)
+			}
 			continue
 		}
 		h := q.Hash()
@@ -111,6 +120,7 @@ func (a *Approver) Tick(ctx context.Context, panes []PaneRow, screens map[string
 		}
 		key, label, ok := approve.Answer(string(p.Agent), q, a.Words)
 		if !ok || key == "" {
+			a.note(inst, screen, "pane %s %s: no choice holds one of the words (%s); left to the user", p.ID, p.Agent, strings.Join(a.Words, ", "))
 			continue
 		}
 		pd := pending{row: p, inst: inst, hash: h, key: key, label: label}
@@ -137,6 +147,8 @@ func (a *Approver) Tick(ctx context.Context, panes []PaneRow, screens map[string
 			for _, pd := range colored {
 				if approve.Highlighted(sec["ap"+pd.row.ID], pd.label) {
 					out = append(out, pd)
+				} else {
+					a.note(pd.inst, screens[pd.row.ID], "pane %s %s: the colors do not show %q highlighted; left to the user", pd.row.ID, pd.row.Agent, pd.label)
 				}
 			}
 		}
@@ -178,6 +190,28 @@ func (a *Approver) prune(live map[string]bool) {
 			delete(a.answered, k)
 		}
 	}
+	for k := range a.noted {
+		if !live[k] {
+			delete(a.noted, k)
+		}
+	}
+}
+
+// note says once, per screen, why a pane that asks the user something got no
+// answer (D134): a screen's content is never written, only its hash keeps
+// the note from repeating on every tick.
+func (a *Approver) note(inst, screen, format string, args ...any) {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(screen))
+	sum := h.Sum64()
+	if a.noted == nil {
+		a.noted = map[string]uint64{}
+	}
+	if a.noted[inst] == sum {
+		return
+	}
+	a.noted[inst] = sum
+	a.logf(format, args...)
 }
 
 func (a *Approver) logf(format string, args ...any) {

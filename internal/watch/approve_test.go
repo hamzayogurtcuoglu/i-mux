@@ -1,7 +1,9 @@
 package watch
 
 import (
+	"bytes"
 	"context"
+	"log"
 	"strconv"
 	"strings"
 	"testing"
@@ -158,5 +160,71 @@ func TestApproverOpenCode(t *testing.T) {
 		if strings.Contains(strings.Join(e, " "), "send-keys -t %4") {
 			t.Fatalf("another button highlighted, yet answered: %s", strings.Join(e, " "))
 		}
+	}
+}
+
+// A pane that asks the user something but gets no answer says why, once per
+// screen (D134): no prompt ends it, no choice holds one of the words, or the
+// colors show another button. Nothing of the screen itself is logged.
+func TestApproverNotes(t *testing.T) {
+	clk := testutil.Clock()
+	f := &fakeServer{screens: map[string]string{}, screensE: map[string]string{}}
+	var buf bytes.Buffer
+	a := &Approver{
+		T:     &engine.Client{Bin: "imux-core", Socket: "t", Runner: f},
+		On:    true,
+		Words: config.DefaultApproveWords,
+		Log:   log.New(&buf, "", 0),
+	}
+	ctx := context.Background()
+	cl := PaneRow{ID: "%1", Agent: session.Claude, Start: clk.Now()}
+	oc := PaneRow{ID: "%4", Agent: session.OpenCode, Start: clk.Now()}
+	tick := func(panes ...PaneRow) {
+		a.Tick(ctx, panes, f.screens, clk.Now())
+	}
+	count := func(needle string) int {
+		return strings.Count(buf.String(), needle)
+	}
+
+	// A numbered list above the input box: the screen asks, but no prompt
+	// ends it.
+	f.screens["%1"] = "Do you want me to update the docs?\n" +
+		"❯ 1. Yes\n" +
+		"  2. No\n" +
+		"╭──────────────╮\n│ >           │\n╰──────────────╯\n" +
+		"? for shortcuts\n"
+	tick(cl)
+	tick(cl)
+	if n := count("no prompt ends it"); n != 1 {
+		t.Fatalf("a screen that asks with no prompt: %d notes, want 1:\n%s", n, buf.String())
+	}
+
+	// A prompt whose choices hold none of the words.
+	f.screens["%1"] = "Do you want me to update the docs?\n" +
+		"❯ 1. main.go\n" +
+		"  2. main_test.go\n"
+	tick(cl)
+	tick(cl)
+	if n := count("no choice holds one of the words (yes, allow)"); n != 1 {
+		t.Fatalf("choices without a word: %d notes, want 1:\n%s", n, buf.String())
+	}
+
+	// OpenCode's colors show another button.
+	f.screens["%4"] = "△ Permission required\n Allow once  Allow always  Reject  enter confirm\n"
+	f.screensE["%4"] = "\x1b[48;5;24m Allow once \x1b[48;5;24m Allow always \x1b[48;5;24m Reject \x1b[49m"
+	tick(oc)
+	tick(oc)
+	if n := count(`the colors do not show "Allow once" highlighted`); n != 1 {
+		t.Fatalf("colors against the choice: %d notes, want 1:\n%s", n, buf.String())
+	}
+
+	// An answered prompt says nothing: the note is for what is left.
+	f.screens["%1"] = "Do you want to proceed?\n❯ 1. Yes\n  2. No\n"
+	tick(cl)
+	if strings.Contains(buf.String(), "%1: answered") {
+		t.Fatalf("an answered prompt noted:\n%s", buf.String())
+	}
+	if got := count("left to the user"); got != 3 {
+		t.Fatalf("notes so far: %d, want 3:\n%s", got, buf.String())
 	}
 }

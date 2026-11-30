@@ -35,8 +35,10 @@ type Prompt struct {
 }
 
 // aboveLines is how many non-blank lines above the choices may hold the
-// question.
-const aboveLines = 12
+// question (D134): OpenCode's "Permission required" header sits above what
+// it asks about — a long command, a code patch — so the window is a pane's
+// screen, not the few lines nearest the choices.
+const aboveLines = 50
 
 // maxOptions bounds the choices read from one screen: their keys are digits.
 const maxOptions = 9
@@ -90,8 +92,10 @@ func Find(screen string) *Prompt {
 		return &Prompt{Options: rows, Above: above(lines[:i])}
 	}
 	// OpenCode's buttons: "Allow once", "Allow always", "Reject" in a row (a
-	// column on a narrow terminal), the key hints beside or below them.
-	if p, at := openCodeLines(lines, max(0, i-4), i); p != nil {
+	// column on a narrow terminal), the key hints beside or below them;
+	// looked for among the last 6 lines, for the footer's extra hint rows
+	// (D134).
+	if p, at := openCodeLines(lines, max(0, i-6), i); p != nil {
 		p.Above = above(lines[:at])
 		return p
 	}
