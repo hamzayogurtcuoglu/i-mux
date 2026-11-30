@@ -243,7 +243,8 @@ target may hand on a task once more, no further. Details: [the agent bus](AGENT-
 4. A project's terminals are listed under its agents: tap one to see it and type commands. A tap
    on a project's name opens its menu: **Files** (browse the project and read a file or an image),
    **Git** (the branch, the changes and the last commits; **Commit**, **Pull**, **Push** and
-   **Branch**), **Changes**, **+ New agent** and **+ New terminal**. Pull only fast-forwards; push
+   **Branch**), **Changes**, **+ New agent** and **+ New terminal** (each in a new tab, behind the
+   one your computer shows, so no agent's screen is halved). Pull only fast-forwards; push
    and pull use your computer's own credentials and stop with git's message when they need a
    password.
 5. **⋯ at the top of the list** is the app's menu: **Limits** (each CLI's state and usage, as

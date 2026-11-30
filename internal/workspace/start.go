@@ -38,20 +38,45 @@ func (w *WS) launchNew(ctx context.Context, l Launch, target string, create func
 	if err != nil {
 		return "", err
 	}
-	cmds := []engine.Cmd{create(w.execCmd(p))}
-	cmds = append(cmds, optCmds(target, te, append(append(Trail{}, l.Before...), te), l.CWD, w.Label(l.Agent))...)
-	if l.Env != "" && envfile.Exists(l.Env) {
-		c := engine.Cmd{"set-option", "-p"}
-		if target != "" {
-			c = append(c, "-t", target)
+	opts := func(target string) []engine.Cmd {
+		cmds := optCmds(target, te, append(append(Trail{}, l.Before...), te), l.CWD, w.Label(l.Agent))
+		if l.Env != "" && envfile.Exists(l.Env) {
+			c := engine.Cmd{"set-option", "-p"}
+			if target != "" {
+				c = append(c, "-t", target)
+			}
+			cmds = append(cmds, append(c, OptEnv, l.Env))
 		}
-		cmds = append(cmds, append(c, OptEnv, l.Env))
+		return cmds
 	}
-	out, err := w.T.Run(ctx, cmds...)
+	if target == afterCreate {
+		out, err := w.T.Run(ctx, create(w.execCmd(p)))
+		if err != nil {
+			os.Remove(p)
+			return "", err
+		}
+		pane, err := newPaneID(out)
+		if err != nil {
+			return "", err
+		}
+		_, err = w.T.Run(ctx, opts(pane)...)
+		return pane, err
+	}
+	out, err := w.T.Run(ctx, append([]engine.Cmd{create(w.execCmd(p))}, opts(target)...)...)
 	if err != nil {
 		os.Remove(p)
 		return "", err
 	}
+	return newPaneID(out)
+}
+
+// afterCreate, as launchNew's target, sets the new pane's options by its id
+// once create printed it: a tab opened behind (new-window -d) is not the
+// current pane, which options without -t would land on (D116).
+const afterCreate = "{created}"
+
+// newPaneID is the pane id a create command printed first.
+func newPaneID(out string) (string, error) {
 	pane := strings.TrimSpace(strings.SplitN(out, "\n", 2)[0])
 	if !strings.HasPrefix(pane, "%") {
 		return "", fmt.Errorf("engine: unexpected new pane id %q", pane)
@@ -128,7 +153,7 @@ func (w *WS) StartEnv(ctx context.Context, id session.AgentID, cwd, env string) 
 
 // NewWindow opens a window with agent id next to the caller's pane (imux
 // invoked inside the workspace), with environment env ("" none, D101).
-func (w *WS) NewWindow(ctx context.Context, fromPane string, id session.AgentID, cwd, env string) (string, error) {
+func (w *WS) NewWindow(ctx context.Context, fromPane string, id session.AgentID, cwd, env string, behind bool) (string, error) {
 	if id == "" {
 		var err error
 		if id, err = w.DefaultAgent(); err != nil {
@@ -139,8 +164,12 @@ func (w *WS) NewWindow(ctx context.Context, fromPane string, id session.AgentID,
 	if err != nil {
 		return "", err
 	}
-	pane, err := w.launchNew(ctx, Launch{Agent: id, CWD: cwd, Env: env}, "", func(cmd []string) engine.Cmd {
-		return append(engine.Cmd{"new-window", "-a", "-t", strings.TrimSpace(win), "-c", cwd, "-P", "-F", "#{pane_id}"}, cmd...)
+	target := ""
+	if behind {
+		target = afterCreate
+	}
+	pane, err := w.launchNew(ctx, Launch{Agent: id, CWD: cwd, Env: env}, target, func(cmd []string) engine.Cmd {
+		return append(newWindowCmd(strings.TrimSpace(win), cwd, behind), cmd...)
 	})
 	if err == nil {
 		w.maybeSidebar(ctx, pane)
@@ -355,7 +384,7 @@ const ShellAgent = "shell"
 // SplitShell opens the user's shell (no agent) next to pane, in cwd, with
 // environment env ("" none, D101).
 func (w *WS) SplitShell(ctx context.Context, pane, cwd string, horizontal, before bool, env string) (string, error) {
-	np, err := w.newShell(ctx, splitCmd(pane, cwd, horizontal, before), cwd, env)
+	np, err := w.newShell(ctx, splitCmd(pane, cwd, horizontal, before), cwd, env, false)
 	if err != nil {
 		return "", err
 	}
@@ -365,12 +394,12 @@ func (w *WS) SplitShell(ctx context.Context, pane, cwd string, horizontal, befor
 
 // NewShellWindow opens a tab with the user's shell after fromPane's tab,
 // with a sidebar and environment env ("" none, D101).
-func (w *WS) NewShellWindow(ctx context.Context, fromPane, cwd, env string) (string, error) {
+func (w *WS) NewShellWindow(ctx context.Context, fromPane, cwd, env string, behind bool) (string, error) {
 	win, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", fromPane, "#{window_id}"})
 	if err != nil {
 		return "", err
 	}
-	pane, err := w.newShell(ctx, engine.Cmd{"new-window", "-a", "-t", strings.TrimSpace(win), "-c", cwd, "-P", "-F", "#{pane_id}"}, cwd, env)
+	pane, err := w.newShell(ctx, newWindowCmd(strings.TrimSpace(win), cwd, behind), cwd, env, behind)
 	if err != nil {
 		return "", err
 	}
@@ -378,11 +407,21 @@ func (w *WS) NewShellWindow(ctx context.Context, fromPane, cwd, env string) (str
 	return pane, nil
 }
 
+// newWindowCmd opens a tab after window win, in cwd, printing its pane;
+// behind keeps the session's current tab (the phone's +, D116).
+func newWindowCmd(win, cwd string, behind bool) engine.Cmd {
+	c := engine.Cmd{"new-window", "-a"}
+	if behind {
+		c = append(c, "-d")
+	}
+	return append(c, "-t", win, "-c", cwd, "-P", "-F", "#{pane_id}")
+}
+
 // newShell runs create (a split-window or new-window that prints the new
 // pane's id) for the user's shell. With environment env the shell starts
 // through `imux __exec` with its variables, and the pane gets @imux_env in
 // the same exec (D101), as launchNew does for an agent.
-func (w *WS) newShell(ctx context.Context, create engine.Cmd, cwd, env string) (string, error) {
+func (w *WS) newShell(ctx context.Context, create engine.Cmd, cwd, env string, behind bool) (string, error) {
 	cmds, spec := []engine.Cmd{create}, ""
 	if env != "" && envfile.Exists(env) {
 		argv, path, err := w.shellSpec(sysx.ShellArgv(w.loginShell(ctx)), "", cwd, env)
@@ -390,6 +429,21 @@ func (w *WS) newShell(ctx context.Context, create engine.Cmd, cwd, env string) (
 			return "", err
 		}
 		cmds, spec = []engine.Cmd{append(create, argv...), {"set-option", "-p", OptEnv, env}}, path
+	}
+	if behind && len(cmds) > 1 {
+		// A tab opened behind is not the current pane: its option by id
+		// (D116).
+		out, err := w.T.Run(ctx, cmds[0])
+		if err != nil {
+			os.Remove(spec)
+			return "", err
+		}
+		pane, err := newPaneID(out)
+		if err != nil {
+			return "", err
+		}
+		_, err = w.T.Run(ctx, engine.Cmd{"set-option", "-p", "-t", pane, OptEnv, env})
+		return pane, err
 	}
 	out, err := w.T.Run(ctx, cmds...)
 	if err != nil {

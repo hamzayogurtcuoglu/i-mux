@@ -1018,13 +1018,18 @@ User request: the phone showed about 10 lines of an agent: another agent had bee
 it, and a pane shows on the phone at its own size. A new agent (or terminal) from the phone's +
 opens in a new tab instead, behind the desktop's (D116, refined).
 
-- [ ] **T127.1 `imux tab --behind`, and the phone uses it** · S
+- [x] **T127.1 `imux tab --behind`, and the phone uses it** · S
   - AC: D116: `imux tab <agent|shell> --behind` opens the tab without showing it (`new-window
     -d`); the phone's `new` runs it instead of `imux split`. e2e: a new agent and a terminal
     from the phone are in tabs of their own, the agent's pane keeps its height and the
     session's current tab does not change. Every system: the same engine command everywhere.
-- [ ] **T127.2 Docs** · XS · deps: T127.1
+  - Status: done. `newWindowCmd`; a tab opened behind gets its pane options by id
+    (`afterCreate`), since options without `-t` landed on the shown tab's pane (the e2e test
+    caught it: the old agent was labelled with the new one's CLI). `TestNewWindowBehind`;
+    `TestPhoneActions` fails on the old split ("23 to 11 rows") and passes now.
+- [x] **T127.2 Docs** · XS · deps: T127.1
   - AC: D116, GUIDE, CHANGELOG (Unreleased).
+  - Status: done.
 
 ## M126: Auto-approve under a long change (added 2026-11-30)
 

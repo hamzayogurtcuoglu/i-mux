@@ -205,7 +205,7 @@ func init() {
 	})
 	register(&command{
 		Name:    "tab",
-		Args:    "<agent|shell> [--pane %N] [--client C]",
+		Args:    "<agent|shell> [--pane %N] [--client C] [--behind]",
 		Summary: "cmd.tab",
 		Run:     runTab,
 	})
@@ -289,6 +289,7 @@ func runTab(e *Env, args []string) error {
 	paneF := fs.String("pane", "", "a pane of the project (default: this pane)")
 	clientF := fs.String("client", "", "client for messages")
 	envF := fs.String("env", "", "start it with this environment (imux env ls)")
+	behindF := fs.Bool("behind", false, "open it behind the current tab, which stays shown (the phone's +)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -325,7 +326,7 @@ func runTab(e *Env, args []string) error {
 		return err
 	}
 	if shell {
-		np, err := w.NewShellWindow(ctx, p.ID, p.CWD, env)
+		np, err := w.NewShellWindow(ctx, p.ID, p.CWD, env, *behindF)
 		if err != nil {
 			w.Message(ctx, *clientF, p.ID, err.Error())
 			return err
@@ -338,7 +339,7 @@ func runTab(e *Env, args []string) error {
 		w.Message(ctx, *clientF, p.ID, err.Error())
 		return err
 	}
-	np, err := w.NewWindow(ctx, p.ID, id, p.CWD, env)
+	np, err := w.NewWindow(ctx, p.ID, id, p.CWD, env, *behindF)
 	if err != nil {
 		w.Message(ctx, *clientF, p.ID, err.Error())
 		return err

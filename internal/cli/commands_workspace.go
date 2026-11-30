@@ -190,7 +190,7 @@ func defaultAction(e *Env, args []string) error {
 		}
 	}
 	if pane := engine.PaneOfEnv(); pane != "" && w.T.Inside(engine.SocketOfEnv()) {
-		p, err := w.NewWindow(ctx, pane, id, cwd, "")
+		p, err := w.NewWindow(ctx, pane, id, cwd, "", false)
 		if err != nil {
 			return err
 		}

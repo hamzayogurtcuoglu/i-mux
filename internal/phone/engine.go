@@ -151,7 +151,9 @@ func (e *CoreEngine) Act(ctx context.Context, a Action) error {
 	case "switch":
 		return e.imux(ctx, "switch", "--pane", a.Pane, a.CLI)
 	case "new":
-		return e.imux(ctx, "split", "--pane", a.Pane, a.CLI)
+		// A tab of its own, behind the desktop's: beside an agent it would
+		// halve that agent's screen on the phone (D116).
+		return e.imux(ctx, "tab", "--behind", "--pane", a.Pane, a.CLI)
 	case "rename":
 		return e.imux(ctx, "rename", "--pane", a.Pane, a.Name)
 	}

@@ -70,6 +70,13 @@ func TestPhoneActions(t *testing.T) {
 	}
 	h.waitFor("the name", 5*time.Second, func() bool { return h.paneOpt(agent, "#{@imux_name}") == "api işi" })
 
+	// A new agent from the phone has a tab of its own, behind the desktop's
+	// (D116): beside the agent it halved that agent's screen on the phone.
+	sess := h.paneOpt(agent, "#{session_name}")
+	shown := func() string {
+		return strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", "="+sess+":", "#{window_id}"))
+	}
+	tab, rows, before := h.paneOpt(agent, "#{window_id}"), h.paneOpt(agent, "#{pane_height}"), shown()
 	if err := eng.Act(ctx, phone.Action{Op: "new", Pane: agent, CLI: "codex"}); err != nil {
 		t.Fatal(err)
 	}
@@ -84,6 +91,15 @@ func TestPhoneActions(t *testing.T) {
 		}
 		return false
 	})
+	if w := h.paneOpt(added, "#{window_id}"); w == tab {
+		t.Errorf("the new agent is in the agent's tab %s", w)
+	}
+	if r := h.paneOpt(agent, "#{pane_height}"); r != rows {
+		t.Errorf("the agent's pane went from %s to %s rows", rows, r)
+	}
+	if now := shown(); now != before {
+		t.Errorf("the desktop's tab moved from %s to %s", before, now)
+	}
 
 	if err := eng.Act(ctx, phone.Action{Op: "switch", Pane: agent, CLI: "codex"}); err != nil {
 		t.Fatal(err)
@@ -140,12 +156,16 @@ func TestPhoneActions(t *testing.T) {
 		}
 		return n, cmd
 	}
-	before, _ := shells()
+	nShells, _ := shells()
+	shownBefore := shown()
 	if err := eng.Act(ctx, phone.Action{Op: "new", Pane: agent, CLI: "shell"}); err != nil {
 		t.Fatal(err)
 	}
 	h.waitFor("the terminal listed", 10*time.Second, func() bool {
 		n, cmd := shells()
-		return n == before+1 && cmd != ""
+		return n == nShells+1 && cmd != ""
 	})
+	if now := shown(); now != shownBefore {
+		t.Errorf("a terminal from the phone moved the desktop's tab from %s to %s", shownBefore, now)
+	}
 }

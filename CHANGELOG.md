@@ -6,6 +6,13 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A new agent or terminal from the phone opens in a tab of its own**, behind the one your
+  computer shows. It used to split the agent's tab, and the phone, which shows a pane at its
+  own size, then showed that agent in about ten lines. `imux tab --behind` does the same from
+  the command line.
+
 ## [0.84.1] - 2026-11-30
 
 ### Fixed

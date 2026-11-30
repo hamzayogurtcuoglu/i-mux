@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -263,11 +264,45 @@ func TestNewWindowEnsuresWatcher(t *testing.T) {
 	called := false
 	EnsureWatcher = func(*WS) { called = true }
 	defer func() { EnsureWatcher = func(*WS) {} }()
-	if _, err := w.NewWindow(context.Background(), "%3", "claude", h.Project, ""); err != nil {
+	if _, err := w.NewWindow(context.Background(), "%3", "claude", h.Project, "", false); err != nil {
 		t.Fatal(err)
 	}
 	if !called {
 		t.Fatal("NewWindow did not ensure the watcher")
+	}
+}
+
+// TestNewWindowBehind (D116): a tab opened behind (the phone's +) keeps the
+// session's current tab, and one opened as before shows.
+func TestNewWindowBehind(t *testing.T) {
+	testutil.SkipOnWindows(t, "POSIX agent paths (/opt/bin); Windows spawns agents in the e2e suite")
+	for _, behind := range []bool{false, true} {
+		w, f, h := testWS(t)
+		f.replies["display-message"] = "@9\n"
+		f.replies["new-window"] = "%7\n"
+		if _, err := w.NewWindow(context.Background(), "%3", "claude", h.Project, "", behind); err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, c := range f.calls {
+			for i, a := range c {
+				if a == "new-window" {
+					found = true
+					if d := slices.Contains(c[i:], "-d"); d != behind {
+						t.Errorf("behind=%v: %q", behind, c)
+					}
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("no new-window:\n%q", f.calls)
+		}
+		// Behind, the new tab is not the current pane: its options name it.
+		for _, c := range f.calls {
+			if i := slices.Index(c, "set-option"); i >= 0 && behind && !slices.Contains(c[i:], "%7") {
+				t.Errorf("an option not set on the new pane: %q", c)
+			}
+		}
 	}
 }
 

@@ -367,7 +367,7 @@ func TestNewPanesWithEnv(t *testing.T) {
 	}
 
 	from = len(f.calls)
-	if np, err := w.NewShellWindow(ctx, "%1", h.Project, "glm"); err != nil || np != "%8" {
+	if np, err := w.NewShellWindow(ctx, "%1", h.Project, "glm", false); err != nil || np != "%8" {
 		t.Fatalf("terminal tab: %q %v", np, err)
 	}
 	made("terminal tab", "new-window", from)
