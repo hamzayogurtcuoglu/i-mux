@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.83.1] - 2026-11-30
+
 ### Security
 
 - **A relay's room is its computer's.** The computer proves a room key of its own each time it
