@@ -59,15 +59,38 @@ func (s *Store) SetRelay(rawURL, secret string) (*Relay, error) {
 		return nil, err
 	}
 	r := &Relay{URL: u, Secret: secret, Room: randomID(16), RoomKey: randomID(32)}
-	rs := s.RelayState()
-	taken := rs.State == "refused" && rs.Error == ErrRelayRoom.Error()
-	if old := s.Relay(); old != nil && old.URL == u && validRoom(old.Room) && !taken {
+	old := s.Relay()
+	if old == nil {
+		old = s.lastRelay()
+	}
+	if old != nil && old.URL == u && validRoom(old.Room) && !s.roomTaken() {
 		r.Room = old.Room
 		if validRoomKey(old.RoomKey) {
 			r.RoomKey = old.RoomKey
 		}
 	}
-	return r, s.write("relay.json", r)
+	if err := s.write("relay.json", r); err != nil {
+		return nil, err
+	}
+	_ = os.Remove(s.file("relay-last.json"))
+	return r, nil
+}
+
+// roomTaken reports whether the relay refused this computer's room for
+// another key (D132): only a new room gets past that.
+func (s *Store) roomTaken() bool {
+	rs := s.RelayState()
+	return rs.State == "refused" && rs.Error == ErrRelayRoom.Error()
+}
+
+// lastRelay is the relay turned off last, kept aside so that setting it up
+// again keeps its room (D132); nil when there is none.
+func (s *Store) lastRelay() *Relay {
+	var r Relay
+	if err := s.read("relay-last.json", &r); err != nil || r.URL == "" {
+		return nil
+	}
+	return &r
 }
 
 // keyedRelay is the relay set up, with a key made for a room that was set
@@ -82,8 +105,17 @@ func (s *Store) keyedRelay() *Relay {
 	return r
 }
 
-// ClearRelay stops using a relay.
+// ClearRelay stops using a relay. Its room and key are kept aside, so the
+// same relay set up again keeps the phones' pages (D132), unless the relay
+// gave the room to another key.
 func (s *Store) ClearRelay() error {
+	if r := s.Relay(); r != nil && !s.roomTaken() {
+		if err := s.write("relay-last.json", r); err != nil {
+			return err
+		}
+	} else if r != nil {
+		_ = os.Remove(s.file("relay-last.json"))
+	}
 	_ = os.Remove(s.file("relay-state.json"))
 	if err := os.Remove(s.file("relay.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err

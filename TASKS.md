@@ -1080,11 +1080,14 @@ User request: after a security review of the relay and the phone, fix everything
     one computer stopped.
   - Status: done (`switchTo`). With the 0.83.0 computer stopped, the new page showed the toast
     and stayed, in Chromium and Firefox.
-- [ ] **T124.12 The same relay again keeps the room; a computer away can be removed** · S
+- [x] **T124.12 The same relay again keeps the room; a computer away can be removed** · S
   - AC: D132: `ClearRelay` keeps the room and key aside unless the room was refused for another
     key; `SetRelay` with that relay's address takes them back. The list's away computer offers
     removal (confirmed), which drops its pairing and IndexedDB key. Tests: off and the same
     relay again, another relay, after a 409. Checked in a browser: an away computer removed.
+  - Status: done (`relay-last.json`, `roomTaken`, `forgetComputer`). `TestSetRelayAgain`; in
+    Chromium and Firefox through the relay binary an old room's entry asked first, stayed on
+    Cancel, and went with its IndexedDB key on OK.
 - [x] **T124.8 Docs** · XS · deps: T124.1–T124.7
   - AC: D132, docs/RELAY-PROTOCOL.md, GUIDE, README, the relay's README, CHANGELOG (Unreleased).
   - Status: done.

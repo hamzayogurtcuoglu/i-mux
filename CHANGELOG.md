@@ -6,6 +6,14 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Turning the relay off and pasting its link again keeps the computer's place on it**, so the
+  phone's page for that computer keeps working. Before, it got a new place and the phone's old
+  page only said "This computer is not connected to the relay".
+- **A computer the phone cannot reach can be removed from its list**: tap it, and the phone says
+  it is not connected and offers to remove it (it may only be asleep, so it asks first).
+
 ## [0.83.2] - 2026-11-30
 
 ### Fixed

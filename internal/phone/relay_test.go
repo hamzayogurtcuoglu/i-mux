@@ -273,6 +273,46 @@ func TestSetRelay(t *testing.T) {
 	}
 }
 
+// TestSetRelayAgain (D132): the same relay set up again after it was turned
+// off keeps its room and key, so the phones' pages still work; another
+// relay, or a room the relay gave to another key, gets a new one.
+func TestSetRelayAgain(t *testing.T) {
+	st := &Store{Dir: t.TempDir()}
+	r1, err := st.SetRelay("https://relay.example.com", "s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ClearRelay(); err != nil {
+		t.Fatal(err)
+	}
+	r2, err := st.SetRelay("https://relay.example.com", "s2")
+	if err != nil || r2.Room != r1.Room || r2.RoomKey != r1.RoomKey || r2.Secret != "s2" {
+		t.Fatalf("the same relay again: %+v %v", r2, err)
+	}
+	if st.lastRelay() != nil {
+		t.Error("the room kept aside after it was taken back")
+	}
+
+	if err := st.ClearRelay(); err != nil {
+		t.Fatal(err)
+	}
+	if r3, _ := st.SetRelay("https://other.example.com", "s2"); r3.Room == r1.Room {
+		t.Error("another relay took the room kept aside")
+	}
+
+	// Refused for another key: turning it off does not keep the room.
+	r4, _ := st.SetRelay("https://other.example.com", "s2")
+	if err := st.write("relay-state.json", RelayState{State: "refused", Error: ErrRelayRoom.Error()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ClearRelay(); err != nil {
+		t.Fatal(err)
+	}
+	if r5, _ := st.SetRelay("https://other.example.com", "s2"); r5.Room == r4.Room || r5.RoomKey == r4.RoomKey {
+		t.Errorf("a taken room set up again: %+v", r5)
+	}
+}
+
 // TestCheckRelay: the relay's answer to the secret.
 func TestCheckRelay(t *testing.T) {
 	fr := newFakeRelay(t, "right")

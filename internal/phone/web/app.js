@@ -34,7 +34,7 @@ const T = {
   refresh: TR ? "Yenile" : "Refresh",
   computers: TR ? "Bilgisayarlar" : "Computers",
   computer_n: TR ? "Bilgisayar %s" : "Computer %s",
-  computer_away: TR ? "Bu bilgisayar şu an relay'e bağlı değil (kapalı ya da uykuda)." : "That computer is not connected to the relay now (off or asleep).",
+  computer_away: TR ? "Bu bilgisayar şu an relay'e bağlı değil; kapalı ya da uykuda olabilir.\n\nArtık kullanmıyorsan ya da yeniden eşleştirdiysen bu telefondan kaldırılsın mı?" : "That computer is not connected to the relay now; it may be off or asleep.\n\nRemove it from this phone? Do so if you no longer use it, or paired it again.",
   edit: TR ? "Düzenle" : "Edit",
   download: TR ? "İndir" : "Download",
   open_file: TR ? "Aç" : "Open",
@@ -192,13 +192,20 @@ function computerMenu() {
   })) }]);
 }
 // switchTo opens another computer's page, once the relay says it is there:
-// a computer that is off or asleep is said to be away, not left for (D132).
+// one the relay has not is said to be away, not left for, and may be
+// removed from this phone (an old room after the computer paired again).
 async function switchTo(path) {
-  try {
-    const r = await fetch(path, { method: "HEAD", cache: "no-store" });
-    if (r.status === 503 || r.status === 404) return toast(T.computer_away, 4000);
-  } catch { return toast(T.computer_away, 4000); }
-  location.href = path;
+  let r;
+  try { r = await fetch(path, { method: "HEAD", cache: "no-store" }); } catch { return toast(T.offline); }
+  if (r.status !== 503 && r.status !== 404) { location.href = path; return; }
+  if (confirm(T.computer_away)) forgetComputer(path);
+}
+// forgetComputer drops another computer's pairing and key from this phone.
+function forgetComputer(path) {
+  const k = "imux-phone" + (path === "/" ? "" : ":" + path);
+  localStorage.removeItem(k);
+  if (SUBTLE) keyStore("readwrite", (s) => s.delete(k)).catch(() => {});
+  listTitle();
 }
 // The list's title: this computer's name, and with others a ▾ to switch.
 function listTitle() {
