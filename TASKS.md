@@ -1067,6 +1067,14 @@ User request: after a security review of the relay and the phone, fix everything
   - AC: D132: a message sealed more than 5 s before the server's start is refused. Tests: before
     and after the start, the nonce still once.
   - Status: done. `Guard.Start`, `StartGrace`. `TestGuardRestart`.
+- [ ] **T124.10 An older page still lists a moved computer** · XS · deps: T124.4
+  - AC: D132: a moved pairing keeps `key: "idb"` (no key) with `k`, so a page of i-mux 0.83.0
+    on the same relay lists it; the app never takes `idb` for a key. Checked in a browser with
+    a 0.83.0 computer and a new one on one relay: each page lists both and switches.
+- [ ] **T124.11 A computer away is said to be** · XS
+  - AC: D130, D132: the list of computers asks the page first and, on 503 or 404 (or no
+    answer), says the computer is not connected instead of leaving. Checked in a browser with
+    one computer stopped.
 - [x] **T124.8 Docs** · XS · deps: T124.1–T124.7
   - AC: D132, docs/RELAY-PROTOCOL.md, GUIDE, README, the relay's README, CHANGELOG (Unreleased).
   - Status: done.
