@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.84.2] - 2026-11-30
+
 ### Fixed
 
 - **A new agent or terminal from the phone opens in a tab of its own**, behind the one your
