@@ -1088,10 +1088,12 @@ User request: after a security review of the relay and the phone, fix everything
   - Status: done (`relay-last.json`, `roomTaken`, `forgetComputer`). `TestSetRelayAgain`; in
     Chromium and Firefox through the relay binary an old room's entry asked first, stayed on
     Cancel, and went with its IndexedDB key on OK.
-- [ ] **T124.13 Copilot's input box reads on the phone** · XS
+- [x] **T124.13 Copilot's input box reads on the phone** · XS
   - AC: D116 (refined): lines of half blocks and half lines are clipped like other borders; a
     border after two or more spaces at a line's end is dropped. Checked in a browser at a
     phone's size, text made larger, with Copilot's lines.
+  - Status: done (`RULE`, `EDGE`). At 390 px and 24 px text, in Chromium and Firefox, Copilot's
+    `╻▄▄▄…` and `╹▀▀▀…` took one row each (they had taken four) and no line ended with its `┃`.
 - [x] **T124.8 Docs** · XS · deps: T124.1–T124.7
   - AC: D132, docs/RELAY-PROTOCOL.md, GUIDE, README, the relay's README, CHANGELOG (Unreleased).
   - Status: done.

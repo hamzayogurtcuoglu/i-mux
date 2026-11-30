@@ -775,15 +775,20 @@ function fontSize(sc) {
   return Math.max(6, Math.min(22, fit * scale));
 }
 const SGR = /\x1b\[[0-9;:]*m/g;
-const RULE = /^\s*[╭╮╰╯┌┐└┘├┤┬┴┼─━═╔╗╚╝╌┄┈┅┉▔▁-]{8,}\s*$/u;
+// A line of only borders; half blocks and half lines count, as Copilot
+// draws its input box with them (╻▄▄▄…, ╹▀▀▀…).
+const RULE = /^\s*[╭╮╰╯┌┐└┘├┤┬┴┼─━═╔╗╚╝╌┄┈┅┉▔▁▂▃▄▅▆▇█▀╴╵╶╷╸╹╺╻╼╽╾╿-]{8,}\s*$/u;
 const BOXED = /^\s*[│┃]/u;
 const RIGHT = /(?:[ \t]|\x1b\[[0-9;:]*m)*[│┃](?:[ \t]|\x1b\[[0-9;:]*m)*$/u;
+// A border that ends a line after padding (Copilot's right edge ┃).
+const EDGE = /(?:\x1b\[[0-9;:]*m)*(?:[ \t](?:\x1b\[[0-9;:]*m)*){2,}[│┃](?:[ \t]|\x1b\[[0-9;:]*m)*$/u;
 const TRAIL = /(?:[ \t]|\x1b\[[0-9;:]*m)+$/u;
 // tidy readies a line for wrapping: no trailing blanks, and a box's line
 // without its right border and padding (their colours kept).
 function tidy(line) {
   const keep = (m) => (m.match(SGR) || []).join("");
   if (BOXED.test(line.replace(SGR, "")) && RIGHT.test(line)) line = line.replace(RIGHT, keep);
+  else if (EDGE.test(line)) line = line.replace(EDGE, keep);
   return line.replace(TRAIL, keep);
 }
 // A selection on the screen holds it still: the next one waits for it.

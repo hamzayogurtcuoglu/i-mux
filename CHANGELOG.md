@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Copilot's input box reads on the phone with larger text.** Its top and bottom edges
+  (`▄▄▄`, `▀▀▀`) stay one thin line instead of wrapping into rows of blocks, and the `┃` at
+  the right edge of its lines no longer drops onto a row of its own.
+
 ## [0.83.3] - 2026-11-30
 
 ### Fixed
