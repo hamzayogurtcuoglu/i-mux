@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.84.1] - 2026-11-30
+
 ### Fixed
 
 - **Auto-approve answers under a long change.** OpenCode draws what it asks about — a command,
