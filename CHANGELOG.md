@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.83.4] - 2026-11-30
+
 ### Fixed
 
 - **Copilot's input box reads on the phone with larger text.** Its top and bottom edges
