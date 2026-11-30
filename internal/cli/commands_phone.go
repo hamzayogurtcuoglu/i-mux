@@ -332,6 +332,9 @@ func printAddresses(e *Env, st *phone.Store, port int) {
 	if u := st.TailscaleHTTPS(context.Background()); u != "" {
 		fmt.Fprintf(e.Stdout, "  %s/  (%s)\n", u, i18n.T("phone.via_https"))
 	}
+	if st.Relay() != nil {
+		phoneRelayStatus(e, st)
+	}
 	if st.ListenHost() != "" {
 		return // only the relay and Tailscale's https reach it (D132)
 	}
@@ -353,9 +356,6 @@ func phoneStatus(e *Env, st *phone.Store) {
 	if i := st.Running(); i != nil {
 		fmt.Fprintln(e.Stdout, i18n.T("phone.status_on"))
 		printAddresses(e, st, i.Port)
-		if st.Relay() != nil {
-			phoneRelayStatus(e, st)
-		}
 	} else {
 		fmt.Fprintln(e.Stdout, i18n.T("phone.status_off"))
 	}
