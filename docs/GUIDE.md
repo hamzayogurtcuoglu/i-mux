@@ -265,7 +265,9 @@ target may hand on a task once more, no further. Details: [the agent bus](AGENT-
 Every message between the two is encrypted with a key that only they hold (it is in the QR code
 and never crosses the network); on an `https://` address the phone keeps it where not even the
 app's own code can read it out. In the Phone popup, `r 1` makes phone 1 only watch, `f 1` forgets
-it, `o` turns phone access off. While a relay or Tailscale's https is set up, i-mux serves the
+it, `o` turns phone access off. On the phone, **⏻** at the top of the list turns it off from
+wherever you are (it asks first; only the computer turns it on again, with `o` or
+`imux phone on`, over a remote session too). While a relay or Tailscale's https is set up, i-mux serves the
 phone only to this computer (they reach it from here), so the Wi-Fi's address no longer opens
 it; with neither, it listens on the Wi-Fi, and the first time Windows and macOS ask whether imux
 may accept incoming connections: allow it on private networks.

@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Turn phone access off from the phone.** ⏻ at the top of the phone's list turns this
+  computer's phone access off, as `imux phone off` does, after asking: handy at night or when
+  you leave. Only the computer turns it on again (Phone → o, or `imux phone on`).
+
 ## [0.83.4] - 2026-11-30
 
 ### Fixed

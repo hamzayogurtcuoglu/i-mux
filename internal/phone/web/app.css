@@ -123,6 +123,8 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .pfiles:active { background: var(--row); }
 header .more { color: var(--muted); font-size: 26px; padding: 0 4px 4px; margin: 0; }
+header .power { color: var(--muted); padding: 0 6px; margin: 0; display: flex; align-items: center; }
+header .power[hidden] { display: none; }
 .empty { margin: 48px 16px; text-align: center; color: var(--muted); }
 .empty .big { display: block; font-size: 40px; margin-bottom: 8px; color: var(--faint); }
 

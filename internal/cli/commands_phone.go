@@ -247,15 +247,9 @@ func phoneOn(e *Env, st *phone.Store, self string) error {
 }
 
 func phoneOff(st *phone.Store) {
-	_ = st.SetOn(false)
-	st.CancelPairing()
-	st.StopServer()
 	// Tailscale's https goes with it, and comes back with on (D120).
-	if st.Settings().HTTPS {
-		if ts := phone.FindTailscale(); ts != nil {
-			_ = ts.Unserve(context.Background())
-		}
-	}
+	st.TurnOff(context.Background())
+	st.StopServer()
 }
 
 // phoneHTTPSOn serves the phone over Tailscale's https (D120), after the

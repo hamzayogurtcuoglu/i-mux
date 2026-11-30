@@ -33,6 +33,8 @@ const T = {
   you: TR ? "Sen" : "You",
   refresh: TR ? "Yenile" : "Refresh",
   computers: TR ? "Bilgisayarlar" : "Computers",
+  off_confirm: TR ? "%s için telefon erişimi kapatılsın mı?\n\nTelefondan yeniden açamazsın: bilgisayarda Phone → o ya da imux phone on ile açılır." : "Turn phone access to %s off?\n\nThe phone cannot turn it on again: on the computer, Phone → o, or imux phone on.",
+  off_done: TR ? "Telefon erişimi kapalı. Bilgisayarda Phone → o ya da imux phone on ile aç, sonra bu sayfayı yenile." : "Phone access is off. Turn it on on the computer (Phone → o, or imux phone on), then reload this page.",
   computer_n: TR ? "Bilgisayar %s" : "Computer %s",
   computer_away: TR ? "Bu bilgisayar şu an relay'e bağlı değil; kapalı ya da uykuda olabilir.\n\nArtık kullanmıyorsan ya da yeniden eşleştirdiysen bu telefondan kaldırılsın mı?" : "That computer is not connected to the relay now; it may be off or asleep.\n\nRemove it from this phone? Do so if you no longer use it, or paired it again.",
   edit: TR ? "Düzenle" : "Edit",
@@ -348,6 +350,7 @@ matchMedia("(prefers-color-scheme: light)").addEventListener("change", applyThem
 // The stream (Server-Sent Events) first; where a proxy holds it (a
 // Cloudflare tunnel does: it opens and brings nothing), polls (D115).
 let es = null, retry = null, hold = null, readOnly = false;
+let switchedOff = false; // phone access turned off from here (D133)
 let polling = false, pollGen = 0;
 let projects = [], watching = null, lines = 0;
 let clis = [], manage = false; // the installed CLIs; whether the server acts (D116)
@@ -400,6 +403,7 @@ function handle(m) {
 }
 let connGen = 0;
 async function connect() {
+  if (switchedOff) return; // until the page is opened again (D133)
   clearTimeout(retry);
   clearTimeout(hold);
   $("#status").hidden = false;
@@ -558,7 +562,7 @@ $("#banner").onclick = () => {
 // --- views --------------------------------------------------------------
 function only(id) {
   for (const s of ["#pair", "#list", "#pane", "#locked", "#changes"]) $(s).hidden = s !== id;
-  $("#more").hidden = true;
+  $("#more").hidden = $("#power").hidden = true;
   $("#controls").hidden = $("#watching").hidden = true;
 }
 function setTitle(title, sub) {
@@ -601,6 +605,7 @@ function renderList() {
   only("#list");
   $("#back").hidden = true;
   $("#more").hidden = false; // the app's menu (D118)
+  $("#power").hidden = readOnly || switchedOff; // phone access off (D133)
   listTitle();
   const scroll = list.scrollTop;
   list.replaceChildren();
@@ -1208,6 +1213,25 @@ function appMenu() {
   if (more.length) secs.push({ items: more });
   openSheet(T.menu, secs);
 }
+
+// --- D133: phone access off ----------------------------------------------------
+$("#power").onclick = async () => {
+  tap();
+  if (!confirm(T.off_confirm.replace("%s", (me && me.computer) || "i-mux"))) return;
+  const code = await cmd({ op: "off" });
+  if (code === 423) return connect();
+  if (code !== 204) return toast(T.act_failed);
+  switchedOff = true;
+  clearTimeout(retry);
+  clearTimeout(hold);
+  pollGen++;
+  if (es) { es.close(); es = null; }
+  setStatus(false);
+  $("#power").hidden = true;
+  const o = $("#offline");
+  o.textContent = T.off_done;
+  o.hidden = false;
+};
 
 // --- D117: notifications ------------------------------------------------------
 async function swReady() {

@@ -51,6 +51,19 @@ func (s *Store) Settings() Settings {
 	return st
 }
 
+// TurnOff is phone access off as `imux phone off` and the phone's ⏻ do it
+// (D133), but for stopping the server: the setting off, a pending pairing
+// dropped, and Tailscale's https taken down when it was on.
+func (s *Store) TurnOff(ctx context.Context) {
+	_ = s.SetOn(false)
+	s.CancelPairing()
+	if s.Settings().HTTPS {
+		if ts := FindTailscale(); ts != nil {
+			_ = ts.Unserve(ctx)
+		}
+	}
+}
+
 // SetOn records whether the server should run.
 func (s *Store) SetOn(on bool) error {
 	st := s.Settings()
@@ -102,7 +115,12 @@ func Serve(ctx context.Context, st *Store, eng Engine, look func() Look) error {
 	}()
 	srv := &Server{Store: st, Engine: eng, Look: look, Computer: ComputerName(), Done: make(chan struct{})}
 	srv.guard.Start = time.Now() // no replay of what came before (D132)
-	srv.Images = paths.Images()  // a phone's photos (D118)
+	srv.Off = func() {           // a phone turned access off (D133)
+		time.Sleep(300 * time.Millisecond) // its answer goes out first
+		st.TurnOff(context.Background())
+		cancel()
+	}
+	srv.Images = paths.Images() // a phone's photos (D118)
 	// Tailscale's https points at this port (D120).
 	if st.Settings().HTTPS {
 		go func() {

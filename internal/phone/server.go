@@ -163,6 +163,9 @@ type Server struct {
 	// Images is where a phone's photos are kept, as pasted images are
 	// (D118); "" takes none.
 	Images string
+	// Off turns phone access off when a phone asks (D133), after the
+	// answer has gone out; nil where the server cannot stop itself.
+	Off func()
 
 	guard Guard
 	mu    sync.Mutex
@@ -532,6 +535,23 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.wake(d.ID)
+	case "off":
+		// Phone access off, from the phone (D133): answered first, as
+		// nothing is left to answer once it is done.
+		switch {
+		case d.ReadOnly:
+			http.Error(w, "this phone only watches", http.StatusForbidden)
+			return
+		case s.Off == nil:
+			http.Error(w, "cannot turn off here", http.StatusNotImplemented)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+		go s.Off()
+		return
 	default:
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
