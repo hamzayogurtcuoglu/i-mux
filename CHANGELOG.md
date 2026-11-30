@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.83.3] - 2026-11-30
+
 ### Fixed
 
 - **Turning the relay off and pasting its link again keeps the computer's place on it**, so the
