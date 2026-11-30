@@ -1012,6 +1012,22 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M125: Phone access off from the phone (added 2026-11-30)
+
+User request: a button on the phone's main screen that turns phone access off on the computer,
+as Phone → o does there, so he can close it from anywhere, at night or whenever he wants (D133).
+
+- [ ] **T125.1 The `off` command** · S
+  - AC: D133: `off` from a full-access, unlocked device answers 204, then turns the setting off,
+    drops a pending pairing, takes Tailscale's https down when on and stops the server; 403 for a
+    read-only device, 423 when locked, 501 where the server cannot stop itself. Tests: each.
+- [ ] **T125.2 The button** · S · deps: T125.1
+  - AC: D133: ⏻ beside ⋯ on the list, not for a read-only phone; a question naming the computer
+    and how it comes back; after 204 the app says access is off and stops reconnecting. Checked
+    in a browser.
+- [ ] **T125.3 Docs** · XS · deps: T125.2
+  - AC: D133, GUIDE, CHANGELOG (Unreleased).
+
 ## M124: The phone and the relay trust less (added 2026-11-30)
 
 User request: after a security review of the relay and the phone, fix everything it found
