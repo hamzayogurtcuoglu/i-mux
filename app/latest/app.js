@@ -86,6 +86,8 @@ const T = {
   notifications: TR ? "Bildirimler" : "Notifications",
   notif_on: TR ? "Bildirimler açık — kapat" : "Notifications on — turn off",
   notif_off: TR ? "Biri seni beklediğinde bildir" : "Notify me when an agent needs me",
+  done_on: TR ? "İş bitince de bildir — açık" : "Also when an agent finishes — on",
+  done_off: TR ? "İş bitince de bildir — kapalı" : "Also when an agent finishes — off",
   notif_done: TR ? "Bildirimler açıldı" : "Notifications on",
   notif_stopped: TR ? "Bildirimler kapandı" : "Notifications off",
   notif_denied: TR ? "Bildirime izin verilmedi (telefonun ayarlarından açılır)" : "Notifications are blocked (allow them in the phone's settings)",
@@ -299,15 +301,51 @@ $("#top .titles").onclick = () => {
 // they then name themselves in what they send (D130).
 async function syncMany() {
   const many = computers().length > 1;
-  if (!me || !pushOn || me.many === many) return;
+  if (!me || !pushOn) return;
+  keepAnswers();
+  if (me.many === many) return;
   try {
     const reg = await swReg();
     const sub = reg && (await reg.pushManager.getSubscription());
     if (!sub) return;
-    const j = sub.toJSON();
-    const code = await cmd({ op: "push", push: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: TR ? "tr" : "en", many } });
+    const code = await cmd({ op: "push", push: subscription(sub) });
     if (code === 204) { me.many = many; keep(); }
   } catch {}
+}
+// subscription is what the computer keeps of this browser's push
+// subscription: its keys, the language, whether the phone has other
+// computers (D130) and whether a finished agent is told (D137).
+function subscription(sub) {
+  const j = sub.toJSON();
+  return { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: TR ? "tr" : "en",
+    many: computers().length > 1, no_done: !!(me && me.noDone) };
+}
+// keepAnswers lets this computer's service worker answer a prompt from its
+// notification (D137): beside the device key in IndexedDB, the device's id,
+// its API's address and the key's name, under the worker's scope. Only for a
+// key in WebCrypto: a raw key stays with the page.
+async function keepAnswers() {
+  if (!SUBTLE || !me || !me.k || !(key instanceof CryptoKey)) return;
+  try {
+    const reg = await swReg();
+    if (!reg) return;
+    const api = new URL(API || ".", location.href).href;
+    await keyStore("readwrite", (s) => s.put({ id: me.id, api, key: KEY }, "ctx:" + reg.scope));
+  } catch {}
+}
+async function toggleDone() {
+  if (!me) return;
+  me.noDone = !me.noDone;
+  try {
+    const reg = await swReg();
+    const sub = reg && (await reg.pushManager.getSubscription());
+    if (sub && (await cmd({ op: "push", push: subscription(sub) })) === 204) {
+      keep();
+      return;
+    }
+  } catch {}
+  me.noDone = !me.noDone;
+  toast(T.send_failed);
 }
 // A secure page (https, localhost) keeps the device key in WebCrypto, which
 // no code can read it out of, stored in IndexedDB (D132); a plain-HTTP page
@@ -1297,6 +1335,7 @@ function appMenu() {
     items.push(why
       ? { label: T.notifications, note: why, disabled: true }
       : { label: pushOn ? T.notif_on : T.notif_off, on: pushOn, run: () => (pushOn ? pushOff() : pushOnNow()) });
+    if (!why && pushOn) items.push({ label: me && me.noDone ? T.done_off : T.done_on, on: !(me && me.noDone), run: toggleDone });
   }
   const lw = lockSupport();
   items.push(lw && !hasLock
@@ -1361,11 +1400,11 @@ async function pushOnNow() {
     const reg = await swReady();
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uDecode(vapid) });
-    const j = sub.toJSON();
-    const code = await cmd({ op: "push", push: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, lang: TR ? "tr" : "en", many: computers().length > 1 } });
+    const code = await cmd({ op: "push", push: subscription(sub) });
     if (code !== 204) throw new Error(code);
     pushOn = true;
     if (me) { me.many = computers().length > 1; keep(); }
+    keepAnswers();
     toast(T.notif_done);
   } catch { toast(T.send_failed); }
 }

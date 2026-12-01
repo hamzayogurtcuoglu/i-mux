@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#11151c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="i-mux">
+<title>i-mux</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header id="top">
+  <button id="back" class="icon" hidden aria-label="Back">‹</button>
+  <div class="titles">
+    <h1 id="title">i-mux</h1>
+    <div id="subtitle" class="subtitle" hidden></div>
+  </div>
+  <button id="power" class="icon power" hidden aria-label="Turn phone access off"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 3.5v8M7.05 6.4a7.5 7.5 0 1 0 9.9 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+  <button id="more" class="icon more" hidden aria-label="More">⋯</button>
+  <span id="status" class="dot off" title="offline"></span>
+</header>
+
+<button id="banner" class="banner" hidden></button>
+<div id="offline" class="offline" hidden data-t="offline">Offline, trying again…</div>
+
+<main>
+  <section id="pair" hidden>
+    <div class="card center">
+      <div class="logo">⇄</div>
+      <h2 data-t="pair_title">Pair this phone</h2>
+      <ol class="steps">
+        <li data-t="step1">On your computer, click <b>Phone</b> on i-mux's sidebar.</li>
+        <li data-t="step2">Choose <b>Pair a phone</b>: a QR code shows.</li>
+        <li data-t="step3">Scan it with this phone's camera.</li>
+      </ol>
+      <p id="pair-error" class="error" hidden></p>
+    </div>
+  </section>
+
+  <section id="list" hidden></section>
+
+  <section id="locked" hidden>
+    <div class="card center">
+      <div class="logo">🔒</div>
+      <h2 data-t="locked_title">i-mux is locked</h2>
+      <p data-t="locked_body">Unlock it with this phone's Face ID, fingerprint or PIN.</p>
+      <button id="unlock" class="primary" data-t="unlock">Unlock</button>
+      <p id="lock-error" class="error" hidden></p>
+    </div>
+  </section>
+
+  <section id="changes" hidden></section>
+
+  <section id="pane" hidden>
+    <div id="hint" class="hint" hidden><span></span><button data-t="ok">OK</button></div>
+    <div id="screen-wrap">
+      <button id="earlier" class="earlier" data-t="earlier">Earlier lines</button>
+      <pre id="screen"></pre>
+    </div>
+    <button id="bottom" class="fab" hidden aria-label="Bottom">↓</button>
+  </section>
+</main>
+
+<footer id="controls" hidden>
+  <div id="choices" class="choices" hidden></div>
+  <button id="expand" class="expand" hidden data-t="keys_open">Keys and message</button>
+  <div id="keys" class="keys">
+    <button data-key="Enter" class="wide">↵</button>
+    <button data-key="C-c" class="danger">^C</button>
+    <button data-key="Escape">Esc</button>
+    <button data-key="Up">↑</button>
+    <button data-key="Down">↓</button>
+    <button data-key="Tab">Tab</button>
+    <button data-key="BTab">⇧Tab</button>
+    <button data-key="Left">←</button>
+    <button data-key="Right">→</button>
+    <button data-key="BSpace">⌫</button>
+    <span class="sep"></span>
+    <button id="smaller" class="tool" aria-label="Smaller">A−</button>
+    <button id="larger" class="tool" aria-label="Larger">A+</button>
+  </div>
+  <div id="prompts" class="prompts"></div>
+  <form id="say">
+    <button type="button" id="attach" class="attach" aria-label="Photo">📎</button>
+    <input type="file" id="photo" accept="image/*" hidden>
+    <textarea id="text" rows="1" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" placeholder="Message"></textarea>
+    <button type="submit" class="send" aria-label="Send">➤</button>
+  </form>
+</footer>
+<div id="watching" class="note" hidden data-t="read_only">This phone only watches.</div>
+<div id="toast" class="toast" hidden></div>
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true">
+    <h3 id="sheet-title"></h3>
+    <div id="sheet-body"></div>
+    <button id="sheet-cancel" class="sheet-cancel" data-t="cancel">Cancel</button>
+  </div>
+</div>
+</body>
+</html>
