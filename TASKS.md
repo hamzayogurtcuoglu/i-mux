@@ -1012,6 +1012,24 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M128: Photos through the relay (added 2026-12-01)
+
+User request: fix it. A photo from the phone never went through a relay: the relay refused a
+request body over 64 KiB, and a photo is about 0.5–1.5 MB (found while trying the relay behind
+nginx; D135).
+
+- [ ] **T128.1 The relay takes a photo** · S
+  - AC: D135: in i-mux-relay, `POST /r/R/api/upload` takes up to 17 MiB (`MaxUpload`), every
+    other request 64 KiB as before, by `Content-Length` and while reading; a test: a 2 MiB photo
+    reaches the computer whole, one over `MaxUpload` and a big body anywhere else get `413`.
+    Released as relay v0.1.2. Every system: the relay's own code; i-mux unchanged.
+  - Status: planned.
+- [ ] **T128.2 Behind a proxy, and the docs** · XS · deps: T128.1
+  - AC: the relay's README: nginx's `client_max_body_size 17m`; checked: a photo-sized body
+    through the README's nginx block and the real relay reaches the computer. RELAY-PROTOCOL's
+    request bodies; CHANGELOG (Unreleased).
+  - Status: planned.
+
 ## M127: A new agent from the phone in a tab of its own (added 2026-11-30)
 
 User request: the phone showed about 10 lines of an agent: another agent had been opened beside

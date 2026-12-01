@@ -101,7 +101,9 @@ computer serves the same handler it serves on the LAN. A frame's payload is at m
 A request to `/r/R/<path>?<query>` goes to room `R`'s computer as `/<path>?<query>`.
 
 - Methods: `GET`, `HEAD`, `POST`; others get `405`.
-- Request bodies: at most 64 KiB (`413` otherwise).
+- Request bodies: at most 64 KiB (`413` otherwise), but `POST /r/R/api/upload` (a photo from
+  the phone, D135): at most 17 MiB, what the computer reads for it. A relay before v0.1.2 takes
+  64 KiB there too, so photos fail with `413` until it is updated.
 - Request headers passed on: `Accept`, `Accept-Language`, `Content-Type`, `Content-Length`,
   `Last-Event-ID`, `User-Agent`. Every other one (cookies and `Authorization` among them) is
   dropped. The relay adds `X-Imux-Relay: v1`.
