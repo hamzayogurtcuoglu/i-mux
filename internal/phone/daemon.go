@@ -113,7 +113,8 @@ func Serve(ctx context.Context, st *Store, eng Engine, look func() Look) error {
 		case <-ctx.Done():
 		}
 	}()
-	srv := &Server{Store: st, Engine: eng, Look: look, Computer: ComputerName(), Done: make(chan struct{})}
+	ver, _, _ := version.Info()
+	srv := &Server{Store: st, Engine: eng, Look: look, Computer: ComputerName(), Version: ver, Done: make(chan struct{})}
 	srv.guard.Start = time.Now() // no replay of what came before (D132)
 	srv.Off = func() {           // a phone turned access off (D133)
 		time.Sleep(300 * time.Millisecond) // its answer goes out first
@@ -137,7 +138,6 @@ func Serve(ctx context.Context, st *Store, eng Engine, look func() Look) error {
 	h := srv.Handler()
 	hs := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	// The relay, when one is set up (D115): the same handler, from anywhere.
-	ver, _, _ := version.Info()
 	go RunRelay(ctx, st, h, ver, nil)
 	shut := make(chan struct{})
 	go func() {

@@ -313,15 +313,16 @@ func TestNotificationNamesComputer(t *testing.T) {
 	}
 }
 
-// TestHelloNamesComputer (D130): hello says which computer it is.
+// TestHelloNamesComputer (D130, D136): hello says which computer it is,
+// and its version, which the app goes to.
 func TestHelloNamesComputer(t *testing.T) {
 	st := &Store{Dir: t.TempDir()}
-	s := &Server{Store: st, Engine: &fakeEngine{}, Computer: "office-pc", Every: 10 * time.Millisecond, AgentsEvery: 10 * time.Millisecond}
+	s := &Server{Store: st, Engine: &fakeEngine{}, Computer: "office-pc", Version: "0.85.0", Every: 10 * time.Millisecond, AgentsEvery: 10 * time.Millisecond}
 	p := pairWith(t, s)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	ch, _ := p.events(ctx)
-	if hello := next(t, ch, "hello"); hello["computer"] != "office-pc" {
+	if hello := next(t, ch, "hello"); hello["computer"] != "office-pc" || hello["version"] != "0.85.0" {
 		t.Fatalf("hello: %v", hello)
 	}
 }

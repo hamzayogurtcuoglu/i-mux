@@ -19,6 +19,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/qr"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/version"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -435,7 +436,8 @@ func phonePair(e *Env, st *phone.Store, self string, quiet bool) error {
 	var u, note string
 	switch {
 	case relay != nil:
-		u, note = phone.RelayPairURL(relay, p), i18n.T("phone.relay_pair")
+		ver, _, _ := version.Info()
+		u, note = phone.RelayPairURL(relay, p, ver), i18n.T("phone.relay_pair")
 	case https != "": // D120
 		u, note = https+"/#p="+p.Token+"."+p.Key, i18n.T("phone.https_pair")
 	case addrs[0].Kind == "lan":

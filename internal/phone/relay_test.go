@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/qr"
 )
 
 // fakeRelay follows docs/RELAY-PROTOCOL.md v1 just enough for the
@@ -122,6 +124,8 @@ func (fr *fakeRelay) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		out, _ := http.NewRequestWithContext(r.Context(), r.Method, "http://computer/"+rest+"?"+r.URL.RawQuery, r.Body)
 		out.Header.Set("Content-Type", r.Header.Get("Content-Type"))
+		// No X-Imux-Relay, as a taken relay might leave it off: the computer
+		// marks what comes over the relay's connection itself (D136).
 		resp, err := cc.RoundTrip(out)
 		if err != nil {
 			w.WriteHeader(503)
@@ -211,9 +215,36 @@ func TestRelayURL(t *testing.T) {
 			t.Errorf("%q accepted", in)
 		}
 	}
-	u := RelayPairURL(&Relay{URL: "https://r.example.com", Room: "AAAAAAAAAAAAAAAAAAAAAA"}, Pending{Token: "tok", Key: "key"})
-	if u != "https://r.example.com/r/AAAAAAAAAAAAAAAAAAAAAA/#p=tok.key" {
+	t.Setenv("IMUX_PHONE_APP", "") // the default place
+	u := RelayPairURL(&Relay{URL: "https://r.example.com", Room: "AAAAAAAAAAAAAAAAAAAAAA"}, Pending{Token: "tok", Key: "key"}, "0.85.0")
+	if u != "https://hamzayogurtcuoglu.github.io/i-mux/app/v0.85.0/#c=r.example.com/AAAAAAAAAAAAAAAAAAAAAA&p=tok.key" {
 		t.Error(u)
+	}
+}
+
+// TestAppAddress (D136): the QR code opens the app of the computer's
+// release, wherever IMUX_PHONE_APP puts it, and fits a long relay name.
+func TestAppAddress(t *testing.T) {
+	for in, want := range map[string]string{
+		"0.85.0": "v0.85.0", "v0.85.0": "v0.85.0", "v0.85.0-3-g1a2b3c4-dirty": "v0.85.0", "v1.2.30-dirty": "v1.2.30",
+		"dev": "latest", "": "latest", "1a2b3c4": "latest", "v0.86.0-rc1": "latest",
+		// Go's stamp for a checkout one commit after v0.85.0: no such release.
+		"v0.85.1-0.20261201123456-abcdef123456": "latest", "v0.85.1-0.20261201123456-abcdef123456+dirty": "latest",
+	} {
+		if got := AppVersion(in); got != want {
+			t.Errorf("AppVersion(%q) = %q, want %q", in, got, want)
+		}
+	}
+	t.Setenv("IMUX_PHONE_APP", " http://localhost:8765/i-mux/app/ ")
+	u := RelayPairURL(&Relay{URL: "http://127.0.0.1:9", Room: "BBBBBBBBBBBBBBBBBBBBBB"}, Pending{Token: "t", Key: "k"}, "dev")
+	if u != "http://localhost:8765/i-mux/app/latest/#c=http://127.0.0.1:9/r/BBBBBBBBBBBBBBBBBBBBBB/&p=t.k" {
+		t.Error(u)
+	}
+	t.Setenv("IMUX_PHONE_APP", "")
+	k, _ := NewKey()
+	long := &Relay{URL: "https://twelve-letters-thirteenletter-fourteenletters.trycloudflare.com:8443", Room: "CCCCCCCCCCCCCCCCCCCCCC"}
+	if _, err := qr.Encode(RelayPairURL(long, Pending{Token: randomID(16), Key: k.String()}, "v0.100.10")); err != nil {
+		t.Errorf("a long relay name: %v", err)
 	}
 }
 
@@ -357,26 +388,30 @@ func TestRunRelay(t *testing.T) {
 	}
 
 	base := fr.srv.URL + "/r/" + r.Room
+	// No app through a relay (D136): it comes from GitHub Pages.
 	resp, err := http.Get(base + "/")
 	if err != nil {
 		t.Fatal(err)
 	}
 	page, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != 200 || !strings.Contains(string(page), `src="app.js"`) {
-		t.Fatalf("the app through the relay: %d %.200s", resp.StatusCode, page)
+	if resp.StatusCode != http.StatusGone || strings.Contains(string(page), "app.js") || !strings.Contains(string(page), "Pair this phone again") {
+		t.Fatalf("a page through the relay: %d %.300s", resp.StatusCode, page)
 	}
 
 	pend, _ := st.NewPairing(time.Now())
-	resp, err = http.Post(base+"/api/pair", "application/json", strings.NewReader(`{"token":"`+pend.Token+`","name":"far phone"}`))
+	resp, err = http.Post(base+"/api/pair", "text/plain;charset=UTF-8", strings.NewReader(`{"token":"`+pend.Token+`","name":"far phone"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	ds, _ := st.Devices()
-	if resp.StatusCode != 200 || len(ds) != 1 {
-		t.Fatalf("pair through the relay: %d %s", resp.StatusCode, b)
+	if resp.StatusCode != 200 || len(ds) != 1 || !ds[0].Relay {
+		t.Fatalf("pair through the relay: %d %s %+v", resp.StatusCode, b, ds)
+	}
+	if got := resp.Header.Get("Access-Control-Allow-Origin"); got != "*" {
+		t.Errorf("the API to the app from GitHub Pages: Access-Control-Allow-Origin %q", got)
 	}
 	k, _ := ParseKey(pend.Key)
 	p := &phone{t: t, srv: &httptest.Server{URL: base}, id: ds[0].ID, key: k}
@@ -397,6 +432,23 @@ func TestRunRelay(t *testing.T) {
 	}
 	scancel()
 
+	// A phone paired on the computer itself: its key may sit where a
+	// relay's pages reach it, so the relay does not take it (D136).
+	pend2, _ := st.NewPairing(time.Now())
+	d2, err := st.Pair(pend2.Token, "near phone", false, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	k2, _ := ParseKey(pend2.Key)
+	if c := (&phone{t: t, srv: &httptest.Server{URL: base}, id: d2.ID, key: k2}).cmd(map[string]any{"op": "watch", "pane": "%1"}); c != http.StatusUnauthorized {
+		t.Errorf("a phone paired on the computer, through the relay: %d", c)
+	}
+	near := httptest.NewServer(h)
+	defer near.Close()
+	if c := (&phone{t: t, srv: near, id: d2.ID, key: k2}).cmd(map[string]any{"op": "watch", "pane": "%1"}); c != 204 {
+		t.Errorf("a phone paired on the computer, there: %d", c)
+	}
+
 	// The relay drops the computer: it dials again.
 	n := fr.count()
 	fr.kick(r.Room)
@@ -404,7 +456,7 @@ func TestRunRelay(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	waitState(t, st, "connected")
-	if resp, err := http.Get(base + "/"); err != nil || resp.StatusCode != 200 {
+	if resp, err := http.Get(base + "/"); err != nil || resp.StatusCode != http.StatusGone {
 		t.Errorf("after coming back: %v %v", resp, err)
 	} else {
 		resp.Body.Close()

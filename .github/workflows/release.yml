@@ -65,3 +65,34 @@ jobs:
     uses: ./.github/workflows/release-smoke.yml
     with:
       tag: ${{ github.ref_name }}
+
+  # The phone's app on GitHub Pages (D136): a computer of this version opens
+  # app/<tag>/ through a relay, so the job waits until it is there.
+  phone-app:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the gh-pages branch, which keeps every version
+      pages: write # a build of it
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - name: Add this release's app to the gh-pages branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ./scripts/publish-phone-app.sh "$GITHUB_REF_NAME"
+      - name: Build GitHub Pages
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Wait until GitHub Pages serves it
+        run: |
+          url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/app/$GITHUB_REF_NAME/app.js"
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null "$url"; then echo "live: $url"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::GitHub Pages does not serve $url after 10 minutes"
+          exit 1

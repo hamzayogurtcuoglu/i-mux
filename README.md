@@ -289,7 +289,8 @@ one in another CLI, check your limits. It notifies you when an
 agent needs you and locks with Face ID or a fingerprint. At home on the same Wi-Fi, anywhere with
 [Tailscale](https://tailscale.com) or a [relay](https://github.com/hamzayogurtcuoglu/i-mux-relay)
 you run on your own server. Every message is encrypted with a key only your computer and your
-phone hold; the relay passes the app itself, so trust it as you trust your computer. See the
+phone hold; through a relay the app comes from GitHub Pages and the relay carries only the
+encrypted messages. See the
 [user guide](docs/GUIDE.md#your-phone).
 
 ### Phone on WSL2

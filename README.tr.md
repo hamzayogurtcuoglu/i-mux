@@ -289,8 +289,8 @@ başka bir CLI'da devam ettirin, limitlerinize bakın. Bir agent sizi
 beklediğinde bildirim gönderir ve Face ID ya da parmak iziyle kilitlenir. Evde aynı Wi-Fi'de, her yerden
 [Tailscale](https://tailscale.com) ile ya da kendi sunucunuzda çalıştırdığınız bir
 [relay](https://github.com/hamzayogurtcuoglu/i-mux-relay) üzerinden. Her mesaj sadece
-bilgisayarınızın ve telefonunuzun bildiği bir anahtarla şifrelenir; relay uygulamanın kendisini
-telefona taşıdığı için ona bilgisayarınıza güvendiğiniz kadar güvenin. Ayrıntılar
+bilgisayarınızın ve telefonunuzun bildiği bir anahtarla şifrelenir; relay üzerinden uygulama
+GitHub Pages'ten gelir, relay yalnızca şifreli mesajları taşır. Ayrıntılar
 [kullanım rehberinde](docs/GUIDE.md#your-phone) (İngilizce).
 
 ### WSL2'de telefon bağlantısı

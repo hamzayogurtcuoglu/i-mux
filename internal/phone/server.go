@@ -150,7 +150,9 @@ type Server struct {
 	Look func() Look
 	// Computer is this computer's name as the phone shows it (D130).
 	Computer string
-	Now      func() time.Time
+	// Version is i-mux's, sent in hello: the app goes to its own (D136).
+	Version string
+	Now     func() time.Time
 	// Every is how often the watched screen is looked at; Agents how often
 	// the agents are (tests shorten them).
 	Every, AgentsEvery time.Duration
@@ -203,7 +205,10 @@ func (s *Server) Handler() http.Handler {
 
 // headers keeps the app to its own files, out of frames and caches, and
 // never sends a referrer (the pairing key is in the fragment, which no
-// browser sends; this keeps the address out of logs too).
+// browser sends; this keeps the address out of logs too). The API answers
+// the app from GitHub Pages too (D136): every answer is sealed for one
+// phone or only says it is refused, nothing uses cookies, and a relay drops
+// Origin, so any origin may read it.
 func headers(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hd := w.Header()
@@ -211,11 +216,35 @@ func headers(h http.Handler) http.Handler {
 		hd.Set("X-Content-Type-Options", "nosniff")
 		hd.Set("Referrer-Policy", "no-referrer")
 		hd.Set("Cache-Control", "no-store")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			hd.Set("Access-Control-Allow-Origin", "*")
+		}
 		h.ServeHTTP(w, r)
 	})
 }
 
+// viaRelay reports whether the request came through a relay, which marks
+// what it forwards (docs/RELAY-PROTOCOL.md).
+func viaRelay(r *http.Request) bool { return r.Header.Get("X-Imux-Relay") != "" }
+
+// movedPage is what a relay gets for a page (D136): the app comes from
+// GitHub Pages, and a relay's own pages are no place for its keys.
+const movedPage = `<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>i-mux</title></head>
+<body>
+<h1>i-mux</h1>
+<p>Pair this phone again: on your computer, Phone → Pair a phone, and scan the QR code. Then forget this phone's old entry there (f in the Phone popup).</p>
+<p lang="tr">Bu telefonu yeniden eşleştirin: bilgisayarda Telefon → Telefon eşleştir'i seçip QR kodu okutun. Sonra oradaki eski kaydını silin (Telefon penceresinde f).</p>
+</body></html>
+`
+
 func (s *Server) static(w http.ResponseWriter, r *http.Request) {
+	if viaRelay(r) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusGone)
+		_, _ = io.WriteString(w, movedPage)
+		return
+	}
 	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 	if name == "" {
 		name = "index.html"
@@ -245,7 +274,7 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	d, err := s.Store.Pair(req.Token, req.Name, s.now())
+	d, err := s.Store.Pair(req.Token, req.Name, viaRelay(r), s.now())
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
@@ -255,9 +284,11 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 }
 
 // device is the paired device id and its key, or an error for the reply.
-func (s *Server) device(id string) (*Device, Key, int) {
+// Through a relay only a phone paired through one is taken: another's key
+// may sit where a relay's pages reach it (D136).
+func (s *Server) device(r *http.Request, id string) (*Device, Key, int) {
 	d := s.Store.Device(id)
-	if d == nil {
+	if d == nil || (viaRelay(r) && !d.Relay) {
 		return nil, Key{}, http.StatusUnauthorized
 	}
 	k, err := ParseKey(d.Key)
@@ -332,7 +363,7 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	d, k, code := s.device(req.D)
+	d, k, code := s.device(r, req.D)
 	if d == nil {
 		http.Error(w, "not paired", code)
 		return
@@ -821,7 +852,7 @@ func (s *Server) wake(id string) {
 // the agents when they change, the watched pane's screen when it changes.
 // The request proves the key with a sealed {"op":"events"} in a.
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
-	d, k, code := s.device(r.URL.Query().Get("d"))
+	d, k, code := s.device(r, r.URL.Query().Get("d"))
 	if d == nil {
 		http.Error(w, "not paired", code)
 		return
@@ -990,6 +1021,9 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) []any {
 		if s.Computer != "" {
 			hello["computer"] = s.Computer
 		}
+		if s.Version != "" {
+			hello["version"] = s.Version
+		}
 		out = append(out, hello)
 	}
 	if !now.Before(f.nextAgents) {
@@ -1034,7 +1068,7 @@ var (
 // PollWait with none. The request proves the key with a sealed
 // {"op":"poll"} in a; "first" starts the device's feed over.
 func (s *Server) poll(w http.ResponseWriter, r *http.Request) {
-	d, k, code := s.device(r.URL.Query().Get("d"))
+	d, k, code := s.device(r, r.URL.Query().Get("d"))
 	if d == nil {
 		http.Error(w, "not paired", code)
 		return

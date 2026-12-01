@@ -35,7 +35,7 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	d, k, code := s.device(req.D)
+	d, k, code := s.device(r, req.D)
 	if d == nil {
 		http.Error(w, "not paired", code)
 		return

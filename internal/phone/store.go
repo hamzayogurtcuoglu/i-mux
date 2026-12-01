@@ -24,6 +24,9 @@ type Device struct {
 	Push *Subscription `json:"push,omitempty"`
 	// Lock is its passkey (D117); nil when it is not locked.
 	Lock *Passkey `json:"lock,omitempty"`
+	// Relay: it was paired through a relay, with the app from GitHub Pages;
+	// through a relay only such a phone is taken (D136).
+	Relay bool `json:"relay,omitempty"`
 }
 
 // Pending is a pairing the QR code offers: its token and key, until
@@ -145,8 +148,9 @@ func (s *Store) NewPairing(now time.Time) (Pending, error) {
 // or was used.
 var ErrPairing = errors.New("phone: this pairing code is not valid any more")
 
-// Pair makes the device the pending pairing names, once and in time.
-func (s *Store) Pair(token, name string, now time.Time) (Device, error) {
+// Pair makes the device the pending pairing names, once and in time;
+// relay says it paired through a relay (D136).
+func (s *Store) Pair(token, name string, relay bool, now time.Time) (Device, error) {
 	var p Pending
 	if err := s.read("pending.json", &p); err != nil || p.Token == "" {
 		return Device{}, ErrPairing
@@ -158,7 +162,7 @@ func (s *Store) Pair(token, name string, now time.Time) (Device, error) {
 	if len(name) > 60 {
 		name = name[:60]
 	}
-	d := Device{ID: randomID(12), Name: name, Key: p.Key, Added: now.Unix()}
+	d := Device{ID: randomID(12), Name: name, Key: p.Key, Added: now.Unix(), Relay: relay}
 	ds, err := s.Devices()
 	if err != nil {
 		return Device{}, err

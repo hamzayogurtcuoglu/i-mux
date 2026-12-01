@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -183,9 +184,42 @@ func ParseRelayLink(link string) (rawURL, secret string, err error) {
 // ErrRelayLink means a relay's link lacks its secret.
 var ErrRelayLink = errors.New("phone: a relay's link is https://host#secret, as imux-relay prints it")
 
-// RelayPairURL is the QR code's address through the relay.
-func RelayPairURL(r *Relay, p Pending) string {
-	return r.URL + "/r/" + r.Room + "/#p=" + p.Token + "." + p.Key
+// RelayPairURL is the QR code's address through the relay: the app on
+// GitHub Pages at this computer's version, told the computer's address
+// through the relay and the pairing, all in the fragment, which no server
+// receives (D136). An https relay's address goes short, host/room, so a
+// long relay name still fits the QR code; its characters need no escaping.
+func RelayPairURL(r *Relay, p Pending, version string) string {
+	c := r.URL + "/r/" + r.Room + "/"
+	if host, ok := strings.CutPrefix(r.URL, "https://"); ok {
+		c = host + "/" + r.Room
+	}
+	return AppBase() + "/" + AppVersion(version) + "/#c=" + c + "&p=" + p.Token + "." + p.Key
+}
+
+// DefaultApp is where each release publishes the phone's app (D136).
+const DefaultApp = "https://hamzayogurtcuoglu.github.io/i-mux/app"
+
+// AppBase is the phone's app's address without a version: IMUX_PHONE_APP
+// when set (tests, a fork), else DefaultApp.
+func AppBase() string {
+	if v := strings.TrimRight(strings.TrimSpace(os.Getenv("IMUX_PHONE_APP")), "/"); v != "" {
+		return v
+	}
+	return DefaultApp
+}
+
+var releaseRE = regexp.MustCompile(`^v?(\d+\.\d+\.\d+)(?:-\d+-g[0-9a-f]+)?(?:-dirty)?$`)
+
+// AppVersion is the app's folder for this computer's version: vX.Y.Z of a
+// release (GoReleaser's X.Y.Z) and of a build after it (git describe's
+// vX.Y.Z-N-g…), else latest: Go's own build stamp for a checkout,
+// vX.Y.(Z+1)-0.<time>-<hash>, names a release that may not be out.
+func AppVersion(version string) string {
+	if m := releaseRE.FindStringSubmatch(version); m != nil {
+		return "v" + m[1]
+	}
+	return "latest"
 }
 
 // ErrRelaySecret means the relay refused the secret.
@@ -363,13 +397,23 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 	}
 }
 
+// fromRelay marks every request that came over the relay's connection as
+// the relay's, whether or not the relay said so: a taken relay could leave
+// X-Imux-Relay off and be taken for this computer's own (D136).
+func fromRelay(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("X-Imux-Relay", "v1")
+		h.ServeHTTP(w, r)
+	})
+}
+
 // serveRelay serves h in HTTP/2 over the relay's connection until it ends,
 // ctx ends, or the store names another relay.
 func serveRelay(ctx context.Context, st *Store, r *Relay, rwc io.ReadWriteCloser, h http.Handler) error {
 	conn := &relayConn{rwc: rwc, done: make(chan struct{})}
 	var p http.Protocols
 	p.SetUnencryptedHTTP2(true)
-	srv := &http.Server{Handler: h, Protocols: &p, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: fromRelay(h), Protocols: &p, ReadHeaderTimeout: 10 * time.Second}
 	ln := &oneConnListener{conn: conn, closed: make(chan struct{})}
 	go func() { _ = srv.Serve(ln) }()
 	tick := time.NewTicker(relayPoll)

@@ -6,6 +6,9 @@
 import { gcm } from "./noble-aes.js";
 import { choices } from "./choices.js";
 
+// Never inside another page's frame (D136): its taps would be someone else's.
+if (window.top !== window.self) throw new Error("i-mux does not run in a frame");
+
 const TR = (navigator.language || "").toLowerCase().startsWith("tr");
 const T = {
   pair_title: TR ? "Bu telefonu eşleştir" : "Pair this phone",
@@ -52,6 +55,7 @@ const T = {
   reload_file: TR ? "Yeniden yükle (değişikliklerim gitsin)" : "Reload (drop my edits)",
   overwrite: TR ? "Yine de üzerine yaz" : "Overwrite anyway",
   paired_failed: TR ? "Eşleştirme olmadı: " : "Pairing failed: ",
+  paired_failed_where: TR ? "QR kodunda bilgisayarın adresi yok; bilgisayarda yeni bir QR kod açın." : "the QR code has no computer's address; show a new QR code on the computer.",
   forgotten: TR ? "Bu telefon artık eşli değil. Yeniden eşleştirin." : "This phone is not paired any more. Pair it again.",
   offline: TR ? "Bağlantı yok, yeniden deneniyor…" : "Offline, trying again…",
   send_offline: TR ? "Gönderilemedi: bağlantı yok" : "Not sent: offline",
@@ -159,27 +163,78 @@ function b64uEncode(b) {
   for (const x of b) s += String.fromCharCode(x);
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
+// Where the computer is (D136). A page the computer serves itself (the LAN,
+// Tailscale; an older relay's /r/<room>/) calls it beside itself. The app
+// from GitHub Pages calls the address it was paired with, through a relay:
+// #c= in the address, else the computer used last; each pairing is kept
+// under that address, all on this one origin.
+const LOCAL = location.pathname === "/" || location.pathname === "/index.html" ||
+  /^\/r\/[A-Za-z0-9_-]{22}\/$/.test(location.pathname);
+const LAST = "imux-phone-last";
+const params = new URLSearchParams(location.hash.slice(1));
+// remoteAPI is a computer's address through a relay, or "" for anything
+// else: https (plain http on this machine, for tests), a room's path, no more.
+// The QR code gives an https relay's short, host/room, to fit a long name.
+function remoteAPI(s) {
+  const short = /^([A-Za-z0-9.-]+(?::\d+)?)\/([A-Za-z0-9_-]{22})$/.exec(s || "");
+  if (short) s = "https://" + short[1] + "/r/" + short[2] + "/";
+  try {
+    const u = new URL(s);
+    const loop = u.protocol === "http:" && /^(localhost|127\.\d+\.\d+\.\d+)$/.test(u.hostname);
+    if ((u.protocol !== "https:" && !loop) || u.search || u.hash || u.username || u.password) return "";
+    return /^\/r\/[A-Za-z0-9_-]{22}\/$/.test(u.pathname) ? u.origin + u.pathname : "";
+  } catch { return ""; }
+}
+function lastAPI() { try { return localStorage.getItem(LAST); } catch { return null; } }
+const API = LOCAL ? "" : remoteAPI(params.get("c")) || remoteAPI(lastAPI()) || "";
+const HERE = LOCAL ? location.pathname : API;
+// The app's version folder on GitHub Pages (…/app/v0.85.0/), and a computer's:
+// a release's, or git describe's after one; Go's own stamp (vX.Y.Z-0.<time>-…)
+// names a release that may not be out, so none.
+const PAGE_V = (/\/(v\d+\.\d+\.\d+|latest)\/(?:index\.html)?$/.exec(location.pathname) || [])[1] || "";
+function appVersion(v) {
+  const m = /^v?(\d+\.\d+\.\d+)(?:-\d+-g[0-9a-f]+)?(?:-dirty)?$/.exec(v || "");
+  return m ? "v" + m[1] : "";
+}
+// pageFor is a computer's page on GitHub Pages, in version v's folder.
+function pageFor(api, v) {
+  const dir = v && PAGE_V && v !== PAGE_V ? "../" + v + "/" : "./";
+  return new URL(dir, location.href).href.replace(/#.*$/, "") + "#c=" + encodeURIComponent(api);
+}
+// cleanURL leaves the address without the pairing's key or a notification's
+// agent: only which computer it is.
+function cleanURL() {
+  history.replaceState(null, "", location.pathname + (API ? "#c=" + encodeURIComponent(API) : ""));
+}
 // A relay serves each computer under /r/<room>/ of one origin (D115): each
 // keeps its own pairing; the LAN's address keeps the original key.
-const KEY = "imux-phone" + (location.pathname === "/" ? "" : ":" + location.pathname);
+const KEY = LOCAL ? "imux-phone" + (location.pathname === "/" ? "" : ":" + location.pathname) : "imux-phone:" + API;
 function saved() {
   try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; }
 }
-let me = saved(); // {id, key, computer, many}
+let me = saved(); // {id, key, computer, many, v}
 function keep() { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch {} }
+function stored(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
 
 // The computers this phone is paired with on this origin (D130): a relay's
-// rooms share it, and each keeps its pairing under its own path.
+// rooms share it, and each keeps its pairing under its own path; on GitHub
+// Pages, every computer on every relay, under its address (D136).
 function computers() {
   const out = [];
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k !== "imux-phone" && !k.startsWith("imux-phone:/")) continue;
-      let d = null;
-      try { d = JSON.parse(localStorage.getItem(k)); } catch {}
+      let at;
+      if (LOCAL) {
+        if (k !== "imux-phone" && !k.startsWith("imux-phone:/")) continue;
+        at = k === "imux-phone" ? "/" : k.slice("imux-phone:".length);
+      } else {
+        if (!k.startsWith("imux-phone:http")) continue;
+        at = k.slice("imux-phone:".length);
+      }
+      const d = stored(k);
       if (!d || !d.id || (!d.key && !d.k)) continue;
-      out.push({ path: k === "imux-phone" ? "/" : k.slice("imux-phone:".length), name: d.computer || "" });
+      out.push({ path: at, name: d.computer || "", v: d.v || "" });
     }
   } catch {}
   out.sort((a, b) => (a.name || a.path).localeCompare(b.name || b.path));
@@ -189,24 +244,44 @@ function computers() {
 function computerMenu() {
   const list = computers();
   openSheet(T.computers, [{ items: list.map((c) => ({
-    label: c.name, on: c.path === location.pathname, disabled: c.path === location.pathname,
-    run: () => switchTo(c.path),
+    label: c.name, on: c.path === HERE, disabled: c.path === HERE,
+    run: () => switchTo(c.path, c.v),
   })) }]);
 }
 // switchTo opens another computer's page, once the relay says it is there:
 // one the relay has not is said to be away, not left for, and may be
 // removed from this phone (an old room after the computer paired again).
-async function switchTo(path) {
+async function switchTo(path, v) {
+  if (!LOCAL) return switchRemote(path, v);
   let r;
   try { r = await fetch(path, { method: "HEAD", cache: "no-store" }); } catch { return toast(T.offline); }
   if (r.status !== 503 && r.status !== 404) { location.href = path; return; }
   if (confirm(T.computer_away)) forgetComputer(path);
 }
+// switchRemote: on GitHub Pages the computer answers its API to any origin,
+// and its relay answers for it when it is away, without that header, which
+// a browser then hides: a relay that answers at all but not the computer
+// means away (D136).
+async function switchRemote(api, v) {
+  try { await fetch(new URL(api).origin + "/healthz", { mode: "no-cors", cache: "no-store" }); } catch { return toast(T.offline); }
+  let there = false;
+  try { await fetch(api + "api/poll?d=x&a=x", { cache: "no-store" }); there = true; } catch {}
+  if (!there) { if (confirm(T.computer_away)) forgetComputer(api); return; }
+  try { localStorage.setItem(LAST, api); } catch {}
+  const u = pageFor(api, v);
+  if (u.replace(/#.*$/, "") === location.href.replace(/#.*$/, "")) { location.replace(u); location.reload(); } else location.href = u;
+}
 // forgetComputer drops another computer's pairing and key from this phone.
 function forgetComputer(path) {
-  const k = "imux-phone" + (path === "/" ? "" : ":" + path);
+  const k = LOCAL ? "imux-phone" + (path === "/" ? "" : ":" + path) : "imux-phone:" + path;
   localStorage.removeItem(k);
   if (SUBTLE) keyStore("readwrite", (s) => s.delete(k)).catch(() => {});
+  if (!LOCAL) {
+    try { if (lastAPI() === path) localStorage.removeItem(LAST); } catch {}
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistration(swScope(path)).then((r) => r && r.unregister()).catch(() => {});
+    }
+  }
   listTitle();
 }
 // The list's title: this computer's name, and with others a ▾ to switch.
@@ -226,7 +301,7 @@ async function syncMany() {
   const many = computers().length > 1;
   if (!me || !pushOn || me.many === many) return;
   try {
-    const reg = await navigator.serviceWorker.getRegistration();
+    const reg = await swReg();
     const sub = reg && (await reg.pushManager.getSubscription());
     if (!sub) return;
     const j = sub.toJSON();
@@ -301,21 +376,26 @@ async function unseal(s) {
 }
 
 // --- pairing ----------------------------------------------------------
+// The QR code's fragment: #p=<token>.<key>, and on GitHub Pages #c= with the
+// computer's address (D136). The body goes as text/plain and with no header
+// of the app's own, which a browser sends to another origin without asking
+// first: any relay forwards it.
 async function pairFromFragment() {
-  const m = location.hash.match(/^#p=([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/);
+  const m = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(params.get("p") || "");
   if (!m) return;
-  history.replaceState(null, "", location.pathname); // the key leaves the address bar
+  cleanURL(); // the key leaves the address bar
   const name = (navigator.userAgentData && navigator.userAgentData.platform) ||
     (/iPhone|iPad|Android/.exec(navigator.userAgent) || ["Phone"])[0];
   try {
-    const r = await fetch("api/pair", {
+    if (!LOCAL && !API) throw new Error(T.paired_failed_where);
+    const r = await fetch(API + "api/pair", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token: m[1], name }),
     });
     if (!r.ok) throw new Error((await r.text()).trim());
     const { id } = await r.json();
     await useDevice({ id, key: m[2] });
+    if (!LOCAL) { try { localStorage.setItem(LAST, API); } catch {} }
   } catch (e) {
     const p = $("#pair-error");
     p.textContent = T.paired_failed + e.message;
@@ -380,6 +460,13 @@ function handle(m) {
     vapid = m.vapid || "";
     pushOn = !!m.push;
     if (m.computer && me && me.computer !== m.computer) { me.computer = m.computer; keep(); }
+    if (!LOCAL && m.version) {
+      // The app of the computer's version (D136): its API is that app's.
+      const want = appVersion(m.version);
+      if (want && me && me.v !== want) { me.v = want; keep(); }
+      if (want && PAGE_V && want !== PAGE_V) toVersion(want);
+      if (pushOn && "serviceWorker" in navigator) swReady().catch(() => {}); // a tap opens this page
+    }
     syncMany();
     approveOn = typeof m.approve === "boolean" ? m.approve : null;
     canChanges = !!m.changes;
@@ -402,6 +489,18 @@ function handle(m) {
   }
 }
 let connGen = 0;
+// toVersion goes to the app of the computer's version once GitHub Pages has
+// it (a release publishes it within minutes); until then this one goes on.
+let movingTo = "";
+async function toVersion(v) {
+  if (movingTo) return;
+  movingTo = v;
+  try {
+    const r = await fetch("../" + v + "/app.js", { method: "HEAD", cache: "no-store" });
+    if (r.ok) { location.replace(pageFor(API, v)); return; }
+  } catch {}
+  movingTo = "";
+}
 async function connect() {
   if (switchedOff) return; // until the page is opened again (D133)
   clearTimeout(retry);
@@ -414,7 +513,7 @@ async function connect() {
   try { a = await seal({ op: "events" }); } catch { return; }
   if (gen !== connGen || polling || !me) return;
   let heard = false;
-  const u = "api/events?d=" + encodeURIComponent(me.id) + "&a=" + encodeURIComponent(a);
+  const u = API + "api/events?d=" + encodeURIComponent(me.id) + "&a=" + encodeURIComponent(a);
   es = new EventSource(u);
   es.onopen = () => {
     setStatus(true);
@@ -442,7 +541,7 @@ async function connect() {
     es.close();
     // A forgotten phone: the server refuses it; anything else, try again.
     try {
-      const r = await fetch("api/events?d=" + encodeURIComponent(me.id) + "&a=x");
+      const r = await fetch(API + "api/events?d=" + encodeURIComponent(me.id) + "&a=x");
       if (r.status === 401 && !(await r.text()).includes("refused")) return forgotten();
     } catch {}
     retry = setTimeout(connect, 2000);
@@ -454,7 +553,7 @@ function startPolling() {
   const next = async () => {
     if (gen !== pollGen || !me) return;
     try {
-      const r = await fetch("api/poll?d=" + encodeURIComponent(me.id) + "&a=" + encodeURIComponent(await seal({ op: "poll", first })));
+      const r = await fetch(API + "api/poll?d=" + encodeURIComponent(me.id) + "&a=" + encodeURIComponent(await seal({ op: "poll", first })));
       if (gen !== pollGen) return;
       if (r.status === 401 && !(await r.text()).includes("refused")) return forgotten();
       if (!r.ok) throw new Error(r.status);
@@ -476,6 +575,7 @@ function startPolling() {
 }
 function forgotten() {
   localStorage.removeItem(KEY);
+  if (!LOCAL) { try { if (lastAPI() === API) localStorage.removeItem(LAST); } catch {} }
   me = null;
   key = null;
   if (SUBTLE) keyStore("readwrite", (s) => s.delete(KEY)).catch(() => {});
@@ -483,9 +583,8 @@ function forgotten() {
 }
 async function cmd(obj) {
   try {
-    const r = await fetch("api/cmd", {
+    const r = await fetch(API + "api/cmd", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ d: me.id, m: await seal(obj) }),
     });
     return r.status;
@@ -1173,9 +1272,8 @@ addEventListener("resize", fadeKeys);
 // cmdReply sends a command whose answer is sealed: [status, message].
 async function cmdReply(obj) {
   try {
-    const r = await fetch("api/cmd", {
+    const r = await fetch(API + "api/cmd", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ d: me.id, m: await seal(obj) }),
     });
     if (r.status !== 200) return [r.status, null];
@@ -1234,9 +1332,28 @@ $("#power").onclick = async () => {
 };
 
 // --- D117: notifications ------------------------------------------------------
+// On GitHub Pages every computer has a service worker of its own (D136): a
+// subscription is one push key's, and each computer has its own. ../sw.js,
+// the newest release's, with the scope ../c/<room>/ and this computer's page
+// in its address, which a tap opens.
+function swScope(api) {
+  return new URL("../c/" + (api || API).split("/").filter(Boolean).pop() + "/", location.href).href;
+}
 async function swReady() {
-  await navigator.serviceWorker.register("sw.js");
-  return navigator.serviceWorker.ready;
+  if (LOCAL) {
+    await navigator.serviceWorker.register("sw.js");
+    return navigator.serviceWorker.ready;
+  }
+  const sw = new URL("../sw.js?u=" + encodeURIComponent(pageFor(API, PAGE_V)), location.href).href;
+  const reg = await navigator.serviceWorker.register(sw, { scope: swScope() });
+  return new Promise((ok) => {
+    const w = reg.installing || reg.waiting;
+    if (reg.active || !w) return ok(reg);
+    w.addEventListener("statechange", () => { if (w.state === "activated" || w.state === "redundant") ok(reg); });
+  });
+}
+function swReg() {
+  return LOCAL ? navigator.serviceWorker.getRegistration() : navigator.serviceWorker.getRegistration(swScope());
 }
 async function pushOnNow() {
   try {
@@ -1254,7 +1371,7 @@ async function pushOnNow() {
 }
 async function pushOff() {
   try {
-    const reg = await navigator.serviceWorker.getRegistration();
+    const reg = await swReg();
     const sub = reg && (await reg.pushManager.getSubscription());
     if (sub) await sub.unsubscribe();
   } catch {}
@@ -1270,10 +1387,7 @@ function openPending() {
   openAgent(x.p, x.a);
   return true;
 }
-{
-  const m = location.hash.match(/^#a=(.+)$/);
-  if (m) { pendingOpen = decodeURIComponent(m[1]); history.replaceState(null, "", location.pathname); }
-}
+if (params.get("a")) { pendingOpen = params.get("a"); cleanURL(); }
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", (e) => {
     if (e.data && e.data.open) { pendingOpen = e.data.open; if (projects.length && !locked) openPending(); }
@@ -1850,7 +1964,7 @@ $("#photo").onchange = async () => {
   try {
     const data = await scaled(f);
     const body = JSON.stringify({ d: me.id, m: await seal({ op: "upload", pane: watching.pane, data }) });
-    const r = await fetch("api/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+    const r = await fetch(API + "api/upload", { method: "POST", body });
     if (r.status === 423) { $("#toast").hidden = true; return connect(); }
     if (r.status !== 204) throw new Error(r.status);
     toast(T.photo_sent, 3500);
@@ -1887,6 +2001,10 @@ renderPrompts();
 await pairFromFragment();
 if (me && me.id && !key && (me.key || me.k)) await useDevice(me);
 if (me && me.id && key) {
+  if (!LOCAL) { // this computer opens next time, and the address says which
+    try { localStorage.setItem(LAST, API); } catch {}
+    cleanURL();
+  }
   connect();
 } else {
   if (me) { localStorage.removeItem(KEY); me = null; } // its key is gone
@@ -1894,4 +2012,11 @@ if (me && me.id && key) {
 }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && me && key) connect();
+});
+// A QR code opened in this tab changes only the fragment: a pairing, or
+// another computer, starts again; a notification's agent opens.
+addEventListener("hashchange", () => {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("p") || (!LOCAL && h.get("c") && remoteAPI(h.get("c")) !== API)) { location.reload(); return; }
+  if (h.get("a")) { pendingOpen = h.get("a"); cleanURL(); if (projects.length && !locked) openPending(); }
 });

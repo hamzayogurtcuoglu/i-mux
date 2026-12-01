@@ -1018,14 +1018,25 @@ User request: the relay must not hand the phone its program, since a relay's sec
 could reach the phone's keys through a page of the relay's origin. The app comes from GitHub
 Pages; the relay carries only sealed messages (D136).
 
-- [ ] **T129.1 The computer** · M
+- [x] **T129.1 The computer** · M
   - AC: D136: through a relay the QR code opens `<app>/<version>/#c=…&p=…` (`RelayPairURL` with
     the version; `IMUX_PHONE_APP`); the API answers `Access-Control-Allow-Origin: *`; through a
     relay (`X-Imux-Relay`) no app (`410` and the short page) and only phones paired through a
     relay; hello carries the version. Unit tests for each; `TestRunRelay` with the app elsewhere.
     Every system: the same Go code.
-  - Status: planned.
-- [ ] **T129.2 The app** · M · deps: T129.1
+  - Status: done. `RelayPairURL(r, p, version)`, `AppBase`, `AppVersion`; `headers` adds the
+    header to `/api/`; `static` answers a relay `410` (`movedPage`); `Device.Relay`, set by
+    `pair` through a relay, and `device(r, id)`; `Server.Version`. `TestAppAddress`,
+    `TestHelloNamesComputer`; `TestRunRelay` through the fake relay (which
+    leaves `X-Imux-Relay` off, as a taken relay might): `410`, a phone paired through the relay
+    is marked and its API answers carry the header, one paired on the computer is refused
+    through the relay and taken there. A review found three more, fixed: the computer trusted
+    the relay's header (now `fromRelay` marks what comes over the relay's connection); the longer
+    address no longer fit the QR code for a long relay name, such as a Cloudflare tunnel's (now
+    `c=` is short and unescaped for an https relay, and `internal/qr` takes level L where M cannot
+    hold it: up to 271 bytes; codes at both levels decoded by OpenCV); and Go's own build stamp,
+    `v0.85.1-0.<time>-<hash>`, sent the phone to a release not out yet (now `latest`).
+- [x] **T129.2 The app** · M · deps: T129.1
   - AC: D136: on the Pages origin the app calls the computer at the address it was paired with
     (`#c=`), keeps each pairing under it, opens the last one, switches between computers on any
     relay, goes to the computer's version, registers a service worker per computer, sends no
@@ -1033,16 +1044,30 @@ Pages; the relay carries only sealed messages (D136).
     as before. Checked in Chromium, Firefox and WebKit against the real relay with the app on
     another origin: pairing, the list, a pane, sending, a photo, a reload, two computers, a
     version change.
-  - Status: planned.
-- [ ] **T129.3 Publishing** · S
+  - Status: done. Checked with the app on another origin (a static server, as GitHub Pages),
+    the real relay binary and two computers (a Go harness): in Chromium and Firefox here and in
+    WebKit in Playwright's image (its libraries are not on this machine), pairing from an older
+    version's page goes to the computer's, a pane, sending, a photo, a reload, the app's address
+    alone opening the last computer, a second computer and the switcher, no frame, a service
+    worker per computer (`app/c/<room>/`, Chromium), `410` from the relay's origin; no preflight
+    and no CORS or CSP error. The computer's own page (LAN, Tailscale) as before on a loopback
+    origin and on the LAN's address (no WebCrypto: noble). Found by it: a QR code opened in the
+    tab of the app only changed the fragment and paired nothing (`hashchange`). Not tried: a real
+    iPhone or Android phone, and notifications end to end (headless browsers have no push
+    service).
+- [x] **T129.3 Publishing** · S
   - AC: D136: a release publishes the app to the `gh-pages` branch
     (`scripts/publish-phone-app.sh`, a job in `release.yml`): `app/<tag>/` kept, `app/latest/`
     and `app/sw.js` the newest's; GitHub Pages serves the branch. Checked: the release's address
     serves the app.
-  - Status: planned.
-- [ ] **T129.4 Docs** · XS · deps: T129.1, T129.2, T129.3
+  - Status: done. The script, tried on a scratch repository: each tag in its folder, an older
+    release leaving `latest/` and `sw.js` to the newest, the same tag twice publishing nothing,
+    other tags refused. `gh-pages` made (`.nojekyll`) and GitHub Pages serving it
+    (`hamzayogurtcuoglu.github.io/i-mux/`). The job asks Pages for a build and fails unless
+    `app/<tag>/app.js` is served within 10 minutes.
+- [x] **T129.4 Docs** · XS · deps: T129.1, T129.2, T129.3
   - AC: GUIDE (the phone through a relay, trusting a relay), the relay's README, CHANGELOG.
-  - Status: planned.
+  - Status: done. README and README.tr too.
 
 ## M128: Photos through the relay (added 2026-12-01)
 

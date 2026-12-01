@@ -113,6 +113,7 @@ A request to `/r/R/<path>?<query>` goes to room `R`'s computer as `/<path>?<quer
   that origin with requests a browser sends without a preflight (`GET`; `POST` of a
   `text/plain` body); the computer answers them with `Access-Control-Allow-Origin: *`, which the
   relay passes on like any header. It serves no page through a relay: one asked for gets `410`.
+  The computer takes everything over its relay connection as the relay's, `X-Imux-Relay` or not.
   The relay changes nothing for this; it still answers `OPTIONS` with `405`. The relay adds `Strict-Transport-Security: max-age=31536000` when it
   serves TLS itself.
 - No computer connected for `R` (or `R` not well formed): `503` (`404` for a malformed room)

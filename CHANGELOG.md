@@ -6,6 +6,16 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **The phone's app comes from GitHub Pages; a relay carries only the encrypted messages.**
+  Through a relay the QR code now opens i-mux's app at `hamzayogurtcuoglu.github.io/i-mux`,
+  published with each release, and i-mux serves no page through the relay. Before, the relay
+  handed the phone its app, and every computer on a relay shared one origin: whoever had a
+  relay's link could have the phone open a page of theirs there, which used its keys, and a
+  relay's server could change the app (D136). Phones paired through a relay pair again once
+  (their old page says so); then forget their old entries (`f` in the Phone popup).
+
 ### Fixed
 
 - **A photo from the phone goes through a relay.** The relay refused any request over 64 KiB,

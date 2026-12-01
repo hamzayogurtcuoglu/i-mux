@@ -1,7 +1,7 @@
 // Package qr makes QR codes (ISO/IEC 18004) for text such as a pairing
 // address, and draws them in a terminal (D104, T109.1): byte mode, error
-// correction level M, versions 1 to 10 (up to 213 bytes), the mask with the
-// lowest penalty. The construction follows the standard's tables; no
+// correction level M, or L for a text M cannot hold (D136), versions 1 to 10
+// (up to 213 bytes at M, 271 at L), the mask with the lowest penalty. The construction follows the standard's tables; no
 // module outside the standard library is used (D13).
 package qr
 
@@ -14,7 +14,9 @@ import (
 type Code struct {
 	Size    int
 	Version int
+	Level   byte // 'M' or 'L'
 	Mask    int
+	lvl     level
 	dark    [][]bool
 	fn      [][]bool // function modules (finders, timing, alignment, format, version)
 }
@@ -22,14 +24,23 @@ type Code struct {
 // Dark reports whether the module at column x, row y is dark.
 func (c *Code) Dark(x, y int) bool { return c.dark[y][x] }
 
-// ErrTooLong means the text does not fit in version 10 at level M.
+// ErrTooLong means the text does not fit in version 10, even at level L.
 var ErrTooLong = errors.New("qr: text too long")
 
-// Level M's blocks for versions 1..10: error correction codewords per
-// block and the number of blocks (the standard's Table 9).
+// level is an error correction level: its name, its two format bits, and
+// for versions 1..10 the error correction codewords per block and the
+// number of blocks (the standard's Table 9).
+type level struct {
+	name        byte
+	bits        int
+	ecc, blocks [11]int
+}
+
 var (
-	eccPerBlock = [11]int{0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26}
-	numBlocks   = [11]int{0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5}
+	levelM = level{'M', 0b00, [11]int{0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26}, [11]int{0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5}}
+	// L holds more where M cannot: a code on a screen is neither worn nor
+	// torn (D136: a relay's long name in the pairing address).
+	levelL = level{'L', 0b01, [11]int{0, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18}, [11]int{0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4}}
 )
 
 // alignment are the alignment patterns' centers for versions 1..10.
@@ -46,9 +57,6 @@ var alignment = [11][]int{
 	{6, 28, 50},
 }
 
-// formatM is level M's two format bits.
-const formatM = 0
-
 // rawModules is how many modules of version v carry data and error
 // correction (everything but the function patterns).
 func rawModules(v int) int {
@@ -63,36 +71,37 @@ func rawModules(v int) int {
 	return n
 }
 
-// dataCodewords is how many data codewords version v holds at level M.
-func dataCodewords(v int) int {
-	return rawModules(v)/8 - eccPerBlock[v]*numBlocks[v]
+// dataCodewords is how many data codewords version v holds at level l.
+func dataCodewords(v int, l level) int {
+	return rawModules(v)/8 - l.ecc[v]*l.blocks[v]
 }
 
-// Encode makes the smallest QR code (version 1..10, level M, byte mode)
-// that holds text.
+// Encode makes the smallest QR code (version 1..10, byte mode) that holds
+// text at level M, else at level L.
 func Encode(text string) (*Code, error) {
 	data := []byte(text)
-	v := 0
-	for ver := 1; ver <= 10; ver++ {
-		countBits := 8
-		if ver >= 10 {
-			countBits = 16
-		}
-		if 4+countBits+8*len(data) <= dataCodewords(ver)*8 {
-			v = ver
-			break
+	for _, l := range []level{levelM, levelL} {
+		for ver := 1; ver <= 10; ver++ {
+			countBits := 8
+			if ver >= 10 {
+				countBits = 16
+			}
+			if 4+countBits+8*len(data) <= dataCodewords(ver, l)*8 {
+				return encode(data, ver, l), nil
+			}
 		}
 	}
-	if v == 0 {
-		return nil, ErrTooLong
-	}
-	cw := codewords(data, v)
-	all := withECC(cw, v)
+	return nil, ErrTooLong
+}
 
+// encode is data's code of version v at level l, with the best mask.
+func encode(data []byte, v int, l level) *Code {
+	all := withECC(codewords(data, v, l), v, l)
 	best := (*Code)(nil)
 	bestScore := 0
 	for mask := 0; mask < 8; mask++ {
 		c := newCode(v)
+		c.lvl, c.Level = l, l.name
 		c.placeData(all)
 		c.applyMask(mask)
 		c.drawFormat(mask)
@@ -100,12 +109,12 @@ func Encode(text string) (*Code, error) {
 			best, bestScore = c, s
 		}
 	}
-	return best, nil
+	return best
 }
 
 // codewords is the data bit stream of byte mode, terminated and padded to
-// version v's data capacity.
-func codewords(data []byte, v int) []byte {
+// version v's data capacity at level l.
+func codewords(data []byte, v int, l level) []byte {
 	var bits []bool
 	put := func(val, n int) {
 		for i := n - 1; i >= 0; i-- {
@@ -121,12 +130,12 @@ func codewords(data []byte, v int) []byte {
 	for _, b := range data {
 		put(int(b), 8)
 	}
-	capBits := dataCodewords(v) * 8
+	capBits := dataCodewords(v, l) * 8
 	put(0, min(4, capBits-len(bits))) // terminator
 	for len(bits)%8 != 0 {
 		bits = append(bits, false)
 	}
-	out := make([]byte, 0, dataCodewords(v))
+	out := make([]byte, 0, dataCodewords(v, l))
 	for i := 0; i < len(bits); i += 8 {
 		var b byte
 		for j := range 8 {
@@ -136,16 +145,16 @@ func codewords(data []byte, v int) []byte {
 		}
 		out = append(out, b)
 	}
-	for pad := byte(0xEC); len(out) < dataCodewords(v); pad ^= 0xEC ^ 0x11 {
+	for pad := byte(0xEC); len(out) < dataCodewords(v, l); pad ^= 0xEC ^ 0x11 {
 		out = append(out, pad)
 	}
 	return out
 }
 
-// withECC splits data into version v's blocks, adds each one's error
-// correction and interleaves them.
-func withECC(data []byte, v int) []byte {
-	nb, ecLen := numBlocks[v], eccPerBlock[v]
+// withECC splits data into version v's blocks at level l, adds each one's
+// error correction and interleaves them.
+func withECC(data []byte, v int, l level) []byte {
+	nb, ecLen := l.blocks[v], l.ecc[v]
 	raw := rawModules(v) / 8
 	numShort := nb - raw%nb
 	shortLen := raw / nb
@@ -287,10 +296,10 @@ func (c *Code) set(x, y int, dark bool) {
 	c.fn[y][x] = true
 }
 
-// drawFormat writes level M's and mask's format information, both copies,
-// and the dark module.
+// drawFormat writes the level's and mask's format information, both
+// copies, and the dark module.
 func (c *Code) drawFormat(mask int) {
-	data := formatM<<3 | mask
+	data := c.lvl.bits<<3 | mask
 	rem := data
 	for range 10 {
 		rem = (rem << 1) ^ ((rem >> 9) * 0x537)

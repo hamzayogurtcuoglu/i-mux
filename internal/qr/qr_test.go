@@ -58,18 +58,34 @@ func TestHello(t *testing.T) {
 	}
 }
 
-// TestVersions: the smallest version that holds the text, the standard's
-// patterns in place, and the format information readable in both copies.
+// TestVersions: the smallest version that holds the text at level M, else
+// at level L (D136), the standard's patterns in place, and the format
+// information readable in both copies.
 func TestVersions(t *testing.T) {
 	for _, c := range []struct {
 		n, version int
-	}{{1, 1}, {14, 1}, {15, 2}, {84, 5}, {100, 6}, {122, 7}, {180, 9}, {181, 10}, {213, 10}} {
+		level      byte
+	}{
+		{1, 1, 'M'},
+		{14, 1, 'M'},
+		{15, 2, 'M'},
+		{84, 5, 'M'},
+		{100, 6, 'M'},
+		{122, 7, 'M'},
+		{180, 9, 'M'},
+		{181, 10, 'M'},
+		{213, 10, 'M'},
+		{214, 9, 'L'},
+		{230, 9, 'L'},
+		{231, 10, 'L'},
+		{271, 10, 'L'},
+	} {
 		code, err := Encode(strings.Repeat("a", c.n))
 		if err != nil {
 			t.Fatalf("%d bytes: %v", c.n, err)
 		}
-		if code.Version != c.version || code.Size != 4*c.version+17 {
-			t.Errorf("%d bytes: version %d size %d, want version %d", c.n, code.Version, code.Size, c.version)
+		if code.Version != c.version || code.Level != c.level || code.Size != 4*c.version+17 {
+			t.Errorf("%d bytes: version %d%c size %d, want version %d%c", c.n, code.Version, code.Level, code.Size, c.version, c.level)
 		}
 		n := code.Size
 		// Finders: a dark ring, a light ring, a dark 3×3 center.
@@ -91,7 +107,7 @@ func TestVersions(t *testing.T) {
 		if !code.Dark(8, n-8) {
 			t.Fatalf("version %d: no dark module", code.Version)
 		}
-		// The format's two copies say level M and the chosen mask.
+		// The format's two copies say the level (M 00, L 01) and the mask.
 		var a, b int
 		for i := 0; i <= 5; i++ {
 			a |= bit(code.Dark(8, i)) << i
@@ -106,12 +122,16 @@ func TestVersions(t *testing.T) {
 		for i := 8; i < 15; i++ {
 			b |= bit(code.Dark(8, n-15+i)) << i
 		}
-		if a != b || (a^0x5412)>>10 != code.Mask {
+		want := code.Mask
+		if code.Level == 'L' {
+			want |= 1 << 3
+		}
+		if a != b || (a^0x5412)>>10 != want {
 			t.Fatalf("version %d: format %015b / %015b, mask %d", code.Version, a, b, code.Mask)
 		}
 	}
-	if _, err := Encode(strings.Repeat("a", 214)); !errors.Is(err, ErrTooLong) {
-		t.Fatalf("214 bytes: %v", err)
+	if _, err := Encode(strings.Repeat("a", 272)); !errors.Is(err, ErrTooLong) {
+		t.Fatalf("272 bytes: %v", err)
 	}
 }
 

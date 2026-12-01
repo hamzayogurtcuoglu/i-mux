@@ -250,7 +250,7 @@ target may hand on a task once more, no further. Details: [the agent bus](AGENT-
 5. **⋯ at the top of the list** is the app's menu: **Limits** (each CLI's state and usage, as
    `imux limits`), **Auto-approve** on or off (the setting in Settings; turning it on asks first),
    **Notify me when an agent needs me** and **Lock with Face ID / fingerprint**. The last two need
-   an `https://` address: a relay's, or Tailscale's with **Phone → h** (`imux phone https on`, then
+   an `https://` address: a relay's (the app then opens from GitHub Pages), or Tailscale's with **Phone → h** (`imux phone https on`, then
    pair the phone again; your tailnet needs HTTPS certificates turned on once, which i-mux points
    you to). On an iPhone, open the app from the home screen too.
    Notifications come straight from your computer through your phone's push service, encrypted so
@@ -261,7 +261,10 @@ target may hand on a task once more, no further. Details: [the agent bus](AGENT-
    [Tailscale](https://tailscale.com) on the computer and the phone, the QR code carries its
    address and the phone reaches i-mux wherever it is, while the computer is on; or through a
    relay you run on a server of your own
-   ([i-mux-relay](https://github.com/hamzayogurtcuoglu/i-mux-relay), **Phone → c**).
+   ([i-mux-relay](https://github.com/hamzayogurtcuoglu/i-mux-relay), **Phone → c**). Through a
+   relay the QR code opens i-mux's app from GitHub Pages
+   (`hamzayogurtcuoglu.github.io/i-mux/app/…`), the same for every computer you pair, and only
+   the encrypted messages go through the relay; **▾** next to the title switches computers.
 
 Every message between the two is encrypted with a key that only they hold (it is in the QR code
 and never crosses the network); on an `https://` address the phone keeps it where not even the
@@ -273,11 +276,12 @@ phone only to this computer (they reach it from here), so the Wi-Fi's address no
 it; with neither, it listens on the Wi-Fi, and the first time Windows and macOS ask whether imux
 may accept incoming connections: allow it on private networks.
 
-**Trust your relay as you trust your computer.** The relay cannot read the messages, but it
-passes the app itself to your phone, so whoever controls its server could hand your phone a
-changed app. Run it on a server kept for it alone, give it a domain of your own rather than the
-`sslip.io` name (whoever runs a name's DNS can get a certificate for it), and keep its link as you
-would a password: a computer that has it can use the relay.
+**A relay only carries the messages.** The phone's app comes from GitHub Pages, published from
+this repository with each release, not from the relay: the relay passes encrypted messages it
+cannot read and never hands your phone a program, so neither its link nor its server reaches your
+phone's keys. Keep the link as you would a password all the same: a computer that has it can use
+the relay. A phone paired through a relay before i-mux 0.85.0 pairs again once (its old page says
+so); then forget its old entry in the Phone popup (`f`).
 
 ## Pasting images
 

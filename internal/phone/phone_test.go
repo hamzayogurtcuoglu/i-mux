@@ -101,18 +101,18 @@ func TestPairing(t *testing.T) {
 	if _, err := ParseKey(p.Key); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.Pair("wrong", "x", now); !errors.Is(err, ErrPairing) {
+	if _, err := st.Pair("wrong", "x", false, now); !errors.Is(err, ErrPairing) {
 		t.Error("a wrong token paired")
 	}
-	d, err := st.Pair(p.Token, "iPhone", now.Add(time.Minute))
+	d, err := st.Pair(p.Token, "iPhone", false, now.Add(time.Minute))
 	if err != nil || d.Key != p.Key || d.Name != "iPhone" {
 		t.Fatalf("pair: %+v %v", d, err)
 	}
-	if _, err := st.Pair(p.Token, "again", now); !errors.Is(err, ErrPairing) {
+	if _, err := st.Pair(p.Token, "again", false, now); !errors.Is(err, ErrPairing) {
 		t.Error("a pairing was used twice")
 	}
 	late, _ := st.NewPairing(now)
-	if _, err := st.Pair(late.Token, "late", now.Add(PairFor+time.Second)); !errors.Is(err, ErrPairing) {
+	if _, err := st.Pair(late.Token, "late", false, now.Add(PairFor+time.Second)); !errors.Is(err, ErrPairing) {
 		t.Error("an expired pairing paired")
 	}
 	if st.Device(d.ID) == nil || st.Device("nope") != nil {
