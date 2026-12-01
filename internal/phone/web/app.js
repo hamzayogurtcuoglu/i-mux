@@ -84,17 +84,15 @@ const T = {
   wrapped: TR ? "Okunur yazı: satırlar ekrana göre" : "Readable: lines wrap to the screen",
   menu: TR ? "i-mux" : "i-mux",
   notifications: TR ? "Bildirimler" : "Notifications",
-  notif_on: TR ? "Bildirimler açık — kapat" : "Notifications on — turn off",
-  notif_off: TR ? "Biri seni beklediğinde bildir" : "Notify me when an agent needs me",
-  done_on: TR ? "İş bitince de bildir — açık" : "Also when an agent finishes — on",
-  done_off: TR ? "İş bitince de bildir — kapalı" : "Also when an agent finishes — off",
+  notif_when: TR ? "Biri seni beklediğinde" : "When an agent needs you",
+  done: TR ? "İş bitince de bildir" : "Also when an agent finishes",
+  lock: TR ? "Face ID / parmak izi kilidi" : "Face ID / fingerprint lock",
+  approve_note: TR ? "İzin sorularına i-mux kendisi evet der" : "i-mux answers permission prompts with yes",
   notif_done: TR ? "Bildirimler açıldı" : "Notifications on",
   notif_stopped: TR ? "Bildirimler kapandı" : "Notifications off",
   notif_denied: TR ? "Bildirime izin verilmedi (telefonun ayarlarından açılır)" : "Notifications are blocked (allow them in the phone's settings)",
   need_https: TR ? "Bildirim ve kilit için uygulamayı relay'in https adresinden açın" : "Open the app from the relay's https address for notifications and the lock",
   need_home: TR ? "iPhone'da önce Paylaş → Ana Ekrana Ekle, sonra oradan açın" : "On an iPhone, Share → Add to Home Screen first, then open it from there",
-  lock_on: TR ? "Face ID / parmak izi ile kilitle" : "Lock with Face ID / fingerprint",
-  lock_off: TR ? "Kilidi kaldır" : "Remove the lock",
   lock_done: TR ? "Kilitlendi: açarken Face ID / parmak izi sorulacak" : "Locked: opening asks for Face ID / fingerprint",
   lock_removed: TR ? "Kilit kaldırıldı" : "Lock removed",
   lock_failed: TR ? "Kilit kurulamadı" : "Could not set the lock",
@@ -109,8 +107,6 @@ const T = {
   st_limited: TR ? "limitte" : "limited",
   until: TR ? "şu saate kadar" : "until",
   approve: TR ? "Auto-approve" : "Auto-approve",
-  approve_on: TR ? "Auto-approve açık — kapat" : "Auto-approve on — turn off",
-  approve_off: TR ? "Auto-approve'u aç" : "Turn Auto-approve on",
   approve_confirm: TR
     ? "Auto-approve açılsın mı?\n\nAgent'ların izin sorularına i-mux kendisi \"evet\" der: dosya değiştirip silebilir, her komutu çalıştırabilirler."
     : "Turn Auto-approve on?\n\ni-mux answers the agents' permission prompts with yes itself: they can change and delete files and run any command.",
@@ -1222,11 +1218,17 @@ function openSheet(title, sections) {
     const box = el("div", "sheet-group" + (sec.row ? " row" : ""));
     for (const it of sec.items) {
       if (it.node) { box.append(it.node); continue; }
-      const b = el("button", "sheet-item" + (it.danger ? " danger" : "") + (it.on ? " on" : ""));
+      const b = el("button", "sheet-item" + (it.danger ? " danger" : "") + (it.on ? " on" : "") + (it.toggle ? " toggle" : ""));
       if (it.mark) b.append(el("span", "mark small " + it.mark, MARK[it.mark] || it.mark.slice(0, 2)));
       const text = el("span", "sheet-text", it.label);
       if (it.note) text.append(el("small", "", it.note));
       b.append(text);
+      // A setting is a switch: its name, and on or off at its right.
+      if (it.toggle) {
+        b.append(el("span", "switch"));
+        b.setAttribute("role", "switch");
+        b.setAttribute("aria-checked", it.on ? "true" : "false");
+      }
       if (it.disabled) b.disabled = true;
       else b.onclick = () => { tap(); closeSheet(); it.run(); };
       box.append(b);
@@ -1333,18 +1335,18 @@ function appMenu() {
   if (vapid) {
     const why = pushSupport();
     items.push(why
-      ? { label: T.notifications, note: why, disabled: true }
-      : { label: pushOn ? T.notif_on : T.notif_off, on: pushOn, run: () => (pushOn ? pushOff() : pushOnNow()) });
-    if (!why && pushOn) items.push({ label: me && me.noDone ? T.done_off : T.done_on, on: !(me && me.noDone), run: toggleDone });
+      ? { label: T.notifications, note: why, toggle: true, disabled: true }
+      : { label: T.notifications, note: T.notif_when, toggle: true, on: pushOn, run: () => (pushOn ? pushOff() : pushOnNow()) });
+    if (!why && pushOn) items.push({ label: T.done, toggle: true, on: !(me && me.noDone), run: toggleDone });
   }
   const lw = lockSupport();
   items.push(lw && !hasLock
-    ? { label: T.lock_on, note: lw, disabled: true }
-    : { label: hasLock ? T.lock_off : T.lock_on, on: hasLock, run: () => (hasLock ? lockOff() : lockOn()) });
+    ? { label: T.lock, note: lw, toggle: true, disabled: true }
+    : { label: T.lock, toggle: true, on: hasLock, run: () => (hasLock ? lockOff() : lockOn()) });
   const more = [];
   if (canLimits) more.push({ label: T.limits, run: showLimits });
   if (approveOn !== null && !readOnly) {
-    more.push({ label: approveOn ? T.approve_on : T.approve_off, on: approveOn, danger: !approveOn, run: toggleApprove });
+    more.push({ label: T.approve, note: T.approve_note, toggle: true, on: approveOn, run: toggleApprove });
   }
   const secs = [{ items }];
   if (more.length) secs.push({ items: more });

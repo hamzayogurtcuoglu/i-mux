@@ -6,6 +6,13 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.86.1] - 2026-12-01
+
+### Changed
+
+- **The phone's settings are switches.** Notifications, finished notifications, the lock and
+  Auto-approve show their name with an on/off switch instead of "on — turn off" text.
+
 ## [0.86.0] - 2026-12-01
 
 ### Added

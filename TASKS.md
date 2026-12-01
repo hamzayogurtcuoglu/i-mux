@@ -1031,6 +1031,11 @@ User request: two of the phone apps' features i-mux lacked: a notification when 
     and sent Allow and Deny (pressed) and a stale hash (refused). Found by it: a confirmation that
     could not show made a taken answer look failed and open the app; it no longer counts. Not
     tried: a real phone's notification buttons (headless Chrome has no push service).
+- [x] **T130.3 Settings as switches** · XS
+  - AC: the app's menu shows each setting (notifications, finished, the lock, Auto-approve) as
+    its name with an on/off switch, not "on — turn off" text (owner's request: "— off" read as an
+    action). Checked at a phone's size.
+  - Status: done (`toggle` items in `openSheet`, `role="switch"`, `.switch`).
 
 ## M129: The phone's app from GitHub Pages (added 2026-12-01)
 
