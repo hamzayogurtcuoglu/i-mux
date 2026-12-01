@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.85.0] - 2026-12-01
+
 ### Security
 
 - **The phone's app comes from GitHub Pages; a relay carries only the encrypted messages.**
