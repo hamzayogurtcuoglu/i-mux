@@ -6,6 +6,13 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A photo from the phone goes through a relay.** The relay refused any request over 64 KiB,
+  so 📎 failed whenever the phone reached the computer through a relay (D135). Update the relay
+  to imux-relay v0.1.2 (run its install line again); behind nginx, the relay's README now sets
+  `client_max_body_size 17m`.
+
 ## [0.84.2] - 2026-11-30
 
 ### Fixed

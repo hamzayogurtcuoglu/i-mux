@@ -1018,17 +1018,22 @@ User request: fix it. A photo from the phone never went through a relay: the rel
 request body over 64 KiB, and a photo is about 0.5–1.5 MB (found while trying the relay behind
 nginx; D135).
 
-- [ ] **T128.1 The relay takes a photo** · S
+- [x] **T128.1 The relay takes a photo** · S
   - AC: D135: in i-mux-relay, `POST /r/R/api/upload` takes up to 17 MiB (`MaxUpload`), every
     other request 64 KiB as before, by `Content-Length` and while reading; a test: a 2 MiB photo
     reaches the computer whole, one over `MaxUpload` and a big body anywhere else get `413`.
     Released as relay v0.1.2. Every system: the relay's own code; i-mux unchanged.
-  - Status: planned.
-- [ ] **T128.2 Behind a proxy, and the docs** · XS · deps: T128.1
+  - Status: done. `MaxUpload` for `POST api/upload` in `forward`; `TestUploadLimit` (a 2 MiB
+    photo, with its length and without, reaches the computer whole; over `MaxUpload`, and a big
+    body anywhere else, `413`) fails before it ("a 2 MiB photo: 413"). Relay v0.1.2.
+- [x] **T128.2 Behind a proxy, and the docs** · XS · deps: T128.1
   - AC: the relay's README: nginx's `client_max_body_size 17m`; checked: a photo-sized body
     through the README's nginx block and the real relay reaches the computer. RELAY-PROTOCOL's
     request bodies; CHANGELOG (Unreleased).
-  - Status: planned.
+  - Status: done. Checked here: the README's nginx block (its TLS lines out, plain HTTP on
+    loopback) in Docker in front of the real relay binary; a sealed 1.5 MB photo from the phone
+    code reaches the agent byte for byte (`204`), and without `client_max_body_size` nginx
+    answers `413`. TLS in front of the relay, nginx's own part, was not tried here.
 
 ## M127: A new agent from the phone in a tab of its own (added 2026-11-30)
 
