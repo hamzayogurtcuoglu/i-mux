@@ -1012,6 +1012,38 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M129: The phone's app from GitHub Pages (added 2026-12-01)
+
+User request: the relay must not hand the phone its program, since a relay's secret or its server
+could reach the phone's keys through a page of the relay's origin. The app comes from GitHub
+Pages; the relay carries only sealed messages (D136).
+
+- [ ] **T129.1 The computer** · M
+  - AC: D136: through a relay the QR code opens `<app>/<version>/#c=…&p=…` (`RelayPairURL` with
+    the version; `IMUX_PHONE_APP`); the API answers `Access-Control-Allow-Origin: *`; through a
+    relay (`X-Imux-Relay`) no app (`410` and the short page) and only phones paired through a
+    relay; hello carries the version. Unit tests for each; `TestRunRelay` with the app elsewhere.
+    Every system: the same Go code.
+  - Status: planned.
+- [ ] **T129.2 The app** · M · deps: T129.1
+  - AC: D136: on the Pages origin the app calls the computer at the address it was paired with
+    (`#c=`), keeps each pairing under it, opens the last one, switches between computers on any
+    relay, goes to the computer's version, registers a service worker per computer, sends no
+    header of its own, sets its CSP and does not run in a frame; on the LAN and Tailscale it works
+    as before. Checked in Chromium, Firefox and WebKit against the real relay with the app on
+    another origin: pairing, the list, a pane, sending, a photo, a reload, two computers, a
+    version change.
+  - Status: planned.
+- [ ] **T129.3 Publishing** · S
+  - AC: D136: a release publishes the app to the `gh-pages` branch
+    (`scripts/publish-phone-app.sh`, a job in `release.yml`): `app/<tag>/` kept, `app/latest/`
+    and `app/sw.js` the newest's; GitHub Pages serves the branch. Checked: the release's address
+    serves the app.
+  - Status: planned.
+- [ ] **T129.4 Docs** · XS · deps: T129.1, T129.2, T129.3
+  - AC: GUIDE (the phone through a relay, trusting a relay), the relay's README, CHANGELOG.
+  - Status: planned.
+
 ## M128: Photos through the relay (added 2026-12-01)
 
 User request: fix it. A photo from the phone never went through a relay: the relay refused a

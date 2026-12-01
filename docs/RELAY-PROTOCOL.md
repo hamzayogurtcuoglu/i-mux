@@ -108,7 +108,12 @@ A request to `/r/R/<path>?<query>` goes to room `R`'s computer as `/<path>?<quer
   `Last-Event-ID`, `User-Agent`. Every other one (cookies and `Authorization` among them) is
   dropped. The relay adds `X-Imux-Relay: v1`.
 - Responses are passed on as they come, headers and all, without buffering (the event stream
-  is Server-Sent Events). The relay adds `Strict-Transport-Security: max-age=31536000` when it
+  is Server-Sent Events).
+- From i-mux 0.85.0 (D136) the phone's app comes from GitHub Pages and calls `/r/R/api/…` from
+  that origin with requests a browser sends without a preflight (`GET`; `POST` of a
+  `text/plain` body); the computer answers them with `Access-Control-Allow-Origin: *`, which the
+  relay passes on like any header. It serves no page through a relay: one asked for gets `410`.
+  The relay changes nothing for this; it still answers `OPTIONS` with `405`. The relay adds `Strict-Transport-Security: max-age=31536000` when it
   serves TLS itself.
 - No computer connected for `R` (or `R` not well formed): `503` (`404` for a malformed room)
   with a short page: "This computer is not connected to the relay."
@@ -123,10 +128,12 @@ Every message between a paired phone and the computer is sealed with the device'
 which only the two hold; the relay passes ciphertext. It can still see the addresses and times
 of the phone and the computer, the sizes of what passes, the room, the device ids in requests,
 a pairing token (valid once for two minutes, useless without the key in the QR code's
-fragment, which no browser sends), and each computer's room key (it keeps only its hash). It also passes the app's own files (HTML, JavaScript, CSS),
-which it could change: a page it changed could use the keys while it is open (a secure page keeps
-them where its code cannot read them, D132). **Use a relay you run or trust**, on a domain of your
-own: whoever controls the name's DNS can get a certificate for it.
+fragment, which no browser sends), and each computer's room key (it keeps only its hash). Before i-mux 0.85.0 it also passed the app's own files
+(HTML, JavaScript, CSS), which it could change, and any page of its origin, a page of another
+room among them, could use the keys while it was open (D132 kept them from being read out). From
+0.85.0 the app comes from GitHub Pages and the computer serves no page through a relay (D136):
+the relay carries sealed messages only. **Use a relay you run or trust** all the same, on a domain
+of your own: whoever controls the name's DNS can get a certificate for it.
 
 ## Versions
 
