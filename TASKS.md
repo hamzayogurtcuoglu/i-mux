@@ -1012,6 +1012,15 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M130: The phone told when work is done, and answering from the notification (added 2026-12-01)
+
+User request: two of the phone apps' features i-mux lacked: a notification when an agent finishes, and Allow / Deny on a permission prompt's notification (D137).
+
+- [ ] **T130.1 Finished** · S
+  - AC: D137: working at least `DoneAfter`, then idle, is pushed once (locked: generic); `no_done` turns it off; the app's menu item. Unit tests: pushed after a long run, not after a short one, not with `no_done`, locked text.
+- [ ] **T130.2 Allow and Deny from the notification** · M
+  - AC: D137: the push of a prompt carries its hash and actions (not locked, not watching); the `answer` op (agent pane, same hash or 409, Allow as Auto-approve's key, Deny Escape, 403 watching); the app's `ctx:` record; the worker seals and sends it, else opens the agent. Unit tests of the op and the payload; the worker checked in Chrome at a phone's size against a fake engine.
+
 ## M129: The phone's app from GitHub Pages (added 2026-12-01)
 
 User request: the relay must not hand the phone its program, since a relay's secret or its server
