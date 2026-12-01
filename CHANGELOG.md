@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.86.0] - 2026-12-01
+
 ### Added
 
 - **The phone is told when an agent finishes.** An agent that worked at least 30 seconds and
