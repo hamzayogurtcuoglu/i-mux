@@ -212,6 +212,14 @@ func runPhoneServe(_ *Env, _ []string) error {
 		eng.Self = self
 	}
 	// Auto-approve, as the config says now (D118).
+	// Allow from a notification takes the approve words (D137).
+	eng.Words = func() []string {
+		cfg, _, err := config.Load(paths.Config())
+		if err != nil {
+			return nil
+		}
+		return cfg.ApproveWords
+	}
 	eng.ApproveOn = func() bool {
 		cfg, _, err := config.Load(paths.Config())
 		return err == nil && cfg.OnPermission == "approve"

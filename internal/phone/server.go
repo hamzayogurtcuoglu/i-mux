@@ -75,6 +75,19 @@ type Conversationer interface {
 	Conversation(ctx context.Context, pane string) (json.RawMessage, error)
 }
 
+// Answerer reads and answers an agent's permission prompt (D137).
+type Answerer interface {
+	// PromptHash is the hash of the permission prompt that ends pane's
+	// screen, "" when there is none.
+	PromptHash(ctx context.Context, pane string) (string, error)
+	// Answer allows (yes) or denies the prompt on pane's screen, only
+	// while its hash is hash; else ErrPromptChanged.
+	Answer(ctx context.Context, pane, cli string, yes bool, hash string) error
+}
+
+// ErrPromptChanged is a prompt answered after it changed or went (D137).
+var ErrPromptChanged = errors.New("phone: the prompt changed")
+
 // Limiter gives the CLIs' limits, as `imux limits --json` (D118).
 type Limiter interface {
 	Limits(ctx context.Context) (json.RawMessage, error)
@@ -323,6 +336,10 @@ type Cmd struct {
 	// Message and Branch are git-do's (D119).
 	Message string `json:"message,omitempty"`
 	Branch  string `json:"branch,omitempty"`
+	// Yes and Prompt are answer's (D137): allow or deny the prompt of
+	// that hash.
+	Yes    *bool  `json:"yes,omitempty"`
+	Prompt string `json:"prompt,omitempty"`
 	// Save, Part, Parts, Hash and CRLF are file-save's (D127): Text is the
 	// part, of Parts, of the save Save of Path, read with Hash.
 	Save  string `json:"save,omitempty"`
@@ -515,6 +532,29 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		return
 	case "files", "file", "file-save", "download", "git", "branches", "git-do":
 		s.folder(w, r, k, d, c)
+		return
+	case "answer":
+		// A permission prompt answered from a notification (D137).
+		an, ok := s.Engine.(Answerer)
+		a := s.agent(ctx, c.Pane)
+		switch {
+		case !ok:
+			http.Error(w, "no answers here", http.StatusNotImplemented)
+		case d.ReadOnly:
+			http.Error(w, "this phone only watches", http.StatusForbidden)
+		case a == nil || c.Yes == nil || c.Prompt == "":
+			http.Error(w, "bad request", http.StatusBadRequest)
+		default:
+			err := an.Answer(ctx, c.Pane, a.CLI, *c.Yes, c.Prompt)
+			switch {
+			case errors.Is(err, ErrPromptChanged):
+				http.Error(w, "the prompt changed", http.StatusConflict)
+			case err != nil:
+				http.Error(w, "not answered", http.StatusUnprocessableEntity)
+			default:
+				w.WriteHeader(http.StatusNoContent)
+			}
+		}
 		return
 	case "conversation":
 		// Only an agent's: the check above refused other panes (D126).

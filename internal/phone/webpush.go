@@ -41,6 +41,8 @@ type Subscription struct {
 	// Many says the phone is paired with other computers too: what is
 	// sent then names this one (D130).
 	Many bool `json:"many,omitempty"`
+	// NoDone turns off the notifications of agents that finished (D137).
+	NoDone bool `json:"no_done,omitempty"`
 }
 
 var b64u = base64.RawURLEncoding

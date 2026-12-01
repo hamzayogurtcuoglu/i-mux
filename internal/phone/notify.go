@@ -20,6 +20,27 @@ type Notification struct {
 	Body  string `json:"body"`
 	Pane  string `json:"pane,omitempty"`
 	Tag   string `json:"tag"`
+	// Prompt is the permission prompt's hash, and Actions its Allow and
+	// Deny, which the worker answers with; Answered what it says after
+	// each (D137).
+	Prompt   string            `json:"prompt,omitempty"`
+	Actions  []NotifyAction    `json:"actions,omitempty"`
+	Answered map[string]string `json:"answered,omitempty"`
+}
+
+// NotifyAction is a notification's button.
+type NotifyAction struct {
+	Action string `json:"action"`
+	Title  string `json:"title"`
+}
+
+// DoneAfter is how long an agent works before its stop is pushed (D137).
+const DoneAfter = 30 * time.Second
+
+// seen is an agent's state at the last look, and since when.
+type seen struct {
+	state string
+	since time.Time
 }
 
 // Notify reads the agents and pushes the ones that started to need you,
@@ -34,7 +55,7 @@ func (s *Server) Notify(ctx context.Context) {
 	}
 	t := time.NewTicker(every)
 	defer t.Stop()
-	var last map[string]string // pane → state; nil before the first look
+	var last map[string]seen // pane → its state; nil before the first look
 	for {
 		last = s.notifyOnce(ctx, last)
 		select {
@@ -46,8 +67,9 @@ func (s *Server) Notify(ctx context.Context) {
 }
 
 // notifyOnce is one look: the states now, after pushing for every agent
-// whose state became "blocked" since last.
-func (s *Server) notifyOnce(ctx context.Context, last map[string]string) map[string]string {
+// whose state became "blocked" since last, and every one that stopped after
+// working at least DoneAfter (D137).
+func (s *Server) notifyOnce(ctx context.Context, last map[string]seen) map[string]seen {
 	ds, err := s.Store.Devices()
 	if err != nil {
 		return last
@@ -65,15 +87,37 @@ func (s *Server) notifyOnce(ctx context.Context, last map[string]string) map[str
 	if err != nil {
 		return last
 	}
-	now := map[string]string{}
+	now := map[string]seen{}
 	for _, p := range ps {
 		for _, a := range p.Agents {
-			now[a.Pane] = a.State
-			if last == nil || a.State != "blocked" || last[a.Pane] == "blocked" {
+			at := s.now()
+			if a.Since > 0 {
+				at = time.Unix(a.Since, 0)
+			}
+			was, known := last[a.Pane]
+			cur := seen{state: a.State, since: at}
+			if known && was.state == a.State {
+				cur.since = was.since
+			}
+			now[a.Pane] = cur
+			if last == nil || !known || was.state == a.State {
 				continue
 			}
-			for _, d := range subs {
-				s.push(ctx, d, s.notification(d, p, a))
+			switch {
+			case a.State == "blocked":
+				hash := ""
+				if an, ok := s.Engine.(Answerer); ok {
+					hash, _ = an.PromptHash(ctx, a.Pane)
+				}
+				for _, d := range subs {
+					s.push(ctx, d, s.withActions(s.notification(d, p, a), d, hash))
+				}
+			case was.state == "working" && a.State != "working" && at.Sub(was.since) >= DoneAfter:
+				for _, d := range subs {
+					if !d.Push.NoDone {
+						s.push(ctx, d, s.finished(d, p, a))
+					}
+				}
 			}
 		}
 	}
@@ -103,6 +147,51 @@ func (s *Server) notification(d Device, p Project, a Agent) Notification {
 	n := Notification{Title: name + " · " + p.Name, Body: "needs you", Pane: a.Pane, Tag: a.Pane}
 	if tr {
 		n.Body = "seni bekliyor"
+	}
+	if many {
+		n.Body += " · " + s.Computer
+	}
+	return n
+}
+
+// withActions gives a permission prompt's notification its Allow and Deny
+// (D137): never on a locked phone, nor on one that only watches.
+func (s *Server) withActions(n Notification, d Device, hash string) Notification {
+	if hash == "" || d.Lock != nil || d.ReadOnly {
+		return n
+	}
+	tr := d.Push.Lang == "tr"
+	allow, deny, allowed, denied := "Allow", "Deny", "Allowed", "Denied"
+	if tr {
+		allow, deny, allowed, denied = "İzin ver", "Reddet", "İzin verildi", "Reddedildi"
+	}
+	n.Prompt = hash
+	n.Actions = []NotifyAction{{Action: "yes", Title: allow}, {Action: "no", Title: deny}}
+	n.Answered = map[string]string{"yes": allowed, "no": denied}
+	return n
+}
+
+// finished is the notification of an agent that stopped working (D137).
+func (s *Server) finished(d Device, p Project, a Agent) Notification {
+	tr := d.Push.Lang == "tr"
+	many := d.Push.Many && s.Computer != ""
+	if d.Lock != nil {
+		n := Notification{Title: "i-mux", Body: "An agent finished", Pane: a.Pane, Tag: a.Pane}
+		if tr {
+			n.Body = "Bir agent işini bitirdi"
+		}
+		if many {
+			n.Title += " · " + s.Computer
+		}
+		return n
+	}
+	name := a.Name
+	if name == "" {
+		name = s.cliName(a.CLI)
+	}
+	n := Notification{Title: name + " · " + p.Name, Body: "finished", Pane: a.Pane, Tag: a.Pane}
+	if tr {
+		n.Body = "işini bitirdi"
 	}
 	if many {
 		n.Body += " · " + s.Computer

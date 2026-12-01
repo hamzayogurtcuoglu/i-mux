@@ -59,4 +59,5 @@ var windowsSkips = map[string]string{
 	// The parser, the state machine and the off case are covered by tests
 	// that do run.
 	"TestAutoApprove": "the fake agent's stty raw mode",
+	"TestPhoneAnswer": "the fake agent's stty raw mode",
 }

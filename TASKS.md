@@ -1016,10 +1016,21 @@ slow (about a second).
 
 User request: two of the phone apps' features i-mux lacked: a notification when an agent finishes, and Allow / Deny on a permission prompt's notification (D137).
 
-- [ ] **T130.1 Finished** · S
+- [x] **T130.1 Finished** · S
   - AC: D137: working at least `DoneAfter`, then idle, is pushed once (locked: generic); `no_done` turns it off; the app's menu item. Unit tests: pushed after a long run, not after a short one, not with `no_done`, locked text.
-- [ ] **T130.2 Allow and Deny from the notification** · M
+  - Status: done (`DoneAfter`, `seen`, `Server.finished`, `Subscription.NoDone`; the app's
+    `subscription`, `toggleDone` and its menu item). `TestNotifyFinished`; `TestNotify` unchanged.
+- [x] **T130.2 Allow and Deny from the notification** · M
   - AC: D137: the push of a prompt carries its hash and actions (not locked, not watching); the `answer` op (agent pane, same hash or 409, Allow as Auto-approve's key, Deny Escape, 403 watching); the app's `ctx:` record; the worker seals and sends it, else opens the agent. Unit tests of the op and the payload; the worker checked in Chrome at a phone's size against a fake engine.
+  - Status: done (`Answerer`, `ErrPromptChanged`, `withActions`, the `answer` op; `CoreEngine`'s
+    `PromptHash` and `Answer` with `capture-pane -p -J` as the watcher reads, the approve words,
+    OpenCode's highlight; the app's `keepAnswers`; the worker's `answer`). `TestNotifyActions`,
+    `TestAnswer`; e2e `TestPhoneAnswer` on the real engine (another hash presses nothing, Allow
+    `1`, Deny Escape; skipped on Windows as `TestAutoApprove`, for the fake agent's stty). In
+    Chrome against a fake engine the worker read the key from IndexedDB (not extractable), sealed
+    and sent Allow and Deny (pressed) and a stale hash (refused). Found by it: a confirmation that
+    could not show made a taken answer look failed and open the app; it no longer counts. Not
+    tried: a real phone's notification buttons (headless Chrome has no push service).
 
 ## M129: The phone's app from GitHub Pages (added 2026-12-01)
 

@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/approve"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 )
@@ -30,6 +32,9 @@ type CoreEngine struct {
 	CLIs []CLI  // the installed agent CLIs, for Continue in and a new agent
 	// ApproveOn reports whether Auto-approve is on (D118); nil: off.
 	ApproveOn func() bool
+	// Words are the approve words Allow takes, as Auto-approve does (D113,
+	// D137); nil or empty: the defaults.
+	Words func() []string
 
 	mu       sync.Mutex
 	branches map[string]branch // project folder → its branch, read at most every 30 s
@@ -261,4 +266,57 @@ func (e *CoreEngine) SetApprove(ctx context.Context, on bool) error {
 		v = "approve"
 	}
 	return e.imux(ctx, "__settings", "set", "on_permission", v)
+}
+
+// prompt is the permission prompt that ends pane's screen and its hash, as
+// Auto-approve reads it (D137); nil when there is none.
+func (e *CoreEngine) prompt(ctx context.Context, pane string) (*approve.Prompt, string, error) {
+	out, err := e.T.Run(ctx, engine.Cmd{"capture-pane", "-p", "-J", "-t", pane})
+	if err != nil {
+		return nil, "", err
+	}
+	q := approve.Find(out)
+	if q == nil {
+		return nil, "", nil
+	}
+	return q, strconv.FormatUint(q.Hash(), 16), nil
+}
+
+// PromptHash is the hash of the permission prompt on pane's screen (D137).
+func (e *CoreEngine) PromptHash(ctx context.Context, pane string) (string, error) {
+	_, h, err := e.prompt(ctx, pane)
+	return h, err
+}
+
+// Answer allows or denies the prompt on pane's screen while it is the one
+// of hash (D137): Allow presses the key Auto-approve would, Deny Escape.
+func (e *CoreEngine) Answer(ctx context.Context, pane, cli string, yes bool, hash string) error {
+	q, h, err := e.prompt(ctx, pane)
+	if err != nil {
+		return err
+	}
+	if q == nil || h != hash {
+		return ErrPromptChanged
+	}
+	key := "Escape"
+	if yes {
+		var words []string
+		if e.Words != nil {
+			words = e.Words()
+		}
+		k, label, ok := approve.Answer(cli, q, config.NormalizeWords(words))
+		if !ok || k == "" {
+			return fmt.Errorf("phone: no choice allows it")
+		}
+		if q.OpenCode {
+			// Enter takes the highlighted button: only when it is this one.
+			out, err := e.T.Run(ctx, engine.Cmd{"capture-pane", "-p", "-e", "-t", pane})
+			if err != nil || !approve.Highlighted(out, label) {
+				return fmt.Errorf("phone: the choice is not highlighted")
+			}
+		}
+		key = k
+	}
+	_, err = e.T.Run(ctx, engine.Cmd{"send-keys", "-t", pane, key})
+	return err
 }

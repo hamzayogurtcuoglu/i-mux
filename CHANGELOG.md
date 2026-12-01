@@ -6,6 +6,14 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The phone is told when an agent finishes.** An agent that worked at least 30 seconds and
+  stopped sends a notification; the app's menu turns it off.
+- **Allow or Deny from the notification.** When an agent asks permission, its notification has
+  Allow and Deny buttons; the answer goes only if the same question is still on the screen.
+  Android and desktop browsers show the buttons; on an iPhone a tap opens the agent as before.
+
 ## [0.85.0] - 2026-12-01
 
 ### Security
