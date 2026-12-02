@@ -73,8 +73,8 @@ and where the work stopped. No re-explaining, no copy-paste.
   </tr>
   <tr>
     <td valign="top">
-      <img src="docs/images/icons/files.svg" width="16" alt=""> <b>Explorer and search</b><br>
-      A file tree with icons, Quick Open (<code>Ctrl+P</code>) and full-text search.
+      <img src="docs/images/icons/files.svg" width="16" alt=""> <b>Explorer, editor and search</b><br>
+      A file tree with icons, an editor with tabs beside the agent, Quick Open (<code>Ctrl+P</code>) and full-text search.
     </td>
     <td valign="top">
       <img src="docs/images/icons/git.svg" width="16" alt=""> <b>Source control</b><br>

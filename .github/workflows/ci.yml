@@ -124,7 +124,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - name: Binary size gate (< 15 MB stripped)
+      - name: Binary size gate (< 16 MiB stripped)
         run: make size
 
   fuzz:

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/editor"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/fileops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -296,8 +298,8 @@ func (s *sidebar) redraw(ctx context.Context) bool {
 	if w.Alone {
 		// The project's last pane went (a terminal's exit, a killed pane):
 		// the project stays, saying "No agents". The last pane of another
-		// tab takes its tab with it.
-		if w.Windows > 1 || !s.leaveEmpty(ctx) {
+		// tab takes its tab with it, unless an editor keeps the tab (D138).
+		if (w.Windows > 1 && w.Editor == "") || !s.leaveEmpty(ctx, w.Editor) {
 			return true
 		}
 		if m, w, err = s.o.Source.Gather(ctx, s.o.Pane); err != nil || w.Alone {
@@ -613,6 +615,10 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 		}
 		now := time.Now()
 		if ev.Y == s.lastClickY && now.Sub(s.lastClick) < ClickIgnore {
+			// A double click on a file keeps its preview tab (D138).
+			if a := s.screen.Lines[row].ActionAt(ev.X - 1); a.Kind == ActOpenFile && s.builtinEditor() && !s.htmlAsk(a) {
+				s.edit(ctx, s.win.Client, a.Path, editpane.Request{Pin: true})
+			}
 			return
 		}
 		s.lastClick, s.lastClickY = now, ev.Y
@@ -900,6 +906,11 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 			s.htmlMenu(ctx, client, a, s.menuX, s.menuY)
 			return
 		}
+		if s.builtinEditor() {
+			// In the editor pane beside the agent, as a preview tab (D138).
+			s.edit(ctx, client, a.Path, editpane.Request{Preview: true})
+			return
+		}
 		s.popup(client, "90%", "90%", "__edit", a.Path)
 		return
 	case ActFileMenu:
@@ -964,10 +975,10 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 		}
 		return
 	case ActSearch:
-		s.popup(client, "90%", "90%", "__search")
+		s.popup(client, "90%", "90%", withPane([]string{"__search"}, target)...)
 		return
 	case ActGoto:
-		s.popup(client, "80%", "70%", "__goto", "--run")
+		s.popup(client, "80%", "70%", withPane([]string{"__goto", "--run"}, target)...)
 		return
 	case ActFold:
 		// Fold or unfold a section, or a machine (D74), in every sidebar
@@ -987,7 +998,12 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 		return
 	case ActDiff:
 		if a.Section == sideMerge {
-			s.popup(client, "90%", "90%", "__edit", a.Path) // a conflict: resolve it in the editor
+			// A conflict: resolve it in the editor.
+			if s.builtinEditor() {
+				s.edit(ctx, client, a.Path, editpane.Request{})
+				return
+			}
+			s.popup(client, "90%", "90%", "__edit", a.Path)
 			return
 		}
 		s.diff(a, client)
@@ -1222,6 +1238,42 @@ func (s *sidebar) popup(client, w, h string, args ...string) {
 	_ = s.t.Spawn(append(c, engine.Program(append([]string{s.o.Self}, args...)...)...))
 }
 
+// withPane is args with --pane pane: a popup whose file opens in the
+// editor pane of pane's tab (D138).
+func withPane(args []string, pane string) []string {
+	if pane != "" {
+		args = append(args, "--pane", pane)
+	}
+	return args
+}
+
+// builtinEditor reports whether files open in i-mux's editor pane (D138):
+// no other editor is chosen, and AI completion is off.
+func (s *sidebar) builtinEditor() bool {
+	if s.o.Source == nil || s.o.Source.Cfg == nil {
+		return false
+	}
+	cfg := s.o.Source.Cfg
+	return !cfg.Completion.Enabled && editor.Builtin(cfg.Editor)
+}
+
+// edit opens path (from the project) in the editor pane of this tab, made
+// beside the agent the first time (D138); where that fails, in a popup.
+func (s *sidebar) edit(ctx context.Context, client, path string, req editpane.Request) {
+	req.Path = path
+	if !filepath.IsAbs(path) {
+		req.Path = filepath.Join(s.model.CWD, path)
+	}
+	pane := s.model.Target
+	if pane == "" {
+		pane = s.o.Pane
+	}
+	t := editpane.Target{Pane: pane, Root: s.model.CWD, Client: client}
+	if err := editpane.Open(ctx, s.t, s.o.Self, t, req); err != nil && !req.Pin {
+		s.popup(client, "90%", "90%", "__edit", path)
+	}
+}
+
 // DiffArgv is the command that shows a changed file's diff: the whole file
 // with the changes highlighted (imux __diff, D26).
 func DiffArgv(self, status, path string) []string {
@@ -1253,7 +1305,7 @@ var EmptyAgain = 5 * time.Second
 // leaveEmpty opens the "No agents" pane beside the sidebar, alone in the
 // project's only window, in the project's folder (§9.3 "A project without
 // agents"). It reports whether it did.
-func (s *sidebar) leaveEmpty(ctx context.Context) bool {
+func (s *sidebar) leaveEmpty(ctx context.Context, ed string) bool {
 	if !s.emptyAt.IsZero() && time.Since(s.emptyAt) < EmptyAgain {
 		return false
 	}
@@ -1267,7 +1319,12 @@ func (s *sidebar) leaveEmpty(ctx context.Context) bool {
 		cwd = strings.TrimSpace(out)
 	}
 	// No -d: the options that follow go to the new pane, the current one.
-	cmds := append([]engine.Cmd{{"split-window", "-h", "-t", s.o.Pane, "-c", cwd, s.o.Self, "__empty"}}, EmptyOpts("", cwd)...)
+	// Beside the editor when one is open (D138), else beside the sidebar.
+	from := s.o.Pane
+	if ed != "" {
+		from = ed
+	}
+	cmds := append([]engine.Cmd{{"split-window", "-h", "-t", from, "-c", cwd, s.o.Self, "__empty"}}, EmptyOpts("", cwd)...)
 	if w := s.width(s.model.Closed); w > 0 {
 		cmds = append(cmds, engine.Cmd{"resize-pane", "-t", s.o.Pane, "-x", strconv.Itoa(w)})
 	}

@@ -19,6 +19,7 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitinfo"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
@@ -221,7 +222,8 @@ type Window struct {
 	Height  int
 	Client  string // the client showing the session (most recently active)
 	Session string
-	Alone   bool   // no other pane is left in the window
+	Alone   bool   // no other pane is left in the window (an editor's aside)
+	Editor  string // the window's editor pane (D138), when Alone
 	Windows int    // the session's windows (tabs)
 	Panes   string // the window's panes (ids), to tell a drag from a closed pane
 	Last    string
@@ -477,6 +479,13 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	var seen []engine.Cmd
 	for _, r := range engine.Rows(sec["panes"], paneFields) {
 		if r[1] == RoleSidebar {
+			continue
+		}
+		if r[1] == editpane.RoleEditor {
+			// Not an agent, never the target (D138).
+			if r[11] == win.ID && r[6] != "1" {
+				win.Editor = r[0]
+			}
 			continue
 		}
 		p := raw{

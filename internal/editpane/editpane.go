@@ -1,0 +1,336 @@
+// Package editpane is the editor pane of an i-mux tab (D138): it opens
+// files in it, making it beside the agent the first time, and is what the
+// editor in it reads the files handed over from. It talks to the engine
+// only; the editor itself is editview.
+package editpane
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
+)
+
+// Engine options of editor panes (§9.4).
+const (
+	// OptRole is a pane's role; RoleEditor marks an editor pane (the
+	// sidebar's are sidebar.RoleSidebar).
+	OptRole    = "@imux_role"
+	RoleEditor = "editor"
+	// OptPID is the editor process of a pane, woken when a file is handed
+	// over.
+	OptPID = "@imux_editor_pid"
+	// OptOpen is the last file handed over to a pane: a sequence number
+	// and the Request as JSON.
+	OptOpen = "@imux_editor_open"
+	// OptEditor is a window's editor pane files go to: the one used last.
+	OptEditor = "@imux_editor"
+	// optLast is a window's agent pane the sidebar follows.
+	optLast = "@imux_last"
+	// optReveal makes the sidebars show a path (sidebar.OptReveal).
+	optReveal = "@imux_reveal"
+	// optSidebarPID is a sidebar's process (sidebar.OptPID).
+	optSidebarPID = "@imux_sidebar_pid"
+)
+
+// Request is a file to show in the editor.
+type Request struct {
+	Path    string `json:"path"`              // absolute
+	Line    int    `json:"line,omitempty"`    // from 1; 0: where it was
+	Col     int    `json:"col,omitempty"`     // from 1
+	Preview bool   `json:"preview,omitempty"` // a preview tab (a click in Files)
+	Pin     bool   `json:"pin,omitempty"`     // only keep path's preview tab (a double click)
+}
+
+// Target is where a file is opened: a pane of the window (the agent the
+// sidebar follows, the sidebar, or the editor), the project and the client.
+type Target struct {
+	Pane   string
+	Root   string
+	Client string
+}
+
+// Width is how much of the pane it is made from the editor takes.
+const Width = "55%"
+
+// narrow is the width under which the editor goes above the agent rather
+// than beside it.
+const narrow = 100
+
+// Open shows req's file in the editor pane of t's window: as a tab of the
+// one there, else in a new pane between the sidebar and the agent. self
+// is imux. The pane gets the focus.
+func Open(ctx context.Context, eng *engine.Client, self string, t Target, req Request) error {
+	if t.Pane == "" {
+		return errors.New("no pane")
+	}
+	ed, err := find(ctx, eng, t.Pane)
+	if err != nil {
+		return err
+	}
+	if ed.pane != "" {
+		return handOver(ctx, eng, ed, req)
+	}
+	return make1(ctx, eng, self, t, ed, req)
+}
+
+// window is what Open needs of a window: its editor pane, where to make
+// one from, and how wide that is.
+type window struct {
+	id    string
+	pane  string // the editor pane ("": none)
+	pid   int    // its process
+	from  string // the pane a new editor is made from
+	width int    // its width
+}
+
+// find reads the window of pane: its editor pane (the one used last, else
+// the first), and the agent pane a new one is made beside.
+func find(ctx context.Context, eng *engine.Client, pane string) (window, error) {
+	out, err := eng.Run(ctx,
+		engine.DelimCmd("win"), engine.Cmd{"display-message", "-p", "-t", pane, "#{window_id}\t#{" + OptEditor + "}\t#{" + optLast + "}"},
+		engine.DelimCmd("panes"), engine.Cmd{"list-panes", "-t", pane, "-F", "#{pane_id}\t#{" + OptRole + "}\t#{" + OptPID + "}\t#{pane_dead}\t#{pane_width}"})
+	if err != nil {
+		return window{}, err
+	}
+	sec := engine.Sections(out)
+	var w window
+	last, used := "", ""
+	if r := engine.Rows(sec["win"], 3); len(r) > 0 {
+		w.id, used, last = r[0][0], strings.TrimSpace(r[0][1]), strings.TrimSpace(r[0][2])
+	}
+	type row struct {
+		id, role string
+		pid      int
+		width    int
+	}
+	var panes []row
+	for _, f := range engine.Rows(sec["panes"], 5) {
+		if f[3] == "1" {
+			continue
+		}
+		pid, _ := strconv.Atoi(strings.TrimSpace(f[2]))
+		wd, _ := strconv.Atoi(strings.TrimSpace(f[4]))
+		panes = append(panes, row{f[0], f[1], pid, wd})
+	}
+	for _, p := range panes {
+		if p.role == RoleEditor && (w.pane == "" || p.id == used) {
+			w.pane, w.pid = p.id, p.pid
+		}
+	}
+	// A new editor goes beside the pane asked from when it is an agent's
+	// or a terminal's; from the sidebar, beside the agent it follows.
+	pick := func(id string) bool {
+		for _, p := range panes {
+			if p.id == id && p.role != RoleEditor && p.role != "sidebar" {
+				w.from, w.width = p.id, p.width
+				return true
+			}
+		}
+		return false
+	}
+	if !pick(pane) && !pick(last) {
+		for _, p := range panes {
+			if pick(p.id) {
+				break
+			}
+		}
+	}
+	return w, nil
+}
+
+// handOver gives req to the editor pane of w and focuses it.
+func handOver(ctx context.Context, eng *engine.Client, w window, req Request) error {
+	data, err := json.Marshal(req)
+	if err != nil {
+		return err
+	}
+	v := strconv.FormatInt(time.Now().UnixNano(), 10) + " " + string(data)
+	if _, err := eng.Run(ctx,
+		engine.Cmd{"set-option", "-p", "-t", w.pane, OptOpen, v},
+		engine.Cmd{"select-pane", "-t", w.pane}); err != nil {
+		return err
+	}
+	if w.pid > 0 {
+		_ = sysx.Wake(w.pid)
+	}
+	return nil
+}
+
+// make1 makes the editor pane with req's file: before the agent pane (left
+// of it, or above it when it is narrow).
+func make1(ctx context.Context, eng *engine.Client, self string, t Target, w window, req Request) error {
+	split := engine.Cmd{"split-window", "-h", "-b", "-l", Width, "-t", w.from}
+	switch {
+	case w.from == "":
+		// Only the sidebar is there: right of it.
+		split = engine.Cmd{"split-window", "-h", "-l", Width, "-t", t.Pane}
+	case w.width > 0 && w.width < narrow:
+		split = engine.Cmd{"split-window", "-v", "-b", "-l", Width, "-t", w.from}
+	}
+	return makePane(ctx, eng, self, t, split, req)
+}
+
+// makePane runs split, a split-window, with the editor and req's file in
+// the new pane, and gives the pane its options in the same engine call.
+func makePane(ctx context.Context, eng *engine.Client, self string, t Target, split engine.Cmd, req Request) error {
+	args := []string{self, "__editor", "--root", t.Root}
+	if req.Line > 0 {
+		args = append(args, "--line", strconv.Itoa(req.Line))
+		if req.Col > 0 {
+			args = append(args, "--col", strconv.Itoa(req.Col))
+		}
+	}
+	if req.Preview {
+		args = append(args, "--preview")
+	}
+	args = append(args, "--", req.Path)
+	if t.Root != "" {
+		split = append(split, "-c", engine.EscapeFormat(t.Root))
+	}
+	split = append(split, engine.Program(args...)...)
+	// No -d: the options that follow go to the new pane, the current one.
+	opt := func(c ...string) engine.Cmd { return append(engine.Cmd{"set-option", "-p"}, c...) }
+	_, err := eng.Run(ctx, split,
+		opt(OptRole, RoleEditor),
+		opt("remain-on-exit", "off"),
+		opt("@imux_cwd", t.Root),
+		opt("@imux_label", i18n.T("editor.label")))
+	return err
+}
+
+// Host is the engine as an editor pane's editor sees it: the files handed
+// over to it, Files, the engine's buffer.
+type Host struct {
+	eng  *engine.Client
+	pane string
+	seq  int64 // the last request taken
+	ctx  context.Context
+}
+
+// NewHost is the engine around pane, the editor's own, which it marks as
+// an editor pane with this process.
+func NewHost(eng *engine.Client, pane string) *Host {
+	h := &Host{eng: eng, pane: pane, ctx: context.Background()}
+	_, _ = eng.Run(h.ctx,
+		engine.Cmd{"set-option", "-p", "-t", pane, OptRole, RoleEditor},
+		engine.Cmd{"set-option", "-p", "-t", pane, OptPID, strconv.Itoa(os.Getpid())},
+		engine.Cmd{"set-option", "-w", "-t", pane, OptEditor, pane})
+	// What was handed over before the editor started is in its
+	// arguments, or comes now.
+	return h
+}
+
+// Requests are the files handed over since the last call.
+func (h *Host) Requests() []Request {
+	out, err := h.eng.Run(h.ctx, engine.Cmd{"show-options", "-pqv", "-t", h.pane, OptOpen})
+	if err != nil {
+		return nil
+	}
+	seq, req, ok := parse(strings.TrimSpace(out))
+	if !ok || seq <= h.seq {
+		return nil
+	}
+	first := h.seq == 0
+	h.seq = seq
+	if first && time.Since(time.Unix(0, seq)) > time.Minute {
+		return nil // left from an editor before this one in the pane
+	}
+	return []Request{req}
+}
+
+// parse reads OptOpen's value.
+func parse(v string) (int64, Request, bool) {
+	n, js, ok := strings.Cut(v, " ")
+	if !ok {
+		return 0, Request{}, false
+	}
+	seq, err := strconv.ParseInt(n, 10, 64)
+	if err != nil {
+		return 0, Request{}, false
+	}
+	var r Request
+	if json.Unmarshal([]byte(js), &r) != nil || r.Path == "" {
+		return 0, Request{}, false
+	}
+	return seq, r, true
+}
+
+// Reveal makes the sidebars of path's project show and select it.
+func (h *Host) Reveal(path string) {
+	v := strconv.FormatInt(time.Now().UnixNano(), 10) + ":reveal:" + path
+	out, err := h.eng.Run(h.ctx,
+		engine.Cmd{"set-option", "-g", optReveal, v},
+		engine.Cmd{"list-panes", "-a", "-F", "#{" + optSidebarPID + "}"})
+	if err != nil {
+		return
+	}
+	for _, l := range strings.Split(out, "\n") {
+		if pid, err := strconv.Atoi(strings.TrimSpace(l)); err == nil && pid > 1 {
+			_ = sysx.Wake(pid)
+		}
+	}
+}
+
+// SetBuffer puts text in the engine's buffer and, through OSC 52, the
+// terminal's clipboard.
+func (h *Host) SetBuffer(text string) {
+	_, _ = h.eng.Run(h.ctx, engine.Cmd{"set-buffer", "-w", "--", text})
+}
+
+// Buffer is the engine's buffer.
+func (h *Host) Buffer() string {
+	out, err := h.eng.Run(h.ctx, engine.Cmd{"show-buffer"})
+	if err != nil {
+		return ""
+	}
+	return out
+}
+
+// Focus makes the pane the one files go to.
+func (h *Host) Focus() {
+	_, _ = h.eng.Run(h.ctx, engine.Cmd{"set-option", "-w", "-t", h.pane, OptEditor, h.pane})
+}
+
+// Close says the pane takes no more files: another editor pane, or a new
+// one, takes them. Its role stays until it is gone, so it is never taken
+// for an agent's.
+func (h *Host) Close() {
+	_, _ = h.eng.Run(h.ctx,
+		engine.Cmd{"set-option", "-p", "-u", "-t", h.pane, OptPID},
+		engine.Cmd{"set-option", "-p", "-t", h.pane, OptOpen, ""})
+	out, err := h.eng.Run(h.ctx, engine.Cmd{"display-message", "-p", "-t", h.pane, "#{" + OptEditor + "}"})
+	if err == nil && strings.TrimSpace(out) == h.pane {
+		_, _ = h.eng.Run(h.ctx, engine.Cmd{"set-option", "-w", "-u", "-t", h.pane, OptEditor})
+	}
+}
+
+// IsEditor reports whether pane is an editor pane.
+func IsEditor(ctx context.Context, eng *engine.Client, pane string) bool {
+	out, err := eng.Run(ctx, engine.Cmd{"display-message", "-p", "-t", pane, "#{" + OptRole + "}"})
+	return err == nil && strings.TrimSpace(out) == RoleEditor
+}
+
+// OpenSide opens req's file in a new editor pane right of the tab's editor
+// pane (VS Code's Open to the Side); without one, as Open does. Files then
+// go to the pane used last.
+func OpenSide(ctx context.Context, eng *engine.Client, self string, t Target, req Request) error {
+	if t.Pane == "" {
+		return errors.New("no pane")
+	}
+	w, err := find(ctx, eng, t.Pane)
+	if err != nil {
+		return err
+	}
+	if w.pane == "" {
+		return make1(ctx, eng, self, t, w, req)
+	}
+	return makePane(ctx, eng, self, t, engine.Cmd{"split-window", "-h", "-l", "50%", "-t", w.pane}, req)
+}

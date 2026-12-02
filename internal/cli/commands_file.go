@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editor"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/fileops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -165,10 +166,17 @@ func (f *fileCtx) do(op string) error {
 	ctx := f.ctx
 	switch op {
 	case "open":
+		if f.builtin() {
+			return editpane.Open(ctx, f.w.T, f.w.Self, f.target(), editpane.Request{Path: f.path})
+		}
 		return f.popup(f.root, "__edit", f.rel(f.path))
 	case "view":
-		return f.popup(f.root, "__view", f.rel(f.path))
+		return f.popup(f.root, append(f.paneArgs("__view"), f.rel(f.path))...)
 	case "side":
+		if f.builtin() {
+			// A new editor pane beside the tab's (D138).
+			return editpane.OpenSide(ctx, f.w.T, f.w.Self, f.target(), editpane.Request{Path: f.path})
+		}
 		// The editor in a new pane beside the target.
 		c := engine.Cmd{"split-window", "-h"}
 		if f.pane != "" {
@@ -200,7 +208,7 @@ func (f *fileCtx) do(op string) error {
 		_, err := f.w.T.Run(ctx, append(c, "-c", engine.EscapeFormat(f.dir())))
 		return err
 	case "find":
-		return f.popup(f.dir(), "__search")
+		return f.popup(f.dir(), f.paneArgs("__search")...)
 	case "compare-select":
 		_, err := f.w.T.Run(ctx, engine.Cmd{"set-option", "-g", sidebar.OptCompare, f.path})
 		if err == nil {
@@ -265,6 +273,9 @@ func (f *fileCtx) do(op string) error {
 		}
 		f.reveal(p)
 		if op == "new-file-done" {
+			if f.builtin() {
+				return editpane.Open(ctx, f.w.T, f.w.Self, f.target(), editpane.Request{Path: p})
+			}
 			return f.popup(f.root, "__edit", f.rel(p))
 		}
 		return nil
@@ -319,7 +330,7 @@ func (f *fileCtx) do(op string) error {
 		f.signal("refresh", f.root)
 		return nil
 	case "goto":
-		return f.popupSized(f.root, "80%", "70%", "__goto", "--run")
+		return f.popupSized(f.root, "80%", "70%", f.paneArgs("__goto", "--run")...)
 	case "show-hidden", "hide-hidden":
 		// Saved as a Settings row is: every sidebar reads it again.
 		v := "on"
@@ -333,6 +344,24 @@ func (f *fileCtx) do(op string) error {
 		return nil
 	}
 	return &UsageError{Msg: i18n.T("cli.usage", "__file <op>")}
+}
+
+// builtin reports whether files open in i-mux's editor pane (D138): its
+// editor, and a pane to find the tab by.
+func (f *fileCtx) builtin() bool { return f.pane != "" && builtinEditor(f.w.Cfg) }
+
+// target is where the editor pane is: the tab of the sidebar's target.
+func (f *fileCtx) target() editpane.Target {
+	return editpane.Target{Pane: f.pane, Root: f.root, Client: f.client}
+}
+
+// paneArgs is args with --pane for a popup whose file opens in the editor
+// pane of the target's tab (D138).
+func (f *fileCtx) paneArgs(args ...string) []string {
+	if f.pane != "" {
+		args = append(args, "--pane", f.pane)
+	}
+	return args
 }
 
 // again is the arguments of another __file operation for the same client.

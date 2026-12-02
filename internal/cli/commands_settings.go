@@ -12,6 +12,7 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/completion"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
@@ -137,7 +138,7 @@ func runSettings(e *Env, args []string) error {
 				return err
 			}
 		}
-		return runEdit(e, []string{paths.Config()})
+		return editConfig(e, *paneF, *clientF)
 	}
 	return usage
 }
@@ -203,7 +204,7 @@ func setNotifications(value string) error {
 // auto) and turns AI completion off.
 func setEditor(value string) error {
 	switch value {
-	case "auto", "micro", "nano", "nvim", "copilot":
+	case "auto", "imux", "micro", "nano", "nvim", "copilot":
 	default:
 		return fmt.Errorf("editor: invalid value %q", value)
 	}
@@ -214,8 +215,8 @@ func setEditor(value string) error {
 		return config.Set(paths.Config(), "completion", "enabled", config.Bool(true))
 	}
 	ed := value
-	if value == "auto" {
-		ed = ""
+	if value == "auto" || value == "imux" {
+		ed = "" // i-mux's own, the default (D138)
 	}
 	if err := config.Set(paths.Config(), "", "editor", config.Str(ed)); err != nil {
 		return err
@@ -325,4 +326,29 @@ func setTheme(name string) error {
 		return err
 	}
 	return config.Set(paths.Config(), "theme", "auto_switch", config.Bool(false))
+}
+
+// editConfig opens config.toml (Settings → Config file): in the editor pane
+// of pane's tab with i-mux's editor (D138), else in a popup with the
+// editor chosen; from a terminal, here.
+func editConfig(e *Env, pane, client string) error {
+	cfg, err := loadConfig(e)
+	if err != nil {
+		return err
+	}
+	if pane == "" || isTerminal(os.Stdin) {
+		return runEdit(e, []string{paths.Config()})
+	}
+	if builtinEditor(cfg) {
+		return editBuiltin(e, cfg, paths.Config(), editpane.Request{}, pane, client)
+	}
+	w, _, err := newWorkspace(e, false)
+	if err != nil {
+		return err
+	}
+	c := engine.Cmd{"display-popup"}
+	if client != "" {
+		c = append(c, "-c", client)
+	}
+	return w.T.Spawn(append(append(c, "-E", "-w", "90%", "-h", "90%"), engine.Program(w.Self, "__edit", paths.Config())...))
 }

@@ -1019,7 +1019,7 @@ looked closed, and had no tabs as VS Code has ("the Files view is a bit useless"
 to write an editor of our own or use VS Code's; VS Code's (Monaco) cannot run in a terminal, so
 i-mux gets its own, like VS Code's, in three steps (D138).
 
-- [ ] **T131.1 The editor pane and its tabs** · L
+- [x] **T131.1 The editor pane and its tabs** · L
   - AC: D138, §9.3 "The editor": `imux __editor` (`internal/editview` on `internal/textedit`):
     tabs with a preview tab, the path, line numbers, the current line, the scroll bar, the
     status bar; VS Code's keys and mouse; the clipboard both ways; UTF-8, BOM and CRLF kept;
@@ -1035,6 +1035,29 @@ i-mux gets its own, like VS Code's, in three steps (D138).
     reading and writing files, the hand-over); e2e: a click in Files opens the pane beside the
     agent with the file, a second file is a second tab, typing and Ctrl+S write it, an agent's
     change shows, Ctrl+W on the last tab closes the pane; README and GUIDE.
+  - Status: done (`textedit`, `editview`, `editpane` and `cellwidth`, the sidebars' width
+    table moved there; `__editor`; `--pane` on `__edit`, `__search`, `__view` and `__goto
+    --run`; `fileops.PasteText`; the sidebar's `edit`, `Window.Editor`; `Pane.IsEditor`).
+    Unit tests: `textedit` (undo a word at a time, Backspace to the indent stop, words,
+    columns with tabs and wide characters, Enter's indent, Tab, line copy and paste, find
+    with İ), the decoder (CSI modifiers, CSI u and `27;m;k~`, SGR presses, releases, drags),
+    the editor (preview tabs, BOM and CRLF kept, a link followed and its mode kept, an agent's
+    change with and without edits, the conflict question, hot exit given back and dropped,
+    binary files, the clipboard, Find and Go to Line, every row as wide as the pane at 30, 61
+    and 120 columns, the mouse) and the hand-over (the option, the split before the agent,
+    above it when narrow, beside a lone sidebar, one engine call). e2e `TestEditorPane` on
+    i-mux-core, also with Windows' argv forms: the pane between the sidebar and the agent,
+    focused, not an agent; a double click selects a word (the engine's late double click is
+    no third); the preview replaced; Ctrl+S; two tabs; an agent's change shown; Ctrl+W twice
+    closes the pane and the agent gets its width back. Seen in a real pane: the tab strip,
+    the path, Enter's tab after `{`, the conflict box, Find's marks. Not tried here: Windows
+    and macOS terminals (CI's jobs run the test there), pasting from macOS's, Wayland's and
+    Windows' clipboards. imux is 15.73 MB on Linux (v0.86.2: 15.44 MB), past 15 MiB: the
+    gate went to 16 MiB with it (T131.2's first AC). A review found, and tests now cover: F3 on
+    a tab without text, two editors of one file dropping each other's unsaved edits (now a
+    backup per editor), saving over a newer file without asking (edits given back that are
+    older, a file an agent made), a link to a file not yet there replaced by a file, a double
+    click's pin arriving alone, Find's marks after a reload, a question wider than the pane.
 - [ ] **T131.2 Colors for code** · M · deps: T131.1
   - AC: D138: the size gate at 16 MiB (`make size`, CI's size job, §17), as the editor alone
     passes 15 MiB. Syntax colors from the theme (VS Code's Dark+ on the i-mux theme) for Go, Python,

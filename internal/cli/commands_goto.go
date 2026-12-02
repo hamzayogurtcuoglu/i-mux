@@ -13,7 +13,7 @@ import (
 func init() {
 	register(&command{
 		Name:   "__goto",
-		Args:   "[--pane P --client C | --run]",
+		Args:   "[--pane P --client C | --run [--pane P]]",
 		Hidden: true,
 		Run:    runGoto,
 	})
@@ -43,7 +43,12 @@ func runGoto(e *Env, args []string) error {
 		if err != nil || path == "" {
 			return err
 		}
-		return runEdit(e, gotofile.LineArgs(path, line))
+		args := gotofile.LineArgs(path, line)
+		if *paneF != "" {
+			// The file opens in the editor pane of the pane's tab (D138).
+			args = append([]string{"--pane", *paneF}, args...)
+		}
+		return runEdit(e, args)
 	}
 	pane, err := targetPane(*paneF)
 	if err != nil {
@@ -63,7 +68,7 @@ func runGoto(e *Env, args []string) error {
 	if dir != "" {
 		c = append(c, "-d", engine.EscapeFormat(dir)) // -d is a format
 	}
-	return w.T.Spawn(append(c, engine.Program(w.Self, "__goto", "--run")...))
+	return w.T.Spawn(append(c, engine.Program(w.Self, "__goto", "--run", "--pane", pane)...))
 }
 
 // paneDir is the folder of a pane's project: its agent's folder, else its

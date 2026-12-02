@@ -101,7 +101,7 @@ func (w *WS) SettingsMenu(pane, client string) *Menu {
 		}},
 		{"", []row{
 			{"u", i18n.T("settings.updates"), updates, w.popupCmd("90%", "80%", "versions", "--popup")},
-			{"o", i18n.T("settings.open"), "", w.popupCmd("90%", "90%", "__settings", "edit")},
+			{"o", i18n.T("settings.open"), "", w.ui(append([]string{"__settings", "edit"}, tgt...)...)},
 		}},
 	}
 	width := 0
@@ -270,15 +270,16 @@ func (w *WS) SettingMenu(which, pane, client string) *Menu {
 }
 
 // EditorChoice is the Editor row's value (D50): copilot (AI completion,
-// D30), auto, micro, nano, nvim, or custom (another editor in the config).
+// D30), imux (i-mux's own, the default: D138), micro, nano, nvim, or custom
+// (another editor in the config).
 func EditorChoice(cfg *config.Config) string {
 	if cfg.Completion.Enabled {
 		return "copilot"
 	}
-	f := strings.Fields(cfg.Editor)
-	if len(f) == 0 {
-		return "auto"
+	if editor.Builtin(cfg.Editor) {
+		return "imux"
 	}
+	f := strings.Fields(cfg.Editor)
 	switch b := filepath.Base(f[0]); b {
 	case "micro", "nano", "nvim":
 		return b
@@ -286,16 +287,12 @@ func EditorChoice(cfg *config.Config) string {
 	return "custom"
 }
 
-// editorLabel is the Editor row's value as it reads: "Auto (nano)",
-// "micro", "Neovim + Copilot", or the configured command.
+// editorLabel is the Editor row's value as it reads: "i-mux", "micro",
+// "Neovim + Copilot", or the configured command.
 func (w *WS) editorLabel() string {
 	switch c := EditorChoice(w.Cfg); c {
-	case "auto":
-		name := i18n.T("settings.editor_viewer")
-		if ed := editor.Choose(""); ed != nil {
-			name = filepath.Base(ed[0])
-		}
-		return i18n.T("settings.editor_auto", name)
+	case "imux":
+		return i18n.T("settings.editor_imux")
 	case "nvim":
 		return "Neovim"
 	case "copilot":
@@ -307,10 +304,11 @@ func (w *WS) editorLabel() string {
 	}
 }
 
-// EditorMenu chooses the editor files open in (D50): Auto, micro (got
-// first when missing, D45), nano, Neovim, Neovim + Copilot (AI completion,
-// D30). An editor that is missing opens `imux editor use` in a popup, which
-// gets it or says how; a configured command of one's own is shown first.
+// EditorMenu chooses the editor files open in (D50): i-mux's own (D138),
+// micro (got first when missing, D45), nano, Neovim, Neovim + Copilot (AI
+// completion, D30). An editor that is missing opens `imux editor use` in a
+// popup, which gets it or says how; a configured command of one's own is
+// shown first.
 func (w *WS) EditorMenu(pane, client string) *Menu {
 	tgt := settingsTarget(pane, client)
 	cur := EditorChoice(w.Cfg)
@@ -327,8 +325,7 @@ func (w *WS) EditorMenu(pane, client string) *Menu {
 	if cur == "custom" {
 		m.Items = append(m.Items, MenuItem{Name: mark("custom") + w.Cfg.Editor, Disabled: true})
 	}
-	auto := i18n.T("settings.editor_auto_row")
-	m.Items = append(m.Items, MenuItem{Name: mark("auto") + auto, Key: "a", Cmd: set("auto")})
+	m.Items = append(m.Items, MenuItem{Name: mark("imux") + i18n.T("settings.editor_imux_row"), Key: "i", Cmd: set("imux")})
 	micro := MenuItem{Name: mark("micro") + i18n.T("settings.editor_micro"), Key: "m", Cmd: set("micro")}
 	if !editor.HasMicro() {
 		micro.Name, micro.Cmd = mark("micro")+i18n.T("settings.editor_micro_get", editor.MicroMB), use("micro")

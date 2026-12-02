@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
@@ -141,8 +142,8 @@ func (w *WS) Capture(ctx context.Context) ([]ProjectSnap, error) {
 			tab.Sidebar = true
 			continue
 		}
-		if r[5] == sidebar.RoleEmpty {
-			continue // "No agents": nothing to bring back
+		if r[5] == sidebar.RoleEmpty || r[5] == editpane.RoleEditor {
+			continue // "No agents", the editor (D138): nothing to bring back
 		}
 		ps := PaneSnap{Name: r[7], Env: r[10]}
 		if r[8] != "1" && r[6] != "" {

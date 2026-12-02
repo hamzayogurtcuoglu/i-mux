@@ -25,6 +25,10 @@ const RoleSidebar = "sidebar"
 // (sidebar.RoleEmpty).
 const RoleEmpty = "empty"
 
+// RoleEditor is the @imux_role of an editor pane (editpane.RoleEditor,
+// D138): not a terminal the phone shows.
+const RoleEditor = "editor"
+
 // CoreEngine is the workspace on i-mux's engine (D87).
 type CoreEngine struct {
 	T    *engine.Client
@@ -68,11 +72,11 @@ func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 		}
 		// A new agent starts from this pane (D118): the project's "No agents"
 		// pane, which it takes the place of, else its first.
-		if f[7] == RoleEmpty || p.Pane == "" && f[7] != RoleSidebar && f[8] != "1" {
+		if f[7] == RoleEmpty || p.Pane == "" && f[7] != RoleSidebar && f[7] != RoleEditor && f[8] != "1" {
 			p.Pane = f[2]
 		}
-		if f[7] == RoleSidebar || f[7] == RoleEmpty || f[8] == "1" {
-			continue // the UI, "No agents", or a pane that ended
+		if f[7] == RoleSidebar || f[7] == RoleEmpty || f[7] == RoleEditor || f[8] == "1" {
+			continue // the UI, "No agents", the editor, or a pane that ended
 		}
 		if f[3] == "" { // a terminal (D119)
 			p.Shells = append(p.Shells, Shell{Pane: f[2], Name: f[4], Cmd: f[9]})

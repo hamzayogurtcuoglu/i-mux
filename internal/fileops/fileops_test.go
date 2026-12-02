@@ -390,3 +390,49 @@ func TestWindowsSystem(t *testing.T) {
 		t.Errorf("hooks: %q", ran)
 	}
 }
+
+// TestPasteText (D138): the clipboard's text from the tool of each system;
+// PowerShell's comes in base64, so a non-ASCII character survives the
+// console's code page.
+func TestPasteText(t *testing.T) {
+	var ran []string
+	sys := func(goos string, env map[string]string, out string, tools ...string) *System {
+		return &System{
+			GOOS:   goos,
+			Getenv: func(k string) string { return env[k] },
+			LookPath: func(n string) (string, error) {
+				for _, x := range tools {
+					if x == n {
+						return n, nil
+					}
+				}
+				return "", errors.New("no")
+			},
+			Output: func(_ context.Context, name string, args ...string) ([]byte, error) {
+				ran = append(ran, name+" "+strings.Join(args, " "))
+				return []byte(out), nil
+			},
+			ReadFile: func(string) ([]byte, error) { return nil, errors.New("no") },
+		}
+	}
+	ctx := context.Background()
+	for _, c := range []struct {
+		s         *System
+		cmd, text string
+	}{
+		{sys("darwin", nil, "çay\n"), "pbpaste", "çay\n"},
+		{sys("linux", map[string]string{"WAYLAND_DISPLAY": "w"}, "x", "wl-paste"), "wl-paste --no-newline", "x"},
+		{sys("linux", map[string]string{"DISPLAY": ":0"}, "x", "xsel"), "xsel --clipboard --output", "x"},
+		{sys("linux", map[string]string{"WSL_DISTRO_NAME": "U"}, "w6dheQ==\r\n", "powershell.exe"), "powershell.exe", "çay"},
+		{sys("linux", map[string]string{"IMUX_PASTE_COMMAND": "cat f"}, "y"), "/bin/sh -c cat f", "y"},
+	} {
+		ran = nil
+		text, err := c.s.PasteText(ctx)
+		if err != nil || text != c.text || len(ran) != 1 || !strings.HasPrefix(ran[0], c.cmd) {
+			t.Errorf("PasteText = %q %v (ran %q), want %q from %q", text, err, ran, c.text, c.cmd)
+		}
+	}
+	if _, err := sys("linux", nil, "").PasteText(ctx); err == nil {
+		t.Error("no tool, no error")
+	}
+}

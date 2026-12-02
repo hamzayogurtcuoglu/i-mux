@@ -18,7 +18,7 @@ line number.
 | `approve_words` | `["yes", "allow"]` | The words that make a choice on an agent's screen an approval to take (with Auto-approve on): the first choice whose text holds one of them, case-insensitive, is answered — "1. Yes" on every CLI today. Edit the list here (Settings → Config file…); empty restores the defaults. |
 | `update_check` | `true` | Ask GitHub once a day whether a newer i-mux is out (Settings then offers it). |
 | `locale` | `""` | UI language: "" = from IMUX_LANG / LANG; "en" or "tr". |
-| `editor` | `""` | Editor files open in from the sidebar and search ("micro", "vim", "code" ...). "" = micro, then $VISUAL, $EDITOR, nano, vim. |
+| `editor` | `""` | Editor files open in from the sidebar and search. "" = i-mux's own, in a pane beside the agent with a tab per file, like VS Code's; a terminal editor ("micro", "nano", "nvim", "vim" ...) opens in a popup instead. |
 | `handoff.budget_chars` | `30000` | Size of the handoff document in characters (runes). |
 | `handoff.max_arg_bytes` | `102400` | Upper bound for the handoff when passed as a command-line argument. |
 | `handoff.inject` | `"argv"` | "argv" passes the handoff as the agent's initial prompt; "paste" pastes it into the agent after it started (hides it from `ps`). |
@@ -149,8 +149,9 @@ update_check  = true
 # UI language: "" = from IMUX_LANG / LANG; "en" or "tr".
 locale        = ""
 
-# Editor files open in from the sidebar and search ("micro", "vim", "code" ...).
-# "" = micro, then $VISUAL, $EDITOR, nano, vim.
+# Editor files open in from the sidebar and search. "" = i-mux's own, in a pane
+# beside the agent with a tab per file, like VS Code's; a terminal editor
+# ("micro", "nano", "nvim", "vim" ...) opens in a popup instead.
 editor        = ""
 
 [handoff]

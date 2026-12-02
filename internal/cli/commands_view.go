@@ -16,6 +16,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/diffview"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editor"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/pager"
@@ -32,18 +33,19 @@ func init() {
 	})
 	register(&command{
 		Name:   "__search",
+		Args:   "[--pane P]",
 		Hidden: true,
 		Run:    runSearch,
 	})
 	register(&command{
 		Name:   "__edit",
-		Args:   "[--line N] <path>",
+		Args:   "[--line N] [--col N] [--pane P] [--client C] <path>",
 		Hidden: true,
 		Run:    runEdit,
 	})
 	register(&command{
 		Name:   "__view",
-		Args:   "[--line N] <path>",
+		Args:   "[--line N] [--pane P] <path>",
 		Hidden: true,
 		Run:    runView,
 	})
@@ -152,29 +154,32 @@ func compareDiff(a, b string) string {
 	return ""
 }
 
-// runEdit opens a file in the editor (D27), at --line; without an editor it
-// shows the file.
+// runEdit opens a file in the editor at --line: i-mux's own (D138), in the
+// editor pane of --pane's tab, or here when no pane is known (a popup);
+// else the editor chosen, here (D27). Without any editor it shows the file.
 func runEdit(e *Env, args []string) error {
 	fs := newFlags(e, "__edit")
 	line := fs.Int("line", 0, "line to open at")
+	col := fs.Int("col", 0, "column to open at")
+	paneF := fs.String("pane", "", "a pane of the tab whose editor pane takes the file")
+	clientF := fs.String("client", "", "the client")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
 	}
 	if len(pos) != 1 {
-		return &UsageError{Msg: i18n.T("cli.usage", "__edit [--line N] <path>")}
+		return &UsageError{Msg: i18n.T("cli.usage", "__edit [--line N] [--pane P] <path>")}
 	}
 	cfg, err := loadConfig(e)
 	if err != nil {
 		return err
 	}
-	argv, env := editorCmd(cfg, pos[0], *line)
-	if offerMicro(cfg, argv) {
-		askMicro(e, cfg, filepath.Base(argv[0]))
-		argv, env = editorCmd(cfg, pos[0], *line)
+	if builtinEditor(cfg) {
+		return editBuiltin(e, cfg, pos[0], editpane.Request{Line: *line, Col: *col}, *paneF, *clientF)
 	}
+	argv, env := editorCmd(cfg, pos[0], *line)
 	if argv == nil {
-		return runView(e, args)
+		return runView(e, []string{"--line", strconv.Itoa(*line), pos[0]})
 	}
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Env = append(os.Environ(), env...)
@@ -199,6 +204,7 @@ func editorCmd(cfg *config.Config, path string, line int) ([]string, []string) {
 func runView(e *Env, args []string) error {
 	fs := newFlags(e, "__view")
 	line := fs.Int("line", 0, "line to show first")
+	paneF := fs.String("pane", "", "a pane of the tab whose editor pane takes the file (v)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -214,7 +220,7 @@ func runView(e *Env, args []string) error {
 		}
 		out, err := exec.Command(bat, append(args, "--", pos[0])...).Output()
 		if err == nil {
-			return pageFile(e, pos[0], pager.Text(string(out)), top)
+			return pageFile(e, pos[0], pager.Text(string(out)), top, *paneF)
 		}
 	}
 	b, err := os.ReadFile(pos[0])
@@ -229,12 +235,12 @@ func runView(e *Env, args []string) error {
 		}
 		lines[i] = fmt.Sprintf("%s%5d\x1b[0m  %s", mark, i+1, l)
 	}
-	return pageFile(e, pos[0], lines, top)
+	return pageFile(e, pos[0], lines, top, *paneF)
 }
 
 // pageFile shows a file's lines in the pager, where v opens the editor at
-// the first line shown.
-func pageFile(e *Env, path string, lines []string, top int) error {
+// the first line shown (in the editor pane of pane's tab, D138).
+func pageFile(e *Env, path string, lines []string, top int, pane string) error {
 	if !isTerminal(os.Stdin) || !isTerminal(os.Stdout) {
 		return page(e, nil, lines, top)
 	}
@@ -242,12 +248,21 @@ func pageFile(e *Env, path string, lines []string, top int) error {
 	if err := pager.Run(p, os.Stdin, os.Stdout); err != nil || !p.Edit {
 		return err
 	}
-	return runEdit(e, []string{"--line", strconv.Itoa(p.Top + 1), path})
+	args := []string{"--line", strconv.Itoa(p.Top + 1)}
+	if pane != "" {
+		args = append(args, "--pane", pane)
+	}
+	return runEdit(e, append(args, path))
 }
 
 // runSearch is the project search popup (D26); a chosen result opens in the
-// file viewer at its line.
+// editor at its line (in the editor pane of --pane's tab, D138).
 func runSearch(e *Env, args []string) error {
+	fs := newFlags(e, "__search")
+	paneF := fs.String("pane", "", "a pane of the tab whose editor pane takes the result")
+	if _, err := parseFlags(fs, args); err != nil {
+		return err
+	}
 	dir, err := os.Getwd()
 	if err != nil {
 		return err
@@ -260,7 +275,11 @@ func runSearch(e *Env, args []string) error {
 	if err != nil || m == nil {
 		return err
 	}
-	return runEdit(e, []string{"--line", strconv.Itoa(m.Line), m.Path})
+	edit := []string{"--line", strconv.Itoa(m.Line)}
+	if *paneF != "" {
+		edit = append(edit, "--pane", *paneF)
+	}
+	return runEdit(e, append(edit, m.Path))
 }
 
 // ViewArgs is how a view command for path at line is passed to a popup.

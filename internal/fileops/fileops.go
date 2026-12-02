@@ -343,6 +343,49 @@ func (s *System) CopyText(ctx context.Context, text string) error {
 	return errors.New("no clipboard tool")
 }
 
+// PasteText is the system clipboard's text: pbpaste; PowerShell's
+// Get-Clipboard under WSL and on Windows (in base64, so any character comes
+// through the console's code page); wl-paste, xclip or xsel with a desktop.
+// IMUX_PASTE_COMMAND (an sh command printing it) replaces it.
+func (s *System) PasteText(ctx context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var argv []string
+	b64out := false
+	switch {
+	case s.env("IMUX_PASTE_COMMAND") != "":
+		argv = s.hook(s.env("IMUX_PASTE_COMMAND"))
+	case s.goos() == "darwin":
+		argv = []string{"pbpaste"}
+	case (s.wsl() || s.windows()) && s.look("powershell.exe"):
+		argv = []string{
+			"powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+			"$t = Get-Clipboard -Raw; if ($t) { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($t)) }",
+		}
+		b64out = true
+	case s.env("WAYLAND_DISPLAY") != "" && s.look("wl-paste"):
+		argv = []string{"wl-paste", "--no-newline"}
+	case s.env("DISPLAY") != "" && s.look("xclip"):
+		argv = []string{"xclip", "-selection", "clipboard", "-o"}
+	case s.env("DISPLAY") != "" && s.look("xsel"):
+		argv = []string{"xsel", "--clipboard", "--output"}
+	default:
+		return "", errors.New("no clipboard tool")
+	}
+	out, err := s.output(ctx, argv[0], argv[1:]...)
+	if err != nil {
+		return "", err
+	}
+	if b64out {
+		data, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(out)))
+		if err != nil {
+			return "", err
+		}
+		return string(data), nil
+	}
+	return string(out), nil
+}
+
 // Reveal is how this machine shows a file in its file manager: an i18n key
 // for the menu ("" when there is no desktop).
 func (s *System) Reveal() string {

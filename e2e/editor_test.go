@@ -3,9 +3,8 @@
 package e2e
 
 import (
-	"os"
-	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -13,48 +12,108 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
-// TestGetMicroDialog (T53.1): with no editor chosen and no micro, the first
-// file opened asks whether to get micro; Use nano opens it in nano (a fake
-// here) and is remembered: the next file opens without asking.
-func TestGetMicroDialog(t *testing.T) {
+// TestEditorPane (T131.1, D138): with no editor chosen ($EDITOR is not
+// one), a click on a file in Files opens i-mux's editor in a pane between
+// the sidebar and the agent, focused, as a preview tab that the next click
+// replaces; typing keeps the tab and Ctrl+S writes the file; a second file
+// is a second tab; an agent's change to an open file shows at once; Ctrl+W
+// on the last tab closes the pane and the agent gets its room back.
+func TestEditorPane(t *testing.T) {
 	h := newH(t, sidebarConfig)
-	t.Setenv("EDITOR", "")
+	t.Setenv("EDITOR", "vi")
 	t.Setenv("VISUAL", "")
-	if _, err := exec.LookPath("micro"); err == nil {
-		t.Skip("micro is installed on this machine")
-	}
-	fakes := t.TempDir()
-	nano := filepath.Join(fakes, "nano")
-	testutil.WriteFile(t, nano, []byte("#!/bin/sh\necho \"NANO $*\"\nread x\n"))
-	if err := os.Chmod(nano, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", fakes+":"+os.Getenv("PATH"))
-	testutil.WriteFile(t, filepath.Join(h.Homes.Project, "notes.txt"), []byte("hi\n"))
-	_, bar := h.startWithSidebar()
+	notes := filepath.Join(h.Homes.Project, "notes.txt")
+	mainGo := filepath.Join(h.Homes.Project, "main.go")
+	testutil.WriteFile(t, notes, []byte("hello bravo\n"))
+	testutil.WriteFile(t, mainGo, []byte("package main\n"))
+	agent, bar := h.startWithSidebar()
 	h.run("claude", 1)
-	c, _ := h.attach(140, 40)
+	c, _ := h.attach(160, 40)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
 	h.openView(c, bar, "📁", "explorer")
 	time.Sleep(500 * time.Millisecond)
+	num := func(pane, f string) int {
+		n, _ := strconv.Atoi(h.paneOpt(pane, f))
+		return n
+	}
+	agentW := num(agent, "#{pane_width}")
 
 	x, y := h.rowOf(bar, "notes.txt")
-	mark := c.Mark()
 	c.Click(0, x, y)
-	c.waitScreenAfter(h, mark, "Files open in nano", 5*time.Second)
-	c.waitScreenAfter(h, mark, "[ Use nano ]", 5*time.Second)
-	mark = c.Mark()
-	c.Write("n")
-	c.waitScreenAfter(h, mark, "NANO notes.txt", 5*time.Second)
-	c.Write("\r")
-	time.Sleep(500 * time.Millisecond)
-
-	x, y = h.rowOf(bar, "notes.txt")
-	mark = c.Mark()
-	c.Click(0, x, y)
-	c.waitScreenAfter(h, mark, "NANO notes.txt", 5*time.Second)
-	if strings.Contains(stripANSI(c.Output()[mark:]), "Files open in") {
-		t.Error("asked again after Use nano")
+	ed := ""
+	h.waitFor("the editor pane", 10*time.Second, func() bool {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
+			if f := strings.Fields(l); len(f) == 2 && f[1] == "editor" {
+				ed = f[0]
+			}
+		}
+		return ed != ""
+	})
+	tabs := func() string { return strings.SplitN(h.screen(ed), "\n", 2)[0] }
+	h.waitFor("notes.txt in the editor", 10*time.Second, func() bool {
+		s := h.screen(ed)
+		return strings.Contains(tabs(), "notes.txt") && strings.Contains(s, "hello bravo") && strings.Contains(s, "Ln 1, Col 1")
+	})
+	if l := num(ed, "#{pane_left}"); l <= num(bar, "#{pane_left}") || l >= num(agent, "#{pane_left}") {
+		t.Errorf("the editor is not between the sidebar and the agent: %d, %d, %d", num(bar, "#{pane_left}"), l, num(agent, "#{pane_left}"))
 	}
-	c.Write("\r")
+	if h.paneOpt(ed, "#{pane_active}") != "1" {
+		t.Error("the editor pane did not get the focus")
+	}
+	if strings.Contains(h.lineOf(bar, "AGENTS"), "2") {
+		t.Errorf("the editor counts as an agent: %q", h.lineOf(bar, "AGENTS"))
+	}
+	// A double click selects a word: the engine passes the presses on, and
+	// its late double click does not count as a third (D36).
+	time.Sleep(500 * time.Millisecond)
+	status := func() string {
+		rows := strings.Split(strings.TrimRight(h.screen(ed), "\n"), "\n")
+		return rows[len(rows)-1]
+	}
+	// The text's first row is the pane's third, under the screen's tab
+	// bar; "bravo" starts 6 columns into it, after the line numbers.
+	wx, wy := num(ed, "#{pane_left}")+1+6+6+2, num(ed, "#{pane_top}")+1+2+1
+	c.Click(0, wx, wy)
+	time.Sleep(60 * time.Millisecond)
+	c.Click(0, wx, wy)
+	h.waitFor("a word selected", 5*time.Second, func() bool { return strings.Contains(status(), "(5 selected)") })
+	time.Sleep(600 * time.Millisecond) // past the engine's double click
+	if !strings.Contains(status(), "(5 selected)") {
+		t.Errorf("the double click became a triple: %q", status())
+	}
+
+	// A preview: the next click takes its place.
+	time.Sleep(500 * time.Millisecond)
+	x, y = h.rowOf(bar, "main.go")
+	c.Click(0, x, y)
+	h.waitFor("main.go in the preview's place", 5*time.Second, func() bool {
+		return strings.Contains(tabs(), "main.go") && !strings.Contains(tabs(), "notes.txt")
+	})
+
+	// Typing keeps the tab; Ctrl+S writes the file.
+	c.Write("// hi\r")
+	time.Sleep(200 * time.Millisecond)
+	c.Write("\x13")
+	h.waitFor("main.go saved", 5*time.Second, func() bool { return h.readFile(mainGo) == "// hi\npackage main\n" })
+	time.Sleep(500 * time.Millisecond)
+	x, y = h.rowOf(bar, "notes.txt")
+	c.Click(0, x, y)
+	h.waitFor("two tabs", 5*time.Second, func() bool {
+		return strings.Contains(tabs(), "main.go") && strings.Contains(tabs(), "notes.txt")
+	})
+
+	// An agent writes the open file: it shows at once.
+	testutil.WriteFile(t, notes, []byte("changed by an agent\n"))
+	h.waitFor("the agent's change shown", 5*time.Second, func() bool {
+		return strings.Contains(h.screen(ed), "changed by an agent")
+	})
+
+	// Ctrl+W closes the tabs; with the last, the pane goes.
+	c.Write("\x17")
+	time.Sleep(200 * time.Millisecond)
+	c.Write("\x17")
+	h.waitFor("the editor pane gone", 5*time.Second, func() bool {
+		return !strings.Contains(h.mustEngine("list-panes", "-a", "-F", "#{@imux_role}"), "editor")
+	})
+	h.waitFor("the agent's room back", 5*time.Second, func() bool { return num(agent, "#{pane_width}") == agentW })
 }

@@ -26,7 +26,6 @@ var windowsSkips = map[string]string{
 	"TestGoToFile":           "the fake editor is an sh script",
 	"TestSkillsInJobs":       "the fake editor is an sh script",
 	"TestEnvNewPopup":        "the fake editor is an sh script",
-	"TestGetMicroDialog":     "the fake nano and micro are sh scripts",
 	"TestCompletionEdit":     "the fake nvim is an sh script",
 	"TestMachines":           "the fake ssh is an sh script",
 	"TestNotifications":      "the fake notifier is an sh command",

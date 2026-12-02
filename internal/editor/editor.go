@@ -1,6 +1,7 @@
 // Package editor picks the editor a file opens in and builds its command
-// (ARCHITECTURE D27, D45): the configured one, else micro (the PATH's, or
-// the one i-mux got), $VISUAL, $EDITOR, nano, vim (with the mouse on), vi.
+// (ARCHITECTURE D27, D45): i-mux's own unless another is chosen (D138);
+// for a chosen one, it, else micro (the PATH's, or the one i-mux got),
+// $VISUAL, $EDITOR, nano, vim (with the mouse on), vi.
 package editor
 
 import (
@@ -18,10 +19,23 @@ var LookPath = defaultLookPath
 
 var defaultLookPath = exec.LookPath
 
-// Choose returns the editor command (program and its own arguments): the
-// configured one, then micro (the PATH's, then i-mux's), $VISUAL, $EDITOR,
-// nano, vim, vi.
+// Builtin reports whether configured (the config's editor) is i-mux's own
+// editor (D138): none chosen, or "imux".
+func Builtin(configured string) bool {
+	switch strings.ToLower(strings.TrimSpace(configured)) {
+	case "", "imux", "i-mux":
+		return true
+	}
+	return false
+}
+
+// Choose returns the editor command (program and its own arguments) of a
+// terminal editor: the configured one, then micro (the PATH's, then
+// i-mux's), $VISUAL, $EDITOR, nano, vim, vi.
 func Choose(configured string) []string {
+	if Builtin(configured) {
+		configured = ""
+	}
 	try := func(cmd string) []string {
 		f := strings.Fields(cmd)
 		if len(f) == 0 {
@@ -45,9 +59,12 @@ func Choose(configured string) []string {
 	return nil
 }
 
-// Chosen reports whether the user chose an editor: the config's, $VISUAL
-// or $EDITOR.
+// Chosen reports whether the user chose a terminal editor: the config's,
+// $VISUAL or $EDITOR.
 func Chosen(configured string) bool {
+	if Builtin(configured) {
+		configured = ""
+	}
 	return strings.TrimSpace(configured+os.Getenv("VISUAL")+os.Getenv("EDITOR")) != ""
 }
 

@@ -1,0 +1,293 @@
+package editview
+
+import (
+	"strconv"
+	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/textedit"
+)
+
+// What a held button drags.
+const (
+	dragNone = iota
+	dragText
+	dragLines
+	dragBar
+)
+
+// clickState counts quick presses on one cell: a double click selects a
+// word, a triple click the line.
+type clickState struct {
+	at    time.Time
+	x, y  int
+	count int
+}
+
+// multiClick is how quick the presses of a double click are.
+const multiClick = 400 * time.Millisecond
+
+// Mouse does what a mouse report asks.
+func (e *Editor) Mouse(m mouse) {
+	lay := e.lay
+	if m.motion && m.button == 3 {
+		e.hover(m.x, m.y)
+		return
+	}
+	if m.wheel != 0 || m.wheelX != 0 {
+		e.wheel(m)
+		return
+	}
+	if m.release {
+		e.drag = dragNone
+		return
+	}
+	if m.motion {
+		e.dragTo(m.x, m.y)
+		return
+	}
+	if e.ask != nil {
+		if m.button == 0 {
+			for _, h := range e.askHits {
+				if h.has(m.x, m.y) {
+					i, _ := strconv.Atoi(h.what)
+					e.answer(i)
+				}
+			}
+		}
+		return
+	}
+	count := 1
+	if m.button == 0 {
+		now := e.now()
+		if e.click.count > 0 && now.Sub(e.click.at) < multiClick && m.x == e.click.x && m.y == e.click.y {
+			count = min(e.click.count+1, 3)
+		}
+		e.click = clickState{at: now, x: m.x, y: m.y, count: count}
+	}
+	switch {
+	case m.y == 0:
+		e.tabClick(m, count)
+	case m.y == lay.statusY:
+		if m.button == 0 && e.posHit.has(m.x, m.y) {
+			e.openJump()
+		}
+	case m.y >= lay.textY && m.y < lay.textY+lay.textH:
+		if e.overlayClick(m) {
+			return
+		}
+		if m.button == 0 {
+			e.textClick(m, count)
+		}
+	}
+}
+
+// hover follows the pointer over the tabs: the one under it shows ×.
+func (e *Editor) hover(x, y int) {
+	e.hoverTab = -1
+	if y == 0 {
+		for _, h := range e.tabHits {
+			if x >= h.x0 && x < h.x1 {
+				e.hoverTab = h.i
+			}
+		}
+	}
+}
+
+// wheel scrolls: three lines a turn, sideways with Shift; over the tabs,
+// the tabs.
+func (e *Editor) wheel(m mouse) {
+	d := e.doc()
+	if d == nil {
+		return
+	}
+	if m.y == 0 {
+		e.tabLeft += 8 * (m.wheel + m.wheelX)
+		return
+	}
+	switch {
+	case m.wheelX != 0:
+		d.Left = max(d.Left+6*m.wheelX, 0)
+	case m.shift:
+		d.Left = max(d.Left+6*m.wheel, 0)
+	default:
+		d.Top += 3 * m.wheel
+	}
+	e.clampScroll(d)
+}
+
+// tabClick: a press on a tab shows it (a second one keeps a preview), on
+// its × closes it; the middle button closes it.
+func (e *Editor) tabClick(m mouse, count int) {
+	for _, h := range e.tabHits {
+		if m.x < h.x0 || m.x >= h.x1 {
+			continue
+		}
+		switch {
+		case m.button == 1:
+			e.Close(h.i)
+		case m.button != 0:
+		case h.close >= 0 && m.x == h.close:
+			e.Close(h.i)
+		default:
+			e.Show(h.i)
+			if count >= 2 {
+				e.pin()
+			}
+		}
+		return
+	}
+}
+
+// overlayClick is a press on Find or Go to Line; it reports whether one
+// took it.
+func (e *Editor) overlayClick(m mouse) bool {
+	if e.jump != nil && e.jumpHit.has(m.x, m.y) {
+		return true
+	}
+	if e.find == nil {
+		return false
+	}
+	for _, h := range e.findHits {
+		if !h.has(m.x, m.y) {
+			continue
+		}
+		f := e.find
+		switch h.what {
+		case "field":
+			f.focused = true
+		case "case":
+			f.opts.Case = !f.opts.Case
+			f.stale = true
+			e.findFirst()
+		case "word":
+			f.opts.Word = !f.opts.Word
+			f.stale = true
+			e.findFirst()
+		case "regex":
+			f.opts.Regex = !f.opts.Regex
+			f.stale = true
+			e.findFirst()
+		case "prev":
+			e.findNext(false)
+		case "next":
+			e.findNext(true)
+		case "close":
+			e.find = nil
+		}
+		return true
+	}
+	// Elsewhere on the box's row, left of it: the text.
+	return false
+}
+
+// textClick: a press in the text places the cursor (Shift: selects to it);
+// a double click selects a word, a triple click the line; on a line number
+// the line; on the bar, scrolls there.
+func (e *Editor) textClick(m mouse, count int) {
+	d := e.doc()
+	if d == nil || d.Problem != "" {
+		return
+	}
+	lay := e.lay
+	e.jump = nil
+	if e.find != nil {
+		e.find.focused = false
+	}
+	b := d.Buf
+	if m.x >= lay.barX {
+		if b.Lines() > lay.textH {
+			d.Top = sidebar.ScrollTo(b.Lines(), lay.textH, m.y-lay.textY)
+			e.drag = dragBar
+		}
+		return
+	}
+	line := d.Top + m.y - lay.textY
+	if m.x < lay.textX {
+		// The line numbers: whole lines.
+		if m.shift {
+			anchor := b.Anchor()
+			b.SelectLines(anchor.Line, line)
+		} else {
+			b.SelectLines(line, line)
+		}
+		e.drag, e.dragFrom, e.dragUnit = dragLines, textedit.Pos{Line: min(line, b.Lines()-1)}, 3
+		return
+	}
+	p := e.posAt(d, m.x, m.y)
+	switch count {
+	case 2:
+		from, to := b.WordAt(p)
+		b.Select(from, to)
+		e.dragFrom, e.dragUnit = from, 2
+	case 3:
+		b.SelectLines(p.Line, p.Line)
+		e.dragFrom, e.dragUnit = textedit.Pos{Line: p.Line}, 3
+	default:
+		b.SetCursor(p, m.shift)
+		if !m.shift {
+			e.dragFrom = p
+		} else {
+			e.dragFrom = b.Anchor()
+		}
+		e.dragUnit = 1
+	}
+	e.drag = dragText
+}
+
+// posAt is the place in the text at screen cell (x, y).
+func (e *Editor) posAt(d *Doc, x, y int) textedit.Pos {
+	lay := e.lay
+	line := d.Top + y - lay.textY
+	b := d.Buf
+	if line >= b.Lines() {
+		last := b.Lines() - 1
+		return textedit.Pos{Line: last, Col: len(b.Line(last))}
+	}
+	if line < 0 {
+		return textedit.Pos{}
+	}
+	return textedit.Pos{Line: line, Col: b.ColAt(line, x-lay.textX+d.Left, true)}
+}
+
+// dragTo follows a drag: the selection grows to the pointer, by words or
+// lines after a double or triple click; past the top or bottom the text
+// scrolls.
+func (e *Editor) dragTo(x, y int) {
+	d := e.doc()
+	if d == nil || e.drag == dragNone {
+		return
+	}
+	lay := e.lay
+	b := d.Buf
+	if e.drag == dragBar {
+		d.Top = sidebar.ScrollTo(b.Lines(), lay.textH, min(max(y-lay.textY, 0), lay.textH-1))
+		return
+	}
+	switch {
+	case y < lay.textY:
+		d.Top = max(d.Top-1, 0)
+		y = lay.textY
+	case y >= lay.textY+lay.textH:
+		d.Top++
+		e.clampScroll(d)
+		y = lay.textY + lay.textH - 1
+	}
+	x = max(x, lay.textX)
+	p := e.posAt(d, x, y)
+	switch {
+	case e.drag == dragLines || e.dragUnit == 3:
+		b.SelectLines(e.dragFrom.Line, p.Line)
+	case e.dragUnit == 2:
+		from, to := b.WordAt(p)
+		af, at := b.WordAt(e.dragFrom)
+		if p.Before(e.dragFrom) {
+			b.Select(at, from)
+		} else {
+			b.Select(af, to)
+		}
+	default:
+		b.Select(e.dragFrom, p)
+	}
+	e.reveal(d, false)
+}

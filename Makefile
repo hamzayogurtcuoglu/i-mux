@@ -118,10 +118,10 @@ generate: ## Regenerate generated files (docs/CONFIG.md, ...)
 check-fixtures: ## Fail on real paths, secrets or emails in testdata/
 	./scripts/check-fixtures.sh
 
-size: build ## Fail if the stripped binary exceeds 15 MB
+size: build ## Fail if the stripped binary exceeds 16 MiB (15 MiB until v0.87, D138)
 	@size=$$(wc -c < bin/$(BINARY)); \
 	echo "bin/$(BINARY): $$size bytes"; \
-	test $$size -le 15728640 || { echo "binary larger than 15 MB"; exit 1; }
+	test $$size -le 16777216 || { echo "binary larger than 16 MiB"; exit 1; }
 
 clean:
 	$(GO) clean

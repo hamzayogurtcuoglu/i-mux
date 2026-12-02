@@ -73,8 +73,8 @@ işin kaldığı yer. Yeniden anlatmak yok, kopyala-yapıştır yok.
   </tr>
   <tr>
     <td valign="top">
-      <img src="docs/images/icons/files.svg" width="16" alt=""> <b>Gezgin ve arama</b><br>
-      Simgeli dosya ağacı, Hızlı Aç (<code>Ctrl+P</code>) ve tam metin arama.
+      <img src="docs/images/icons/files.svg" width="16" alt=""> <b>Gezgin, düzenleyici ve arama</b><br>
+      Simgeli dosya ağacı, ajanın yanında sekmeli bir düzenleyici, Hızlı Aç (<code>Ctrl+P</code>) ve tam metin arama.
     </td>
     <td valign="top">
       <img src="docs/images/icons/git.svg" width="16" alt=""> <b>Kaynak denetimi</b><br>

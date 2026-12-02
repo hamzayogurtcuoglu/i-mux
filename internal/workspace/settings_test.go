@@ -50,7 +50,7 @@ func TestSettingsMenu(t *testing.T) {
 	got := strings.Join(names, "|")
 	want := "-APPEARANCE|t   Theme            i-mux|i   Icons            Auto|" +
 		"-AGENTS|l   At a limit       Ask|w   After a handoff  Wait|n   Notifications    On|y   Auto-approve     Off|" +
-		"-EDITING|e   Editor           Auto (the viewer)|v   Image paste      On| |" +
+		"-EDITING|e   Editor           i-mux|v   Image paste      On| |" +
 		"u   Updates          dev|o   Config file…"
 	if m.Title != "Settings" || got != want {
 		t.Fatalf("menu\n got %s\nwant %s", got, want)
@@ -63,10 +63,12 @@ func TestSettingsMenu(t *testing.T) {
 			t.Errorf("%s: %q does not open the %s menu", key, c, which)
 		}
 	}
-	for key, want := range map[string]string{"o": "__settings edit", "u": "versions --popup"} {
-		if c := cmdOf(m, key); !strings.HasPrefix(c, "display-popup -E") || !strings.Contains(c, want) {
-			t.Errorf("%s: %q", key, c)
-		}
+	if c := cmdOf(m, "u"); !strings.HasPrefix(c, "display-popup -E") || !strings.Contains(c, "versions --popup") {
+		t.Errorf("u: %q", c)
+	}
+	// The config file opens where files open (D138): no popup of its own.
+	if c := cmdOf(m, "o"); !strings.Contains(c, "__settings edit --pane %1 --client c1") || strings.Contains(c, "display-popup") {
+		t.Errorf("o: %q", c)
 	}
 	for _, gone := range []string{"h", "f", "d", "a", "c", "s"} {
 		if c := cmdOf(m, gone); c != "" {
@@ -178,11 +180,11 @@ func TestEditorMenu(t *testing.T) {
 		return strings.Join(r, "|")
 	}
 	m := w.EditorMenu("%1", "c1")
-	if m.Title != "Editor" || names(m) != "a ● Auto|m   micro · download (5 MB)|n   nano|v   Neovim| |c   Neovim + Copilot (AI)" {
+	if m.Title != "Editor" || names(m) != "i ● i-mux: tabs, like VS Code|m   micro · download (5 MB)|n   nano|v   Neovim| |c   Neovim + Copilot (AI)" {
 		t.Fatalf("menu %q", names(m))
 	}
 	for key, want := range map[string]string{
-		"a": "__settings set editor auto --pane %1 --client c1",
+		"i": "__settings set editor imux --pane %1 --client c1",
 		"m": "editor use micro --popup", // missing: got in a popup
 		"n": "__settings set editor nano",
 		"v": "editor use nvim --popup", // missing: explained in a popup
@@ -192,7 +194,7 @@ func TestEditorMenu(t *testing.T) {
 			t.Errorf("%s: %q lacks %q", key, c, want)
 		}
 	}
-	if w.editorLabel() != "Auto (nano)" {
+	if w.editorLabel() != "i-mux" {
 		t.Errorf("label %q", w.editorLabel())
 	}
 	have["nvim"] = true

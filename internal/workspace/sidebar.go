@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitinfo"
@@ -16,6 +17,10 @@ import (
 
 // IsSidebar reports whether p is a sidebar pane.
 func (p *Pane) IsSidebar() bool { return p.Role == sidebar.RoleSidebar }
+
+// IsEditor reports whether p is an editor pane (D138): i-mux's editor, not
+// an agent or a terminal.
+func (p *Pane) IsEditor() bool { return p.Role == editpane.RoleEditor }
 
 // Target returns the pane commands given p act on: p itself, or for a
 // sidebar the agent pane last focused in its window (@imux_last), else the
@@ -35,7 +40,7 @@ func (w *WS) Target(ctx context.Context, p *Pane) (*Pane, error) {
 	var first *Pane
 	for _, r := range engine.Rows(sec["panes"], paneFields) {
 		q := parsePane(r)
-		if q.IsSidebar() {
+		if q.IsSidebar() || q.IsEditor() {
 			continue
 		}
 		if q.ID == last {

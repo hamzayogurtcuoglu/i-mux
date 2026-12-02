@@ -253,7 +253,7 @@ type Config struct {
 	ApproveWords []string          `toml:"approve_words"`
 	UpdateCheck  bool              `toml:"update_check"`
 	Locale       string            `toml:"locale"`
-	Editor       string            `toml:"editor"` // "" = micro, $VISUAL, $EDITOR, nano, vim
+	Editor       string            `toml:"editor"` // "" = i-mux's own (D138); else a terminal editor's command
 	Handoff      Handoff           `toml:"handoff"`
 	Limits       Limits            `toml:"limits"`
 	Bus          Bus               `toml:"bus"`

@@ -45,7 +45,7 @@ them) switches its view.
 | Icon | View |
 |---|---|
 | 🤖 | **Agents:** your projects (with their branch) and every agent working in them, with what each one is doing: a spinner while it works (while the agent itself says so, like Claude Code's progress line), **Needs you** when it asks you something, a ring when idle, and how long ago that changed (Claude Code and Codex tell i-mux themselves through their hooks, so theirs is exact and at once; others are read from their screen); the **Agents** title counts the agents at work, and so does a blue badge on the 🤖 icon, in sight on any view |
-| 📁 | **Files:** the project's files, each with the icon of its type as in the editor (Seti's, with a Nerd Font; emoji otherwise), folders open or closed, indent guides for the levels; click a folder to open it, a file to edit it (an HTML file opens in your browser, live: below); changed files are colored. Its title has VS Code's buttons: **New File…** and **New Folder…** (in the selected folder, else the project's), **Refresh Explorer**, **Collapse Folders**, and **⋯** with **Show Hidden Files** (✓ while on: files and folders starting with a dot, such as `.github`, `.env` or `.gitlab-ci.yml`, show here; `.git` and `node_modules` never; saved for next time); the title says what the button under the pointer does. **Ctrl+P** (or ⋯ → Go to File…) finds a file of the project like the editor's Quick Open: type letters of its name (`sbrnd` finds `sidebar/render.go`; `name:42` opens at line 42), Enter opens it. **Right-click** gives the editor's menu: New File / New Folder, Rename, Delete (to the Trash), Cut / Copy / Paste, Copy Path / Copy Relative Path, Reveal in Finder, Open in Terminal, Open to the Side, Find in Folder, Compare, Add to Agent, and Open Preview for HTML and SVG files. What the pointer is over lights up; the selected file stays marked |
+| 📁 | **Files:** the project's files, each with the icon of its type as in the editor (Seti's, with a Nerd Font; emoji otherwise), folders open or closed, indent guides for the levels; click a folder to open it, a file to edit it in the editor beside the agent ([below](#the-editor); an HTML file opens in your browser, live: below); changed files are colored. Its title has VS Code's buttons: **New File…** and **New Folder…** (in the selected folder, else the project's), **Refresh Explorer**, **Collapse Folders**, and **⋯** with **Show Hidden Files** (✓ while on: files and folders starting with a dot, such as `.github`, `.env` or `.gitlab-ci.yml`, show here; `.git` and `node_modules` never; saved for next time); the title says what the button under the pointer does. **Ctrl+P** (or ⋯ → Go to File…) finds a file of the project like the editor's Quick Open: type letters of its name (`sbrnd` finds `sidebar/render.go`; `name:42` opens at line 42), Enter opens it. **Right-click** gives the editor's menu: New File / New Folder, Rename, Delete (to the Trash), Cut / Copy / Paste, Copy Path / Copy Relative Path, Reveal in Finder, Open in Terminal, Open to the Side, Find in Folder, Compare, Add to Agent, and Open Preview for HTML and SVG files. What the pointer is over lights up; the selected file stays marked |
 | 🔍 | **Search:** every file of the project, results as you type, grouped by file with its icon and number of matches (click a file to fold it, **⊟ Collapse all** or Tab for all; many files start folded); Enter opens the file at the line. Long lists, diffs and files have a thin scroll bar you can click or drag; beside a diff's bar, red and green marks show where lines were removed and added in the whole file, as in VS Code: click one to go there, or press **]** and **[** for the next and previous change |
 | 🔀 | **Git:** VS Code's Source Control, every action of it. **⋯** opens its menu: Pull, Push, Clone, Checkout to, Fetch, Show Git Output and the Commit (amend, signed off, undo), Changes, Pull/Push, Branch (merge, rebase, create, rename, delete, publish), Remote, Stash, Tags and Worktrees submenus, and View & Sort (list or tree; by name, path or status). Branches, tags, stashes and remotes are chosen in a Quick Pick you type to filter. Merge, staged and unstaged changes (each file's name, then its folder in gray) with stage, unstage and discard (asks first) on each file, folder and all; VS Code's message box above **Commit**: click it, type the message, Enter commits (Ctrl+J for a new line; the message is kept per project until it is committed), with ▾ (Commit & Push, Commit & Sync, Amend) and Continue during a rebase; pull / push / sync with ↑↓ counts, Publish for a new branch; a click on the branch: Checkout to…; a right-click on a file or a commit: its menu (Add to .gitignore, Cherry Pick, Revert, Create Tag…); the history as a graph with branch and tag labels. A click on a file shows the whole file with the changes highlighted, side by side when the window is wide |
 | ⏰ | **Jobs:** the project's own agents (Claude Code's `.claude/agents/`, Copilot's `.github/agents/`, OpenCode's, `.agents/agents/` for any CLI, and your personal ones) and its skills, run now or on a schedule while i-mux is open, with nothing to fill in: what to do is in the agent or skill already written. **🚀** opens one Run panel where everything is chosen already: the installed CLI (Claude, Antigravity, Copilot, Codex, OpenCode; the agent's own first), the model (the CLI's list, or a name you type), when (now, every 5 or 15 minutes, every hour, every day at 09:00, or one such as `10m`, `2h`, `09:00 18:30`) and the access; **Enter** runs it. Its output opens and follows the run: each tool it calls with its result, then its answer; **s** stops it, **Esc** leaves it running. It runs headless in the project; the sidebar shows each one's time, CLI and model, its last report's first line (✓, or ✗ when it failed) and its next run, with a spinner and a badge on ⏰ while one runs; a click shows its output. A report notifies you; "nothing new" does not. **⋯** on every row (or a right-click): Run / Stop, Output, History, Continue in a pane, Schedule (or Change schedule), Pause, Open definition, Remove; for a skill also Add to Agent, Improve with Agent, Share with all agents and Delete skill. **✨** in the title writes a new skill (an agent you pick, or a blank `SKILL.md`); a skill whose front matter has a problem shows ⚠ and what is wrong |
@@ -178,12 +178,36 @@ edge to make it wider or narrower: every tab takes the width, and i-mux remember
 
 ## The editor
 
-Files open in your editor: Settings → **Editor** picks micro, nano or Neovim (`imux editor use
-<editor>`); on **Auto**, micro, `$VISUAL`, `$EDITOR`, nano, vim. Without an editor of your own, the
-first file you open offers to get micro for you (5 MB, once; also Settings → **Editor** → micro, or
-`imux editor install`): the mouse, Ctrl+S / Ctrl+Q,
-Ctrl+C / Ctrl+V, colors for code and a scroll bar. nano shows where you are at its right edge too.
-The mouse wheel scrolls everywhere.
+A click on a file in Files opens it in **i-mux's own editor**, in a pane between the panel and the
+agent, as VS Code opens a file between its explorer and its chat: the file tree stays where it is,
+and the agent beside it. Search results, Go to File (Ctrl+P), New File, the viewer's `v` and a
+merge conflict open there too.
+
+- **Tabs** at the top, one per file: a click in Files opens a *preview* tab (its name in italics)
+  that the next click replaces; type in it, or double-click it (in Files or on its tab), and it
+  stays. ● marks unsaved changes, × closes a tab; Ctrl+W closes the open one, Ctrl+PgDn and
+  Ctrl+PgUp go to the next and previous, Alt+1…9 to one. Closing the last tab closes the pane.
+- **VS Code's keys:** Ctrl+S saves, Ctrl+Z / Ctrl+Y undo and redo, Ctrl+C / Ctrl+X / Ctrl+V copy,
+  cut and paste with your system's clipboard (a line when nothing is selected), Ctrl+A selects
+  all and Ctrl+L a line, Ctrl+F finds (Enter next, Shift+Enter previous; Alt+C, Alt+W, Alt+R for
+  case, whole words and regular expressions), Ctrl+G goes to a line, Tab and Shift+Tab indent,
+  Ctrl and Shift with the arrows move by words and select, Ctrl+Q closes the editor. Enter keeps
+  the indentation, one more after `{`.
+- **The mouse:** click, Shift+click and drag to select, double-click a word, triple-click a line,
+  click a line number; the wheel and the scroll bar scroll; tabs are clicked, middle-clicked to
+  close.
+- **When an agent changes a file you have open,** the editor shows the new text at once. If you
+  have edits there, they stay, and saving asks whether to overwrite the agent's version or take
+  it.
+- **Nothing is lost:** closing a tab with edits asks to save; if the pane goes without asking
+  (the tab or the project closed, i-mux quit), your edits come back the next time the file opens.
+- The status bar says where the cursor is, the indentation, `UTF-8`, `LF` or `CRLF` (both kept
+  as the file has them) and the language.
+
+Settings → **Editor** chooses another editor instead (`imux editor use <editor>`): micro (i-mux
+gets it for you, 5 MB), nano, Neovim, or Neovim + Copilot (AI completion, above); those open in a
+popup over the panes. Binary files and files over 16 MB do not open in i-mux's editor:
+right-click them for Open in VS Code or View. The mouse wheel scrolls everywhere.
 
 ## Web pages, live
 

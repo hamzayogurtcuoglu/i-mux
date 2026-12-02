@@ -296,8 +296,8 @@ func (b *Bus) hashes(ctx context.Context, ids []string) (map[string]uint64, erro
 	return res, nil
 }
 
-// agentPanes lists the server's panes without the sidebars: they are part of
-// the UI, not something to message or wait for.
+// agentPanes lists the server's panes without the sidebars and the editors
+// (D138): they are part of the UI, not something to message or wait for.
 func (b *Bus) agentPanes(ctx context.Context) ([]*workspace.Pane, error) {
 	all, err := b.W.Panes(ctx)
 	if err != nil {
@@ -305,7 +305,7 @@ func (b *Bus) agentPanes(ctx context.Context) ([]*workspace.Pane, error) {
 	}
 	out := all[:0]
 	for _, p := range all {
-		if !p.IsSidebar() {
+		if !p.IsSidebar() && !p.IsEditor() {
 			out = append(out, p)
 		}
 	}

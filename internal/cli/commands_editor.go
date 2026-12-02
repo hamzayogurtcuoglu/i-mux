@@ -10,29 +10,20 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
-
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editor"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/installview"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 )
 
 func init() {
 	register(&command{
 		Name:    "editor",
 		Summary: "cmd.editor",
-		Args:    "[install [--yes] | use auto|micro|nano|nvim]",
+		Args:    "[install [--yes] | use imux|micro|nano|nvim]",
 		Run:     runEditor,
 	})
 }
-
-// noticeMicroDeclined records "Use nano" in the dialog that offers micro
-// (D45): it is not offered again on its own.
-const noticeMicroDeclined = "micro_declined"
 
 // runEditor says which editor files open in; `install` gets micro.
 func runEditor(e *Env, args []string) error {
@@ -46,7 +37,7 @@ func runEditor(e *Env, args []string) error {
 	install := len(pos) == 1 && pos[0] == "install"
 	use := len(pos) == 2 && pos[0] == "use"
 	if len(pos) > 0 && !install && !use {
-		return &UsageError{Msg: i18n.T("cli.usage", "editor [install [--yes] | use auto|micro|nano|nvim]")}
+		return &UsageError{Msg: i18n.T("cli.usage", "editor [install [--yes] | use imux|micro|nano|nvim]")}
 	}
 	cfg, err := loadConfig(e)
 	if err != nil {
@@ -64,14 +55,15 @@ func runEditor(e *Env, args []string) error {
 	if use {
 		return useEditor(e, pos[1])
 	}
+	if builtinEditor(cfg) {
+		fmt.Fprintln(e.Stdout, i18n.T("editor.builtin"))
+		return nil
+	}
 	argv, _ := editorCmd(cfg, "", 0)
 	if argv == nil {
 		fmt.Fprintln(e.Stdout, i18n.T("editor.none"))
 	} else {
 		fmt.Fprintln(e.Stdout, i18n.T("editor.status", strings.Join(argv[:len(argv)-1], " ")))
-	}
-	if !editor.Chosen(cfg.Editor) && !editor.HasMicro() && editor.CanGetMicro() {
-		fmt.Fprintln(e.Stdout, i18n.T("editor.micro_hint", editor.MicroMB))
 	}
 	return nil
 }
@@ -101,61 +93,8 @@ func getMicro(e *Env, yes bool) error {
 	if err := editor.InstallMicro(context.Background(), e.Stdout, out != nil && isTerminal(out)); err != nil {
 		return fmt.Errorf("%s: %w", i18n.T("editor.failed"), err)
 	}
-	_ = state.Update(func(s *state.State) error { delete(s.Notices, noticeMicroDeclined); return nil })
 	fmt.Fprintln(e.Stdout, "\n"+i18n.T("editor.installed", editor.MicroVersion, paths.Shorten(editor.MicroDir())))
 	return nil
-}
-
-// offerMicro reports whether opening a file with argv asks first whether
-// to get micro (D45): nano or vi because nothing else is chosen or
-// installed, micro exists for this machine, the user did not say no, and
-// there is a terminal to ask on.
-func offerMicro(cfg *config.Config, argv []string) bool {
-	if len(argv) == 0 || editor.Chosen(cfg.Editor) || editor.HasMicro() || !editor.CanGetMicro() {
-		return false
-	}
-	switch filepath.Base(argv[0]) {
-	case "nano", "vim", "vi":
-	default:
-		return false
-	}
-	if st, err := state.Read(); err == nil && st.Notices[noticeMicroDeclined] {
-		return false
-	}
-	return isTerminal(os.Stdin) && isTerminal(os.Stdout)
-}
-
-// askMicro is the dialog that offers micro before the file opens in name
-// (nano): Get micro gets it here; Use nano (or Esc) is remembered.
-func askMicro(e *Env, cfg *config.Config, name string) {
-	icon := "📝"
-	if sidebar.IconTheme(cfg) == sidebar.IconsNerd {
-		icon = theme.S().Peach + "\uea73\x1b[0m" // codicon "edit"
-	}
-	m := &installview.Model{
-		Icon:  icon,
-		Title: i18n.T("editor.ask_title", name),
-		Text:  []string{i18n.T("editor.ask_why"), "\t" + i18n.T("editor.ask_size", editor.MicroMB)},
-		Choices: []installview.Choice{
-			{Label: i18n.T("editor.btn_get"), Key: "g", R: installview.Install},
-			{Label: i18n.T("editor.btn_keep", name), Key: "n", R: installview.Close},
-		},
-		Hint: i18n.T("editor.ask_hint", name),
-	}
-	r, err := installview.Run(m, os.Stdin, os.Stdout)
-	if err != nil {
-		return
-	}
-	if r != installview.Install {
-		_ = state.Update(func(s *state.State) error { s.SetNotice(noticeMicroDeclined); return nil })
-		return
-	}
-	fmt.Fprint(e.Stdout, "\x1b[H\x1b[2J"+i18n.T("editor.getting", editor.MicroVersion)+"\n\n")
-	if err := editor.InstallMicro(context.Background(), e.Stdout, true); err != nil {
-		fmt.Fprintln(e.Stdout, "\n"+i18n.T("editor.failed")+": "+err.Error())
-		fmt.Fprint(e.Stdout, "\n"+i18n.T("editor.fallback", name))
-		_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
-	}
 }
 
 // askYes asks q; Enter or y is a yes, no input at all a no.
@@ -174,9 +113,10 @@ func askYes(e *Env, in io.Reader, q string) bool {
 	return false
 }
 
-// useEditor makes files open in name (Settings → Editor, D50): micro is
-// got first when missing; nano or Neovim when missing are installed with
-// apt-get or Homebrew when the user says so, else it says how.
+// useEditor makes files open in name (Settings → Editor, D50): i-mux's
+// own (imux, or auto: D138); micro, got first when missing; nano or Neovim,
+// installed with apt-get or Homebrew when missing and the user says so,
+// else it says how.
 func useEditor(e *Env, name string) error {
 	switch name {
 	case "micro":
@@ -194,15 +134,17 @@ func useEditor(e *Env, name string) error {
 			fmt.Fprintln(e.Stdout, i18n.T("editor.missing", pkg))
 			return nil
 		}
-	case "auto":
+	case "auto", "imux":
 	default:
-		return &UsageError{Msg: i18n.T("cli.usage", "editor use auto|micro|nano|nvim")}
+		return &UsageError{Msg: i18n.T("cli.usage", "editor use imux|micro|nano|nvim")}
 	}
 	if err := setEditor(name); err != nil {
 		return err
 	}
 	if cfg, _, err := config.Load(paths.Config()); err == nil {
-		if argv, _ := editorCmd(cfg, "", 0); argv != nil {
+		if builtinEditor(cfg) {
+			fmt.Fprintln(e.Stdout, "\n"+i18n.T("editor.builtin"))
+		} else if argv, _ := editorCmd(cfg, "", 0); argv != nil {
 			fmt.Fprintln(e.Stdout, "\n"+i18n.T("editor.now", filepath.Base(argv[0])))
 		}
 	}
