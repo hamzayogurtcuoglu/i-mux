@@ -1016,9 +1016,10 @@ slow (about a second).
 
 User request: "can we move the windows with the mouse, anything anywhere, as VS Code does?": a
 pane dragged by its title to another pane's side, its centre or another tab (D141). The drag and
-its drop zones are the engine's (i-mux-core's task); i-mux binds it and follows the moves.
+its drop zones are the engine's (i-mux-core's E20, C12.3 and C12.4); i-mux binds it and follows
+the moves.
 
-- [ ] **T134.1 Panes dragged by their title** · M · deps: i-mux-core's pane drag task
+- [ ] **T134.1 Panes dragged by their title** · M · deps: i-mux-core's C12.3 and C12.4 (its E20)
   - AC: D141, §9.3 "Moving a pane with the mouse": the pin moved to the engine with the pane
     drag; the binding (a drag on a pane's label moves it, elsewhere on a border resizes; never a
     sidebar); sidebars refuse drops; after a move the sidebars keep their width, tab names and
