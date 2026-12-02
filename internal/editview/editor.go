@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
@@ -30,6 +31,12 @@ type Host interface {
 	Focus()
 	// Close says the pane takes no more files.
 	Close()
+	// ShowInFiles turns the sidebar to Files with path selected (Reveal
+	// in Files).
+	ShowInFiles(path string)
+	// SetTabs records the tabs on the pane, for a restart to bring them
+	// back.
+	SetTabs(t editpane.Tabs)
 }
 
 // Clipboard is the computer's clipboard.
@@ -66,11 +73,23 @@ type Editor struct {
 	msgKind int
 	msgAt   time.Time
 
-	find     *finder
-	jump     *jumper
-	ask      *dialog
-	quitting bool // Ctrl+Q: every tab closes, asking for each with edits
-	done     bool // no tab is left: the editor ends
+	find    *finder
+	jump    *jumper
+	ask     *dialog
+	menu    *menu
+	closing map[*Doc]bool // tabs closing one after the other (Ctrl+Q, Close Others…), asking for each with edits
+	done    bool          // no tab is left: the editor ends
+	wrap    bool          // long lines go on in the rows below (Alt+Z)
+
+	// staged reads a file as staged in git, for the gutter's changes (nil:
+	// none); read in the background, the texts wait in gitDone.
+	staged  func(path string) (string, bool)
+	syncGit bool // tests: read at once, not in the background
+	gitMu   sync.Mutex
+	gitDone []gitBase
+	tabs    string // the tabs as last recorded on the pane (SetTabs)
+
+	lastKinds lineKinds // the colors of the line drawn last
 
 	copied   copied
 	click    clickState
@@ -154,6 +173,7 @@ func (e *Editor) Open(req editpane.Request) {
 	d := openDoc(path)
 	d.Preview = req.Preview
 	e.restore(d)
+	e.loadBase(d)
 	at := len(e.docs)
 	if e.cur >= 0 && e.cur < len(e.docs) {
 		at = e.cur + 1
@@ -204,7 +224,11 @@ func (e *Editor) shown() {
 		e.find.stale = true
 	}
 	e.jump = nil
-	if d := e.doc(); d != nil && e.host != nil {
+	d := e.doc()
+	if d != nil && d.git.stale {
+		e.loadBase(d)
+	}
+	if d != nil && e.host != nil {
 		e.host.Reveal(d.Path)
 	}
 }
@@ -257,6 +281,7 @@ func (e *Editor) reload(d *Doc) {
 	if e.find != nil {
 		e.find.stale = true
 	}
+	e.loadBase(d) // a checkout changes the file and what is staged
 	e.reveal(d, false)
 }
 
@@ -313,7 +338,11 @@ func (e *Editor) Close(i int) {
 // closeNow closes tab i: the tab before it opens (the one after, for the
 // first); with none left, the editor is done.
 func (e *Editor) closeNow(i int) {
+	if i < 0 || i >= len(e.docs) {
+		return
+	}
 	d := e.docs[i]
+	delete(e.closing, d)
 	e.backups.drop(d.Path)
 	e.docs = append(e.docs[:i], e.docs[i+1:]...)
 	if e.cur > i || e.cur >= len(e.docs) {
@@ -325,27 +354,42 @@ func (e *Editor) closeNow(i int) {
 		return
 	}
 	e.shown()
-	if e.quitting {
-		e.Quit()
-	}
 }
 
 // Quit closes every tab, asking for each with edits (Ctrl+Q).
-func (e *Editor) Quit() {
-	e.quitting = true
-	for len(e.docs) > 0 {
-		i := len(e.docs) - 1
+func (e *Editor) Quit() { e.closeTabs(e.docs) }
+
+// closeTabs closes ds one after the other: those without edits at once,
+// each with edits after its question; Cancel stops there.
+func (e *Editor) closeTabs(ds []*Doc) {
+	e.closing = map[*Doc]bool{}
+	for _, d := range ds {
+		e.closing[d] = true
+	}
+	e.closeMore()
+}
+
+// closeMore closes the next tabs of closing, up to one that asks (its
+// answer goes on with the rest).
+func (e *Editor) closeMore() {
+	for len(e.closing) > 0 {
+		i := -1
 		for k, d := range e.docs {
-			if d.Dirty() {
+			if e.closing[d] && (i < 0 || d.Dirty() && !e.docs[i].Dirty()) {
 				i = k
-				break
 			}
 		}
-		if e.docs[i].Dirty() {
-			e.cur = i
-			e.askSave(e.docs[i])
+		if i < 0 {
+			e.closing = nil
 			return
 		}
+		d := e.docs[i]
+		if d.Dirty() {
+			e.cur = i
+			e.askSave(d)
+			return
+		}
+		delete(e.closing, d)
 		e.closeNow(i)
 	}
 }
@@ -372,7 +416,20 @@ func (e *Editor) Key(ev event) {
 		e.askKey(ev)
 		return
 	}
+	if e.menu != nil {
+		e.menuKey(ev)
+		return
+	}
 	switch ev.key {
+	case "ctrl+r", "ctrl+h":
+		e.openReplace()
+		return
+	case "alt+z":
+		e.toggleWrap()
+		return
+	case "shift+f10", "menu":
+		e.openTextMenu()
+		return
 	case "ctrl+s":
 		e.Save()
 		return
@@ -429,8 +486,20 @@ func (e *Editor) textKey(d *Doc, ev event) {
 	b := d.Buf
 	page := max(e.lay.textH-1, 1)
 	edited := false
+	if e.lineKey(d, ev.key) {
+		d.wantX = -1
+		return
+	}
 	sel := strings.Contains(ev.key, "shift+")
-	switch strings.Replace(ev.key, "shift+", "", 1) {
+	key := strings.Replace(ev.key, "shift+", "", 1)
+	if e.wrap {
+		if e.wrapKey(d, key, sel) {
+			e.reveal(d, false)
+			return
+		}
+		d.wantX = -1
+	}
+	switch key {
 	case "left":
 		b.Left(sel)
 	case "right":
@@ -458,12 +527,10 @@ func (e *Editor) textKey(d *Doc, ev event) {
 		b.PageDown(page, sel)
 		d.Top += page
 	case "ctrl+up":
-		d.Top = max(d.Top-1, 0)
-		e.clampScroll(d)
+		e.scroll(d, -1)
 		return
 	case "ctrl+down":
-		d.Top++
-		e.clampScroll(d)
+		e.scroll(d, 1)
 		return
 	case "ctrl+a":
 		b.SelectAll()
@@ -492,7 +559,9 @@ func (e *Editor) textKey(d *Doc, ev event) {
 		}
 		edited = true
 	case "backspace":
-		b.Backspace()
+		if !b.DeletePair(pairsFor(d)) {
+			b.Backspace()
+		}
 		edited = true
 	case "delete":
 		if sel {
@@ -533,7 +602,7 @@ func (e *Editor) textKey(d *Doc, ev event) {
 		if ev.text == "" {
 			return
 		}
-		b.Type(ev.text)
+		e.typeKey(d, ev.text)
 		edited = true
 	}
 	if edited {
@@ -570,13 +639,20 @@ func (e *Editor) Paste(text string) {
 	if e.ask != nil {
 		return
 	}
+	e.menu = nil
 	if e.jump != nil {
 		e.jump.typed(text)
 		return
 	}
-	if e.find != nil && e.find.focused {
-		e.find.insert(strings.ReplaceAll(text, "\n", " "))
-		e.find.stale = true
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	if f := e.find; f != nil && f.focused {
+		if f.inWith {
+			f.with.insert(oneLine(text))
+			return
+		}
+		f.insert(oneLine(text))
+		f.stale = true
 		e.findFirst()
 		return
 	}
@@ -584,12 +660,21 @@ func (e *Editor) Paste(text string) {
 	if d == nil || d.Problem != "" {
 		return
 	}
-	text = strings.ReplaceAll(text, "\r\n", "\n")
-	text = strings.ReplaceAll(text, "\r", "\n")
 	line := e.copied.line && text == e.copied.text
 	d.Buf.Paste(text, line)
 	e.edited(d)
 	e.reveal(d, false)
+}
+
+// oneLine is pasted text for a field of one line: its line breaks and
+// other control characters as blanks.
+func oneLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, s)
 }
 
 // copy copies the selection, or the line, to every clipboard there is.
@@ -648,6 +733,11 @@ func (e *Editor) reveal(d *Doc, center bool) {
 	if lay.textH <= 0 {
 		return
 	}
+	if e.wrap {
+		e.revealWrapped(d, center, lay.textH)
+		e.clampScroll(d)
+		return
+	}
 	c := d.Buf.Cursor()
 	if c.Line < d.Top || c.Line >= d.Top+lay.textH {
 		if center {
@@ -673,15 +763,55 @@ func (e *Editor) reveal(d *Doc, center bool) {
 // clampScroll keeps d's scroll inside the text.
 func (e *Editor) clampScroll(d *Doc) {
 	lay := e.layout()
+	if e.wrap {
+		e.clampWrapped(d, lay.textH)
+		return
+	}
 	d.Top = min(max(d.Top, 0), max(d.Buf.Lines()-lay.textH, 0))
+	d.TopSeg = 0
 	d.Left = max(d.Left, 0)
 }
 
 // Focus records that the pane got (in) or lost the focus.
 func (e *Editor) Focus(in bool) {
 	e.focused = in
-	if in && e.host != nil {
+	if !in {
+		return
+	}
+	if e.host != nil {
 		e.host.Focus()
+	}
+	// What is staged may have changed meanwhile (git add, a commit): read
+	// it again, for the other tabs when they show.
+	for _, d := range e.docs {
+		d.git.stale = true
+	}
+	if d := e.doc(); d != nil {
+		e.loadBase(d)
+	}
+}
+
+// Tabs are the tabs as a restart brings them back: each file with the
+// cursor's line and column, and the one shown.
+func (e *Editor) Tabs() editpane.Tabs {
+	t := editpane.Tabs{Active: e.cur}
+	for _, d := range e.docs {
+		c := d.Buf.Cursor()
+		t.Files = append(t.Files, editpane.TabFile{Path: d.Path, Line: c.Line + 1, Col: c.Col + 1, Preview: d.Preview})
+	}
+	return t
+}
+
+// recordTabs records the tabs on the pane when they changed; it is called
+// every second.
+func (e *Editor) recordTabs() {
+	if e.host == nil || len(e.docs) == 0 {
+		return
+	}
+	t := e.Tabs()
+	if v := t.String(); v != e.tabs {
+		e.tabs = v
+		e.host.SetTabs(t)
 	}
 }
 

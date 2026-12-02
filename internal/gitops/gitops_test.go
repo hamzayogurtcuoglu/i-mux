@@ -271,3 +271,32 @@ func TestFileDiff(t *testing.T) {
 		t.Fatalf("big: cut %v, %d bytes", cut, len(d))
 	}
 }
+
+// TestStaged (T131.3): a file as staged (the index, not the worktree, not
+// HEAD), from a folder below the top; none for an untracked file or
+// outside a repository.
+func TestStaged(t *testing.T) {
+	ctx := context.Background()
+	dir := repo(t)
+	write(t, dir, "a.go", "one\nstaged\n")
+	g(t, dir, "add", "a.go")
+	write(t, dir, "a.go", "one\nworktree\n")
+	if got, err := Staged(ctx, filepath.Join(dir, "a.go")); err != nil || got != "one\nstaged\n" {
+		t.Errorf("staged %q %v", got, err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "sub dir"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "sub dir"), "c.go", "c\n")
+	g(t, dir, "add", "-A")
+	if got, err := Staged(ctx, filepath.Join(dir, "sub dir", "c.go")); err != nil || got != "c\n" {
+		t.Errorf("below the top: %q %v", got, err)
+	}
+	write(t, dir, "new.go", "n\n")
+	if _, err := Staged(ctx, filepath.Join(dir, "new.go")); err == nil {
+		t.Error("an untracked file was staged")
+	}
+	if _, err := Staged(ctx, filepath.Join(t.TempDir(), "x.go")); err == nil {
+		t.Error("a file outside a repository was staged")
+	}
+}

@@ -1115,7 +1115,7 @@ i-mux gets its own, like VS Code's, in three steps (D138).
     `/*` coloring the lines below until undone, plain text uncolored), every language of the
     status bar colored. Seen in a real pane on the i-mux theme: VS Code's Dark+. A 100,000-line
     Go file: open 18 ms, its end 42 ms, a key and its frame 0.14 ms. imux 15.85 MB.
-- [ ] **T131.3 More of VS Code's editing** · L · deps: T131.1
+- [x] **T131.3 More of VS Code's editing** · L · deps: T131.1
   - AC: §9.3 "The editor", "More of VS Code's editing": Replace (⇄, Ctrl+H where it is told
     apart, Ctrl+R; Enter one, Alt+Enter all, `$1` with a regular expression); Toggle Line
     Comment (Ctrl+/, block comments for CSS, HTML, XML, Markdown); move, copy and delete lines
@@ -1123,6 +1123,24 @@ i-mux gets its own, like VS Code's, in three steps (D138).
     pairs and surrounding a selection; word wrap (Alt+Z); the tab and text menus; the gutter's
     changes against the index; tabs back after a restart (`@imux_editor_files`, the snapshot's
     `editor`). Unit tests for each; README and GUIDE.
+  - Status: done (`textedit`'s `Version`, `ToggleComment`, `MoveLines`, `CopyLines`,
+    `DeleteLines`, `Pair`, `StepOver`, `DeletePair`, `ReplaceMatches`; the editor's `typeKey`
+    and `lineKey`, Replace in the finder (`replacer`: `$1`, `\n`, `\t`), word wrap by rows
+    (`segments`, `Doc.TopSeg`), the menus (`closeTabs` asks first, Cancel keeps every tab),
+    the gutter (`gitops.Staged`, `lineMarks`, Myers' `diffLines`), the tabs on the pane
+    (`editpane.Tabs`, `Host.SetTabs`, `Reopen`, `__editor --restore`, the snapshot's `editor`)).
+    Unit tests: `TestPairs`, `TestLineKeys`, `TestReplace`, `TestMenus`, `TestWordWrap`,
+    `TestGutter` (diffs of random texts), `TestTabsRecorded`, the buffer's, `TestReopen`,
+    `TestTabsThere`, `TestCapture`, `TestStaged`, the keys' decoding; e2e `TestEditorPane` (the
+    tabs recorded) and `TestRestoreProject` (the editor back on its file's line), also in
+    Windows' argv form. Seen in a terminal: Replace, both menus, word wrap, the gutter's colors.
+    Found by a review and fixed, each with its test: the text menu doing nothing while Find had
+    the focus, `$1px` read as a group named `1px`, Alt+↓ of whole lines to the end shrinking
+    the selection, ↑ ↓ keeping a column from before Go to Line, and word wrap working out a
+    whole line per row (a minified file's 1,000,000-character line: from 1 s a key to 10 ms; the
+    rows are kept per line). A 100,000-line file: a key and its frame with word wrap and the
+    gutter 0.2 ms. imux 15,999,136 bytes. Not tried: macOS's and Windows' terminals (CI's e2e
+    runs the editor pane on both).
 
 ## M130: The phone told when work is done, and answering from the notification (added 2026-12-01)
 

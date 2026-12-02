@@ -30,6 +30,16 @@ func TestRestoreProject(t *testing.T) {
 	h.run("codex", 1)
 	session := strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", agentPane, "#{session_name}"))
 	dir := strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", agentPane, "#{session_path}"))
+	// A file in the editor, on its third line: it comes back (T131.3).
+	notes := filepath.Join(dir, "notes.txt")
+	if err := os.WriteFile(notes, []byte("one\ntwo\nthree\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.mustImux("__edit", "--line", "3", "--pane", agentPane, notes)
+	h.waitFor("the editor's tabs recorded", 10*time.Second, func() bool {
+		out, _ := h.engine("list-panes", "-s", "-t", "="+session, "-F", "#{@imux_editor_files}")
+		return strings.Contains(out, "notes.txt")
+	})
 
 	h.mustImux("close", "--session", session)
 	h.waitFor("project closed", 5*time.Second, func() bool {
@@ -59,6 +69,16 @@ func TestRestoreProject(t *testing.T) {
 	h.waitFor("two tabs with sidebars", 10*time.Second, func() bool {
 		out, _ = h.engine("list-panes", "-s", "-t", "="+session, "-F", "#{window_index}:#{@imux_role}:#{@imux_agent}:#{@imux_name}")
 		return strings.Count(out, "sidebar") == 2 && strings.Contains(out, "0::claude:backend fix") && strings.Contains(out, "1::codex:")
+	})
+	h.waitFor("the editor back with its file", 10*time.Second, func() bool {
+		out, _ = h.engine("list-panes", "-s", "-t", "="+session, "-F", "#{pane_id} #{window_index} #{@imux_role}")
+		for _, l := range strings.Split(out, "\n") {
+			if f := strings.Fields(l); len(f) == 3 && f[1] == "0" && f[2] == "editor" {
+				s := h.screen(f[0])
+				return strings.Contains(s, "notes.txt") && strings.Contains(s, "Ln 3, Col 1")
+			}
+		}
+		return false
 	})
 }
 

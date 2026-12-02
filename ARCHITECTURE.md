@@ -1827,8 +1827,9 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
 - **More of VS Code's editing (v0.87, T131.3):**
   - **Replace:** ⇄ at the Find box's left (or Ctrl+H where the terminal tells it from
     Ctrl+Backspace, which most send as the same ^H; Ctrl+R everywhere) opens a second row: the
-    replacement (`$1` … with a regular expression), Enter replaces the match gone to and goes
-    on, Alt+Enter (or ⇉) replaces them all as one step to undo; Tab goes between the rows.
+    replacement (`$1` … and `\n`, `\t` with a regular expression), Enter (or ↪) replaces the
+    match gone to and goes on (going to one first), Alt+Enter (or ⇉) replaces them all as one
+    step to undo; Tab goes between the rows.
   - **Toggle Line Comment** (Ctrl+/): the selected lines (the cursor's) get the language's line
     comment (`//`, `#`, `--` …) at their least indentation, or lose it when all have it; a
     language with block comments only (CSS, HTML, XML, Markdown) wraps each line (`/* … */`,
@@ -1844,16 +1845,18 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
     below, broken after a blank where there is one; ↑ ↓, PgUp and PgDn go by rows, the line
     number shows on a line's first row, the mouse clicks rows.
   - **Menus:** a right-click on a tab: Close, Close Others, Close to the Right, Close Saved,
-    Close All (each tab with edits asks), Copy Path, Copy Relative Path, Reveal in Files (the
-    sidebar's Files view, the file selected); in the text: Cut, Copy, Paste, Select All, Find,
-    Replace, Go to Line, Toggle Line Comment. A box at the pointer: ↑ ↓ and Enter, a click,
-    Esc or a click outside closes it.
+    Close All (each tab with edits asks first, and Cancel leaves every tab open), Copy Path,
+    Copy Relative Path, Reveal in Files (the sidebar's Files view, its panel opened, the file
+    selected); in the text (Shift+F10 or the menu key at the cursor): Cut, Copy, Paste, Select
+    All, Find, Replace, Go to Line, Toggle Line Comment. A box at the pointer: ↑ ↓ and Enter, a
+    click, Esc or a click outside closes it.
   - **Changes in the gutter:** a tab of a file git tracks marks the lines that differ from the
     file's staged version (the index, as VS Code's quick diff): a green bar for added lines, a
     blue one for changed lines, a red mark where lines were removed, worked out from the
-    tab's text, unsaved edits included (`git show :./<name>` when the tab opens and when the
-    pane gets the focus; a line diff in the editor, common ends first). Untracked and ignored
-    files, and files outside a repository, have none.
+    tab's text, unsaved edits included (`git cat-file blob :./<name>`, taking no lock, in the
+    background when the tab opens and when the pane gets the focus; a line diff in the editor,
+    common ends first, Myers' diff up to 500 edits; past 20,000 lines, once typing pauses).
+    Untracked and ignored files, links, and files outside a repository have none.
   - **Tabs back after a restart:** the editor keeps its tabs (each file, its line and column,
     the one shown) in the pane's `@imux_editor_files`; snapshots record them with their tab,
     and a restored tab of i-mux opens its editor pane again with those files (those still

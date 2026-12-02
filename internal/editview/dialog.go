@@ -37,14 +37,14 @@ func (e *Editor) askSave(d *Doc) {
 				if e.saveNow(d) {
 					e.closeNow(e.indexOf(d))
 				} else {
-					e.quitting = false
+					e.closing = nil
 				}
 			}},
 			{label: i18n.T("editor.btn_dont_save"), key: "n", do: func() {
 				d.Buf.MarkSaved() // nothing to keep: no backup either
 				e.closeNow(e.indexOf(d))
 			}},
-			{label: i18n.T("editor.btn_cancel"), key: "c", do: func() { e.quitting = false }},
+			{label: i18n.T("editor.btn_cancel"), key: "c", do: func() { e.closing = nil }},
 		},
 	}
 }
@@ -58,8 +58,11 @@ func (e *Editor) askConflict(d *Doc, closing bool) {
 		text:  []string{i18n.T("editor.conflict", name), i18n.T("editor.conflict_why")},
 		answers: []answer{
 			{label: i18n.T("editor.btn_overwrite"), key: "o", do: func() {
-				if e.saveNow(d) && closing {
+				switch ok := e.saveNow(d); {
+				case ok && closing:
 					e.closeNow(e.indexOf(d))
+				case !ok:
+					e.closing = nil
 				}
 			}},
 			{label: i18n.T("editor.btn_reload"), key: "r", do: func() {
@@ -69,7 +72,7 @@ func (e *Editor) askConflict(d *Doc, closing bool) {
 					e.closeNow(e.indexOf(d))
 				}
 			}},
-			{label: i18n.T("editor.btn_cancel"), key: "c", do: func() { e.quitting = false }},
+			{label: i18n.T("editor.btn_cancel"), key: "c", do: func() { e.closing = nil }},
 		},
 	}
 }
@@ -114,5 +117,8 @@ func (e *Editor) answer(i int) {
 	e.ask = nil
 	if f := a.answers[i].do; f != nil {
 		f()
+	}
+	if e.ask == nil && len(e.closing) > 0 {
+		e.closeMore()
 	}
 }

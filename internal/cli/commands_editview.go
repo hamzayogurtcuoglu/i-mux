@@ -19,7 +19,7 @@ import (
 func init() {
 	register(&command{
 		Name:   "__editor",
-		Args:   "[--root DIR] [--line N] [--col N] [--preview] <path>...",
+		Args:   "[--root DIR] [--line N] [--col N] [--preview] [--restore] <path>...",
 		Hidden: true,
 		Run:    runEditorPane,
 	})
@@ -32,18 +32,20 @@ func builtinEditor(cfg *config.Config) bool {
 }
 
 // runEditorPane is i-mux's editor in an editor pane (D138): the files of
-// its arguments first, then those handed over to the pane.
+// its arguments first (with --restore, the tabs recorded on the pane: a
+// restored tab of i-mux), then those handed over to the pane.
 func runEditorPane(e *Env, args []string) error {
 	fs := newFlags(e, "__editor")
 	root := fs.String("root", "", "the project folder")
 	line := fs.Int("line", 0, "the first file's line")
 	col := fs.Int("col", 0, "the first file's column")
 	preview := fs.Bool("preview", false, "open the first file as a preview tab")
+	restore := fs.Bool("restore", false, "open the tabs recorded on the pane")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
 	}
-	if len(pos) == 0 {
+	if len(pos) == 0 && !*restore {
 		return &UsageError{Msg: i18n.T("cli.usage", "__editor [--root DIR] <path>...")}
 	}
 	cfg, err := loadConfig(e)
@@ -64,8 +66,16 @@ func runEditorPane(e *Env, args []string) error {
 	o := editview.Options{In: os.Stdin, Out: os.Stdout, Root: *root, Open: reqs, Icons: sidebar.IconTheme(cfg), Refresh: refreshTheme}
 	if pane := engine.PaneOfEnv(); pane != "" {
 		if w, _, err := newWorkspace(e, false); err == nil && editpane.IsEditor(context.Background(), w.T, pane) {
-			o.Host = editpane.NewHost(w.T, pane)
+			h := editpane.NewHost(w.T, pane)
+			o.Host = h
+			if t, ok := h.Tabs(); ok && *restore {
+				t = t.There()
+				o.Open, o.Active = append(t.Requests(), o.Open...), t.Active
+			}
 		}
+	}
+	if len(o.Open) == 0 {
+		return nil // nothing left to bring back: the pane closes
 	}
 	return editview.Run(o)
 }

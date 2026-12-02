@@ -79,13 +79,18 @@ func (e *Editor) Frame() (rows []string, cx, cy int, show bool) {
 		if e.find != nil {
 			e.refreshFind()
 		}
+		marks := e.gitMarks(d)
+		r, more := row{d.Top, d.TopSeg}, d.Top < d.Buf.Lines()
 		for i := 0; i < lay.textH; i++ {
-			rows[lay.textY+i] = e.textRow(d, d.Top+i)
+			if !more {
+				r = row{d.Buf.Lines(), 0}
+			}
+			rows[lay.textY+i] = e.textRow(d, r, marks, i)
+			if more {
+				r, more = e.next(d, r)
+			}
 		}
-		c := d.Buf.Cursor()
-		cx = lay.textX + d.Buf.ScreenCol(c.Line, c.Col) - d.Left
-		cy = lay.textY + c.Line - d.Top
-		show = e.focused && d.Problem == "" && cy >= lay.textY && cy < lay.textY+lay.textH && cx >= lay.textX && cx < lay.textX+lay.textW
+		cx, cy, show = e.cursorAt(d)
 	} else {
 		for i := 0; i < lay.textH; i++ {
 			rows[lay.textY+i] = st.base + strings.Repeat(" ", e.w) + reset
@@ -95,22 +100,47 @@ func (e *Editor) Frame() (rows []string, cx, cy int, show bool) {
 		rows[lay.statusY] = e.statusBar(d)
 	}
 	if e.find != nil && lay.textH > 0 {
-		row, x, fshow := e.findBox()
-		rows[lay.textY] = row
+		x, y, fshow := e.findBox(rows)
 		if e.find.focused {
-			cx, cy, show = x, lay.textY, e.focused && fshow
+			cx, cy, show = x, y, e.focused && fshow
 		}
 	}
 	if e.jump != nil && lay.textH > 0 {
-		row, x := e.jumpBox()
-		rows[lay.textY] = row
+		x := e.jumpBox(rows)
 		cx, cy, show = x, lay.textY, e.focused
+	}
+	if e.menu != nil {
+		e.menuBox(rows)
+		show = false
 	}
 	if e.ask != nil {
 		e.dialogBox(rows)
 		show = false
 	}
 	return rows, cx, cy, show
+}
+
+// cursorAt is where the cursor shows on the screen, and whether it does.
+func (e *Editor) cursorAt(d *Doc) (cx, cy int, show bool) {
+	lay := e.lay
+	c := d.Buf.Cursor()
+	right := lay.textX + lay.textW
+	if !e.wrap {
+		cx = lay.textX + d.Buf.ScreenCol(c.Line, c.Col) - d.Left
+		cy = lay.textY + c.Line - d.Top
+	} else {
+		cr := e.rowOf(d, c)
+		n := e.rowsDown(d, row{d.Top, d.TopSeg}, cr, lay.textH)
+		_, _, left, _, _ := e.span(d, cr)
+		cx = lay.textX + d.Buf.ScreenCol(c.Line, c.Col) - left
+		cy = lay.textY + n
+		if n < 0 {
+			cy = -1
+		}
+		right++ // a full row's end: over the scroll bar
+	}
+	show = e.focused && d.Problem == "" && cy >= lay.textY && cy < lay.textY+lay.textH && cx >= lay.textX && cx < right
+	return cx, cy, show
 }
 
 // pad is s (w0 columns wide) padded with spaces to w columns.
@@ -289,15 +319,18 @@ func (e *Editor) crumbs(d *Doc) string {
 	return pad(row+st.crumb, 1+used+iw+1+nw, e.w) + reset
 }
 
-// textRow draws line of d: its number, its text from d.Left on with the
-// selection, Find's matches and the cursor's line, and the scroll bar.
-func (e *Editor) textRow(d *Doc, line int) string {
+// textRow draws row r of d on screen row y: its line's number on its
+// first row and the gutter's change, its text with the selection, Find's
+// matches and the cursor's line, and the scroll bar's cell. Without word
+// wrap a row is the whole line from d.Left on.
+func (e *Editor) textRow(d *Doc, r row, changes []byte, y int) string {
 	lay := e.lay
 	if d.Problem != "" {
-		return e.problemRow(d, line-d.Top)
+		return e.problemRow(d, y)
 	}
 	var sb strings.Builder
 	b := d.Buf
+	line := r.line
 	cur := b.Cursor()
 	from, to, hasSel := b.Selection()
 	onCursor := line == cur.Line && !hasSel
@@ -308,19 +341,35 @@ func (e *Editor) textRow(d *Doc, line int) string {
 	// The line number.
 	if line >= b.Lines() {
 		sb.WriteString(st.base + strings.Repeat(" ", lay.textX+lay.textW))
-		sb.WriteString(e.barCell(d, line-d.Top))
+		sb.WriteString(e.barCell(d, y))
 		return sb.String() + reset
 	}
+	partFrom, partTo, left, first, last := e.span(d, r)
 	num := strconv.Itoa(line + 1)
+	if !first {
+		num = ""
+	}
 	g := st.gutter
 	if line == cur.Line {
 		g = st.gutterCur
 	}
+	wide := lay.textX >= 1+lay.digits+2
 	lead := lay.textX - 2 - len(num)
-	if lay.textX < 1+lay.digits+2 {
+	if !wide {
 		lead = lay.textX - 1 - len(num)
 	}
-	sb.WriteString(st.bg + g + strings.Repeat(" ", max(lead, 0)) + num + strings.Repeat(" ", lay.textX-max(lead, 0)-len(num)))
+	lead = max(lead, 0)
+	sb.WriteString(st.bg + g + strings.Repeat(" ", lead) + num)
+	gap := lay.textX - lead - len(num)
+	if wide && gap >= 2 {
+		mark := byte(0)
+		if line < len(changes) {
+			mark = changes[line]
+		}
+		sb.WriteString(gutterMark(mark, first, last) + st.bg + g)
+		gap--
+	}
+	sb.WriteString(strings.Repeat(" ", gap))
 	// The text.
 	runes := b.Line(line)
 	tab := b.TabWidth()
@@ -353,9 +402,15 @@ func (e *Editor) textRow(d *Doc, line int) string {
 		}
 		sb.WriteString(text)
 	}
-	left, right := d.Left, d.Left+lay.textW
-	x, used := 0, 0
-	for i, r := range runes {
+	right := left + lay.textW
+	// A row of a wrapped line starts at its first rune, on its column;
+	// without word wrap, the line's start.
+	start, x, used := 0, 0, 0
+	if e.wrap {
+		start, x = partFrom, left
+	}
+	for i := start; i < len(runes) && i < partTo; i++ {
+		r := runes[i]
 		w := textedit.Cells(r, x, tab)
 		if x >= right {
 			break
@@ -403,12 +458,12 @@ func (e *Editor) textRow(d *Doc, line int) string {
 		used += vis
 		x += w
 	}
-	if selNL && x >= left && x < right && used < lay.textW {
+	if selNL && last && x >= left && x < right && used < lay.textW {
 		put(st.selBg, " ") // the line break is selected too
 		used++
 	}
 	put(lineBg+st.code, strings.Repeat(" ", max(lay.textW-used, 0)))
-	sb.WriteString(e.barCell(d, line-d.Top))
+	sb.WriteString(e.barCell(d, y))
 	return sb.String() + reset
 }
 
@@ -430,12 +485,27 @@ func (e *Editor) problemRow(d *Doc, r int) string {
 }
 
 // colors are the kinds of line's runes for their colors (T131.2); nil
-// for a file without colors.
+// for a file without colors. The last line's are kept: the rows of a
+// wrapped line ask for them one after the other.
 func (e *Editor) colors(d *Doc, line int) []syntax.Kind {
 	if d.hl == nil {
 		return nil
 	}
-	return d.hl.line(d.Buf, line)
+	k := lineKinds{doc: d, line: line, version: d.Buf.Version()}
+	if e.lastKinds.doc == k.doc && e.lastKinds.line == k.line && e.lastKinds.version == k.version {
+		return e.lastKinds.kinds
+	}
+	k.kinds = d.hl.line(d.Buf, line)
+	e.lastKinds = k
+	return k.kinds
+}
+
+// lineKinds are a line's colors as last worked out.
+type lineKinds struct {
+	doc     *Doc
+	line    int
+	version int
+	kinds   []syntax.Kind
 }
 
 // matchesOn are the matches on line (ms are in order).
@@ -540,13 +610,13 @@ func (e *Editor) statusBar(d *Doc) string {
 	return pad(row, 1+lw+gap+rw+1, e.w) + reset
 }
 
-// findBox draws the Find box over the text's first row, at its right:
-// the query, Aa ab .*, the count, ↑ ↓ ×. It returns the row, where the
-// cursor goes in the query, and whether it shows.
-func (e *Editor) findBox() (string, int, bool) {
+// findBox draws the Find box over the text's first row, at its right: ⇄,
+// the query, Aa ab .*, the count, ↑ ↓ ×; with Replace, the replacement and
+// ↪ ⇉ on the row below. It returns where the cursor goes in the field
+// typed in, and whether it shows.
+func (e *Editor) findBox(rows []string) (int, int, bool) {
 	f := e.find
 	lay := e.lay
-	under := e.textRowOrBlank(lay.textY)
 	toggle := func(on bool, label string) (string, int) {
 		if on {
 			return st.buttonOn + label + st.panel, cellwidth.String(label)
@@ -555,12 +625,15 @@ func (e *Editor) findBox() (string, int, bool) {
 	}
 	count := f.count()
 	countW := max(cellwidth.String(count), 10)
-	// The box: " field Aa ab .* count ↑ ↓ × "; narrow, the count and then
-	// the toggles go.
-	toggles, counted := true, true
+	// The box: " ⇄ field Aa ab .* count ↑ ↓ × "; narrow, the count, the
+	// toggles and ⇄ go.
+	swap, toggles, counted := true, true, true
 	fieldW := min(max(e.w/3, 12), 32)
 	width := func() int {
 		n := 1 + fieldW + 1 + 6
+		if swap {
+			n += 2
+		}
 		if toggles {
 			n += 9
 		}
@@ -569,7 +642,7 @@ func (e *Editor) findBox() (string, int, bool) {
 		}
 		return n
 	}
-	for width() > e.w-1 && (fieldW > 2 || counted || toggles) {
+	for width() > e.w-1 && (fieldW > 2 || counted || toggles || swap) {
 		switch {
 		case fieldW > 12:
 			fieldW--
@@ -577,35 +650,37 @@ func (e *Editor) findBox() (string, int, bool) {
 			counted = false
 		case toggles:
 			toggles = false
+		case swap:
+			swap = false
 		default:
 			fieldW--
 		}
 	}
 	boxW := min(width(), e.w)
 	x0 := max(e.w-1-boxW, 0)
+	put := func(y int, box string) {
+		rows[y] = sidebar.Cut(rows[y], 0, x0) + box + reset + sidebar.Cut(rows[y], x0+boxW, max(e.w-x0-boxW, 0)) + reset
+		e.findHits = append(e.findHits, hit{y: y, x0: x0, x1: x0 + boxW, what: "box"})
+	}
 	var sb strings.Builder
 	sb.WriteString(st.panel + " ")
-	// The field: its end in sight.
-	text := f.String()
-	tw := cellwidth.String(text)
-	shown := text
-	if tw > fieldW-1 {
-		shown, tw = fitLeft(text, fieldW-1)
+	x := x0 + 1
+	if swap {
+		s, w := toggle(f.replacing, "⇄")
+		sb.WriteString(s + " ")
+		e.findHits = append(e.findHits, hit{y: lay.textY, x0: x, x1: x + w, what: "swap"})
+		x += w + 1
 	}
-	fs := st.field
+	fieldX := x
+	style := st.field
 	if f.bad {
-		fs += st.warn
+		style += st.warn
 	}
-	if f.all && text != "" {
-		fs = st.field + "\x1b[7m"
-	}
-	sb.WriteString(fs + shown + reset + st.field + strings.Repeat(" ", max(fieldW-tw, 0)) + st.panel + " ")
-	cursorX := x0 + 1 + min(cellwidth.String(string(f.text[:f.pos])), fieldW-1)
-	if tw < cellwidth.String(text) {
-		cursorX = x0 + 1 + tw
-	}
-	x := x0 + 1 + fieldW + 1
-	e.findHits = append(e.findHits, hit{y: lay.textY, x0: x0 + 1, x1: x0 + 1 + fieldW, what: "field"})
+	text, cur := fieldCells(&f.field, fieldW, style)
+	sb.WriteString(text + st.panel + " ")
+	cursorX, cursorY := fieldX+cur, lay.textY
+	e.findHits = append(e.findHits, hit{y: lay.textY, x0: fieldX, x1: fieldX + fieldW, what: "field"})
+	x = fieldX + fieldW + 1
 	if toggles {
 		for _, t := range []struct {
 			on    bool
@@ -620,7 +695,7 @@ func (e *Editor) findBox() (string, int, bool) {
 	}
 	if counted {
 		cs := st.panel + st.panelDim
-		if f.bad || (len(f.matches) == 0 && text != "") {
+		if f.bad || (len(f.matches) == 0 && f.String() != "") {
 			cs = st.panel + st.warn
 		}
 		sb.WriteString(" " + cs + pad(count, cellwidth.String(count), countW) + st.panel + " ")
@@ -631,23 +706,53 @@ func (e *Editor) findBox() (string, int, bool) {
 		e.findHits = append(e.findHits, hit{y: lay.textY, x0: x, x1: x + 1, what: b.what})
 		x += 2
 	}
-	box := sb.String() + reset
-	row := sidebar.Cut(under, 0, x0) + box + sidebar.Cut(under, x0+boxW, max(e.w-x0-boxW, 0)) + reset
-	return row, cursorX, true
-}
-
-// textRowOrBlank is what the text shows on screen row y (blank without a
-// tab).
-func (e *Editor) textRowOrBlank(y int) string {
-	d := e.doc()
-	if d == nil {
-		return st.base + strings.Repeat(" ", e.w) + reset
+	// The hits so far come before the box's own: put adds it after them.
+	put(lay.textY, sb.String())
+	if f.replacing && lay.textH > 1 {
+		y := lay.textY + 1
+		var rb strings.Builder
+		rb.WriteString(st.panel + strings.Repeat(" ", fieldX-x0))
+		text, cur := fieldCells(&f.with, fieldW, st.field)
+		rb.WriteString(text + st.panel + " ")
+		e.findHits = append(e.findHits, hit{y: y, x0: fieldX, x1: fieldX + fieldW, what: "with"})
+		bx := fieldX + fieldW + 1
+		for _, b := range []struct{ label, what string }{{"↪", "replace"}, {"⇉", "replace-all"}} {
+			rb.WriteString(b.label + " ")
+			e.findHits = append(e.findHits, hit{y: y, x0: bx, x1: bx + 1, what: b.what})
+			bx += 2
+		}
+		rb.WriteString(strings.Repeat(" ", max(x0+boxW-bx, 0)))
+		put(y, rb.String())
+		if f.inWith {
+			cursorX, cursorY = fieldX+cur, y
+		}
 	}
-	return e.textRow(d, d.Top+y-e.lay.textY)
+	return cursorX, cursorY, true
 }
 
-// jumpBox draws Go to Line over the text's first row, in the middle.
-func (e *Editor) jumpBox() (string, int) {
+// fieldCells draws a field w columns wide in style, its end in sight
+// when it is longer, and says where its cursor is in it.
+func fieldCells(fl *field, w int, style string) (string, int) {
+	text := fl.String()
+	full := cellwidth.String(text)
+	shown, tw := text, full
+	if tw > w-1 {
+		shown, tw = fitLeft(text, w-1)
+	}
+	fs := style
+	if fl.all && text != "" {
+		fs = style + "\x1b[7m"
+	}
+	cur := min(cellwidth.String(string(fl.text[:fl.pos])), w-1)
+	if tw < full {
+		cur = tw
+	}
+	return fs + shown + reset + style + strings.Repeat(" ", max(w-tw, 0)), cur
+}
+
+// jumpBox draws Go to Line over the text's first row, in the middle, and
+// returns where the cursor goes.
+func (e *Editor) jumpBox(rows []string) int {
 	j := e.jump
 	d := e.doc()
 	n := 1
@@ -666,9 +771,9 @@ func (e *Editor) jumpBox() (string, int) {
 	text := j.String()
 	box := st.panel + label + fs + pad(text, utf8.RuneCountInString(text), fieldW) + st.panel + " " + reset
 	e.jumpHit = hit{y: e.lay.textY, x0: x0, x1: x0 + boxW, what: "jump"}
-	under := e.textRowOrBlank(e.lay.textY)
-	row := sidebar.Cut(under, 0, x0) + box + sidebar.Cut(under, x0+boxW, max(e.w-x0-boxW, 0)) + reset
-	return row, x0 + lw + min(j.pos, fieldW-1)
+	under := rows[e.lay.textY]
+	rows[e.lay.textY] = sidebar.Cut(under, 0, x0) + box + sidebar.Cut(under, x0+boxW, max(e.w-x0-boxW, 0)) + reset
+	return x0 + lw + min(j.pos, fieldW-1)
 }
 
 // dialogBox draws the question in a box over the text, in the middle.

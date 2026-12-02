@@ -19,6 +19,7 @@ type Options struct {
 	In, Out *os.File
 	Root    string             // the project
 	Open    []editpane.Request // the files to open first
+	Active  int                // the one of them shown (from 0)
 	Host    Host               // the engine around the pane; nil in a popup
 	Clip    Clipboard          // the system's clipboard; nil: SystemClipboard
 	Icons   string             // the tabs' icons ("nerd", "emoji")
@@ -52,6 +53,7 @@ func Run(o Options) error {
 	}
 	e := New(o.Root, o.Host, clip)
 	e.Icons = o.Icons
+	e.staged = stagedInGit
 	out := o.Out
 	_, _ = io.WriteString(out, enterModes)
 	defer func() { _, _ = io.WriteString(out, leaveModes) }()
@@ -62,7 +64,7 @@ func Run(o Options) error {
 		e.Open(r)
 	}
 	if len(o.Open) > 1 {
-		e.Show(0) // the first file asked for
+		e.Show(min(max(o.Active, 0), len(e.docs)-1)) // the first file asked for, or the one shown before
 	}
 	e.handOver()
 	if o.Host != nil {
@@ -126,7 +128,9 @@ func Run(o Options) error {
 				lastCheck = now
 				dirty = e.Check() || dirty
 				dirty = e.handOver() || dirty
+				e.recordTabs()
 			}
+			dirty = e.Tick() || dirty
 			if now.Sub(lastKeep) >= 5*time.Second {
 				lastKeep = now
 				e.Keep()

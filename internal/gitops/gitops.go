@@ -93,6 +93,14 @@ func gitOut(ctx context.Context, dir string, env []string, args ...string) (stri
 	return out.String(), errb.String(), nil
 }
 
+// Staged is the file at path as staged in its repository (the index, which
+// the editor's gutter compares with); an error for a file git does not
+// track and outside a repository.
+func Staged(ctx context.Context, path string) (string, error) {
+	dir, name := filepath.Split(path)
+	return git(ctx, dir, "cat-file", "blob", ":./"+name)
+}
+
 // Read reads the repository that contains dir (an error outside one).
 func Read(ctx context.Context, dir string) (*Status, error) {
 	out, err := git(ctx, dir, "status", "--porcelain=v1", "-b", "-z")

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -32,12 +33,20 @@ const (
 	OptOpen = "@imux_editor_open"
 	// OptEditor is a window's editor pane files go to: the one used last.
 	OptEditor = "@imux_editor"
+	// OptFiles are a pane's tabs (Tabs as JSON), for a restart to bring
+	// them back (T131.3).
+	OptFiles = "@imux_editor_files"
 	// optLast is a window's agent pane the sidebar follows.
 	optLast = "@imux_last"
 	// optReveal makes the sidebars show a path (sidebar.OptReveal).
 	optReveal = "@imux_reveal"
 	// optSidebarPID is a sidebar's process (sidebar.OptPID).
 	optSidebarPID = "@imux_sidebar_pid"
+	// optView and optClosed are a window's sidebar view and its closed
+	// panel (sidebar.OptView, sidebar.OptClosed); viewFiles is Files.
+	optView   = "@imux_view"
+	optClosed = "@imux_collapsed"
+	viewFiles = "explorer"
 )
 
 // Request is a file to show in the editor.
@@ -47,6 +56,67 @@ type Request struct {
 	Col     int    `json:"col,omitempty"`     // from 1
 	Preview bool   `json:"preview,omitempty"` // a preview tab (a click in Files)
 	Pin     bool   `json:"pin,omitempty"`     // only keep path's preview tab (a double click)
+}
+
+// Tabs are an editor's tabs as a restart brings them back: its files and
+// the one shown.
+type Tabs struct {
+	Files  []TabFile `json:"files"`
+	Active int       `json:"active,omitempty"`
+}
+
+// TabFile is a tab's file and where its cursor was.
+type TabFile struct {
+	Path    string `json:"path"`
+	Line    int    `json:"line,omitempty"` // from 1
+	Col     int    `json:"col,omitempty"`  // from 1
+	Preview bool   `json:"preview,omitempty"`
+}
+
+// String is t as OptFiles holds it.
+func (t Tabs) String() string {
+	b, err := json.Marshal(t)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+// ParseTabs reads OptFiles's value (false when it holds no tabs).
+func ParseTabs(v string) (Tabs, bool) {
+	var t Tabs
+	if json.Unmarshal([]byte(strings.TrimSpace(v)), &t) != nil || len(t.Files) == 0 {
+		return Tabs{}, false
+	}
+	return t, true
+}
+
+// There keeps the tabs whose files are still there; the one shown stays
+// the same file when it is.
+func (t Tabs) There() Tabs {
+	var out Tabs
+	for i, f := range t.Files {
+		if f.Path == "" || !filepath.IsAbs(f.Path) {
+			continue
+		}
+		if fi, err := os.Stat(f.Path); err != nil || fi.IsDir() {
+			continue
+		}
+		if i == t.Active {
+			out.Active = len(out.Files)
+		}
+		out.Files = append(out.Files, f)
+	}
+	return out
+}
+
+// Requests are the tabs' files to open, in order.
+func (t Tabs) Requests() []Request {
+	rs := make([]Request, 0, len(t.Files))
+	for _, f := range t.Files {
+		rs = append(rs, Request{Path: f.Path, Line: f.Line, Col: f.Col, Preview: f.Preview})
+	}
+	return rs
 }
 
 // Target is where a file is opened: a pane of the window (the agent the
@@ -192,18 +262,56 @@ func makePane(ctx context.Context, eng *engine.Client, self string, t Target, sp
 		args = append(args, "--preview")
 	}
 	args = append(args, "--", req.Path)
+	return run(ctx, eng, t, split, args)
+}
+
+// run runs split with the editor of args in the new pane, and gives the
+// pane its options (and more) in the same engine call.
+func run(ctx context.Context, eng *engine.Client, t Target, split engine.Cmd, args []string, more ...engine.Cmd) error {
 	if t.Root != "" {
 		split = append(split, "-c", engine.EscapeFormat(t.Root))
 	}
 	split = append(split, engine.Program(args...)...)
 	// No -d: the options that follow go to the new pane, the current one.
 	opt := func(c ...string) engine.Cmd { return append(engine.Cmd{"set-option", "-p"}, c...) }
-	_, err := eng.Run(ctx, split,
+	cmds := append([]engine.Cmd{
+		split,
 		opt(OptRole, RoleEditor),
 		opt("remain-on-exit", "off"),
 		opt("@imux_cwd", t.Root),
-		opt("@imux_label", i18n.T("editor.label")))
+		opt("@imux_label", i18n.T("editor.label")),
+	}, more...)
+	_, err := eng.Run(ctx, cmds...)
 	return err
+}
+
+// Reopen brings an editor pane back in the window of t's pane with tabs
+// (a restored tab of i-mux): where Open makes one, the files read by the
+// editor from the pane's OptFiles. The focus stays where it was.
+func Reopen(ctx context.Context, eng *engine.Client, self string, t Target, tabs Tabs) error {
+	if t.Pane == "" || len(tabs.Files) == 0 {
+		return errors.New("nothing to reopen")
+	}
+	w, err := find(ctx, eng, t.Pane)
+	if err != nil {
+		return err
+	}
+	if w.pane != "" {
+		return nil // the window has its editor
+	}
+	split := engine.Cmd{"split-window", "-h", "-b", "-l", Width, "-t", w.from}
+	switch {
+	case w.from == "":
+		split = engine.Cmd{"split-window", "-h", "-l", Width, "-t", t.Pane}
+	case w.width > 0 && w.width < narrow:
+		split = engine.Cmd{"split-window", "-v", "-b", "-l", Width, "-t", w.from}
+	}
+	args := []string{self, "__editor", "--root", t.Root, "--restore"}
+	back := engine.Cmd{"select-pane", "-t", t.Pane}
+	if w.from != "" {
+		back = engine.Cmd{"select-pane", "-t", w.from}
+	}
+	return run(ctx, eng, t, split, args, engine.Cmd{"set-option", "-p", OptFiles, tabs.String()}, back)
 }
 
 // Host is the engine as an editor pane's editor sees it: the files handed
@@ -310,6 +418,29 @@ func (h *Host) Close() {
 	if err == nil && strings.TrimSpace(out) == h.pane {
 		_, _ = h.eng.Run(h.ctx, engine.Cmd{"set-option", "-w", "-u", "-t", h.pane, OptEditor})
 	}
+}
+
+// SetTabs records the editor's tabs on its pane (OptFiles).
+func (h *Host) SetTabs(t Tabs) {
+	_, _ = h.eng.Run(h.ctx, engine.Cmd{"set-option", "-p", "-t", h.pane, OptFiles, t.String()})
+}
+
+// Tabs are the tabs recorded on the pane (false: none).
+func (h *Host) Tabs() (Tabs, bool) {
+	out, err := h.eng.Run(h.ctx, engine.Cmd{"show-options", "-pqv", "-t", h.pane, OptFiles})
+	if err != nil {
+		return Tabs{}, false
+	}
+	return ParseTabs(out)
+}
+
+// ShowInFiles turns the window's sidebar to Files, its panel open, and
+// selects path there (Reveal in Files).
+func (h *Host) ShowInFiles(path string) {
+	_, _ = h.eng.Run(h.ctx,
+		engine.Cmd{"set-option", "-w", "-t", h.pane, optView, viewFiles},
+		engine.Cmd{"set-option", "-w", "-u", "-t", h.pane, optClosed})
+	h.Reveal(path)
 }
 
 // IsEditor reports whether pane is an editor pane.

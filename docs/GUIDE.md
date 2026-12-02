@@ -187,15 +187,29 @@ merge conflict open there too.
   that the next click replaces; type in it, or double-click it (in Files or on its tab), and it
   stays. ● marks unsaved changes, × closes a tab; Ctrl+W closes the open one, Ctrl+PgDn and
   Ctrl+PgUp go to the next and previous, Alt+1…9 to one. Closing the last tab closes the pane.
+  Right-click a tab for Close, Close Others, Close to the Right, Close Saved, Close All (each tab
+  with edits asks first), Copy Path, Copy Relative Path and Reveal in Files. When i-mux brings a
+  tab back after a restart, its editor comes back with its files, each where its cursor was.
 - **VS Code's keys:** Ctrl+S saves, Ctrl+Z / Ctrl+Y undo and redo, Ctrl+C / Ctrl+X / Ctrl+V copy,
   cut and paste with your system's clipboard (a line when nothing is selected), Ctrl+A selects
   all and Ctrl+L a line, Ctrl+F finds (Enter next, Shift+Enter previous; Alt+C, Alt+W, Alt+R for
   case, whole words and regular expressions), Ctrl+G goes to a line, Tab and Shift+Tab indent,
   Ctrl and Shift with the arrows move by words and select, Ctrl+Q closes the editor. Enter keeps
   the indentation, one more after `{`.
+- **More of VS Code's editing:** Ctrl+R (or Ctrl+H where your terminal tells it from
+  Ctrl+Backspace, or ⇄ in the Find box) replaces: Enter replaces a match and goes to the next,
+  Alt+Enter replaces them all (`$1` puts in a regular expression's groups). Ctrl+/ comments the
+  lines out and back in; Alt+↑ / Alt+↓ move them, Shift+Alt+↑ / ↓ copy them, Ctrl+Shift+K
+  deletes them. Brackets and quotes close as you type them, typing the closer steps over it,
+  Backspace deletes both, and a selection is wrapped in them. Alt+Z wraps long lines. Right-click
+  the text (or Shift+F10) for Cut, Copy, Paste, Find, Replace, Go to Line and Toggle Line
+  Comment. On macOS, Alt needs your terminal's Option key as Meta.
+- **Changes in the gutter:** in a file git tracks, a green bar marks added lines, a blue one
+  changed lines and a red mark where lines were removed, against what is staged (your unsaved
+  edits included), as in VS Code.
 - **The mouse:** click, Shift+click and drag to select, double-click a word, triple-click a line,
   click a line number; the wheel and the scroll bar scroll; tabs are clicked, middle-clicked to
-  close.
+  close, right-clicked for their menu.
 - **When an agent changes a file you have open,** the editor shows the new text at once. If you
   have edits there, they stay, and saving asks whether to overwrite the agent's version or take
   it.

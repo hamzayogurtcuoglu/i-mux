@@ -101,6 +101,11 @@ func TestEditorPane(t *testing.T) {
 	h.waitFor("two tabs", 5*time.Second, func() bool {
 		return strings.Contains(tabs(), "main.go") && strings.Contains(tabs(), "notes.txt")
 	})
+	// The tabs are recorded on the pane, for a restart (T131.3).
+	h.waitFor("the tabs recorded", 5*time.Second, func() bool {
+		v := h.paneOpt(ed, "#{@imux_editor_files}")
+		return strings.Contains(v, "main.go") && strings.Contains(v, "notes.txt")
+	})
 
 	// An agent writes the open file: it shows at once.
 	testutil.WriteFile(t, notes, []byte("changed by an agent\n"))

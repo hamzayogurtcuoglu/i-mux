@@ -3,6 +3,8 @@ package editpane
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -126,5 +128,60 @@ func TestRequests(t *testing.T) {
 	r.opt = strconv.FormatInt(time.Now().Add(-time.Hour).UnixNano(), 10) + " " + string(data)
 	if got := stale.Requests(); len(got) != 0 {
 		t.Errorf("a stale request taken: %+v", got)
+	}
+}
+
+// TestReopen (T131.3): a restored tab's editor pane is made where Open
+// makes one, the editor reading its tabs from the pane's OptFiles, set in
+// the same call; the focus goes back to the agent. A window with an
+// editor gets none.
+func TestReopen(t *testing.T) {
+	tabs := Tabs{Active: 1, Files: []TabFile{{Path: "/home/test/p/a.go", Line: 3, Col: 2}, {Path: "/home/test/p/b.go"}}}
+	r := &fakeRunner{win: "@1\t\t%2", panes: "%1\tsidebar\t\t0\t43\n%2\t\t\t0\t150\n"}
+	if err := Reopen(context.Background(), client(r), "/opt/imux", Target{Pane: "%2", Root: "/home/test/p"}, tabs); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(r.calls, "\n")
+	for _, want := range []string{
+		"split-window -h -b -l 55% -t %2", "__editor --root /home/test/p --restore",
+		"set-option -p " + OptFiles + " " + tabs.String(), "set-option -p " + OptRole + " " + RoleEditor, "select-pane -t %2",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q lacks %q", got, want)
+		}
+	}
+	if len(r.calls) != 1 {
+		t.Errorf("%d engine calls, want one", len(r.calls))
+	}
+	r = &fakeRunner{win: "@1\t%7\t%2", panes: "%7\teditor\t0\t0\t60\n%2\t\t\t0\t80\n"}
+	if err := Reopen(context.Background(), client(r), "/opt/imux", Target{Pane: "%2", Root: "/home/test/p"}, tabs); err != nil || len(r.calls) != 0 {
+		t.Errorf("a second editor: %v %v", r.calls, err)
+	}
+}
+
+// TestTabsThere (T131.3): the tabs brought back are those whose files are
+// still there; the one shown stays its file; OptFiles reads back.
+func TestTabsThere(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.go"), filepath.Join(dir, "b.go")
+	for _, p := range []string{a, b} {
+		if err := os.WriteFile(p, []byte("x\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tabs := Tabs{Active: 2, Files: []TabFile{{Path: filepath.Join(dir, "gone.go")}, {Path: a, Line: 4}, {Path: b}, {Path: dir}}}
+	got := tabs.There()
+	if len(got.Files) != 2 || got.Files[0].Path != a || got.Files[0].Line != 4 || got.Active != 1 {
+		t.Errorf("there: %+v", got)
+	}
+	back, ok := ParseTabs(got.String())
+	if !ok || back.String() != got.String() {
+		t.Errorf("read back %+v %v", back, ok)
+	}
+	if _, ok := ParseTabs(""); ok {
+		t.Error("nothing read as tabs")
+	}
+	if rs := got.Requests(); len(rs) != 2 || rs[0].Path != a || rs[0].Line != 4 {
+		t.Errorf("requests %+v", rs)
 	}
 }

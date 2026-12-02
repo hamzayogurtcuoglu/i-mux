@@ -19,6 +19,12 @@ type finder struct {
 	focused bool // typing goes to the box
 	doc     *Doc
 	from    textedit.Pos // where finding as one types starts
+
+	// Replace (T131.3): its row shows, its text, and whether typing goes
+	// to it rather than to the query.
+	replacing bool
+	with      field
+	inWith    bool
 }
 
 // field is a line of text being typed, with its cursor.
@@ -103,7 +109,7 @@ func (e *Editor) openFind() {
 	if term := d.Buf.SearchTerm(); term != "" {
 		f.text = []rune(term)
 	}
-	f.pos, f.all, f.focused, f.stale = len(f.text), len(f.text) > 0, true, true
+	f.pos, f.all, f.focused, f.stale, f.inWith = len(f.text), len(f.text) > 0, true, true, false
 	from, _, _ := d.Buf.Selection()
 	f.from = from
 	e.jump = nil
@@ -193,14 +199,30 @@ func (e *Editor) findKey(ev event) bool {
 	case "esc":
 		e.find = nil
 		return true
-	case "enter", "down":
+	case "enter":
+		if f.inWith {
+			e.replaceOne()
+		} else {
+			e.findNext(true)
+		}
+		return true
+	case "down":
 		e.findNext(true)
 		return true
 	case "shift+enter", "up":
 		e.findNext(false)
 		return true
+	case "alt+enter", "ctrl+alt+enter":
+		if f.replacing {
+			e.replaceAll()
+		}
+		return true
 	case "tab", "shift+tab":
-		f.focused = false
+		if f.replacing {
+			f.inWith = !f.inWith
+		} else {
+			f.focused = false
+		}
 		return true
 	case "alt+c":
 		f.opts.Case = !f.opts.Case
@@ -209,6 +231,12 @@ func (e *Editor) findKey(ev event) bool {
 	case "alt+r":
 		f.opts.Regex = !f.opts.Regex
 	default:
+		if f.inWith {
+			if !f.with.edit(ev) {
+				return strings.HasPrefix(ev.key, "ctrl+") || strings.HasPrefix(ev.key, "alt+")
+			}
+			return true
+		}
 		before := f.String()
 		if !f.edit(ev) {
 			return strings.HasPrefix(ev.key, "ctrl+") || strings.HasPrefix(ev.key, "alt+")
@@ -231,6 +259,8 @@ func (f *finder) count() string {
 		return i18n.T("editor.find_bad")
 	case len(f.matches) == 0:
 		return i18n.T("editor.no_results")
+	case f.at < 0 && len(f.matches) == 1:
+		return i18n.T("editor.find_one")
 	case f.at < 0:
 		return i18n.T("editor.find_count", len(f.matches))
 	}

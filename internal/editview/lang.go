@@ -100,6 +100,32 @@ func langOf(path string) Lang {
 	return plainText
 }
 
+// quotes are the quotes typing closes in a language (T131.3): none in
+// prose, `"` and `'` in most code, the backquote too where it quotes.
+func (l Lang) quotes() string {
+	switch l.ID {
+	case "", "plaintext", "markdown", "diff", "ignore":
+		return ""
+	case "rust", "json", "jsonc", "bat":
+		return `"`
+	case "go", "javascript", "javascriptreact", "typescript", "typescriptreact", "shellscript", "makefile":
+		return "\"'`"
+	}
+	return `"'`
+}
+
+// block is the block comment of a language without line comments, for
+// Toggle Line Comment.
+func (l Lang) block() [2]string {
+	switch l.ID {
+	case "css":
+		return [2]string{"/*", "*/"}
+	case "html", "xml", "markdown":
+		return [2]string{"<!--", "-->"}
+	}
+	return [2]string{}
+}
+
 // langByID is the language id names.
 func langByID(id string) Lang {
 	for _, l := range langs {

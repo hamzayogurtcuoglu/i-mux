@@ -34,6 +34,9 @@ type TabSnap struct {
 	Active  bool       `json:"active,omitempty"`
 	Sidebar bool       `json:"sidebar,omitempty"`
 	Panes   []PaneSnap `json:"panes"`
+	// Editor is the tab's editor pane: its tabs, brought back with it
+	// (T131.3).
+	Editor *editpane.Tabs `json:"editor,omitempty"`
 }
 
 // ProjectSnap is a saved project: its folder and tabs.
@@ -101,7 +104,7 @@ func (s *Snapshots) Save() error {
 	return os.Rename(tmp, paths.WorkspaceFile())
 }
 
-const snapFormat = "#{session_path}\t#{window_index}\t#{@imux_tab}\t#{window_layout}\t#{window_active}\t#{@imux_role}\t#{@imux_agent}\t#{@imux_name}\t#{pane_dead}\t#{@imux_trail}\t#{@imux_env}"
+const snapFormat = "#{session_path}\t#{window_index}\t#{@imux_tab}\t#{window_layout}\t#{window_active}\t#{@imux_role}\t#{@imux_agent}\t#{@imux_name}\t#{pane_dead}\t#{@imux_trail}\t#{@imux_env}\t#{" + editpane.OptFiles + "}"
 
 // ServerID identifies the running engine server ("" when none runs).
 func (w *WS) ServerID(ctx context.Context) string {
@@ -121,7 +124,7 @@ func (w *WS) Capture(ctx context.Context) ([]ProjectSnap, error) {
 	var projects []ProjectSnap
 	byDir := map[string]int{}
 	tabOf := map[string]int{} // dir + window index → tab
-	for _, r := range engine.Rows(out, 11) {
+	for _, r := range engine.Rows(out, 12) {
 		dir := r[0]
 		pi, ok := byDir[dir]
 		if !ok {
@@ -142,8 +145,15 @@ func (w *WS) Capture(ctx context.Context) ([]ProjectSnap, error) {
 			tab.Sidebar = true
 			continue
 		}
-		if r[5] == sidebar.RoleEmpty || r[5] == editpane.RoleEditor {
-			continue // "No agents", the editor (D138): nothing to bring back
+		if r[5] == editpane.RoleEditor {
+			// The editor (D138): its tabs, not a pane to start.
+			if t, ok := editpane.ParseTabs(r[11]); ok && tab.Editor == nil {
+				tab.Editor = &t
+			}
+			continue
+		}
+		if r[5] == sidebar.RoleEmpty {
+			continue // "No agents": nothing to bring back
 		}
 		ps := PaneSnap{Name: r[7], Env: r[10]}
 		if r[8] != "1" && r[6] != "" {
@@ -294,6 +304,7 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 		if tab.Sidebar {
 			w.maybeSidebar(ctx, first)
 		}
+		w.reopenEditor(ctx, first, snap.Dir, tab.Editor)
 		if tab.Layout != "" && len(panes) == len(tab.Panes) {
 			_, _ = w.T.Run(ctx, engine.Cmd{"select-layout", "-t", first, tab.Layout})
 		}
@@ -357,8 +368,25 @@ func (w *WS) restoreEmpty(ctx context.Context, name string, snap *ProjectSnap) (
 	if bar {
 		w.maybeSidebar(ctx, pane)
 	}
+	for _, t := range snap.Tabs {
+		if t.Editor != nil {
+			w.reopenEditor(ctx, pane, snap.Dir, t.Editor)
+			break
+		}
+	}
 	EnsureWatcher(w)
 	return &StartResult{Session: name, Pane: pane, Created: true}, nil
+}
+
+// reopenEditor brings a restored tab's editor pane back beside pane, with
+// those of its files that are still there (T131.3).
+func (w *WS) reopenEditor(ctx context.Context, pane, dir string, tabs *editpane.Tabs) {
+	if tabs == nil {
+		return
+	}
+	if t := tabs.There(); len(t.Files) > 0 {
+		_ = editpane.Reopen(ctx, w.T, w.Self, editpane.Target{Pane: pane, Root: dir}, t)
+	}
 }
 
 // resumeID is the session a saved pane's agent resumes ("" = fresh): only

@@ -436,3 +436,111 @@ func TestChanged(t *testing.T) {
 		t.Errorf("undone: %d", c)
 	}
 }
+
+// TestToggleComment (T131.3): the selected lines get the comment at their
+// least indentation, or lose it; blank lines are left; block comments
+// wrap each line.
+func TestToggleComment(t *testing.T) {
+	b := at("  ^a\n\n    b|\nc")
+	b.ToggleComment("//", [2]string{})
+	want(t, b, "  // ^a\n\n  //   b|\nc")
+	b.ToggleComment("//", [2]string{})
+	want(t, b, "  ^a\n\n    b|\nc")
+	b = at("x|")
+	b.ToggleComment("#", [2]string{})
+	want(t, b, "# x|")
+	b.ToggleComment("", [2]string{"/*", "*/"}) // a mixed block: comments the line
+	b = at("a|: 1;")
+	b.ToggleComment("", [2]string{"/*", "*/"})
+	if got := b.Text(); got != "/* a: 1; */" {
+		t.Errorf("block on: %q", got)
+	}
+	b.ToggleComment("", [2]string{"/*", "*/"})
+	if got := b.Text(); got != "a: 1;" {
+		t.Errorf("block off: %q", got)
+	}
+	b.Undo()
+	b.Undo()
+	if got := b.Text(); got != "a: 1;" {
+		t.Errorf("undo: %q", got)
+	}
+}
+
+// TestMoveCopyDeleteLines (T131.3): Alt+↑↓, Shift+Alt+↑↓, Ctrl+Shift+K.
+func TestMoveCopyDeleteLines(t *testing.T) {
+	b := at("a\nb|\nc")
+	b.MoveLines(-1)
+	want(t, b, "b|\na\nc")
+	b.MoveLines(-1) // at the top
+	want(t, b, "b|\na\nc")
+	b.MoveLines(1)
+	b.MoveLines(1)
+	want(t, b, "a\nc\nb|")
+	b.Undo()
+	want(t, b, "a\nb|\nc")
+	b = at("^a\nb|\nc")
+	b.MoveLines(1)
+	want(t, b, "c\n^a\nb|")
+	b = at("a\nb|")
+	b.CopyLines(1)
+	want(t, b, "a\nb\nb|")
+	b.CopyLines(-1)
+	want(t, b, "a\nb\nb|\nb")
+	b = at("a\nb|x\nc")
+	b.DeleteLines()
+	want(t, b, "a\nc|")
+	b = at("a\nlast|")
+	b.DeleteLines()
+	want(t, b, "a|")
+	// Whole lines selected (Ctrl+L, a line number's click) moved down to
+	// the end, and back.
+	for _, c := range []struct{ from, down, up string }{
+		{"a\n^b\nc\n|d", "a\nd\n^b\nc|", "a\n^b\nc|\nd"},
+		{"a\n^b\nc\n|", "a\n\n^b\nc|", "a\n^b\nc|\n"},
+	} {
+		b = at(c.from)
+		b.MoveLines(1)
+		want(t, b, c.down)
+		b.MoveLines(-1)
+		want(t, b, c.up)
+	}
+}
+
+// TestPairs (T131.3): a pair typed, stepped over, deleted, around a
+// selection.
+func TestPairs(t *testing.T) {
+	b := at("f|")
+	b.Pair("(", ")")
+	want(t, b, "f(|)")
+	if !b.StepOver(')') {
+		t.Error("did not step over )")
+	}
+	want(t, b, "f()|")
+	b.Left(false)
+	if !b.DeletePair("()[]") {
+		t.Error("did not delete the pair")
+	}
+	want(t, b, "f|")
+	b = at("say ^hi|")
+	b.Pair(`"`, `"`)
+	want(t, b, `say "^hi|"`)
+	b.Undo()
+	want(t, b, "say ^hi|")
+}
+
+// TestReplaceMatches: Replace All is one step.
+func TestReplaceMatches(t *testing.T) {
+	b := at("a b a|\na")
+	ms, _ := b.Find("a", FindOptions{})
+	b.ReplaceMatches(ms, []string{"xy", "xy", "z\nz"})
+	if got := b.Text(); got != "xy b xy\nz\nz" {
+		t.Errorf("replaced: %q", got)
+	}
+	b.Undo()
+	want(t, b, "a b a|\na")
+	v := b.Version()
+	b.Type("q")
+	if b.Version() == v {
+		t.Error("Version did not move")
+	}
+}

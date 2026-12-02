@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
@@ -17,8 +18,10 @@ func TestCapture(t *testing.T) {
 	row := func(win, tab, layout, active, role, agent, name, dead, trail string) string {
 		return strings.Join([]string{dir, win, tab, layout, active, role, agent, name, dead, trail}, "\t")
 	}
+	tabs := editpane.Tabs{Active: 1, Files: []editpane.TabFile{{Path: dir + "/a.go", Line: 3}, {Path: dir + "/b.go"}}}
 	f.replies = map[string]string{"list-panes": strings.Join([]string{
 		row("0", "", "L0", "1", "sidebar", "", "", "0", ""),
+		row("0", "", "L0", "1", "editor", "", "", "0", "") + "\t\t" + tabs.String(),
 		row("0", "", "L0", "1", "", "claude", "backend fix", "0", `[{"a":"codex","s":1},{"a":"claude","s":2,"id":"c-1"}]`),
 		row("0", "", "L0", "1", "", "codex", "", "0", `[{"a":"codex","s":3}]`),
 		row("1", "api work", "L1", "0", "sidebar", "", "", "0", ""),
@@ -40,6 +43,9 @@ func TestCapture(t *testing.T) {
 	}
 	if t1.Name != "api work" || t1.Active || len(t1.Panes) != 2 || t1.Panes[0].Agent != "" || t1.Panes[1].Agent != "" {
 		t.Fatalf("tab 1 %+v", t1)
+	}
+	if t0.Editor == nil || t0.Editor.String() != tabs.String() || t1.Editor != nil {
+		t.Errorf("the editor's tabs: %+v, %+v", t0.Editor, t1.Editor)
 	}
 }
 

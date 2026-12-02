@@ -1,15 +1,18 @@
 package editview
 
 import (
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/cellwidth"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/syntax"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
@@ -21,6 +24,8 @@ type fakeHost struct {
 	reqs     []editpane.Request
 	revealed []string
 	buffer   string
+	inFiles  []string
+	tabs     []editpane.Tabs
 }
 
 func (h *fakeHost) Requests() []editpane.Request {
@@ -33,6 +38,10 @@ func (h *fakeHost) SetBuffer(text string) { h.buffer = text }
 func (h *fakeHost) Buffer() string        { return h.buffer }
 func (h *fakeHost) Focus()                {}
 func (h *fakeHost) Close()                {}
+func (h *fakeHost) ShowInFiles(p string)  { h.inFiles = append(h.inFiles, p) }
+func (h *fakeHost) SetTabs(t editpane.Tabs) {
+	h.tabs = append(h.tabs, t)
+}
 
 // deadPID is no process's: pids are never this big.
 const deadPID = 99999991
@@ -549,5 +558,427 @@ func TestEveryLanguageHasColors(t *testing.T) {
 		if l.lang.ID != "plaintext" && syntax.For(l.lang.ID) == nil {
 			t.Errorf("%s (%s) has no colors", l.lang.Name, l.lang.ID)
 		}
+	}
+}
+
+// TestPairs (T131.3): brackets and quotes close as they are typed, a closer
+// steps over the one there, Backspace deletes a pair, a selection is
+// surrounded; not before a word, after one, in a string, or in plain text.
+func TestPairs(t *testing.T) {
+	e, _, _ := testEditor(t, map[string]string{"p.go": "x\n", "n.txt": "\n"})
+	e.Open(editpane.Request{Path: "p.go"})
+	b := e.doc().Buf
+	line := func() string { return string(b.Line(b.Cursor().Line)) }
+	typeText(e, "(")
+	if line() != "(x" {
+		t.Errorf("a bracket before a word closed: %q", line())
+	}
+	e.Key(key("end"))
+	typeText(e, ` = f(y)`)
+	if line() != "(x = f(y)" || b.Cursor().Col != 9 {
+		t.Errorf("typed over the closer: %q at %d", line(), b.Cursor().Col)
+	}
+	typeText(e, ` + "a`)
+	if line() != `(x = f(y) + "a"` {
+		t.Errorf("a quote did not close: %q", line())
+	}
+	typeText(e, `"`)
+	typeText(e, ` it's [`)
+	if line() != `(x = f(y) + "a" it's []` {
+		t.Errorf("after a quote's step and a word's quote: %q", line())
+	}
+	e.Key(key("backspace"))
+	if line() != `(x = f(y) + "a" it's ` {
+		t.Errorf("backspace left half of a pair: %q", line())
+	}
+	b.Select(textedit.Pos{Col: 1}, textedit.Pos{Col: 2})
+	typeText(e, "[")
+	if line() != `([x] = f(y) + "a" it's ` || b.Selected() != "x" {
+		t.Errorf("a selection was not surrounded: %q, %q selected", line(), b.Selected())
+	}
+	e.Key(key("ctrl+end"))
+	typeText(e, `s := "open `)
+	typeText(e, `"`)
+	if line() != `s := "open "` {
+		t.Errorf("a quote closing a string got a pair: %q", line())
+	}
+	e.Open(editpane.Request{Path: "n.txt"})
+	typeText(e, `("`)
+	if got := string(e.doc().Buf.Line(0)); got != `("` {
+		t.Errorf("plain text got pairs: %q", got)
+	}
+}
+
+// TestLineKeys (T131.3): Ctrl+/ comments the line out and back, Alt+↓ and
+// Alt+↑ move it, Shift+Alt+↓ copies it, Ctrl+Shift+K deletes it; each is
+// one step to undo.
+func TestLineKeys(t *testing.T) {
+	const text = "a = 1\nb = 2\nc = 3\n"
+	e, _, _ := testEditor(t, map[string]string{"l.py": text})
+	e.Open(editpane.Request{Path: "l.py"})
+	b := e.doc().Buf
+	steps := []struct{ key, want string }{
+		{"ctrl+/", "# a = 1\nb = 2\nc = 3\n"},
+		{"ctrl+/", text},
+		{"alt+down", "b = 2\na = 1\nc = 3\n"},
+		{"alt+shift+down", "b = 2\na = 1\na = 1\nc = 3\n"},
+		{"ctrl+shift+k", "b = 2\na = 1\nc = 3\n"},
+		{"alt+up", "b = 2\nc = 3\na = 1\n"},
+	}
+	for _, s := range steps {
+		e.Key(key(s.key))
+		if got := b.Text(); got != s.want {
+			t.Fatalf("%s: %q, want %q", s.key, got, s.want)
+		}
+	}
+	for range steps {
+		e.Key(key("ctrl+z"))
+	}
+	if b.Text() != text || e.doc().Dirty() {
+		t.Errorf("undone: %q", b.Text())
+	}
+}
+
+// TestReplace (T131.3): Ctrl+R opens Replace with the word at the cursor;
+// Enter goes to a match, then replaces it and goes on; Alt+Enter replaces
+// the rest as one step; a regular expression's groups go in with $1.
+func TestReplace(t *testing.T) {
+	e, _, _ := testEditor(t, map[string]string{"r.txt": "cat dog cat\ncat\n", "q.txt": "a@b c@d\n", "c.css": "a { width: 10; height: 20; }\n"})
+	e.Open(editpane.Request{Path: "r.txt"})
+	b := e.doc().Buf
+	e.Key(key("ctrl+r"))
+	f := e.find
+	if f == nil || !f.replacing || f.String() != "cat" || !f.inWith {
+		t.Fatalf("Replace: %+v", f)
+	}
+	typeText(e, "cow")
+	e.Key(key("enter"))
+	if b.Text() != "cat dog cat\ncat\n" || b.Selected() != "cat" {
+		t.Fatalf("the first Enter replaced before going to a match: %q", b.Text())
+	}
+	e.Key(key("enter"))
+	if b.Text() != "cow dog cat\ncat\n" || b.Cursor() != (textedit.Pos{Col: 11}) {
+		t.Fatalf("Enter on a match: %q, cursor %v", b.Text(), b.Cursor())
+	}
+	rows, _, _, _ := e.Frame()
+	if !strings.Contains(sidebar.Plain(rows[e.lay.textY+1]), "cow") {
+		t.Errorf("no replacement row: %q", sidebar.Plain(rows[e.lay.textY+1]))
+	}
+	e.Key(key("alt+enter"))
+	if b.Text() != "cow dog cow\ncow\n" || !strings.Contains(e.msg, "2") {
+		t.Fatalf("Alt+Enter: %q, %q", b.Text(), e.msg)
+	}
+	e.Key(key("esc"))
+	e.Key(key("ctrl+z"))
+	if b.Text() != "cow dog cat\ncat\n" {
+		t.Errorf("one undo of Replace All: %q", b.Text())
+	}
+
+	e.Open(editpane.Request{Path: "q.txt"})
+	e.Key(key("ctrl+r"))
+	e.Key(key("tab")) // to the query
+	typeText(e, `(\w)@(\w)`)
+	e.Key(key("alt+r"))
+	e.Key(key("tab"))
+	typeText(e, `$2@$1\t`)
+	e.Key(key("alt+enter"))
+	if got := e.doc().Buf.Text(); got != "b@a\t d@c\t\n" {
+		t.Errorf("groups: %q", got)
+	}
+	e.Paste("x\r\ny") // a terminal's paste: one line in the field
+	if got := e.find.with.String(); !strings.HasSuffix(got, "x y") {
+		t.Errorf("pasted into the replacement: %q", got)
+	}
+	// VS Code's $1 before letters (Go would read a group "1px").
+	e.Open(editpane.Request{Path: "c.css"})
+	e.Key(key("ctrl+r"))
+	e.Key(key("tab"))
+	typeText(e, `(\d+);`)
+	e.Key(key("tab"))
+	typeText(e, "$1px;")
+	e.Key(key("alt+enter"))
+	if got := e.doc().Buf.Text(); got != "a { width: 10px; height: 20px; }\n" {
+		t.Errorf("$1px: %q", got)
+	}
+	for _, c := range []struct {
+		in     string
+		groups int
+		want   string
+	}{
+		{"$1px", 1, "${1}px"},
+		{"$12", 1, "${1}2"},
+		{"$12", 12, "${12}"},
+		{"<$&>", 0, "<${0}>"},
+		{"$$1", 1, "$$1"},
+		{"$<n>-", 1, "${n}-"},
+		{"cost $", 0, "cost $$"},
+		{"$x", 0, "$$x"},
+	} {
+		if got := template(c.in, c.groups); got != c.want {
+			t.Errorf("template(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// TestMenus (T131.3): a right-click on a tab opens its menu: Copy Relative
+// Path, Close Others (asking for a tab with edits), Reveal in Files; one in
+// the text opens the text's; Esc and a press outside close a menu; Shift+F10
+// opens it at the cursor.
+func TestMenus(t *testing.T) {
+	e, root, h := testEditor(t, map[string]string{"a.go": "a\n", "b.go": "b\n", "c.go": "c\n"})
+	for _, n := range []string{"a.go", "b.go", "c.go"} {
+		e.Open(editpane.Request{Path: n})
+	}
+	e.Show(0)
+	typeText(e, "x")
+	rightClickTab := func(i int) {
+		t.Helper()
+		e.Frame()
+		e.Mouse(mouse{x: e.tabHits[i].x0 + 1, y: 0, button: 2})
+		e.Mouse(mouse{x: e.tabHits[i].x0 + 1, y: 0, button: 2, release: true})
+		if e.menu == nil {
+			t.Fatal("no tab menu")
+		}
+	}
+	choose := func(label string) {
+		t.Helper()
+		e.Frame()
+		for i, it := range e.menu.items {
+			if it.label == i18n.T(label) {
+				y := e.menu.y + 1 + i
+				e.Mouse(mouse{x: e.menu.x + 2, y: y, motion: true, button: 3})
+				if e.menu.sel != i {
+					t.Errorf("the pointer did not mark %s", label)
+				}
+				e.Mouse(mouse{x: e.menu.x + 2, y: y})
+				return
+			}
+		}
+		t.Fatalf("no %s in the menu", label)
+	}
+	rightClickTab(1)
+	choose("editor.menu_copy_rel")
+	if e.menu != nil || h.buffer != "b.go" {
+		t.Errorf("Copy Relative Path: %q", h.buffer)
+	}
+	rightClickTab(1)
+	choose("editor.menu_close_others")
+	if e.ask == nil || len(e.docs) != 3 {
+		t.Fatalf("Close Others did not ask first: %d tabs, asked %v", len(e.docs), e.ask != nil)
+	}
+	e.Key(key("n")) // Don't Save
+	if len(e.docs) != 1 || filepath.Base(e.doc().Path) != "b.go" {
+		t.Fatalf("after Close Others: %d tabs, %s", len(e.docs), e.doc().Path)
+	}
+	rightClickTab(0)
+	choose("editor.menu_reveal")
+	if len(h.inFiles) != 1 || h.inFiles[0] != filepath.Join(root, "b.go") {
+		t.Errorf("Reveal in Files: %v", h.inFiles)
+	}
+
+	e.Key(key("ctrl+f")) // Find has the focus: the text's menu acts on the text
+	e.Mouse(mouse{x: e.lay.textX, y: e.lay.textY, button: 2})
+	if e.menu == nil || e.find.focused {
+		t.Fatal("no text menu, or Find kept the focus")
+	}
+	choose("editor.menu_copy")
+	if strings.TrimSpace(h.buffer) != "b" {
+		t.Errorf("Copy from the menu: %q", h.buffer)
+	}
+	e.Key(key("esc"))
+	e.Mouse(mouse{x: e.lay.textX, y: e.lay.textY, button: 2})
+	if e.menu == nil {
+		t.Fatal("no text menu")
+	}
+	e.Key(key("esc"))
+	e.Mouse(mouse{x: e.lay.textX, y: e.lay.textY, button: 2})
+	e.Mouse(mouse{x: e.w - 1, y: e.lay.statusY})
+	if e.menu != nil {
+		t.Error("a press outside left the menu")
+	}
+	e.Key(key("shift+f10"))
+	if e.menu == nil {
+		t.Fatal("Shift+F10 opened no menu")
+	}
+	rows, _, _, _ := e.Frame()
+	for i, r := range rows {
+		if got := cellwidth.String(sidebar.Plain(r)); got != e.w {
+			t.Errorf("row %d is %d wide with the menu", i, got)
+		}
+	}
+	e.Key(key("end"))
+	e.Key(key("enter"))
+	if got := string(e.doc().Buf.Line(0)); got != "// b" {
+		t.Errorf("Toggle Line Comment from the menu: %q", got)
+	}
+}
+
+// TestWordWrap (T131.3): Alt+Z wraps long lines after a blank, the line's
+// number on its first row only; ↓ goes by rows; a click on a row places
+// the cursor in it; every row fits.
+func TestWordWrap(t *testing.T) {
+	for _, c := range []struct {
+		line string
+		w    int
+		want []int
+	}{
+		{"hello world foo", 6, []int{0, 6, 12}},
+		{"abcdefghij", 4, []int{0, 4, 8}},
+		{"\tab", 4, []int{0, 1}},
+		{"short", 10, []int{0}},
+	} {
+		if got, _ := segments([]rune(c.line), c.w, 4); !slices.Equal(got, c.want) {
+			t.Errorf("segments(%q, %d) = %v, want %v", c.line, c.w, got, c.want)
+		}
+	}
+	long := strings.Repeat("lorem ipsum dolor ", 6)
+	e, _, _ := testEditor(t, map[string]string{"w.txt": long + "\nnext\n"})
+	e.Resize(40, 12)
+	e.Open(editpane.Request{Path: "w.txt"})
+	e.Key(key("alt+z"))
+	d := e.doc()
+	segs := e.segs(d, 0)
+	if len(segs) < 3 {
+		t.Fatalf("no wrap: %v", segs)
+	}
+	rows, _, _, _ := e.Frame()
+	lay := e.lay
+	runes := []rune(long)
+	for i := range segs {
+		r := sidebar.Plain(rows[lay.textY+i])
+		if got := cellwidth.String(r); got != e.w {
+			t.Errorf("row %d is %d wide", i, got)
+		}
+		to := len(runes)
+		if i+1 < len(segs) {
+			to = segs[i+1]
+		}
+		text := strings.TrimRight(string([]rune(r)[lay.textX:lay.textX+lay.textW]), " ")
+		if want := strings.TrimRight(string(runes[segs[i]:to]), " "); text != want {
+			t.Errorf("row %d: %q, want %q", i, text, want)
+		}
+		if num := strings.TrimSpace(string([]rune(r)[:lay.textX])); (i == 0) != (num == "1") {
+			t.Errorf("row %d's number: %q", i, num)
+		}
+	}
+	if r := sidebar.Plain(rows[lay.textY+len(segs)]); !strings.Contains(r, "next") {
+		t.Errorf("the next line is not after the rows: %q", r)
+	}
+	e.Key(key("down"))
+	if c := d.Buf.Cursor(); c != (textedit.Pos{Col: segs[1]}) {
+		t.Errorf("↓ by a row: %v", c)
+	}
+	if _, cy, show := e.cursorAt(d); !show || cy != lay.textY+1 {
+		t.Errorf("cursor on row %d, shown %v", cy, show)
+	}
+	e.Mouse(mouse{x: lay.textX + 2, y: lay.textY + 2})
+	if c := d.Buf.Cursor(); c != (textedit.Pos{Col: segs[2] + 2}) {
+		t.Errorf("a click on the third row: %v", c)
+	}
+	e.Key(key("up"))
+	e.Key(key("ctrl+g"))
+	typeText(e, "1")
+	e.Key(key("enter"))
+	e.Key(key("down"))
+	if c := d.Buf.Cursor(); c != (textedit.Pos{Col: segs[1]}) {
+		t.Errorf("↓ after Go to Line kept the column from before: %v", c)
+	}
+	e.Key(key("alt+z"))
+	if e.wrap || len(e.segs(d, 0)) != 1 {
+		t.Error("Alt+Z did not turn it off")
+	}
+}
+
+// TestGutter (T131.3): the lines that differ from the staged text are
+// marked as added, changed, or where lines were removed; the diff is a
+// way from one text to the other; a file not staged has no marks.
+func TestGutter(t *testing.T) {
+	base := []string{"a", "b", "c", "d", "e", "f"}
+	if got, want := lineMarks(base, textedit.New("a\nB\nc\nd\nX\ne")), []byte{0, gitChanged, 0, 0, gitAdded, gitRemoved}; !slices.Equal(got, want) {
+		t.Errorf("marks %v, want %v", got, want)
+	}
+	if got := lineMarks([]string{"x", "a"}, textedit.New("a")); !slices.Equal(got, []byte{gitRemovedAbove}) {
+		t.Errorf("removed at the top: %v", got)
+	}
+	if got := lineMarks(base, textedit.New("a\nb\nc\nd\ne\nf")); !slices.Equal(got, make([]byte, 6)) {
+		t.Errorf("the same text marked: %v", got)
+	}
+	// Each diff of random texts turns one into the other.
+	rnd := rand.New(rand.NewPCG(1, 2))
+	for n := 0; n < 300; n++ {
+		a, b := make([]int, rnd.IntN(12)), make([]int, rnd.IntN(12))
+		for i := range a {
+			a[i] = rnd.IntN(4)
+		}
+		for i := range b {
+			b[i] = rnd.IntN(4)
+		}
+		hs, ok := diffLines(a, b, maxEdits)
+		if !ok {
+			t.Fatal("no diff")
+		}
+		var out []int
+		ai := 0
+		for _, h := range hs {
+			out = append(append(out, a[ai:h.as]...), b[h.bs:h.bs+h.bl]...)
+			ai = h.as + h.al
+		}
+		if out = append(out, a[ai:]...); !slices.Equal(out, b) {
+			t.Fatalf("%v → %v: hunks %+v make %v", a, b, hs, out)
+		}
+	}
+
+	e, _, _ := testEditor(t, map[string]string{"g.go": "one\ntwo\n", "n.go": "new\n"})
+	e.syncGit = true
+	e.staged = func(path string) (string, bool) {
+		if filepath.Base(path) == "g.go" {
+			return "one\ntwo\n", true
+		}
+		return "", false
+	}
+	e.Open(editpane.Request{Path: "g.go"})
+	if !e.Tick() || e.doc().git.base == nil {
+		t.Fatal("the staged text did not come")
+	}
+	mark := func(line int) string {
+		rows, _, _, _ := e.Frame()
+		r := []rune(sidebar.Plain(rows[e.lay.textY+line]))
+		return string(r[e.lay.textX-2])
+	}
+	if mark(0) != " " {
+		t.Errorf("a mark before an edit: %q", mark(0))
+	}
+	typeText(e, "x")
+	rows, _, _, _ := e.Frame()
+	if mark(0) != "▎" || !strings.Contains(rows[e.lay.textY], st.gitChanged+"▎") {
+		t.Errorf("an edited line is not marked changed: %q", sidebar.Plain(rows[e.lay.textY]))
+	}
+	e.Open(editpane.Request{Path: "n.go"})
+	e.Tick()
+	typeText(e, "x")
+	if mark(0) != " " {
+		t.Error("a file not staged has marks")
+	}
+}
+
+// TestTabsRecorded (T131.3): the editor records its tabs on the pane when
+// they change: each file with its cursor, the one shown.
+func TestTabsRecorded(t *testing.T) {
+	e, root, h := testEditor(t, map[string]string{"a.go": "1\n2\n3\n", "b.go": "b\n"})
+	e.Open(editpane.Request{Path: "a.go", Line: 3})
+	e.Open(editpane.Request{Path: "b.go", Preview: true})
+	e.recordTabs()
+	e.recordTabs()
+	want := editpane.Tabs{Active: 1, Files: []editpane.TabFile{
+		{Path: filepath.Join(root, "a.go"), Line: 3, Col: 1},
+		{Path: filepath.Join(root, "b.go"), Line: 1, Col: 1, Preview: true},
+	}}
+	if len(h.tabs) != 1 || h.tabs[0].String() != want.String() {
+		t.Fatalf("recorded %+v", h.tabs)
+	}
+	e.Show(0)
+	e.recordTabs()
+	if len(h.tabs) != 2 || h.tabs[1].Active != 0 {
+		t.Errorf("a tab shown was not recorded: %+v", h.tabs)
 	}
 }

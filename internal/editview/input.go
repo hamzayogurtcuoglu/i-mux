@@ -368,6 +368,8 @@ func tilde(n int) string {
 		return "f" + strconv.Itoa(n-11)
 	case 23, 24:
 		return "f" + strconv.Itoa(n-12)
+	case 29:
+		return "menu" // the context menu key (VTE, Windows Terminal)
 	}
 	return ""
 }

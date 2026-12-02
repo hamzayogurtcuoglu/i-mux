@@ -69,6 +69,7 @@ type Buffer struct {
 	saved      int   // the id of the step the text was saved at (0: as read)
 	join       *step // the last step, while the next typing may join it
 	changed    int   // the first line changed since Changed was last asked (-1: none)
+	version    int   // changes made (Version)
 }
 
 // New is a buffer holding text (lines end in "\n" alone).
@@ -89,6 +90,7 @@ func (b *Buffer) SetText(text string) {
 	b.cur, b.anchor, b.want = Pos{}, Pos{}, -1
 	b.undo, b.redo, b.join = nil, nil, nil
 	b.saved, b.changed = 0, 0
+	b.version++
 }
 
 // Changed is the first line whose text changed since the last call (-1:
@@ -209,6 +211,7 @@ func (b *Buffer) replace(from, to Pos, text string) Pos {
 	if b.changed < 0 || from.Line < b.changed {
 		b.changed = from.Line
 	}
+	b.version++
 	head := b.lines[from.Line][:from.Col]
 	tail := b.lines[to.Line][to.Col:]
 	parts := strings.Split(text, "\n")

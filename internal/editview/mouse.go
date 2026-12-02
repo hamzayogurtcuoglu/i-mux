@@ -30,6 +30,9 @@ const multiClick = 400 * time.Millisecond
 // Mouse does what a mouse report asks.
 func (e *Editor) Mouse(m mouse) {
 	lay := e.lay
+	if e.ask == nil && e.menuMouse(m) {
+		return
+	}
 	if m.motion && m.button == 3 {
 		e.hover(m.x, m.y)
 		return
@@ -76,10 +79,31 @@ func (e *Editor) Mouse(m mouse) {
 		if e.overlayClick(m) {
 			return
 		}
-		if m.button == 0 {
+		switch m.button {
+		case 0:
 			e.textClick(m, count)
+		case 2:
+			e.textRightClick(m)
 		}
 	}
+}
+
+// textRightClick opens the text's menu; outside the selection, the cursor
+// goes to the click first, as VS Code's does.
+func (e *Editor) textRightClick(m mouse) {
+	d := e.doc()
+	if d == nil || d.Problem != "" || m.x < e.lay.textX || m.x >= e.lay.barX {
+		return
+	}
+	b := d.Buf
+	p := e.posAt(d, m.x, m.y)
+	from, to, ok := b.Selection()
+	if !ok || p.Before(from) || to.Before(p) {
+		b.SetCursor(p, false)
+	}
+	d.wantX = -1
+	e.toText()
+	e.openMenu(m.x, m.y+1, e.textMenu())
 }
 
 // hover follows the pointer over the tabs: the one under it shows ×.
@@ -106,12 +130,14 @@ func (e *Editor) wheel(m mouse) {
 		return
 	}
 	switch {
+	case e.wrap && (m.wheelX != 0 || m.shift):
+		// Nothing to the side: every row fits.
 	case m.wheelX != 0:
 		d.Left = max(d.Left+6*m.wheelX, 0)
 	case m.shift:
 		d.Left = max(d.Left+6*m.wheel, 0)
 	default:
-		d.Top += 3 * m.wheel
+		e.scroll(d, 3*m.wheel)
 	}
 	e.clampScroll(d)
 }
@@ -126,6 +152,8 @@ func (e *Editor) tabClick(m mouse, count int) {
 		switch {
 		case m.button == 1:
 			e.Close(h.i)
+		case m.button == 2:
+			e.openMenu(m.x, m.y+1, e.tabMenu(h.i))
 		case m.button != 0:
 		case h.close >= 0 && m.x == h.close:
 			e.Close(h.i)
@@ -153,9 +181,21 @@ func (e *Editor) overlayClick(m mouse) bool {
 			continue
 		}
 		f := e.find
+		if m.button != 0 {
+			return true
+		}
 		switch h.what {
 		case "field":
-			f.focused = true
+			f.focused, f.inWith = true, false
+		case "with":
+			f.focused, f.inWith = true, true
+		case "swap":
+			f.replacing = !f.replacing
+			f.focused, f.inWith = true, f.replacing
+		case "replace":
+			e.replaceOne()
+		case "replace-all":
+			e.replaceAll()
 		case "case":
 			f.opts.Case = !f.opts.Case
 			f.stale = true
@@ -194,15 +234,17 @@ func (e *Editor) textClick(m mouse, count int) {
 	if e.find != nil {
 		e.find.focused = false
 	}
+	d.wantX = -1
 	b := d.Buf
 	if m.x >= lay.barX {
 		if b.Lines() > lay.textH {
-			d.Top = sidebar.ScrollTo(b.Lines(), lay.textH, m.y-lay.textY)
+			d.Top, d.TopSeg = sidebar.ScrollTo(b.Lines(), lay.textH, m.y-lay.textY), 0
 			e.drag = dragBar
 		}
 		return
 	}
-	line := d.Top + m.y - lay.textY
+	r, _ := e.rowAt(d, m.y)
+	line := r.line
 	if m.x < lay.textX {
 		// The line numbers: whole lines.
 		if m.shift {
@@ -238,16 +280,16 @@ func (e *Editor) textClick(m mouse, count int) {
 // posAt is the place in the text at screen cell (x, y).
 func (e *Editor) posAt(d *Doc, x, y int) textedit.Pos {
 	lay := e.lay
-	line := d.Top + y - lay.textY
 	b := d.Buf
-	if line >= b.Lines() {
+	r, ok := e.rowAt(d, y)
+	if !ok || r.line >= b.Lines() {
 		last := b.Lines() - 1
 		return textedit.Pos{Line: last, Col: len(b.Line(last))}
 	}
-	if line < 0 {
-		return textedit.Pos{}
+	if y < lay.textY {
+		return textedit.Pos{Line: r.line}
 	}
-	return textedit.Pos{Line: line, Col: b.ColAt(line, x-lay.textX+d.Left, true)}
+	return e.colIn(d, r, x-lay.textX, true)
 }
 
 // dragTo follows a drag: the selection grows to the pointer, by words or
@@ -261,16 +303,16 @@ func (e *Editor) dragTo(x, y int) {
 	lay := e.lay
 	b := d.Buf
 	if e.drag == dragBar {
-		d.Top = sidebar.ScrollTo(b.Lines(), lay.textH, min(max(y-lay.textY, 0), lay.textH-1))
+		d.Top, d.TopSeg = sidebar.ScrollTo(b.Lines(), lay.textH, min(max(y-lay.textY, 0), lay.textH-1)), 0
+		e.clampScroll(d)
 		return
 	}
 	switch {
 	case y < lay.textY:
-		d.Top = max(d.Top-1, 0)
+		e.scroll(d, -1)
 		y = lay.textY
 	case y >= lay.textY+lay.textH:
-		d.Top++
-		e.clampScroll(d)
+		e.scroll(d, 1)
 		y = lay.textY + lay.textH - 1
 	}
 	x = max(x, lay.textX)

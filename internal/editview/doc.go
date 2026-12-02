@@ -44,6 +44,7 @@ type Doc struct {
 	CRLF    bool // its lines end in CRLF, kept on saving
 	Preview bool // a preview tab: the next file opened from Files replaces it
 	Top     int  // the first line shown
+	TopSeg  int  // with word wrap, its first row shown (a segment)
 	Left    int  // the first screen column shown
 
 	// Problem says why the file is not shown (binary, too big, not
@@ -57,14 +58,20 @@ type Doc struct {
 	// New: the file was not there when the tab opened; saving makes it.
 	New bool
 
-	disk stamp    // the file as last read or written
-	hl   *colorer // its colors (T131.2); nil for plain text
+	disk  stamp     // the file as last read or written
+	hl    *colorer  // its colors (T131.2); nil for plain text
+	git   gitState  // the gutter's changes (T131.3)
+	wrapc wrapCache // with word wrap, its lines' rows
+	// With word wrap, the screen column ↑ and ↓ keep in a row (-1: the
+	// cursor's), while the cursor is at wantAt, where they left it.
+	wantX  int
+	wantAt textedit.Pos
 }
 
 // openDoc reads the file at path into a tab. A file that is not there is
 // an empty new one, written by the first save.
 func openDoc(path string) *Doc {
-	d := &Doc{Path: path, Lang: langOf(path)}
+	d := &Doc{Path: path, Lang: langOf(path), wantX: -1}
 	d.hl = colorerFor(d.Lang)
 	d.Buf = textedit.New("")
 	d.setup("")

@@ -35,6 +35,9 @@ type styles struct {
 	buttonOn   string // the default button, a toggle that is on
 	barTrack   string
 	barThumb   string
+	gitAdded   string // the gutter's changes (T131.3)
+	gitChanged string
+	gitRemoved string
 }
 
 const (
@@ -100,6 +103,9 @@ func stylesOf(p theme.Palette) styles {
 		buttonOn:   s.AccentBg,
 		barTrack:   p.Surface0.Fg(),
 		barThumb:   p.Overlay0.Fg(),
+		gitAdded:   p.Green.Fg(),
+		gitChanged: p.Blue.Fg(),
+		gitRemoved: p.Red.Fg(),
 	}
 	if p.Classic {
 		// i-mux's own look, VS Code's dark one: its line and selection.
@@ -108,6 +114,8 @@ func stylesOf(p theme.Palette) styles {
 		out.panel = "\x1b[48;5;236m" + text
 		out.field = "\x1b[48;5;238m" + text
 		out.button = "\x1b[48;5;238m" + text
+		// VS Code's gutter: #487e02, #1b81a8, #f14c4c.
+		out.gitAdded, out.gitChanged, out.gitRemoved = "\x1b[38;5;64m", "\x1b[38;5;31m", "\x1b[38;5;203m"
 	}
 	return out
 }

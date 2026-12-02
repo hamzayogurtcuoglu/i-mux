@@ -38,6 +38,8 @@ func TestParseKeys(t *testing.T) {
 		{"\x1b[3~\x1b[3;5~\x1b[5~\x1b[6;5~\x1b[5;2~", []string{"delete", "ctrl+delete", "pgup", "ctrl+pgdown", "shift+pgup"}},
 		{"\x1bOR\x1b[1;2R\x1b[15~\x1b[24;5~", []string{"f3", "shift+f3", "f5", "ctrl+f12"}},
 		{"\x1b[Z", []string{"shift+tab"}},
+		// T131.3's keys: lines, the menu, word wrap.
+		{"\x1b[1;4A\x1b[27;6;75~\x1b[21;2~\x1b[29~\x1bz", []string{"alt+shift+up", "ctrl+shift+k", "shift+f10", "menu", "alt+z"}},
 		// Extended keys: CSI u and xterm's modifyOtherKeys.
 		{"\x1b[122;6u\x1b[27;6;90~\x1b[9;5u\x1b[9;6u\x1b[13;2u\x1b[127;5u\x1b[47;5u", []string{"ctrl+shift+z", "ctrl+shift+z", "ctrl+tab", "ctrl+shift+tab", "shift+enter", "ctrl+backspace", "ctrl+/"}},
 		{"\x1b[97;2u", []string{"A"}},
