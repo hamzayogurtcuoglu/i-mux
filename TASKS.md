@@ -1012,6 +1012,31 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M132: Limits that still hold (added 2026-12-02)
+
+Owner's report: the Limits panel shows old data: Copilot at 78 % "as of Nov 23" with its reset
+date (Dec 1) already past, and Claude at "weekly 0 %" while Claude's own status line shows a
+weekly budget in dollars ("why did these break again?"). Newer Copilot versions no longer write
+their plan quota and count AI credits; Claude reports no plan windows through a company gateway
+(D139).
+
+- [ ] **T132.1 Claude: windows that hold, the spend limit, the user's status line** · S
+  - AC: D139: a window whose reset has passed is not drawn, nor sent in `--json`; with none left,
+    "no report from Claude since <date>"; `rate_limits.spend_limit` recorded and drawn with its
+    dollars; `imux __statusline claude` keeps the first line of the user's status line that has a
+    percentage or money (colors removed) and the panel shows it while no window holds; unit tests
+    (parsing, a reset window left out, an old reading, the status line kept and shown, Claude's
+    own windows winning over it).
+- [ ] **T132.2 Copilot: the newest reading, past periods, this month only** · S
+  - AC: D139: the newest quota snapshot by its time; a snapshot past its reset date is not drawn
+    but named with its date, value and `/usage`; no unit on the quota's figures; this month's AI
+    credits (`session.usage_record`) and premium requests (growth of the session totals since the
+    month began), files read backwards; unit tests (an older session with a newer snapshot, a
+    past period, a session resumed this month counting only this month, AI credits).
+- [ ] **T132.3 Copilot's rate-limit messages** · XS
+  - AC: D139: the session, weekly, model and plain rate-limit lines of `copilot help limits` are
+    limits, "You've used over N% of your … usage limit" a warning; unit tests with each line.
+
 ## M131: i-mux's own editor, in a pane with tabs (added 2026-12-02)
 
 User request: the editor that opened from Files was not liked: it covered the left panel, which
