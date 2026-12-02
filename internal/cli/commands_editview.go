@@ -19,7 +19,7 @@ import (
 func init() {
 	register(&command{
 		Name:   "__editor",
-		Args:   "[--root DIR] [--line N] [--col N] [--preview] [--restore] <path>...",
+		Args:   "[--root DIR] [--line N] [--col N] [--len N] [--preview] [--restore] <path>...",
 		Hidden: true,
 		Run:    runEditorPane,
 	})
@@ -39,6 +39,7 @@ func runEditorPane(e *Env, args []string) error {
 	root := fs.String("root", "", "the project folder")
 	line := fs.Int("line", 0, "the first file's line")
 	col := fs.Int("col", 0, "the first file's column")
+	n := fs.Int("len", 0, "characters selected from the column (a search's match)")
 	preview := fs.Bool("preview", false, "open the first file as a preview tab")
 	restore := fs.Bool("restore", false, "open the tabs recorded on the pane")
 	pos, err := parseFlags(fs, args)
@@ -59,7 +60,7 @@ func runEditorPane(e *Env, args []string) error {
 	for i, p := range pos {
 		r := editpane.Request{Path: absPath(*root, p)}
 		if i == 0 {
-			r.Line, r.Col, r.Preview = *line, *col, *preview
+			r.Line, r.Col, r.Len, r.Preview = *line, *col, *n, *preview
 		}
 		reqs = append(reqs, r)
 	}

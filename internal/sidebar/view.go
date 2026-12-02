@@ -16,7 +16,7 @@ import (
 const (
 	ViewAgents   = "agents"
 	ViewExplorer = "explorer"
-	ViewSearch   = "search" // a popup: the rail opens it, the view stays
+	ViewSearch   = "search" // VS Code's Search view (D140)
 	ViewChanges  = "changes"
 	ViewAuto     = "schedule" // the Scheduler: the project's agents and skills on a schedule (D61)
 	ViewRemote   = "remote"   // other computers over SSH (D74)
@@ -346,7 +346,7 @@ func railItems(theme string) (top, bottom []railItem) {
 	return []railItem{
 		{icon: ic[0], label: "rail.agents", view: ViewAgents},
 		{icon: ic[1], label: "rail.files", view: ViewExplorer},
-		{icon: ic[2], label: "rail.search", action: Action{Kind: ActSearch}},
+		{icon: ic[2], label: "rail.search", view: ViewSearch},
 		{icon: ic[3], label: "rail.git", view: ViewChanges},
 		{icon: ic[8], label: "rail.remote", view: ViewRemote},
 		{icon: ic[7], label: "rail.schedule", view: ViewAuto},

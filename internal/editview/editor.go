@@ -160,7 +160,7 @@ func (e *Editor) Open(req editpane.Request) {
 			d.Preview = false
 		}
 		if !req.Pin {
-			e.goTo(d, req.Line, req.Col)
+			e.goTo(d, req.Line, req.Col, req.Len)
 		}
 		e.shown()
 		return
@@ -183,7 +183,7 @@ func (e *Editor) Open(req editpane.Request) {
 			if o.Preview && !o.Dirty() {
 				e.docs[i] = d // in the preview's place
 				e.cur = i
-				e.goTo(d, req.Line, req.Col)
+				e.goTo(d, req.Line, req.Col, req.Len)
 				e.shown()
 				return
 			}
@@ -191,7 +191,7 @@ func (e *Editor) Open(req editpane.Request) {
 	}
 	e.docs = append(e.docs[:at], append([]*Doc{d}, e.docs[at:]...)...)
 	e.cur = at
-	e.goTo(d, req.Line, req.Col)
+	e.goTo(d, req.Line, req.Col, req.Len)
 	e.shown()
 }
 
@@ -207,13 +207,21 @@ func (e *Editor) tabOf(path string) int {
 }
 
 // goTo puts the cursor at line and column (from 1; 0 leaves it) in the
-// middle of the screen.
-func (e *Editor) goTo(d *Doc, line, col int) {
+// middle of the screen, with n characters from there selected (a search's
+// match, D140).
+func (e *Editor) goTo(d *Doc, line, col, n int) {
 	if line <= 0 {
 		e.reveal(d, false)
 		return
 	}
-	d.Buf.SetCursor(textedit.Pos{Line: line - 1, Col: max(col-1, 0)}, false)
+	at := textedit.Pos{Line: line - 1, Col: max(col-1, 0)}
+	d.Buf.SetCursor(at, false)
+	if n > 0 {
+		at = d.Buf.Cursor() // clamped to the text
+		end := d.Buf.Clamp(textedit.Pos{Line: at.Line, Col: at.Col + n})
+		d.Buf.Select(at, end)
+	}
+	d.wantX = -1
 	e.reveal(d, true)
 }
 

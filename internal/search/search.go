@@ -1,10 +1,9 @@
 // Package search finds text in a project's files, the way an editor's search
-// view does (ARCHITECTURE D26, §9.3 "Sidebar v6").
+// view does (ARCHITECTURE D26, D140, §9.3 "Search in the side panel"), and
+// replaces what it found.
 package search
 
 import (
-	"bufio"
-	"bytes"
 	"context"
 	"io/fs"
 	"os"
@@ -13,8 +12,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/folders"
 )
@@ -22,17 +19,17 @@ import (
 // Limits.
 const (
 	MaxFileBytes = 2 << 20
-	MaxMatches   = 2000
+	MaxMatches   = 10000
 	MaxFiles     = 50000
 )
 
-// Match is one matching line.
+// Match is one match: a line can have several.
 type Match struct {
-	Path string // relative to the project folder
-	Line int
-	Col  int // rune offset of the match in Text
-	Len  int // match length in runes
-	Text string
+	Path string // relative to the project folder, with "/"
+	Line int    // from 1
+	Col  int    // rune offset of the match in Text
+	Len  int    // match length in runes
+	Text string // the whole line (no line end, no BOM)
 }
 
 // Files lists the project's files, relative to dir: git's tracked and
@@ -41,11 +38,15 @@ type Match struct {
 // hidden names (.git, .DS_Store ...) are left out (§9.3 "Explorer title and
 // hidden files").
 func Files(ctx context.Context, dir string, showHidden bool) []string {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	gitCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "-C", dir, "ls-files", "-co", "--exclude-standard", "-z")
+	cmd := exec.CommandContext(gitCtx, "git", "-C", dir, "ls-files", "-co", "--exclude-standard", "-z")
 	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0") // a read: never .git/index.lock
-	if out, err := cmd.Output(); err == nil {
+	out, err := cmd.Output()
+	if ctx.Err() != nil {
+		return nil // stopped: no walk to do instead
+	}
+	if err == nil {
 		var files []string
 		for _, f := range strings.Split(string(out), "\x00") {
 			if f != "" && len(files) < MaxFiles && !folders.ExcludedPath(f) {
@@ -57,6 +58,9 @@ func Files(ctx context.Context, dir string, showHidden bool) []string {
 	}
 	var files []string
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if ctx.Err() != nil {
+			return filepath.SkipAll
+		}
 		if err != nil || len(files) >= MaxFiles {
 			return filepath.SkipDir
 		}
@@ -81,62 +85,4 @@ func Files(ctx context.Context, dir string, showHidden bool) []string {
 	})
 	sort.Strings(files)
 	return files
-}
-
-// smartCase reports whether a query is case-sensitive: it has an uppercase
-// letter.
-func smartCase(q string) bool {
-	for _, r := range q {
-		if unicode.IsUpper(r) {
-			return true
-		}
-	}
-	return false
-}
-
-// Search finds query in files (relative to dir). The search stops at
-// MaxMatches or when ctx ends; it reports whether it was cut short.
-func Search(ctx context.Context, dir string, files []string, query string) ([]Match, bool) {
-	if query == "" {
-		return nil, false
-	}
-	sensitive := smartCase(query)
-	q := query
-	if !sensitive {
-		q = strings.ToLower(query)
-	}
-	qlen := utf8.RuneCountInString(query)
-	var out []Match
-	for _, f := range files {
-		if ctx.Err() != nil {
-			return out, true
-		}
-		p := filepath.Join(dir, f)
-		fi, err := os.Stat(p)
-		if err != nil || !fi.Mode().IsRegular() || fi.Size() > MaxFileBytes {
-			continue
-		}
-		b, err := os.ReadFile(p)
-		if err != nil || bytes.IndexByte(b[:min(len(b), 8000)], 0) >= 0 {
-			continue // binary
-		}
-		sc := bufio.NewScanner(bytes.NewReader(b))
-		sc.Buffer(make([]byte, 64*1024), MaxFileBytes)
-		for n := 1; sc.Scan(); n++ {
-			line := sc.Text()
-			hay := line
-			if !sensitive {
-				hay = strings.ToLower(line)
-			}
-			i := strings.Index(hay, q)
-			if i < 0 {
-				continue
-			}
-			out = append(out, Match{Path: f, Line: n, Col: utf8.RuneCountInString(hay[:i]), Len: qlen, Text: line})
-			if len(out) >= MaxMatches {
-				return out, true
-			}
-		}
-	}
-	return out, false
 }

@@ -3,12 +3,12 @@ package editview
 import (
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/cellwidth"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/search"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/syntax"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/textedit"
@@ -163,7 +163,7 @@ func (e *Editor) replacer(d *Doc) func(m textedit.Match) string {
 	if !f.opts.Regex {
 		return func(textedit.Match) string { return repl }
 	}
-	repl = unescape(repl)
+	repl = search.Unescape(repl)
 	expr := f.String()
 	if !f.opts.Case {
 		expr = "(?i)" + expr
@@ -172,7 +172,7 @@ func (e *Editor) replacer(d *Doc) func(m textedit.Match) string {
 	if err != nil {
 		return func(textedit.Match) string { return repl }
 	}
-	tmpl := template(repl, re.NumSubexp())
+	tmpl := search.Template(repl, re.NumSubexp())
 	at, line := -1, ""
 	var locs [][]int
 	return func(m textedit.Match) string {
@@ -190,77 +190,6 @@ func (e *Editor) replacer(d *Doc) func(m textedit.Match) string {
 		}
 		return repl
 	}
-}
-
-// template is a replacement in VS Code's syntax ($1, $12, $&, $<name>,
-// $$) as Go's regexp expands it: "$1px" is group 1 and "px" there, where
-// Go would read a group named "1px". A $ that names nothing stays.
-func template(s string, groups int) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] != '$' || i+1 == len(s) {
-			if s[i] == '$' {
-				b.WriteString("$$")
-			} else {
-				b.WriteByte(s[i])
-			}
-			continue
-		}
-		c := s[i+1]
-		switch {
-		case c == '$':
-			b.WriteString("$$")
-			i++
-		case c == '&':
-			b.WriteString("${0}")
-			i++
-		case c >= '0' && c <= '9':
-			n, w := int(c-'0'), 1
-			if i+2 < len(s) && s[i+2] >= '0' && s[i+2] <= '9' {
-				if nn := n*10 + int(s[i+2]-'0'); nn <= groups {
-					n, w = nn, 2
-				}
-			}
-			b.WriteString("${" + strconv.Itoa(n) + "}")
-			i += w
-		case c == '<' && strings.IndexByte(s[i+2:], '>') > 0:
-			j := strings.IndexByte(s[i+2:], '>')
-			b.WriteString("${" + s[i+2:i+2+j] + "}")
-			i += 2 + j
-		default:
-			b.WriteString("$$")
-		}
-	}
-	return b.String()
-}
-
-// unescape turns a regular expression replacement's \n, \t and \\ into
-// what they stand for.
-func unescape(s string) string {
-	if !strings.Contains(s, `\`) {
-		return s
-	}
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' && i+1 < len(s) {
-			switch s[i+1] {
-			case 'n':
-				b.WriteByte('\n')
-				i++
-				continue
-			case 't':
-				b.WriteByte('\t')
-				i++
-				continue
-			case '\\':
-				b.WriteByte('\\')
-				i++
-				continue
-			}
-		}
-		b.WriteByte(s[i])
-	}
-	return b.String()
 }
 
 // replaceOne replaces the match gone to (it is selected), then goes to the

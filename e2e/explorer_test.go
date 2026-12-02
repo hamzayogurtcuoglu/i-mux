@@ -13,10 +13,11 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
-// TestExplorerAndSearch (T21.5, T22.5): the rail's 📁 shows the project's
-// files; a click opens a folder and another opens a file in the editor; 🔍
-// opens the search popup, which finds a word as it is typed, folds a file's
-// results and opens the file in the editor at its line.
+// TestExplorerAndSearch (T21.5, T22.5, D140): the rail's 📁 shows the
+// project's files; a click opens a folder and another opens a file in the
+// editor; 🔍 shows the Search view in the panel, which finds a word as it
+// is typed, folds a file's results and opens the file in the editor at
+// its line.
 func TestExplorerAndSearch(t *testing.T) {
 	// A fake editor shows how it was called.
 	ed := filepath.Join(t.TempDir(), "fake-editor")
@@ -49,34 +50,62 @@ func TestExplorerAndSearch(t *testing.T) {
 	c.Write("\r")
 	time.Sleep(500 * time.Millisecond)
 
-	x, y = h.rowOf(bar, "🔍")
-	mark = c.Mark()
-	c.Click(0, x, y)
-	c.waitScreenAfter(h, mark, "Search in proj", 5*time.Second)
+	// 🔍 shows the Search view in the panel (D140), its query box taking
+	// the keys: typing finds the word; a click on the file folds it and
+	// another unfolds it; a click on the match opens the file at its line.
+	h.openView(c, bar, "🔍", "search")
+	h.rowOf(bar, "SEARCH")
 	time.Sleep(300 * time.Millisecond)
 	c.Write("needle")
-	c.waitScreenAfter(h, mark, "1 results in 1 files", 5*time.Second)
-	c.waitScreenAfter(h, mark, "app.go  src", 5*time.Second) // the name, then its folder
-	// Tab folds the results (the title's button says so), Tab again unfolds
-	// them.
-	mark = c.Mark()
-	c.Write("\t")
-	c.waitScreenAfter(h, mark, "⊞ Expand all", 5*time.Second)
-	mark = c.Mark()
-	c.Write("\t")
-	c.waitScreenAfter(h, mark, "⊟ Collapse all", 5*time.Second)
-	mark = c.Mark()
-	c.Write("\r")
-	c.waitScreenAfter(h, mark, "EDIT +3 src/app.go", 5*time.Second) // at the line
-	// The editor gets the first key typed into it (the search popup does
-	// not keep reading): Enter closes it, and 🔍 opens the search again.
-	c.Write("\r")
+	h.waitFor("the match", 5*time.Second, func() bool {
+		s := h.screen(bar)
+		return strings.Contains(s, "1 result in 1 file") && strings.Contains(s, "app.go  src") && strings.Contains(s, "the needle is here")
+	})
+	x, y = h.rowOf(bar, "app.go  src")
+	c.Click(0, x, y)
+	h.waitFor("folded", 5*time.Second, func() bool { return !strings.Contains(h.screen(bar), "the needle is here") })
 	time.Sleep(500 * time.Millisecond)
-	x, y = h.rowOf(bar, "🔍")
+	c.Click(0, x, y)
+	h.waitFor("unfolded", 5*time.Second, func() bool { return strings.Contains(h.screen(bar), "the needle is here") })
+	time.Sleep(500 * time.Millisecond)
+	x, y = h.rowOf(bar, "the needle is here")
 	mark = c.Mark()
 	c.Click(0, x, y)
-	c.waitScreenAfter(h, mark, "Search in proj", 5*time.Second)
-	c.Write("\x1b")
+	c.waitScreenAfter(h, mark, "EDIT +3 ", 5*time.Second) // at the line
+	if !strings.Contains(c.Text(), filepath.Join("src", "app.go")) {
+		t.Errorf("the editor's file: %q", c.Text())
+	}
+	c.Write("\r")
+}
+
+// TestSearchOpensInTheEditor (D140): with i-mux's editor, a match of the
+// Search view opens in the editor pane at its place, the match selected.
+func TestSearchOpensInTheEditor(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	t.Setenv("EDITOR", "vi")
+	t.Setenv("VISUAL", "")
+	testutil.WriteFile(t, filepath.Join(h.Homes.Project, "notes.txt"), []byte("one\ntwo needle three\n"))
+	_, bar := h.startWithSidebar()
+	h.run("claude", 1)
+	c, _ := h.attach(160, 40)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+	h.openView(c, bar, "🔍", "search")
+	h.rowOf(bar, "SEARCH")
+	time.Sleep(300 * time.Millisecond)
+	c.Write("needle")
+	h.waitFor("the match", 5*time.Second, func() bool { return strings.Contains(h.screen(bar), "two needle three") })
+	time.Sleep(500 * time.Millisecond)
+	x, y := h.rowOf(bar, "two needle three")
+	c.Click(0, x, y)
+	ed := ""
+	h.waitFor("the editor at the match", 10*time.Second, func() bool {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
+			if f := strings.Fields(l); len(f) == 2 && f[1] == "editor" {
+				ed = f[0]
+			}
+		}
+		return ed != "" && strings.Contains(h.screen(ed), "Ln 2, Col 11 (6 selected)")
+	})
 }
 
 // TestViewerWheel (T22.5): a right-click on a file offers Edit and View;
@@ -109,4 +138,38 @@ func TestViewerWheel(t *testing.T) {
 	}
 	c.waitScreenAfter(h, mark, "line 60", 5*time.Second)
 	c.Write("q")
+}
+
+// TestSearchReplaceAll (D140): › opens the replace box, Enter in it asks,
+// Enter again replaces every match in the files, and the view says so.
+func TestSearchReplaceAll(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	a := filepath.Join(h.Homes.Project, "a.txt")
+	b := filepath.Join(h.Homes.Project, "sub", "b.txt")
+	testutil.WriteFile(t, a, []byte("cat and cat\r\n"))
+	testutil.WriteFile(t, b, []byte("one cat\n"))
+	_, bar := h.startWithSidebar()
+	h.run("claude", 1)
+	c, _ := h.attach(160, 40)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+	h.openView(c, bar, "🔍", "search")
+	h.rowOf(bar, "SEARCH")
+	time.Sleep(300 * time.Millisecond)
+	c.Write("cat")
+	h.waitFor("the matches", 5*time.Second, func() bool { return strings.Contains(h.screen(bar), "3 results in 2 files") })
+	x, y := h.rowOf(bar, "▸") // Toggle Replace
+	c.Click(0, x, y)
+	time.Sleep(400 * time.Millisecond)
+	c.Write("dog")
+	h.waitFor("the preview", 5*time.Second, func() bool {
+		s := h.screen(bar)
+		return strings.Contains(s, "catdog and cat") && strings.Contains(s, "cat and catdog")
+	})
+	c.Write("\r")
+	h.waitFor("the question", 5*time.Second, func() bool { return strings.Contains(h.screen(bar), "Replace 3 occurrences") })
+	c.Write("\r")
+	h.waitFor("the files replaced", 5*time.Second, func() bool {
+		return h.readFile(a) == "dog and dog\r\n" && h.readFile(b) == "one dog\n" &&
+			strings.Contains(h.screen(bar), "Replaced 3 occurrences")
+	})
 }

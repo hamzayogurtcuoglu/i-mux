@@ -2648,8 +2648,10 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
   right of the next row opens **files to include** and **files to exclude**. In a box: typing,
   ← →, Home End (Ctrl+A Ctrl+E), Backspace Delete, Ctrl+U Ctrl+W, a paste (on one line); Alt+C,
   Alt+W and Alt+R the toggles; Tab and Shift+Tab the next and the previous box; ↓ or Enter the
-  first result; Esc leaves the box (the keys are the sidebar's own again: ↑ ↓ Enter, `/` back to
-  the query). A click in a box puts the cursor where it was clicked.
+  first result (Enter in the replace box: Replace All, which asks); Esc leaves the box (the keys
+  are the sidebar's own again: ↑ ↓ Enter, Delete dismisses the result selected, `/` back to the
+  query). A click in a box puts the cursor where it was clicked; a click on Aa, ab, .\*, › or ⋯
+  leaves it there.
 - **Searching:** 200 ms after the last change to a box or a toggle, a new search cancels the one
   before. The files are Search's as before (`search.Files`: git's list, else the walk with the
   explorer's skip list, D63), read by up to 8 workers (one per CPU), text files under 2 MB (no
@@ -2661,9 +2663,10 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
   is any `src` folder or file, `*.go` any Go file, `./src` the project's own `src`), and a folder
   that matches takes everything in it. At most 10,000 results. The project is the target pane's
   folder, as the explorer's: another one searches again.
-- **The message** under the boxes: `4 results in 2 files`, `Searching…`, `No results found.`,
-  `Only the first 10,000 results are shown.`, an invalid pattern or glob in yellow, and after a
-  replace `Replaced 4 occurrences across 2 files.` (with how many were skipped, below).
+- **The message** under the boxes, wrapped: `4 results in 2 files` (`10000+ results in 9 files`
+  at the limit), `Searching…`, `No results found.`, an invalid pattern or glob in yellow, and
+  after a replace `Replaced 4 occurrences across 2 files.` in green (with how many were skipped,
+  below).
 - **The results:** a file's row as the explorer draws files (fold arrow, icon, name, its folder
   dimmed, the count at the right), then its matches: the line from a little before the match,
   the match on the search highlight (`theme.Styles.Hit`); with text in the replace box, the
@@ -2671,10 +2674,10 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
   VS Code's `search.collapseResults: auto`, a file with 10 matches or more starts folded. A click
   on a file's row folds it or opens it; the wheel and the scroll bar scroll; ↑ ↓ and Enter as
   in the other views; a right-click on a file or a match gives the explorer's file menu.
-- **Row buttons:** the row under the pointer, or the keyboard's, shows VS Code's: on a match
-  **↪** Replace (while the replace box is open) and **×** Dismiss; on a file **⇉** Replace All
-  (open box) and **×** Dismiss. A dismissed result leaves the list, and Replace All, until the
-  next search.
+- **Row buttons:** the row under the pointer shows VS Code's: on a match **↪** Replace (while
+  the replace box is open) and **×** Dismiss; on a file **⇉** Replace All (open box) and **×**
+  Dismiss, in place of its count. A dismissed result (or Delete on the row selected) leaves the
+  list, and Replace All, until the next search.
 - **Opening a result:** with i-mux's editor (D138), the file in the editor pane as a preview
   tab, the cursor at the match and the match selected (`editpane.Request.Len`); a double click
   keeps the tab. With another editor chosen in Settings, that editor's popup at the line, as

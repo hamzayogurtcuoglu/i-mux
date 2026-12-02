@@ -20,7 +20,6 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/pager"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/searchview"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 )
 
@@ -30,12 +29,6 @@ func init() {
 		Args:   "<status> <path>",
 		Hidden: true,
 		Run:    runDiff,
-	})
-	register(&command{
-		Name:   "__search",
-		Args:   "[--pane P]",
-		Hidden: true,
-		Run:    runSearch,
 	})
 	register(&command{
 		Name:   "__edit",
@@ -253,33 +246,6 @@ func pageFile(e *Env, path string, lines []string, top int, pane string) error {
 		args = append(args, "--pane", pane)
 	}
 	return runEdit(e, append(args, path))
-}
-
-// runSearch is the project search popup (D26); a chosen result opens in the
-// editor at its line (in the editor pane of --pane's tab, D138).
-func runSearch(e *Env, args []string) error {
-	fs := newFlags(e, "__search")
-	paneF := fs.String("pane", "", "a pane of the tab whose editor pane takes the result")
-	if _, err := parseFlags(fs, args); err != nil {
-		return err
-	}
-	dir, err := os.Getwd()
-	if err != nil {
-		return err
-	}
-	theme, hidden := sidebar.IconsEmoji, false
-	if cfg, err := loadConfig(e); err == nil {
-		theme, hidden = sidebar.IconTheme(cfg), cfg.Explorer.ShowHidden
-	}
-	m, err := searchview.Run(searchview.Options{In: os.Stdin, Out: os.Stdout, Dir: dir, Theme: theme, ShowHidden: hidden})
-	if err != nil || m == nil {
-		return err
-	}
-	edit := []string{"--line", strconv.Itoa(m.Line)}
-	if *paneF != "" {
-		edit = append(edit, "--pane", *paneF)
-	}
-	return runEdit(e, append(edit, m.Path))
 }
 
 // ViewArgs is how a view command for path at line is passed to a popup.

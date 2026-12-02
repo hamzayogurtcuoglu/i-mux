@@ -27,7 +27,7 @@ const (
 // Event is one key press or mouse click.
 type Event struct {
 	Kind EventKind
-	Key  string // "up", "down", "left", "right", "home", "end", "delete", "pgup", "pgdown", "enter", "alt-enter", "esc", "tab", "backtab", "backspace", "ctrl-a", "ctrl-e", "ctrl-u", "ctrl-w", "ctrl-c", or the character
+	Key  string // "up", "down", "left", "right", "home", "end", "delete", "pgup", "pgdown", "enter", "alt-enter", "alt-c", "alt-w", "alt-r", "esc", "tab", "backtab", "backspace", "ctrl-a", "ctrl-e", "ctrl-u", "ctrl-w", "ctrl-c", or the character
 	X, Y int
 	Text string // EvPaste: the pasted text; "enter": "\n" when it was Ctrl+J (a line feed, not Enter's CR)
 }
@@ -198,6 +198,13 @@ func Parse(in []byte, final bool) ([]Event, []byte) {
 				i += 2
 				continue
 			default:
+				if c := in[i+1]; c == 'c' || c == 'w' || c == 'r' {
+					// The Search view's Alt+C, Alt+W, Alt+R (D140); Esc and
+					// another key stay two keys.
+					key("alt-" + string(c))
+					i += 2
+					continue
+				}
 				key("esc")
 				i++
 				continue

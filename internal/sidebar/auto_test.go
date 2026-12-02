@@ -248,11 +248,11 @@ func TestRailSchedule(t *testing.T) {
 				}
 			}
 		}
-		// Env (D84) and MCP (D123) are the seventh and eighth: under 14
-		// rows they are below the pane.
-		want := 7
+		// Search is a view (D140); Env (D84) and MCP (D123) are the
+		// seventh and eighth: under 14 rows they are below the pane.
+		want := 8
 		if h < 14 {
-			want = 5
+			want = 6
 		}
 		if len(views) != want || !views[ViewAuto] || !views[ViewRemote] {
 			t.Errorf("h=%d: views %v", h, views)

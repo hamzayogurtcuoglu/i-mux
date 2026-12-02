@@ -303,7 +303,7 @@ func (e *Editor) jumpKey(ev event) {
 		}
 		e.jump = nil
 		if d := e.doc(); d != nil {
-			e.goTo(d, min(line, d.Buf.Lines()), col)
+			e.goTo(d, min(line, d.Buf.Lines()), col, 0)
 		}
 	default:
 		if ev.text != "" && !strings.ContainsAny(ev.text, "0123456789:") {

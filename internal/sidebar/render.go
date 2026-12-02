@@ -35,7 +35,7 @@ const (
 	ActView                   // show view Section on the activity rail
 	ActToggleDir              // open or close folder Path in the explorer
 	ActOpenFile               // show file Path
-	ActSearch                 // the project search popup
+	ActSearch                 // the Search view, the cursor in its query box (D140)
 	ActGit                    // run git action Section on Path (Status "?" = untracked)
 	ActGitConfirm             // ask, then run git action Section (discards)
 	ActCommit                 // commit the commit box's message, or ask for one in the box (D65)
@@ -63,6 +63,10 @@ const (
 	ActEnvNew                 // a new environment: the New environment dialog asks its name (D84, T89.7)
 	ActMCPMenu                // the menu of MCP server Path (Section: its scope) (D123)
 	ActMCPAdd                 // add an MCP server: the dialog in a popup (D123)
+	ActSearchOpen             // the Search view: open match Section ("line:col:len") of file Path (D140)
+	ActSearchFold             // ... fold or unfold file Path's matches
+	ActSearchDo               // ... a button: Section (refresh, clear, case, replace-all, dismiss …)
+	ActSearchBox              // ... the cursor into a box, where clicked (Section "box:first rune:column")
 )
 
 // Action is a row's action.
@@ -854,6 +858,8 @@ func Render(m Model, w, h int, sel Item) Screen {
 		content, list = renderEnv(m, cw, h)
 	case ViewMCP:
 		content, list = renderMCP(m, cw, h)
+	case ViewSearch:
+		content, list = renderSearch(m, cw, h)
 	default:
 		content = renderAgents(m, cw, h)
 	}

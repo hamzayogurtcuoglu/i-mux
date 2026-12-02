@@ -54,6 +54,7 @@ type Request struct {
 	Path    string `json:"path"`              // absolute
 	Line    int    `json:"line,omitempty"`    // from 1; 0: where it was
 	Col     int    `json:"col,omitempty"`     // from 1
+	Len     int    `json:"len,omitempty"`     // characters selected from Col (a search's match, D140)
 	Preview bool   `json:"preview,omitempty"` // a preview tab (a click in Files)
 	Pin     bool   `json:"pin,omitempty"`     // only keep path's preview tab (a double click)
 }
@@ -256,6 +257,9 @@ func makePane(ctx context.Context, eng *engine.Client, self string, t Target, sp
 		args = append(args, "--line", strconv.Itoa(req.Line))
 		if req.Col > 0 {
 			args = append(args, "--col", strconv.Itoa(req.Col))
+		}
+		if req.Len > 0 {
+			args = append(args, "--len", strconv.Itoa(req.Len))
 		}
 	}
 	if req.Preview {

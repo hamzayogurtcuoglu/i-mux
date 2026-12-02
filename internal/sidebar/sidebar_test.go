@@ -51,6 +51,8 @@ func TestParse(t *testing.T) {
 		{"\x1b", true, []Event{{Key: "esc"}}, ""},
 		{"\x1b", false, nil, "\x1b"},
 		{"\x1bq", true, []Event{{Key: "esc"}, {Key: "q"}}, ""},
+		// The Search view's toggles (D140).
+		{"\x1bc\x1bw\x1br", true, []Event{{Key: "alt-c"}, {Key: "alt-w"}, {Key: "alt-r"}}, ""},
 		{"\x03\x7f\x08\x15", true, []Event{{Key: "ctrl-c"}, {Key: "backspace"}, {Key: "backspace"}, {Key: "ctrl-u"}}, ""},
 		// Home, End and Delete in their CSI and SS3 forms; SS3 arrows; the
 		// line-editing control keys.
@@ -1186,18 +1188,18 @@ func TestClosedPanel(t *testing.T) {
 				switch a := l.ActionAt(x); a.Kind {
 				case ActView:
 					views[a.Section] = true
-				case ActLimits, ActKeys, ActSearch:
+				case ActLimits, ActKeys:
 					bottom[a.Kind] = true
 				}
 			}
 		}
-		for _, v := range []string{ViewAgents, ViewExplorer, ViewChanges, ViewAuto} {
+		for _, v := range []string{ViewAgents, ViewExplorer, ViewSearch, ViewChanges, ViewAuto} {
 			if !views[v] {
 				t.Errorf("%s: no icon opens %s", theme, v)
 			}
 		}
-		if !bottom[ActLimits] || !bottom[ActKeys] || !bottom[ActSearch] {
-			t.Errorf("%s: search, limits or help gone: %v", theme, bottom)
+		if !bottom[ActLimits] || !bottom[ActKeys] {
+			t.Errorf("%s: limits or help gone: %v", theme, bottom)
 		}
 	}
 }

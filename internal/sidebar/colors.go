@@ -28,6 +28,9 @@ var (
 	boxBg, boxFocusBg  string // the commit box, and with the cursor in it
 	barTrack, barThumb string // scroll bars (§9.3 "Scroll bars")
 	buttonStyle        string // a filled button (Commit)
+	searchHit          string // a search's match (D140)
+	searchDel          string // a match a replacement takes the place of: struck through
+	searchIns          string // the replacement after it
 	agentFg            [5]string
 	// paneBase starts every row (the theme's background and text color),
 	// and paneFg / paneBg stand for the terminal's default ones in it; ""
@@ -68,6 +71,9 @@ func applyPalette(p theme.Palette) {
 	barTrack = p.Surface0.Fg() + "│" + reset
 	barThumb = p.Overlay0.Fg() + "┃" + reset
 	buttonStyle = p.Accent.Bg() + onColor(p.Accent)
+	searchHit = theme.StylesOf(p).Hit
+	searchDel = tint(p, p.Red, "\x1b[48;5;52m") + "\x1b[9m"
+	searchIns = tint(p, p.Green, "\x1b[48;5;22m")
 	agentFg = [5]string{p.Peach.Fg(), p.Blue.Fg(), p.Text.Fg(), p.Mauve.Fg(), p.Yellow.Fg()} // Claude, Antigravity, Codex, Copilot, OpenCode
 	// A theme's accent may be one of its colors: each color once, so two
 	// projects' colors differ when their avatars do (T95.1).
@@ -96,6 +102,8 @@ func classic() {
 	boxBg, boxFocusBg = "\x1b[48;5;236m", "\x1b[48;5;237m"
 	barTrack, barThumb = "\x1b[38;5;236m│"+reset, "\x1b[38;5;245m┃"+reset
 	buttonStyle = "\x1b[48;5;24m\x1b[38;5;255m"
+	searchHit = "\x1b[48;5;94m\x1b[38;5;230m"
+	searchDel, searchIns = "\x1b[48;5;52m\x1b[9m", "\x1b[48;5;22m"
 	agentFg = [5]string{"\x1b[38;5;173m", "\x1b[38;5;75m", "\x1b[38;5;252m", "\x1b[38;5;141m", "\x1b[38;5;215m"}
 	var av, fg []string
 	for _, n := range []int{30, 166, 68, 71, 98, 168, 136, 37} {

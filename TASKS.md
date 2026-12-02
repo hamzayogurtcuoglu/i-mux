@@ -1017,7 +1017,7 @@ slow (about a second).
 User request: the search opened a large popup over the panes, "not like VS Code"; it should be a
 view of the side panel, its results beside the editor (D140).
 
-- [ ] **T133.1 The Search view** · L
+- [x] **T133.1 The Search view** · L
   - AC: D140, §9.3 "Search in the side panel": the rail's 🔍, `3` and `/` show the view, the
     cursor in the query box; the title's Refresh, Clear Search Results, Collapse / Expand All;
     the query box with Aa ab .* (clicks, Alt+C/W/R), ⋯ with files to include and exclude
@@ -1031,7 +1031,27 @@ view of the side panel, its results beside the editor (D140).
     results in order from parallel workers, the view at 30, 34 and 60 columns, the boxes' keys,
     opening, Find in Folder's option, the state kept); e2e: 🔍 shows the view, typing finds a
     word, a click opens it in the editor at its line with the word selected.
-- [ ] **T133.2 Replace in files** · M · deps: T133.1
+  - Status: done (`search.Compile`, `Matcher` (`Wants`, `Line`, `Find` by up to 8 workers in
+    the files' order), VS Code's globs; the sidebar's `SearchState`, `searchRun` (a search 200 ms
+    after the last change, in the background, the newest one's results only; the file list kept
+    10 s), `renderSearch` drawing only the rows shown; `ViewSearch` on the rail; Alt+C/W/R in the
+    key parser; `editpane.Request.Len`, `__editor --len`; `__file find` → `@imux_search_in`;
+    `@imux_search`; `imux __search` and `internal/searchview` removed). Unit tests: `TestFind`,
+    `TestFindInOrder` (300 files, the first 100 the same every time), `TestGlobs`, `TestTemplate`,
+    `TestSearchView` (30, 43 and 69 columns, the question, narrow toggles), `TestSearchField`,
+    `TestSearchFlow` (typing, Alt+C, Enter to the results and open, Delete, fold, kept and taken
+    back), `TestSearchOptions`, `TestFindInFolder`; the rail's and the key parser's. e2e:
+    `TestExplorerAndSearch` (the view finds as typed, folds, opens at the line in the chosen
+    editor), `TestSearchOpensInTheEditor` (i-mux's editor at the match, "(6 selected)"). Seen on
+    the engine: the view in the theme's colors. Found by a review and fixed, each with its test:
+    names that are not ASCII in the files to include (`./Masaüstü`) matched nothing; Find in
+    Folder on `[slug]` or a name with a comma searched other files (`search.EscapeGlob`); a
+    minified file's 1 MB line took 15 s and went on after a cancel (runes counted on from the
+    match before, the line's matches up to the limit, the cancel looked at per line; the walk
+    not started for a cancelled search; `TestFindLongLine`); after Dismiss the row coming under
+    the pointer had no buttons, so a second click opened it (`TestSearchRowButtons`); a
+    replacement's preview drew the file's control characters (`TestSearchPreviewControls`).
+- [x] **T133.2 Replace in files** · M · deps: T133.1
   - AC: D140: › opens the replace box; the matches previewed struck through with the
     replacement; ↪ one match, ⇉ a file's, ⇉ all after the panel's question; × dismisses a result
     or a file; only the results shown are replaced, each checked against the file as it is now
@@ -1039,6 +1059,14 @@ view of the side panel, its results beside the editor (D140).
     the file written as the editor saves (`fileops.WriteKeep`: mode, link; BOM and CRLF kept);
     the search runs again. Unit tests (one, a file's, all; a changed line skipped; BOM and CRLF
     kept; a link followed; groups); e2e: Replace All writes the files.
+  - Status: done (`Matcher.Replace`, `ReplacementAt`, `search.Template` / `Unescape` (the
+    editor's Replace uses them now), `fileops.WriteKeep` (the editor's save, shared); the
+    sidebar's `replaceMatches` in the background, `confirmRows`, the rows' ↪ ⇉ × under the
+    pointer). Unit tests: `TestReplace` (a changed line skipped, `$1px`, `$1` taken as it is
+    without .\*, a new line as CRLF, BOM kept, nothing written when nothing is left, through a
+    link), `TestSearchReplace` (one, a file's, Enter asks, Esc cancels, all, the messages); e2e
+    `TestSearchReplaceAll` (› opens the box, each match previewed, Enter asks, Enter replaces in
+    two files, CRLF kept).
 
 ## M132: Limits that still hold (added 2026-12-02)
 

@@ -700,24 +700,6 @@ func TestReplace(t *testing.T) {
 	if got := e.doc().Buf.Text(); got != "a { width: 10px; height: 20px; }\n" {
 		t.Errorf("$1px: %q", got)
 	}
-	for _, c := range []struct {
-		in     string
-		groups int
-		want   string
-	}{
-		{"$1px", 1, "${1}px"},
-		{"$12", 1, "${1}2"},
-		{"$12", 12, "${12}"},
-		{"<$&>", 0, "<${0}>"},
-		{"$$1", 1, "$$1"},
-		{"$<n>-", 1, "${n}-"},
-		{"cost $", 0, "cost $$"},
-		{"$x", 0, "$$x"},
-	} {
-		if got := template(c.in, c.groups); got != c.want {
-			t.Errorf("template(%q) = %q, want %q", c.in, got, c.want)
-		}
-	}
 }
 
 // TestMenus (T131.3): a right-click on a tab opens its menu: Copy Relative

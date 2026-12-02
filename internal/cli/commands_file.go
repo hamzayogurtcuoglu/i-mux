@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -208,7 +210,7 @@ func (f *fileCtx) do(op string) error {
 		_, err := f.w.T.Run(ctx, append(c, "-c", engine.EscapeFormat(f.dir())))
 		return err
 	case "find":
-		return f.popup(f.dir(), f.paneArgs("__search")...)
+		return f.findIn()
 	case "compare-select":
 		_, err := f.w.T.Run(ctx, engine.Cmd{"set-option", "-g", sidebar.OptCompare, f.path})
 		if err == nil {
@@ -353,6 +355,31 @@ func (f *fileCtx) builtin() bool { return f.pane != "" && builtinEditor(f.w.Cfg)
 // target is where the editor pane is: the tab of the sidebar's target.
 func (f *fileCtx) target() editpane.Target {
 	return editpane.Target{Pane: f.pane, Root: f.root, Client: f.client}
+}
+
+// findIn shows the Search view of the target's tab with the folder to
+// include and the cursor in its query box (Find in Folder…, D140): the
+// request (OptSearchIn), the view, the panel open, and the tab's sidebar
+// woken to take them.
+func (f *fileCtx) findIn() error {
+	if f.pane == "" {
+		return errors.New("no pane")
+	}
+	v := strconv.FormatInt(time.Now().UnixNano(), 10) + " " + f.dir()
+	out, err := f.w.T.Run(f.ctx,
+		engine.Cmd{"set-option", "-w", "-t", f.pane, sidebar.OptSearchIn, v},
+		engine.Cmd{"set-option", "-w", "-t", f.pane, sidebar.OptView, sidebar.ViewSearch},
+		engine.Cmd{"set-option", "-w", "-u", "-t", f.pane, sidebar.OptClosed},
+		engine.Cmd{"list-panes", "-t", f.pane, "-F", "#{" + sidebar.OptPID + "}"})
+	if err != nil {
+		return err
+	}
+	for _, l := range strings.Split(out, "\n") {
+		if pid, err := strconv.Atoi(strings.TrimSpace(l)); err == nil && pid > 1 {
+			_ = sysx.Wake(pid)
+		}
+	}
+	return nil
 }
 
 // paneArgs is args with --pane for a popup whose file opens in the editor

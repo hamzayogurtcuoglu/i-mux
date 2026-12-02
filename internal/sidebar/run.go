@@ -77,6 +77,9 @@ type sidebar struct {
 	boxDir  string    // the project its message is for
 	boxSeen string    // the message its file had, as last read or written
 
+	find    SearchState // the Search view (D140)
+	findRun searchRun
+
 	geom  Geom          // the pane and window as last seen (a drag changes only the width)
 	saveT *time.Timer   // saves a dragged width when the drag rests
 	save  chan struct{} // ... by sending here
@@ -188,6 +191,8 @@ func Run(ctx context.Context, o Options) error {
 	defer spin.Stop()
 	fresh := time.NewTicker(FreshEvery)
 	defer fresh.Stop()
+	s.find.Focus = -1
+	s.findRun.ensure()
 	if s.redraw(ctx) {
 		return nil
 	}
@@ -235,6 +240,21 @@ func Run(ctx context.Context, o Options) error {
 				s.hover(0, 0)
 			}
 			continue
+		case g := <-s.findRun.due:
+			if g == s.findRun.gen {
+				s.startSearch(ctx)
+				s.draw()
+			}
+			continue
+		case res := <-s.findRun.found:
+			if s.takeResults(res) {
+				s.draw()
+			}
+			continue
+		case res := <-s.findRun.done:
+			s.tookReplace(ctx, res)
+			s.draw()
+			continue
 		case a := <-s.clicks:
 			s.do(ctx, a)
 			if isMenu(a.Kind) {
@@ -259,7 +279,7 @@ func Run(ctx context.Context, o Options) error {
 				// The pointer moving and a right-click (its menu) change
 				// nothing to gather; a click's action gathers when it runs;
 				// typing into the commit box changes only the box.
-				typing := s.box.Focused && (ev.Kind == EvKey || ev.Kind == EvPaste)
+				typing := s.box.Focused && (ev.Kind == EvKey || ev.Kind == EvPaste) || s.searchTyping(ev)
 				switch {
 				case ev.Kind == EvMove || ev.Kind == EvRightClick:
 				case ev.Kind == EvClick || ev.Kind == EvFocus || typing:
@@ -320,6 +340,7 @@ func (s *sidebar) redraw(ctx context.Context) bool {
 	s.applyTheme(ctx, w)
 	s.model, s.win = m, w
 	s.syncBox(ctx)
+	s.syncSearch(ctx)
 	s.keepVisible()
 	s.draw()
 	return false
@@ -377,7 +398,16 @@ func (s *sidebar) applyTheme(_ context.Context, w Window) {
 // draw renders the cached model.
 func (s *sidebar) draw() {
 	s.model.Selected, s.model.Tip, s.model.Commit = s.selected, "", s.box
+	s.find.Hot = s.hotRow()
+	s.model.Search = s.find
 	s.screen = Render(s.model, s.win.Width, s.win.Height, s.sel)
+	if hot := s.hotRow(); hot != s.find.Hot {
+		// Another result under the pointer now (one dismissed, the results
+		// new): its buttons, at once.
+		s.find.Hot = hot
+		s.model.Search = s.find
+		s.screen = Render(s.model, s.win.Width, s.win.Height, s.sel)
+	}
 	it := s.screen.HoverAt(s.hx, s.hy, s.win.Width)
 	tip := ""
 	if it != s.noTip {
@@ -392,8 +422,8 @@ func (s *sidebar) draw() {
 		s.model.Tip = tip
 		s.screen = Render(s.model, s.win.Width, s.win.Height, s.sel)
 	}
-	if it != NoItem && it != s.sel && s.screen.ActionOf(it).Kind != ActCommitBox {
-		Paint(s.screen, it, hoverBg, s.win.Width) // the box keeps its field's look
+	if k := s.screen.ActionOf(it).Kind; it != NoItem && it != s.sel && k != ActCommitBox && k != ActSearchBox {
+		Paint(s.screen, it, hoverBg, s.win.Width) // a box keeps its field's look
 	}
 	f := Frame(s.screen, s.win.Width, s.win.Height)
 	if f == s.lastFrame {
@@ -515,10 +545,18 @@ func (s *sidebar) keepWidth(ctx context.Context) bool {
 func (s *sidebar) handle(ctx context.Context, ev Event) {
 	if ev.Kind == EvFocus {
 		s.box.Away = ev.Key == "out" // no cursor in the box while the pane has no focus
+		s.find.Away = s.box.Away
 		return
 	}
 	if s.box.Focused && (ev.Kind == EvKey || ev.Kind == EvPaste) {
 		s.boxKey(ctx, ev)
+		return
+	}
+	if s.searchTyping(ev) {
+		s.searchKey(ctx, ev)
+		return
+	}
+	if s.model.View == ViewSearch && ev.Kind == EvKey && s.searchListKey(ev.Key) {
 		return
 	}
 	if ev.Kind == EvMove {
@@ -570,6 +608,10 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 		case ActToggleDir:
 			menu = Action{Kind: ActFileMenu, Path: a.Path, Section: MenuFolder}
 			s.selected = a.Path
+		case ActSearchOpen, ActSearchFold:
+			// A result: its file's menu, as the explorer's (D140).
+			menu = Action{Kind: ActFileMenu, Path: a.Path, Section: MenuFile}
+			s.selected = a.Path
 		case ActNone, ActSearch, ActRefresh, ActSkillNew, ActGoto, ActFileOp, ActCollapse, ActFileMenu:
 			// The explorer's or Jobs' empty space and title, its buttons
 			// included: the explorer's menu, or New skill… (D66).
@@ -616,8 +658,11 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 		now := time.Now()
 		if ev.Y == s.lastClickY && now.Sub(s.lastClick) < ClickIgnore {
 			// A double click on a file keeps its preview tab (D138).
-			if a := s.screen.Lines[row].ActionAt(ev.X - 1); a.Kind == ActOpenFile && s.builtinEditor() && !s.htmlAsk(a) {
+			switch a := s.screen.Lines[row].ActionAt(ev.X - 1); {
+			case a.Kind == ActOpenFile && s.builtinEditor() && !s.htmlAsk(a):
 				s.edit(ctx, s.win.Client, a.Path, editpane.Request{Pin: true})
+			case a.Kind == ActSearchOpen:
+				s.openMatch(ctx, s.win.Client, a, true)
 			}
 			return
 		}
@@ -629,7 +674,14 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 			s.boxClick(a, ev.X)
 			return
 		}
+		if a.Kind == ActSearchBox {
+			s.searchBoxClick(a, ev.X)
+			return
+		}
 		s.box.Focused = false // a click elsewhere: the cursor leaves the box
+		if !keepsSearchFocus(a) {
+			s.find.Focus = -1
+		}
 		switch a.Kind {
 		case ActOpenFile, ActToggleDir:
 			s.selected = a.Path
@@ -839,11 +891,19 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 			_, _ = s.t.Run(ctx, cmds...)
 		case a.Section == cur:
 			s.model.Closed = true
+			s.find.Focus = -1
 			_, _ = s.t.Run(ctx,
 				engine.Cmd{"set-option", "-w", "-t", s.win.ID, OptClosed, "1"},
 				engine.Cmd{"resize-pane", "-t", s.o.Pane, "-x", strconv.Itoa(ClosedWidth)})
+			return
 		default:
 			_, _ = s.t.Run(ctx, setView)
+		}
+		if a.Section == ViewSearch {
+			// The Search view takes the keys, as VS Code's (D140).
+			s.focusSearch(ctx)
+		} else {
+			s.find.Focus = -1
 		}
 		return
 	case ActSCMDir:
@@ -975,7 +1035,31 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 		}
 		return
 	case ActSearch:
-		s.popup(client, "90%", "90%", withPane([]string{"__search"}, target)...)
+		// The Search view (D140): opened like the rail's, or the cursor
+		// back in its query box.
+		if s.model.View != ViewSearch || s.model.Closed {
+			s.do(ctx, Action{Kind: ActView, Section: ViewSearch})
+			return
+		}
+		s.focusSearch(ctx)
+		return
+	case ActSearchOpen:
+		s.openMatch(ctx, client, a, false)
+		return
+	case ActSearchFold:
+		if s.find.Folded == nil {
+			s.find.Folded = map[string]bool{}
+		}
+		s.find.Folded[a.Path] = !s.find.Folded[a.Path]
+		return
+	case ActSearchDo:
+		s.searchDo(ctx, a)
+		return
+	case ActSearchBox:
+		s.find.Focus, s.find.Away = boxQuery, false // Enter on it (the keyboard selection)
+		if b, err := strconv.Atoi(strings.SplitN(a.Section, ":", 2)[0]); err == nil && b >= 0 && b < boxCount {
+			s.find.Focus = b
+		}
 		return
 	case ActGoto:
 		s.popup(client, "80%", "70%", withPane([]string{"__goto", "--run"}, target)...)
