@@ -3072,15 +3072,22 @@ the binding (§9.2) passes `#{mouse_status_range}` to `imux __click`.
   edge the pointer is nearest, and the pane splits there with the dragged pane on that side
   (`join-pane -h` / `-v`, `-b` for left and top); its centre, and the two panes swap
   (`swap-pane`). Over a tab of the tab bar, the tab is marked and the pane moves into that tab,
-  beside its active pane. A sidebar is no target (the engine's pane option, set on sidebars).
+  to the right of its active pane (`join-pane -h`). A sidebar is no target (the engine's pane
+  option, set on sidebars). The zone covers what the drop gives: the half of the pane by that
+  edge, or the whole pane for a swap.
 - **Ending:** the release moves the pane and gives it the focus, wherever it went; Esc, a
   release over the dragged pane or outside every pane cancels, and nothing moves. A tab's only
   agent pane can go into another tab; the tab it leaves keeps its sidebar and behaves as when
   its last pane exits.
-- **After a move:** what follows any change of the layout follows: the sidebars keep their width
-  (settle), the tab names and border labels are drawn again, a tab left with only its sidebar
-  gets the "No agents" pane or closes as when its last pane exits, the editor pane is still its
-  window's editor (it may move), and snapshots record the new layout.
+- **After a move:** the engine fires `pane-moved` (tmux 3.8's hook), which runs `imux
+  __pane-moved <old window>`: a tab left with only its sidebar closes, as when its last agent
+  closes (a move into another tab never empties the project, so the "No agents" pane is not
+  needed), and the sidebars redraw. The tab names and border labels follow the panes, as they
+  are the panes' options; the sidebars keep their width (the drop splits an agent's cell, never
+  the sidebar's); snapshots record the new layout. The editor pane moves like any pane; a tab
+  that ends up with two editors opens files in the first.
+- **Clicks on the label:** a press on it is `MouseDown1Control0` now, not a border's press: it
+  focuses the pane, and a right press opens the pane's menu as on its border.
 - **The binding** (`engine.conf`, with the mouse on): the label in `pane-border-format` is a
   `#[range=control|0]` range, as tmux 3.8 marks a press there, and `MouseDrag1Control0` runs
   `move-pane -M`; `MouseDrag1Border` (a border anywhere else) still resizes. Sidebars get the

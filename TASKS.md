@@ -1028,6 +1028,12 @@ the moves.
     its window's editor. e2e on the engine: a title dropped on another pane's left part joins
     it there, on its centre swaps them, on a tab moves it into that tab; Esc cancels; a drag on
     a border away from a title still resizes. GUIDE and README.
+  - The hook: `pane-moved` (i-mux-core fires it as tmux 3.8) runs `__pane-moved`, which closes a
+    tab left with only its sidebar and redraws the sidebars; `MouseDown1Control0` focuses the
+    pane and `MouseDown3Control0` opens its menu, as on the border.
+- [ ] **T134.2 Moving a pane without the mouse** · S · deps: T134.1
+  - AC: the pane menu's "Move to…" offers the same places (left, right, above or below another
+    pane, another tab) for terminals that report no drags and for the keyboard.
 
 ## M133: Search in the side panel, like VS Code's (added 2026-12-02)
 
