@@ -1012,6 +1012,34 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M133: Search in the side panel, like VS Code's (added 2026-12-02)
+
+User request: the search opened a large popup over the panes, "not like VS Code"; it should be a
+view of the side panel, its results beside the editor (D140).
+
+- [ ] **T133.1 The Search view** · L
+  - AC: D140, §9.3 "Search in the side panel": the rail's 🔍, `3` and `/` show the view, the
+    cursor in the query box; the title's Refresh, Clear Search Results, Collapse / Expand All;
+    the query box with Aa ab .* (clicks, Alt+C/W/R), ⋯ with files to include and exclude
+    (VS Code's globs); results as you type, several files at a time, every match of a line, at
+    most 10,000; the message; the tree (a file's icon, folder and count; 10 matches or more
+    start folded; the match highlighted); a click or Enter opens a match in the editor pane at
+    it, the match selected (`editpane.Request.Len`), a double click keeps the tab; the file menu
+    on a right-click; Find in Folder… shows the view with `./<folder>` to include
+    (`@imux_search_in`); `@imux_search` keeps the query across a restart of the sidebar; the
+    popup (`__search`, `internal/searchview`) removed. Unit tests (the matcher's options, globs,
+    results in order from parallel workers, the view at 30, 34 and 60 columns, the boxes' keys,
+    opening, Find in Folder's option, the state kept); e2e: 🔍 shows the view, typing finds a
+    word, a click opens it in the editor at its line with the word selected.
+- [ ] **T133.2 Replace in files** · M · deps: T133.1
+  - AC: D140: › opens the replace box; the matches previewed struck through with the
+    replacement; ↪ one match, ⇉ a file's, ⇉ all after the panel's question; × dismisses a result
+    or a file; only the results shown are replaced, each checked against the file as it is now
+    (a changed line skipped and counted); `$1` `$&` as the editor's (`search.Template`, shared);
+    the file written as the editor saves (`fileops.WriteKeep`: mode, link; BOM and CRLF kept);
+    the search runs again. Unit tests (one, a file's, all; a changed line skipped; BOM and CRLF
+    kept; a link followed; groups); e2e: Replace All writes the files.
+
 ## M132: Limits that still hold (added 2026-12-02)
 
 Owner's report: the Limits panel shows old data: Copilot at 78 % "as of Nov 23" with its reset

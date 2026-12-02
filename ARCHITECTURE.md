@@ -219,6 +219,7 @@ done by the engine, i-mux-core, on a dedicated socket. i-mux only:
 | D137 | **Notifications that say an agent finished, and answer a prompt from the notification** (added 2026-12-01, at the owner's request; M130; refines D117, D132, D136): the phone was told only when an agent started to need it. **Finished:** an agent that worked at least 30 s (`DoneAfter`) and then stopped (working to idle) is pushed too: `<agent> · <project>` and "finished" (a locked phone: `An agent finished`), with its pane, so a tap opens it; a phone turns it off in the app's menu (its subscription's `no_done`, sent again when changed). **Answer from the notification:** when an agent starts to need the phone and its screen ends in a permission prompt (`approve.Find`), the push carries the prompt's hash and two actions, **Allow** and **Deny**. Neither for a locked phone, nor for one that only watches, which get the plain notification. An action is sent by the service worker itself: the app keeps, beside the device key in IndexedDB, a record for the worker's scope (`ctx:<scope>`: the device id, its API's address and its key's name), and the worker seals `answer` (pane, yes or no, the hash) with that key as the page does. The computer answers only an agent pane, only while the prompt on its screen has the same hash (409 otherwise: it changed, so nothing is pressed), and never for a watching or locked phone: Allow presses the key Auto-approve would (`approve.Answer` with the approve words; OpenCode's button only when its colors show it highlighted), Deny presses Escape, which each CLI takes as no. When the action cannot be sent (no record, a raw key, offline, refused) the worker opens the agent as a tap does. Every system: the computer's side is the same Go code; actions show on Android and desktop Chrome, Edge and Firefox; Safari on iOS has no notification actions, so there a tap opens the agent as before. | Telling the phone that work is done, and letting it answer the common question without opening the app, is what the phone apps for coding agents do; i-mux had neither. |
 | D138 | **Files open in i-mux's own editor, in a pane beside the agent, with tabs** (added 2026-12-02, at the owner's request; M131; replaces the popup editor of D27 and D45 as the default, which stays a choice): a file opened from Files, search, Go to File, the viewer's `v`, the explorer's menu, New File or MERGE CHANGES shows in an **editor pane** between the sidebar and the agent the sidebar follows (`split-window -h -b -l 55%` of that pane; `@imux_role` `editor`), not in a popup over everything, so the tree stays in sight. The editor is i-mux's own (`imux __editor`, `internal/editview` on `internal/textedit`) and works like VS Code's: a tab per file at the top (a click in Files opens a preview tab in italics that the next click replaces; an edit or a double click keeps it; ● unsaved, × closes), the file's path, line numbers, the current line, a scroll bar and a status bar; VS Code's keys (Ctrl+S, Ctrl+Z / Ctrl+Y, Ctrl+C / X / V with the system clipboard, Ctrl+A, Ctrl+F, Ctrl+G, Ctrl+W, Shift and Ctrl with the arrows…) and the mouse (click, Shift+click, drag, double and triple click, the wheel, the bar, the tabs). Later files go to the pane already there: the opener sets its `@imux_editor_open` and wakes it, with no process started. An open file an agent changes shows its new text at once when it has no edits, and saving over a change asks first; edits left unsaved when the pane goes are kept and given back (VS Code's hot exit). Files selects the file shown. Settings → Editor: **i-mux** (the default), micro, nano, Neovim, Neovim + Copilot; a chosen one opens in a popup as before. Colors for code follow (T131.2). The editor makes imux some 290 KB bigger (15.44 MB to 15.73 MB on Linux), past the 15 MiB size gate, and its colors add more: the gate is 16 MiB from v0.87 (the owner's choice, 2026-12-02). | The owner did not like the editor that opened, which covered the left panel (it looked closed) and had no tabs: "the Files view is a bit useless". VS Code's own editor (Monaco) is a browser component and cannot run in a terminal, and micro cannot be told from outside to open a file in a new tab: a tree that stays and tabs need an editor of i-mux's own. Written in Go inside imux it is the same on macOS, Linux, WSL and Windows, needs no download (micro's could be stopped by a proxy) and starts no process per click (20–270 ms each on Windows). |
 | D139 | **The limits panel shows only readings that still hold, and what the CLIs report now** (added 2026-12-02, at the owner's request; M132; refines D25): **A reading that no longer holds is not drawn.** A Claude window whose reset time has passed is left out (D25 drew it at 0 %); when none is left, a dim line says when Claude last reported. Copilot's plan reading is the newest one by its own time (not the first session that has one), and once its reset date has passed it is not drawn either: a line says when Copilot last wrote it, what it was, and that `/usage` in Copilot shows it, because newer Copilot versions (1.0.115 and later, here) no longer write `quotaSnapshots` in their session files. Its figures carry no unit ("156600 of 200000 used"): on Copilot's AI-credit billing they are AI credits, on the older one premium requests, and the snapshot does not say which. **This month on this computer** (Copilot) counts only this month: AI credits from each model call's `session.usage_record` (`copilotUsage.totalNanoAiu`, 10⁹ per credit), and premium requests as the growth of each session's `session.usage_checkpoint` / `session.shutdown` total since the month began (a session resumed this month no longer brings its whole total). The files are read backwards until they leave the month, without loading the sessions (no `sqlite3` process per session). **Claude's spend limit:** behind a Claude gateway, Claude Code also reports `rate_limits.spend_limit` (`used_percentage`, `resets_at`; with a newer gateway `used_usd`, `limit_usd` and `period`); it is recorded with the windows and drawn as a bar with "$12.30 of $500". **The user's own status line:** with an API key or a gateway of one's own (`ANTHROPIC_BASE_URL`), Claude reports no window at all, and such a gateway often shows its budget in the status line instead. `imux __statusline` already runs that line (D25), so it keeps the first line it printed that has a percentage or an amount of money (colors removed), with its time, and the panel shows it while no Claude window holds. **Copilot's limit messages:** the watcher knows the rate-limit lines of Copilot's help (`copilot help limits`): the session's, the week's, the model's and the plain one are limits, "You've used over N% of your … usage limit" is a warning. | Owner's report (2026-12-02): the panel showed Copilot at 78 % "as of Nov 23" with its reset date (Dec 1) past, and Claude at "weekly 0 %" while Claude's own status line showed a weekly budget in dollars ("why did these break again?"). Copilot stopped writing its quota and moved to AI credits; the owner's Claude moved to a company gateway, which gives Claude Code no plan windows. An old number drawn as current is worse than none. The status line is what the user already reads: it costs no process (imux runs it anyway) and needs no code for any one company's gateway. The same on every system: files are read as before, and the status line runs through `sysx.UserShell` as before (sh, Git Bash or PowerShell). |
+| D140 | **Search lives in the side panel, as VS Code's Search view** (added 2026-12-02, v0.88, at the owner's request; M133; refines D26 and D42, whose search popup goes): the rail's 🔍 shows a **Search view in the panel** instead of a 90% popup over the panes. It has a query box with Match Case (Aa), Match Whole Word (ab) and Use Regular Expression (.*), › for a replace box with Replace All, and ⋯ for "files to include" and "files to exclude" (VS Code's globs). Below them come the count and the results as a tree beside the agent; a match opens in the editor pane (D138) at its place, the match selected. Results come as you type (200 ms after the last key; a new search cancels the one before), from the files Search read before (git's list, else the walk, D63), several files at a time, every match of a line its own result, at most 10,000. **Replace** replaces one match, a file's or all of them, the last after a question in the panel. It replaces only the results shown, each checked against the file as it is now, and writes the file as the editor saves (D138); `$1` works as in VS Code (and the editor's Replace). Find in Folder… opens the view with the folder to include. The query and its options are kept per tab (`@imux_search`) and come back when the sidebar restarts. | The owner: the search "opens a huge popup, not like VS Code". It hid the agent and the editor, and the results went with it once one was opened. In the panel the results stay beside the editor while one goes through them, as in VS Code. Everything runs in the sidebar's process (goroutines, no process per search), so it is the same on macOS, Linux and Windows and costs no process start, slow on Windows (D89). Files are written through a temporary file renamed over them, as the editor does; on Windows a file another program holds open is written in place. Alt+C, Alt+W and Alt+R need the terminal's Option key as Meta on macOS, as in the editor; every toggle is a click too. |
 
 ## 4. Components
 
@@ -1647,7 +1648,8 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   deleted red) and their folders too. A file opens in a popup viewer: `bat` when installed
   (`--style=numbers,changes`), else the file with line numbers, in i-mux's pager (D42). Long
   trees scroll (wheel, ↑↓; the scroll bar).
-- **Search** (`imux __search`, popup 90%): a query line; results as you type (150 ms), grouped by
+- **Search** (v0.15 to v0.87; since v0.88 a view of the panel, "Search in the side panel", D140)
+  (`imux __search`, popup 90%): a query line; results as you type (150 ms), grouped by
   file with line numbers and the match highlighted; smart case (uppercase in the query makes it
   case-sensitive); files from `git ls-files` (tracked and untracked, not ignored) or a walk with
   the explorer's skip list, its hidden folders only while Show Hidden Files is on (v0.53, D63);
@@ -2435,7 +2437,7 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
     Select for Compare / Compare with Selected · Cut · Copy · Paste (into its folder) · Copy
     Path · Copy Relative Path · Rename… · Delete;
   - **folder:** New File… · New Folder… · Reveal / Open Containing Folder · Open in Terminal ·
-    Find in Folder… (the search popup in that folder) · Add to Agent · Cut · Copy · Paste ·
+    Find in Folder… (the Search view, with that folder to include, D140) · Add to Agent · Cut · Copy · Paste ·
     Copy Path · Copy Relative Path · Rename… · Delete;
   - **empty space and the title:** New File… · New Folder… · Reveal · Open in Terminal · Find in
     Folder… · Paste · Copy Path · Collapse Folders.
@@ -2611,11 +2613,98 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
   bar. `]` and `[` go to the next and previous change, around the ends, with "change 2 of 5" on
   the bottom row, whose hint says so. Only with a bar (the text longer than the screen); the diff
   is drawn two columns narrower for them. Other pagers have no marks.
-- **Search, drawn:** the title with the search icon and a **⊟ Collapse all** / **⊞ Expand all**
+- **Search, drawn** (the popup, until v0.87; D140 draws it in the panel): the title with the search icon and a **⊟ Collapse all** / **⊞ Expand all**
   button; `❯ query` and the count; a file row is its fold arrow, its icon (the explorer's, D35),
   its name in bold, its folder dimmed and the number of matches in a grey pill; a match row is
   its line number (dim, right-aligned) and its text with the match on an orange background; the
   selected row has a cyan `▌`. More than 5 files: they start folded, one row each (`FoldMany`).
+
+#### Search in the side panel (v0.88, D140)
+
+```
+ 🔍 │ SEARCH                 🔄 🧹 ⊟
+    │ › needle▏           Aa ab .*
+    │                            ⋯
+    │ 4 results in 2 files
+    │ ▾ 🐹 app.go  src            3
+    │     // the needle is here
+    │     needle := 1
+    │     return needle
+    │ ▸ 📝 README.md              1
+```
+
+- **Opening:** the rail's 🔍 shows the view like the others (marked while shown; a click on it
+  while shown closes the panel), and so do `3` and `/` in the sidebar and the explorer's Find in
+  Folder…. The view takes the keys: the sidebar's pane gets the focus and the cursor goes into the
+  query box, its text selected, so typing replaces it as in VS Code.
+- **The title:** SEARCH, then **Refresh** (search again), **Clear Search Results** (the boxes and
+  the results emptied) and **Collapse All** / **Expand All** (every file's matches folded or
+  shown); the label of the button under the pointer takes the title's place (D63).
+- **The boxes**, each one row on the boxes' background (the commit box's, D65), the cursor drawn
+  in the one that has it: the **query** box, `Search` while empty, with **›** on its left (Toggle
+  Replace; **⌄** while open) and **Aa** (Match Case), **ab** (Match Whole Word) and **.\***
+  (Use Regular Expression) on its right, on the accent's background while on; the **replace**
+  box, `Replace`, with **⇉** (Replace All) on its right; **⋯** (Toggle Search Details) at the
+  right of the next row opens **files to include** and **files to exclude**. In a box: typing,
+  ← →, Home End (Ctrl+A Ctrl+E), Backspace Delete, Ctrl+U Ctrl+W, a paste (on one line); Alt+C,
+  Alt+W and Alt+R the toggles; Tab and Shift+Tab the next and the previous box; ↓ or Enter the
+  first result; Esc leaves the box (the keys are the sidebar's own again: ↑ ↓ Enter, `/` back to
+  the query). A click in a box puts the cursor where it was clicked.
+- **Searching:** 200 ms after the last change to a box or a toggle, a new search cancels the one
+  before. The files are Search's as before (`search.Files`: git's list, else the walk with the
+  explorer's skip list, D63), read by up to 8 workers (one per CPU), text files under 2 MB (no
+  NUL in the first 8 KB; a BOM is left out); every match of a line is a result of its own, as
+  VS Code lists them. Case-insensitive unless Aa; with ab a match starts and ends between a word
+  character (letter, digit, `_`) and another kind; with .\* the query is a Go regular expression
+  (RE2) on one line. **Files to include / exclude** are globs separated by commas, as VS Code's:
+  `*`, `?`, `**`, `{a,b}`, `[ab]`; a pattern matches anywhere unless it starts with `./` (`src`
+  is any `src` folder or file, `*.go` any Go file, `./src` the project's own `src`), and a folder
+  that matches takes everything in it. At most 10,000 results. The project is the target pane's
+  folder, as the explorer's: another one searches again.
+- **The message** under the boxes: `4 results in 2 files`, `Searching…`, `No results found.`,
+  `Only the first 10,000 results are shown.`, an invalid pattern or glob in yellow, and after a
+  replace `Replaced 4 occurrences across 2 files.` (with how many were skipped, below).
+- **The results:** a file's row as the explorer draws files (fold arrow, icon, name, its folder
+  dimmed, the count at the right), then its matches: the line from a little before the match,
+  the match on the search highlight (`theme.Styles.Hit`); with text in the replace box, the
+  match struck through on red and the replacement after it on green (VS Code's preview). As
+  VS Code's `search.collapseResults: auto`, a file with 10 matches or more starts folded. A click
+  on a file's row folds it or opens it; the wheel and the scroll bar scroll; ↑ ↓ and Enter as
+  in the other views; a right-click on a file or a match gives the explorer's file menu.
+- **Row buttons:** the row under the pointer, or the keyboard's, shows VS Code's: on a match
+  **↪** Replace (while the replace box is open) and **×** Dismiss; on a file **⇉** Replace All
+  (open box) and **×** Dismiss. A dismissed result leaves the list, and Replace All, until the
+  next search.
+- **Opening a result:** with i-mux's editor (D138), the file in the editor pane as a preview
+  tab, the cursor at the match and the match selected (`editpane.Request.Len`); a double click
+  keeps the tab. With another editor chosen in Settings, that editor's popup at the line, as
+  before.
+- **Replacing:** ↪ replaces one match, ⇉ on a file its matches, ⇉ beside the box all of them once
+  the panel asked: `Replace 4 occurrences across 2 files with "x"?` with **Replace** and
+  **Cancel** (Enter, Esc). Only the results shown are replaced, each against the file as it is
+  now: the file is read again, and a match whose line is no longer the line found stays as it is
+  and is counted as skipped. The replacement is the text, or with .\* VS Code's `$1` … `$&` `$$`
+  (`search.Template`, the editor's Replace too, D138). The file is written as the editor saves
+  (`fileops.WriteKeep`: a temporary file renamed over it, its mode kept, a link followed; on
+  Windows a file another program holds open is written in place), its BOM and CRLF ends as they
+  were. A tab of it in the editor takes the new text (one with edits keeps them, and saving asks,
+  D138). Then the search runs again.
+- **Find in Folder…** (the explorer's menus, `imux __file find`) sets the window option
+  `@imux_search_in` (a sequence number and the folder) and wakes the window's sidebar, which
+  shows Search with `./<folder>` to include, the details open and the cursor in the query box.
+- **Kept per tab:** when a search starts the sidebar writes the query, the replace text, the
+  toggles and the details into the window option `@imux_search` (JSON); a sidebar that starts
+  (an update of imux restarts it) takes them back and searches again. The results are only the
+  sidebar's.
+- **Code:** `internal/search` (the files, `Matcher`, the parallel search, globs, `Template`,
+  `Replace`), the sidebar's `search.go` (the state, keys and actions) and `searchrows.go` (the
+  view drawn). The popup (`imux __search`, `internal/searchview`) is gone.
+- **Systems:** everything is Go in the sidebar's process, nothing to install. macOS, Linux and
+  WSL: as written. Windows: git's list when git is there (Git for Windows), else the walk; paths
+  shown with `/` as git lists them and joined with the system's separator to read and write;
+  the write's rename replaces the file, and one another program holds open is written in place,
+  as the editor does. No process per search on any system. Alt+C, Alt+W and Alt+R need Option
+  as Meta on macOS; the toggles are clicks too.
 
 #### Search in History (v0.43, D43)
 
