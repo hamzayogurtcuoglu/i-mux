@@ -18,11 +18,19 @@ Usage is counted from local session files. For exact plan percentages, see Codex
 
 | Agent | Usage shown | Source |
 |---|---|---|
-| Claude | replies and tokens in the last 5 hours | `message.usage` of recently modified session files, read backwards, deduplicated by `message.id` |
+| Claude | replies and tokens in the last 5 hours; the plan's 5-hour and weekly windows, or a Claude gateway's spend limit, while they hold | `message.usage` of recently modified session files, read backwards, deduplicated by `message.id`; the windows Claude gives its status line (`imux __statusline claude`, recorded in `~/.imux/usage/claude.json`) |
 | Antigravity | requests (model replies) and tokens today, local time | conversations in every project modified today (`~/.gemini/antigravity-cli/brain/*/…/transcript_full.jsonl`) |
-| Copilot | premium requests this calendar month | the latest `session.shutdown` / `session.usage_checkpoint` total of each session |
+| Copilot | the plan's monthly quota while its period holds; AI credits and premium requests this calendar month on this computer | the newest `quotaSnapshots.premium_interactions` (older Copilot versions only); each call's `session.usage_record` this month, and the growth of each session's `session.usage_checkpoint` / `session.shutdown` total since the month began |
 | Codex | the newest rate-limit percentages and reset times | `token_count` events with `rate_limits` (newer Codex versions only; otherwise "n/a") |
 | OpenCode | with an OpenCode Go plan: the 5-hour, weekly and monthly use and reset times; always: tokens in the last 5 hours | `opencode api experimental.usage.limits` (OpenCode 2); `session_v2` in `opencode.db` |
+
+A reading that no longer holds is not drawn. A Claude window whose reset time has passed is left
+out; with none left, the panel says when Claude last reported, and shows the last line of your own
+Claude status line that had a percentage or an amount of money in it (a company gateway often
+shows its budget there; Claude reports no plan usage with an API key or such a gateway). A Copilot
+quota past its reset date is named with the date Copilot wrote it: newer Copilot versions no longer
+write it to their files, and `/usage` in Copilot shows it. The quota's figures carry no unit: on
+Copilot's AI-credit billing they are AI credits, on the older one premium requests.
 
 ## JSON (`imux limits --json`)
 
@@ -71,7 +79,12 @@ Field names are stable; new fields may be added.
 | `usage.from` | start of the window (local midnight for `today`, the first of the month for `month`) |
 | `usage.replies` | assistant replies (Claude: unique `message.id`s; Antigravity: model replies) |
 | `usage.*_tokens` | token counts; zero values are omitted |
-| `usage.premium_requests` | Copilot premium requests |
+| `usage.premium_requests` | Copilot premium requests this month on this computer (a session resumed this month counts only this month's part) |
+| `usage.ai_credits` | Copilot AI credits this month on this computer (`totalNanoAiu` / 10⁹ of each call) |
+| `usage.copilot_quota` | Copilot's plan quota as it last wrote it: `entitlement`, `used`, `used_percent`, `unlimited`, `resets_at`, `at` (when written) and `expired` (its reset date has passed: a past period's figures) |
 | `usage.sessions` | session files that contributed |
 | `usage.opencode_go` | OpenCode with a Go plan only: `five_hour`, `weekly` and `monthly`, each `{"used_percent", "limited", "resets_at"}`; absent without Go data |
-| `usage.rate_limits` | Codex only: `{"At", "PrimaryUsedPercent", "PrimaryResetsAt", "SecondaryUsedPercent", "SecondaryResetsAt"}`; absent when Codex does not write rate limits |
+| `usage.rate_limits` | Codex, and Claude's windows that still hold: `{"At", "PrimaryUsedPercent", "PrimaryResetsAt", "SecondaryUsedPercent", "SecondaryResetsAt"}` (a window absent from Claude's reading has a zero `…WindowMinutes`); absent when there is none |
+| `usage.spend` | Claude behind a Claude gateway, while it holds: `{"used_percent", "resets_at", "used_usd", "limit_usd", "period"}` (the dollars and `period` only from a gateway that gives them) |
+| `usage.reported_at` | Claude: when it last reported its plan's windows, whether or not they still hold |
+| `usage.status_line` | Claude: `{"text", "at"}`, the last line of your own status line with a percentage or money in it |

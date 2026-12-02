@@ -60,6 +60,10 @@ var Defaults = map[session.AgentID][]Spec{
 	session.Copilot: {
 		{`exceeded your premium request allowance`, SevLimit},
 		{`(?:session|weekly) limit reached`, SevLimit},
+		// `copilot help limits` (1.0.118, D139): the session's, the week's,
+		// the model's and the plain rate limit, and warnings at 50–95 %.
+		{`you['’]?ve (?:hit|reached) (?:your|the) (?:session |weekly )?rate limit`, SevLimit},
+		{`you['’]?ve used over \d+% of your (?:session |weekly )?usage limit`, SevWarn},
 	},
 	session.Codex: {
 		{`you'?ve hit your usage limit`, SevLimit},

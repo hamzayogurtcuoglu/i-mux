@@ -47,4 +47,15 @@ func TestStatusline(t *testing.T) {
 	if out := run(); out != `mine:{"workspace":` {
 		t.Fatalf("user line %q", out)
 	}
+	// A budget in the user's line is kept for the limits panel, also when
+	// Claude reports no window (a gateway of one's own, D139).
+	testutil.WriteFile(t, script, []byte("#!/bin/sh\nprintf 'main\\n\\033[1mgw\\033[0m | $1.50 / $20 (7.5%%) weekly\\n'\n"))
+	in = `{"workspace":{"current_dir":"` + testutil.JSONStr(h.Project) + `"}}`
+	if out := run(); out != "main\n\x1b[1mgw\x1b[0m | $1.50 / $20 (7.5%) weekly\n" {
+		t.Fatalf("user line passed on %q", out)
+	}
+	u = usage.Load(paths.ClaudeUsage())
+	if u == nil || u.Line == nil || u.Line.Text != "gw | $1.50 / $20 (7.5%) weekly" || u.FiveHour == nil || u.FiveHour.UsedPercent != 72.4 {
+		t.Fatalf("kept %+v", u)
+	}
 }

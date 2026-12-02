@@ -499,25 +499,28 @@ var StatuslineTimeout = 3 * time.Second
 
 // runStatusline is Claude Code's status line when imux starts it (D25): it
 // records the plan percentages in Claude's input, then prints the user's own
-// status line (run with the same input) or a short usage line.
+// status line (run with the same input) or a short usage line. The user's
+// line is also kept when it shows a budget (D139).
 func runStatusline(e *Env, args []string) error {
 	in, _ := io.ReadAll(io.LimitReader(e.Stdin, 1<<20))
-	snap, dir := usage.ParseClaudeStatusline(in, now())
-	if snap != nil {
-		_ = usage.Save(paths.ClaudeUsage(), snap)
-	}
+	t := now()
+	snap, dir := usage.ParseClaudeStatusline(in, t)
 	if cmd := usage.UserStatusLine(paths.UserHome(), dir); cmd != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), StatuslineTimeout)
 		defer cancel()
 		argv := sysx.UserShell(cmd) // as Claude runs it: sh, or Git Bash or PowerShell (§7.9)
 		c := exec.CommandContext(ctx, argv[0], argv[1:]...)
-		c.Stdin, c.Stdout, c.Stderr = bytes.NewReader(in), e.Stdout, io.Discard
+		out := &headBuffer{max: 16 << 10}
+		c.Stdin, c.Stdout, c.Stderr = bytes.NewReader(in), io.MultiWriter(e.Stdout, out), io.Discard
+		c.WaitDelay = time.Second // a child that keeps the output open does not hold Claude
 		if dir != "" {
 			c.Dir = dir
 		}
 		_ = c.Run()
+		_ = usage.Record(paths.ClaudeUsage(), snap, usage.BudgetLine(out.Bytes()), t)
 		return nil
 	}
+	_ = usage.Record(paths.ClaudeUsage(), snap, "", t)
 	if snap != nil {
 		var parts []string
 		if w := snap.FiveHour; w != nil {
@@ -526,9 +529,25 @@ func runStatusline(e *Env, args []string) error {
 		if w := snap.Weekly; w != nil {
 			parts = append(parts, i18n.T("statusline.weekly", int(w.UsedPercent+0.5)))
 		}
+		if w := snap.Spend; w != nil {
+			parts = append(parts, i18n.T("statusline.spend", int(w.UsedPercent+0.5)))
+		}
 		fmt.Fprintln(e.Stdout, strings.Join(parts, " · "))
 	}
 	return nil
+}
+
+// headBuffer keeps the first max bytes written to it.
+type headBuffer struct {
+	bytes.Buffer
+	max int
+}
+
+func (b *headBuffer) Write(p []byte) (int, error) {
+	if room := b.max - b.Len(); room > 0 {
+		b.Buffer.Write(p[:min(len(p), room)])
+	}
+	return len(p), nil
 }
 
 // runOpenPicker is the folder picker in a popup (the sidebar's + and o):

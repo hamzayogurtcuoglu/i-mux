@@ -88,8 +88,9 @@ scan_lines     = 25
 default_expiry = "5h"
 # Start Claude Code with imux's status line (for this session only, your
 # settings files are not changed): it records the 5-hour and weekly
-# percentages Claude reports, for the limits panel. Your own status line
-# still shows.
+# percentages (or a Claude gateway's spend limit) Claude reports, and a
+# budget your own status line shows, for the limits panel. Your own status
+# line still shows.
 claude_statusline = true
 
 [bus]

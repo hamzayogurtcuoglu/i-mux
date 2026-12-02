@@ -1020,22 +1020,37 @@ weekly budget in dollars ("why did these break again?"). Newer Copilot versions 
 their plan quota and count AI credits; Claude reports no plan windows through a company gateway
 (D139).
 
-- [ ] **T132.1 Claude: windows that hold, the spend limit, the user's status line** · S
+- [x] **T132.1 Claude: windows that hold, the spend limit, the user's status line** · S
   - AC: D139: a window whose reset has passed is not drawn, nor sent in `--json`; with none left,
     "no report from Claude since <date>"; `rate_limits.spend_limit` recorded and drawn with its
     dollars; `imux __statusline claude` keeps the first line of the user's status line that has a
     percentage or money (colors removed) and the panel shows it while no window holds; unit tests
     (parsing, a reset window left out, an old reading, the status line kept and shown, Claude's
     own windows winning over it).
-- [ ] **T132.2 Copilot: the newest reading, past periods, this month only** · S
+  - Status: done (`usage.Live`, `Spend`, `Line`, `Record`, `BudgetLine`, a temporary file per
+    writer in `Save`; `__statusline` passes the user's line on and keeps it, `WaitDelay` 1 s;
+    `panel.claudePlan`, `claudeLines`, `money`). `TestParseClaudeStatusline`,
+    `TestParseSpendLimit`, `TestRecord`, `TestBudgetLine`, `TestStatusline`,
+    `TestTableReadingsThatHold`. On the owner's machine (read only) the panel says when Claude
+    last reported instead of "weekly 0 %". Not tried here: a real Claude gateway's
+    `spend_limit`; macOS and Windows (CI runs the tests there; the status line runs through
+    `sysx.UserShell` as before).
+- [x] **T132.2 Copilot: the newest reading, past periods, this month only** · S
   - AC: D139: the newest quota snapshot by its time; a snapshot past its reset date is not drawn
     but named with its date, value and `/usage`; no unit on the quota's figures; this month's AI
     credits (`session.usage_record`) and premium requests (growth of the session totals since the
     month began), files read backwards; unit tests (an older session with a newer snapshot, a
     past period, a session resumed this month counting only this month, AI credits).
-- [ ] **T132.3 Copilot's rate-limit messages** · XS
+  - Status: done (`CopilotQuotaNow` by the snapshot's time, `copilotQuotaIn` backwards,
+    `CopilotQuota.Expired`, `copilotMonthIn`, `Month.AICredits`, `copilotLines`; no session is
+    loaded, so no `sqlite3` per session). `TestCopilotQuota`, `TestCopilotMonth`,
+    `TestTableReadingsThatHold`. On the owner's machine the quota is named with the date Copilot
+    last wrote it, and this month's premium requests are this month's part of each session.
+- [x] **T132.3 Copilot's rate-limit messages** · XS
   - AC: D139: the session, weekly, model and plain rate-limit lines of `copilot help limits` are
     limits, "You've used over N% of your … usage limit" a warning; unit tests with each line.
+  - Status: done (two patterns, `’` too). `TestDefaultPatterns` with each line and a prompt that
+    names a rate limit.
 
 ## M131: i-mux's own editor, in a pane with tabs (added 2026-12-02)
 

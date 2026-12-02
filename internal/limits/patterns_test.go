@@ -37,6 +37,12 @@ func TestDefaultPatterns(t *testing.T) {
 		{"antigravity", "Quota exceeded for quota metric", SevLimit},
 		{"copilot", "You have exceeded your premium request allowance.", SevLimit},
 		{"copilot", "Weekly limit reached", SevLimit},
+		{"copilot", "You've hit the rate limit for this model.", SevLimit},
+		{"copilot", "You've hit your session rate limit.", SevLimit},
+		{"copilot", "You’ve reached your weekly rate limit.", SevLimit},
+		{"copilot", "You've hit your rate limit.", SevLimit},
+		{"copilot", "You've used over 75% of your weekly usage limit. Your limit resets Dec 7.", SevWarn},
+		{"copilot", "> add a rate limit to the login handler", ""},
 		{"codex", "■ You've hit your usage limit. Upgrade to Pro or try again in 2 days 3 hours.", SevLimit},
 		{"codex", "you have hit the usage limit of the API", ""},
 	}
