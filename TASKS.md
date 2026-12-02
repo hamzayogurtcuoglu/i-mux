@@ -1115,12 +1115,14 @@ i-mux gets its own, like VS Code's, in three steps (D138).
     `/*` coloring the lines below until undone, plain text uncolored), every language of the
     status bar colored. Seen in a real pane on the i-mux theme: VS Code's Dark+. A 100,000-line
     Go file: open 18 ms, its end 42 ms, a key and its frame 0.14 ms. imux 15.85 MB.
-- [ ] **T131.3 More of VS Code's editing** · M · deps: T131.1
-  - AC: Replace (Ctrl+H); Toggle Line Comment (Ctrl+/); move and copy lines (Alt+↑↓,
-    Shift+Alt+↑↓) and delete a line; brackets and quotes closed as they are typed; word wrap
-    (Alt+Z); a tab's right-click menu (Close Others, Close to the Right, Close Saved, Copy Path,
-    Copy Relative Path, Reveal in Files); the editor's open files back after a restart; the
-    lines changed since the last commit marked in the gutter.
+- [ ] **T131.3 More of VS Code's editing** · L · deps: T131.1
+  - AC: §9.3 "The editor", "More of VS Code's editing": Replace (⇄, Ctrl+H where it is told
+    apart, Ctrl+R; Enter one, Alt+Enter all, `$1` with a regular expression); Toggle Line
+    Comment (Ctrl+/, block comments for CSS, HTML, XML, Markdown); move, copy and delete lines
+    (Alt+↑↓, Shift+Alt+↑↓, Ctrl+Shift+K); brackets and quotes closed, stepped over, deleted in
+    pairs and surrounding a selection; word wrap (Alt+Z); the tab and text menus; the gutter's
+    changes against the index; tabs back after a restart (`@imux_editor_files`, the snapshot's
+    `editor`). Unit tests for each; README and GUIDE.
 
 ## M130: The phone told when work is done, and answering from the notification (added 2026-12-01)
 

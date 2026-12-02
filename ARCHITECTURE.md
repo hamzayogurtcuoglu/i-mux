@@ -1824,6 +1824,40 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   has its colors; plain text has none. The colors are the theme's (keywords mauve, strings green,
   numbers and constants peach, types yellow, functions blue, comments overlay1 in italics), and
   VS Code's Dark+ in 256 colors on the i-mux theme.
+- **More of VS Code's editing (v0.87, T131.3):**
+  - **Replace:** ⇄ at the Find box's left (or Ctrl+H where the terminal tells it from
+    Ctrl+Backspace, which most send as the same ^H; Ctrl+R everywhere) opens a second row: the
+    replacement (`$1` … with a regular expression), Enter replaces the match gone to and goes
+    on, Alt+Enter (or ⇉) replaces them all as one step to undo; Tab goes between the rows.
+  - **Toggle Line Comment** (Ctrl+/): the selected lines (the cursor's) get the language's line
+    comment (`//`, `#`, `--` …) at their least indentation, or lose it when all have it; a
+    language with block comments only (CSS, HTML, XML, Markdown) wraps each line (`/* … */`,
+    `<!-- … -->`).
+  - **Lines:** Alt+↑ / Alt+↓ move the selected lines, Shift+Alt+↑ / ↓ copy them up or down,
+    Ctrl+Shift+K deletes them (Ctrl+X without a selection, everywhere); each one step to undo.
+  - **Brackets and quotes:** typing `(`, `[` or `{` adds its closer before a blank, the line's
+    end or a closer; a quote (the language's: `"` `'`, `` ` `` in JavaScript, Go and shells;
+    none in prose) does the same outside a word, a string and a comment; typing a closer or a
+    quote where it already is steps over it; Backspace between a pair deletes both; with a
+    selection, a bracket or a quote surrounds it.
+  - **Word wrap** (Alt+Z, for the editor's tabs until it closes): long lines go on in the rows
+    below, broken after a blank where there is one; ↑ ↓, PgUp and PgDn go by rows, the line
+    number shows on a line's first row, the mouse clicks rows.
+  - **Menus:** a right-click on a tab: Close, Close Others, Close to the Right, Close Saved,
+    Close All (each tab with edits asks), Copy Path, Copy Relative Path, Reveal in Files (the
+    sidebar's Files view, the file selected); in the text: Cut, Copy, Paste, Select All, Find,
+    Replace, Go to Line, Toggle Line Comment. A box at the pointer: ↑ ↓ and Enter, a click,
+    Esc or a click outside closes it.
+  - **Changes in the gutter:** a tab of a file git tracks marks the lines that differ from the
+    file's staged version (the index, as VS Code's quick diff): a green bar for added lines, a
+    blue one for changed lines, a red mark where lines were removed, worked out from the
+    tab's text, unsaved edits included (`git show :./<name>` when the tab opens and when the
+    pane gets the focus; a line diff in the editor, common ends first). Untracked and ignored
+    files, and files outside a repository, have none.
+  - **Tabs back after a restart:** the editor keeps its tabs (each file, its line and column,
+    the one shown) in the pane's `@imux_editor_files`; snapshots record them with their tab,
+    and a restored tab of i-mux opens its editor pane again with those files (those still
+    there), the one shown and its line as they were.
 - **In a popup:** an editor chosen in Settings (micro, nano, Neovim, Neovim + Copilot, a command
   of one's own) opens in a popup as before (D27). With i-mux's editor, a file opened from a popup
   that has no pane to send it to (a skill's, a job's, an environment's) opens in the same editor
@@ -3278,6 +3312,7 @@ written (in the agent CLIs, or by hand; i-mux does not write agents).
 | `@imux_role` | `editor` | the sidebar, the "No agents" pane, the editor's opener | what i-mux draws in the pane: `sidebar`, `empty` ("No agents"), `editor` (D138); none for agents and terminals |
 | `@imux_editor_pid` | `48213` | the editor | the editor process, woken when a file is handed over (D138) |
 | `@imux_editor_open` | `17 {"path":…}` | the editor's opener | the last file handed over: a sequence number and the request (D138) |
+| `@imux_editor_files` | `{"files":[{"path":…,"line":12}],"active":0}` | the editor | its tabs, for snapshots: a restored tab of i-mux opens them again (D138, T131.3) |
 
 ### 9.5 Launch, switch and exit mechanics
 
