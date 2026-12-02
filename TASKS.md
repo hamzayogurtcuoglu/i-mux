@@ -1012,6 +1012,21 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M134: Moving a pane with the mouse, like VS Code (added 2026-12-02)
+
+User request: "can we move the windows with the mouse, anything anywhere, as VS Code does?": a
+pane dragged by its title to another pane's side, its centre or another tab (D141). The drag and
+its drop zones are the engine's (i-mux-core's task); i-mux binds it and follows the moves.
+
+- [ ] **T134.1 Panes dragged by their title** · M · deps: i-mux-core's pane drag task
+  - AC: D141, §9.3 "Moving a pane with the mouse": the pin moved to the engine with the pane
+    drag; the binding (a drag on a pane's label moves it, elsewhere on a border resizes; never a
+    sidebar); sidebars refuse drops; after a move the sidebars keep their width, tab names and
+    labels follow, a tab left empty behaves as when its last pane exits, the editor pane stays
+    its window's editor. e2e on the engine: a title dropped on another pane's left part joins
+    it there, on its centre swaps them, on a tab moves it into that tab; Esc cancels; a drag on
+    a border away from a title still resizes. GUIDE and README.
+
 ## M133: Search in the side panel, like VS Code's (added 2026-12-02)
 
 User request: the search opened a large popup over the panes, "not like VS Code"; it should be a
