@@ -1036,7 +1036,8 @@ i-mux gets its own, like VS Code's, in three steps (D138).
     agent with the file, a second file is a second tab, typing and Ctrl+S write it, an agent's
     change shows, Ctrl+W on the last tab closes the pane; README and GUIDE.
 - [ ] **T131.2 Colors for code** · M · deps: T131.1
-  - AC: D138: syntax colors from the theme (VS Code's Dark+ on the i-mux theme) for Go, Python,
+  - AC: D138: the size gate at 16 MiB (`make size`, CI's size job, §17), as the editor alone
+    passes 15 MiB. Syntax colors from the theme (VS Code's Dark+ on the i-mux theme) for Go, Python,
     JavaScript and TypeScript, JSON, YAML, TOML, Markdown, shell, Rust, C, C++, C#, Java,
     Kotlin, Swift, HTML and XML, CSS, SQL, Makefile, Dockerfile, Ruby, PHP, Lua, PowerShell,
     ini and `.env`, diffs; block comments and strings that span lines; only the lines shown
