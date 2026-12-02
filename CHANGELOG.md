@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.89.0] - 2026-12-02
+
 ### Added
 
 - **Move a pane with the mouse, as in VS Code.** Drag a pane by its label (its title on the top
