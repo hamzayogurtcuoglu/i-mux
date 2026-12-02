@@ -6,6 +6,32 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.88.0] - 2026-12-02
+
+### Added
+
+- **Search in the side panel, like VS Code's.** The rail's 🔍 shows a Search view in the panel,
+  beside the editor, instead of a popup over the panes. Type in its box and the project is
+  searched as you type, several files at a time. **Aa** matches case, **ab** whole words and
+  **.\*** a regular expression (Alt+C, Alt+W, Alt+R). **⋯** adds files to include and to
+  exclude, with VS Code's patterns (`*.go`, `src`, `./docs`). Results are grouped by file with
+  its icon and count; a file with many matches starts folded. Click a match, or ↓ and Enter, to
+  open the file in the editor at that place with the match selected.
+- **Replace in files.** **›** opens the replace box and each match shows what it becomes. ↪
+  replaces one match, ⇉ on a file its matches, and ⇉ beside the box all of them after asking;
+  `$1` works with a regular expression, and × hides a result. Each file is checked as it is now
+  (a line that changed since the search is left alone) and written as the editor saves it, its
+  line ends and encoding kept.
+
+### Changed
+
+- **Find in Folder…** in Files opens the Search view on that folder instead of a popup.
+- The search keeps its query when the sidebar restarts, for example after an update.
+
+### Removed
+
+- The search popup (`imux __search`).
+
 ## [0.87.0] - 2026-12-02
 
 ### Added
