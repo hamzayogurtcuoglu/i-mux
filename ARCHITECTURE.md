@@ -217,6 +217,7 @@ done by the engine, i-mux-core, on a dedicated socket. i-mux only:
 | D135 | **Photos go through the relay** (added 2026-12-01, at the owner's request; M128; refines D115, D118): a photo from the phone (D118: a JPEG of at most 2048 px, base64 in a sealed message, about 0.5–1.5 MB a request) was refused by every relay, which took 64 KiB a request (`413`), and since D132 a computer with a relay is reached only through it: the phone sent no photo at all (found 2026-12-01 while trying the relay behind nginx). The relay takes `POST /r/R/api/upload` up to 17 MiB, what the computer reads for it (twice `MaxImage` and 1 MiB: base64 twice, and JSON), and every other request up to 64 KiB as before, by `Content-Length` and while reading. Not in parts as D127's file saves: a photo would be about 30 requests and an 8 MB one 300, against the relay's 20 a second per address; the relay still sees only a path and a length. A relay before v0.1.2 keeps refusing photos until it is updated (its install line, or its Docker image), and a proxy in front of a relay must let 17 MiB through (nginx: `client_max_body_size 17m`, in the relay's README). Every system: the change is the relay's alone, the same wherever it runs; i-mux is unchanged on macOS, Linux and Windows. | The phone's 📎 must work wherever the phone is, and with a relay it is everywhere; one request a photo is the simplest, and the relay's other limits stay. |
 | D136 | **The phone's app comes from GitHub Pages; a relay carries only sealed messages** (added 2026-12-01, at the owner's request; M129; refines D115, D117, D130, D132): a relay passed the app's own files, and every room of a relay shares one origin (D130), so any page there runs beside the phone's keys: whoever held the relay's secret could connect a computer of their own whose page, once the phone opened it (a link they sent), used the keys of every pairing on that relay, and a relay's server, taken, could change the app itself (found 2026-12-01 while explaining the relay to the owner; D132 only stopped the keys from being read out). Each release now publishes `internal/phone/web` to GitHub Pages at `https://hamzayogurtcuoglu.github.io/i-mux/app/<vX.Y.Z>/`, kept for good (`app/latest/` and a stable `app/sw.js` are the newest's), and through a relay the QR code opens it there: `…/app/<version>/#c=<host>/<room>&p=<token>.<key>`, all after `#`, which no server receives (an https relay's address short and unescaped, a loopback test relay's in full, and the QR code at level L where M cannot hold it, so a relay's long name still fits). The version is the computer's release (`vX.Y.Z` of `X.Y.Z`, of git describe's `vX.Y.Z-N-g…`; `latest` for a build of no release and for Go's own stamp of a checkout, `vX.Y.(Z+1)-0.<time>-…`, which names a release not out yet); `IMUX_PHONE_APP` names another place for the app (tests, a fork). The app calls the computer's API across origins, at `<relay>/r/<room>/api/…`, with requests a browser sends without asking first (`GET`, and `POST` of a `text/plain` body, with no header of its own), so every relay forwards them as before; the computer answers its API with `Access-Control-Allow-Origin: *`: each answer is sealed for one phone or says only that it is refused, nothing uses cookies, and the relay drops `Origin`, so the computer could not tell which page asked anyway. The computer serves no app through a relay (anything over its relay connection, which the computer marks itself, since a taken relay could leave its own `X-Imux-Relay` off; the header counts from anywhere): a page asked for there gets `410` and a short page, in English and Turkish, saying to pair the phone again; a phone paired through a relay is marked so (`relay`), and through a relay only those are taken, so keys that a relay's own pages kept before are refused there (the owner forgets those phones, `f`). On the app's origin, one for every computer on every relay, each pairing is kept under its API's address (localStorage `imux-phone:<address>`, its key in IndexedDB under the same name), the last one used opens by itself, and the switcher (D130) lists them all; hello carries the computer's version, and an app of another version goes to that version's page when it is published, keeping the pairing. Notifications: a service worker per computer, `app/sw.js` with the scope `app/c/<room>/`, whose tap opens that computer's page. The page sets its own Content-Security-Policy (`connect-src 'self' https:`, and this machine's `http://` for tests) and does not run in a frame. On the LAN and with Tailscale (D120) the computer serves the app as before: no relay is in between there. Phones paired through a relay pair again once. Every system: the computer's side is the same Go code everywhere; the app runs in Safari (iOS, its home-screen app too), Chrome (Android) and desktop browsers, which all send these requests without asking first and keep one origin's storage from another's; GitHub Pages serves it over HTTPS. Trust moves from the relay to GitHub and this repository, where the computer's own program comes from already; the account keeps no other Pages site, which would share the origin. | The relay must carry messages it cannot read, not the program that holds the keys: with the app from a place the relay does not control, neither a relay's secret nor its server reaches the phone's keys. |
 | D137 | **Notifications that say an agent finished, and answer a prompt from the notification** (added 2026-12-01, at the owner's request; M130; refines D117, D132, D136): the phone was told only when an agent started to need it. **Finished:** an agent that worked at least 30 s (`DoneAfter`) and then stopped (working to idle) is pushed too: `<agent> · <project>` and "finished" (a locked phone: `An agent finished`), with its pane, so a tap opens it; a phone turns it off in the app's menu (its subscription's `no_done`, sent again when changed). **Answer from the notification:** when an agent starts to need the phone and its screen ends in a permission prompt (`approve.Find`), the push carries the prompt's hash and two actions, **Allow** and **Deny**. Neither for a locked phone, nor for one that only watches, which get the plain notification. An action is sent by the service worker itself: the app keeps, beside the device key in IndexedDB, a record for the worker's scope (`ctx:<scope>`: the device id, its API's address and its key's name), and the worker seals `answer` (pane, yes or no, the hash) with that key as the page does. The computer answers only an agent pane, only while the prompt on its screen has the same hash (409 otherwise: it changed, so nothing is pressed), and never for a watching or locked phone: Allow presses the key Auto-approve would (`approve.Answer` with the approve words; OpenCode's button only when its colors show it highlighted), Deny presses Escape, which each CLI takes as no. When the action cannot be sent (no record, a raw key, offline, refused) the worker opens the agent as a tap does. Every system: the computer's side is the same Go code; actions show on Android and desktop Chrome, Edge and Firefox; Safari on iOS has no notification actions, so there a tap opens the agent as before. | Telling the phone that work is done, and letting it answer the common question without opening the app, is what the phone apps for coding agents do; i-mux had neither. |
+| D138 | **Files open in i-mux's own editor, in a pane beside the agent, with tabs** (added 2026-12-02, at the owner's request; M131; replaces the popup editor of D27 and D45 as the default, which stays a choice): a file opened from Files, search, Go to File, the viewer's `v`, the explorer's menu, New File or MERGE CHANGES shows in an **editor pane** between the sidebar and the agent the sidebar follows (`split-window -h -b -l 55%` of that pane; `@imux_role` `editor`), not in a popup over everything, so the tree stays in sight. The editor is i-mux's own (`imux __editor`, `internal/editview` on `internal/textedit`) and works like VS Code's: a tab per file at the top (a click in Files opens a preview tab in italics that the next click replaces; an edit or a double click keeps it; ● unsaved, × closes), the file's path, line numbers, the current line, a scroll bar and a status bar; VS Code's keys (Ctrl+S, Ctrl+Z / Ctrl+Y, Ctrl+C / X / V with the system clipboard, Ctrl+A, Ctrl+F, Ctrl+G, Ctrl+W, Shift and Ctrl with the arrows…) and the mouse (click, Shift+click, drag, double and triple click, the wheel, the bar, the tabs). Later files go to the pane already there: the opener sets its `@imux_editor_open` and wakes it, with no process started. An open file an agent changes shows its new text at once when it has no edits, and saving over a change asks first; edits left unsaved when the pane goes are kept and given back (VS Code's hot exit). Files selects the file shown. Settings → Editor: **i-mux** (the default), micro, nano, Neovim, Neovim + Copilot; a chosen one opens in a popup as before. Colors for code follow (T131.2). | The owner did not like the editor that opened, which covered the left panel (it looked closed) and had no tabs: "the Files view is a bit useless". VS Code's own editor (Monaco) is a browser component and cannot run in a terminal, and micro cannot be told from outside to open a file in a new tab: a tree that stays and tabs need an editor of i-mux's own. Written in Go inside imux it is the same on macOS, Linux, WSL and Windows, needs no download (micro's could be stopped by a proxy) and starts no process per click (20–270 ms each on Windows). |
 
 ## 4. Components
 
@@ -288,7 +289,10 @@ imux/
 │   ├── launch/                   # __exec implementation (spec read, env, argv limits, execve)
 │   ├── watch/                    # daemon: pidfile lock, loop, detector, actions, status bar
 │   ├── limits/                   # pattern sets, reset-time parsing, usage stats, panel render
-│   └── bus/                      # panes/read/send/wait, target resolution, idle detection
+│   ├── bus/                      # panes/read/send/wait, target resolution, idle detection
+│   ├── editpane/                 # the editor pane: made beside the agent, files handed to it (D138)
+│   ├── editview/                 # i-mux's own editor: tabs, drawing, keys, mouse, files (D138)
+│   └── textedit/                 #   its text: lines, cursor, selection, undo, find (pure)
 ├── testdata/                     # SYNTHETIC fixtures only (see TASKS.md, testing strategy)
 ├── e2e/                          # end-to-end tests: separate the engine socket, fake agents
 │   └── fakeagents/               # shell scripts that record argv/env and print screens;
@@ -1685,23 +1689,134 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   ⇅ Sync / ↑ Push / ↓ Pull: a popup running git with its output, ending on "press Enter".
   ⎇ branch: a menu of local branches (checkout) and "New branch…". HISTORY: `git log -n 15`; a
   click shows the commit (`git show --stat --patch`). Every action refreshes the view at once.
-- **Editing:** a file click in the explorer or Enter on a search result opens the editor in a
-  popup at the line: `editor` in the config, else micro (on the PATH, or the one i-mux got: D45),
-  $VISUAL, $EDITOR, nano, vim (`+set mouse=a`). micro gets `-scrollbar true` (a `┃` at the
-  right edge), nano 5.0+ `--indicator --mouse`. Right-click on a file: Edit, View, Open in VS Code
-  (when its `code` CLI or app is found). In the file viewer `v` opens the editor at the first line
-  shown.
-- **Getting micro (D45):** when the editor would be nano or vi because nothing else is chosen or
-  installed, the editor popup first shows a small dialog: "Files open in nano", what micro is,
-  **Get micro** (Enter, `g`) and **Use nano** (`n`, remembered in `state.json`). Get micro
-  downloads `micro-2.0.15-<os>.tar.gz` (linux64-static, linux-arm64, osx, macos-arm64; 5 MB;
-  `IMUX_MICRO_URL` for a mirror) with its progress, checks its SHA-256, unpacks `micro` into
-  `~/.imux/tools/micro-2.0.15/`, and opens the file in it. `imux editor` says which editor files
-  open in; `imux editor install` gets micro; Settings → **Editor** → micro (when micro is missing, v0.46)
-  runs it in a popup.
+- **Editing:** a file click in the explorer or Enter on a search result opens the file at the
+  line: in i-mux's own editor pane by default (v0.87, D138: "The editor" below), else in a popup
+  running the editor chosen in Settings or `editor` in the config: micro (on the PATH, or the one
+  i-mux got: D45), nano, Neovim or a command of one's own; when that one is missing, $VISUAL,
+  $EDITOR, nano, vim (`+set mouse=a`). micro gets `-scrollbar true` (a `┃` at the right edge),
+  nano 5.0+ `--indicator --mouse`. Right-click on a file: Edit, View, Open in VS Code (when its
+  `code` CLI or app is found). In the file viewer `v` opens the editor at the first line shown.
+- **Getting micro (D45):** `imux editor install` and Settings → **Editor** → micro (when micro is
+  missing, v0.46) download `micro-2.0.15-<os>.tar.gz` (linux64-static, linux-arm64, osx,
+  macos-arm64; 5 MB; `IMUX_MICRO_URL` for a mirror) with its progress, check its SHA-256 and
+  unpack `micro` into `~/.imux/tools/micro-2.0.15/`. `imux editor` says which editor files open
+  in. Until v0.87 the first file opened without an editor chosen asked whether to get micro
+  ("Files open in nano": **Get micro** / **Use nano**); since i-mux has its own editor it no
+  longer asks.
 - **Mouse:** the viewers (i-mux's pager, D42), the folder picker and the search popup scroll with
   the wheel and their scroll bar; search results fold per file (click the file, ← →) and all at
   once (Tab, or the button in the title).
+
+#### The editor (v0.87, D138)
+
+```
+ 🤖 │ EXPLORER · api     │  main.go  ×  README.md ●   config.toml    │ Claude
+ 📁 │ ▾ 📁 cmd           │ cmd › api                                  │ > fix the
+ 🔍 │     main.go        │  12   func main() {                       ┃│
+ 🔀 │ ▸ 📁 internal      │  13       cfg := load()                   ┃│
+    │   README.md        │  14       run(cfg)▏                        │
+    │                    │ Ln 14, Col 17   Spaces: 4   UTF-8   LF   Go │
+```
+
+- **Where:** files open in an **editor pane**, not a popup: a click on a file in Files, Enter in
+  search, Go to File (Ctrl+P), the file viewer's `v`, Open in the explorer's menu, New File, a
+  file of MERGE CHANGES and Settings → Config file. The first makes the pane: `split-window -h -b
+  -l 55%` of the target pane (the agent the sidebar follows), so the editor sits between the
+  sidebar and the agent, as VS Code's editor sits between its explorer and its chat. In the same
+  engine call the new pane gets `@imux_role` `editor`, `@imux_cwd` (the project) and
+  `@imux_label` (the border's "Editor"). Later files go to that pane as tabs: one editor pane per
+  i-mux tab, the one used last (the window option `@imux_editor`) when Open to the Side made
+  another beside it. The pane gets the focus. Closing its last tab closes the pane, and the agent
+  gets its room back.
+- **Handing a file over:** the opener (the sidebar in its own process, or the popup of search, Go
+  to File or the viewer, which know the pane through `--pane`) sets the editor pane's
+  `@imux_editor_open` to a sequence number and the request as JSON (path, line, column, preview
+  or not), selects the pane and wakes the editor (`@imux_editor_pid`: SIGUSR1, a named event on
+  Windows). The editor reads the option when woken, and every second anyway, and takes a number
+  only once. No file is written and no process starts; clicks are seconds apart, the editor
+  reads within milliseconds.
+- **Not an agent:** the sidebars' agents and target pane, the phone, snapshots and the agent
+  menus leave editor panes out, as they leave sidebars out. A tab whose agents are gone but
+  whose editor is open keeps its sidebar, and gets the "No agents" pane beside the editor.
+- **Tabs:** a row at the top: each file's icon (Files' icons, D35), its name, ● while it has
+  unsaved edits, × to close it (on the open tab, and on the one under the pointer). The open tab
+  is on the editor's background, the others on the strip's, as i-mux's tab bar (D91). A click in
+  Files opens a **preview** tab, its name in italics, which the next click replaces; typing in
+  it, or a double click on its tab or on the file in Files, keeps it. Tabs that do not
+  fit scroll, the open one kept in sight, `‹` and `›` at the ends. Ctrl+W closes the open tab,
+  Ctrl+PgDn / Ctrl+PgUp go to the next and previous (Ctrl+Tab / Ctrl+Shift+Tab where the
+  terminal tells them apart), Alt+1…9 to the first nine, a middle click closes one.
+- **Around the text:** the file's folders above it (VS Code's breadcrumbs); line numbers, the
+  cursor's brighter; the cursor's line on a lighter background; a scroll bar (D42); the status
+  bar: `Ln 14, Col 17` (and `(12 selected)`), `Spaces: 4` or `Tab Size: 4`, `UTF-8` (`with BOM`),
+  `LF` or `CRLF`, the language, and what just happened (Saved, Reloaded, an error). Long lines
+  scroll sideways with the cursor; no wrapping. A bar cursor (DECSCUSR 6), shown while the pane
+  has the focus (mode 1004).
+- **Keys** (VS Code's on Linux and Windows): typing; Enter keeps the line's indentation (one more
+  after `{`, `(`, `[` or a line's last `:`); Tab and Shift+Tab indent and outdent (the selected
+  lines when the selection spans lines); Backspace, Delete; Ctrl+Backspace (Alt+Backspace) and
+  Ctrl+Delete a word; the arrows, Home (the first non-blank, then column 1), End, PgUp, PgDn,
+  Ctrl+Home, Ctrl+End, Ctrl+← / → by words, each with Shift to select; Ctrl+A all, Ctrl+L the
+  line; Ctrl+Z undo, Ctrl+Y and Ctrl+Shift+Z redo (typing undoes a word at a time); Ctrl+C /
+  Ctrl+X copy and cut the selection, or the line when nothing is selected, Ctrl+V pastes (a line
+  copied that way goes in above the cursor's line, as in VS Code); Ctrl+S saves; Ctrl+F finds,
+  Ctrl+G goes to a line; Ctrl+Q closes the editor. Ctrl+P is Go to File's (the engine's key),
+  Ctrl+B the engine's prefix.
+- **Find:** Ctrl+F opens a box at the top right, with the selection (or the word at the cursor)
+  in it; every match is marked as search marks them (Hit), the one gone to on the selection's
+  background, and the box says `3 of 12` (`No results`). Enter and F3 go to the next, Shift+Enter
+  and Shift+F3 to the previous, around the ends; Alt+C matches case, Alt+W whole words, Alt+R a
+  regular expression (RE2); Esc closes it. Ctrl+G asks for a line (`:42` or `42:7`), Enter goes.
+- **Mouse:** a click places the cursor (and closes Find), Shift+click and a drag select (a drag
+  past the top or bottom scrolls), a double click selects a word, a triple click the line, a
+  click on a line number the line; the wheel scrolls three lines (Shift: sideways); a click or
+  a drag on the bar scrolls there; tabs as above. Presses, motions and releases reach the pane
+  (`mouse_any_flag`: the engine's own bindings pass them on, D36), and the editor counts double
+  and triple clicks itself (400 ms, the same cell).
+- **Clipboard:** a copy goes to the engine's buffer (`set-buffer -w`: the terminal's clipboard
+  through OSC 52, over SSH too) and to the system's (`fileops.CopyText`, in the background). A
+  terminal's own paste (Cmd+V, Windows Terminal's Ctrl+V: a bracketed paste) is typed as it
+  comes; a Ctrl+V that reaches the editor reads the system clipboard (`pbpaste`; `wl-paste`,
+  `xclip`, `xsel`; PowerShell's `Get-Clipboard` under WSL and on Windows; `IMUX_PASTE_COMMAND`
+  for tests), else the engine's buffer, else the editor's last copy.
+- **Files:** UTF-8; a BOM is kept; lines end in LF or CRLF as most of the file's do; no newline
+  is added at the end of a file without one. A tab is drawn to the next 4th column; a file
+  indented with tabs gets tabs from Tab, one indented with spaces its width of spaces (the first
+  indented lines say which, as VS Code's "detect indentation"). Binary files (a NUL in the first
+  8 KB, or not UTF-8) and files over 16 MB do not open: the tab says why, and Open in VS Code is
+  the way. Saving writes a temporary file beside the real one (links followed) with its mode and
+  renames it over it; where the rename is refused (Windows: another program holds the file) it
+  writes in place.
+- **When an agent changes a file:** the editor looks at its open files' size and time every
+  second, when it gets the focus and when woken. A tab without edits shows the new text at once,
+  its cursor and scroll kept (VS Code does the same), "Reloaded" in the status bar. A tab with
+  edits keeps them, and saving asks: **Overwrite**, **Reload** (the edits go) or **Cancel**. A
+  deleted file's tab says so; saving writes it again.
+- **Unsaved edits:** closing a tab with edits asks **Save**, **Don't Save** or **Cancel** (Enter,
+  `n`, Esc), and Ctrl+Q asks for each. When the pane goes without asking (its tab or project
+  closed, i-mux quit: SIGHUP, SIGTERM, Windows' close event), each file's edits are written to
+  `~/.imux/editor/unsaved/<hash>.json` (0600) and given back, marked unsaved, the next time the
+  file opens in the editor (VS Code's hot exit); one older than the file's last change on disk
+  is given back too, with a message that the file changed since.
+- **Look:** the theme (D68): the text on the theme's pane background (on the i-mux and terminal
+  themes the terminal's own), the current line on surface0, the selection on selection_bg, line
+  numbers in overlay0 and the cursor's in text, the tab strip as the tab bar's.
+- **In a popup:** an editor chosen in Settings (micro, nano, Neovim, Neovim + Copilot, a command
+  of one's own) opens in a popup as before (D27). With i-mux's editor, a file opened from a popup
+  that has no pane to send it to (a skill's, a job's, an environment's) opens in the same editor
+  inside that popup; closing its last tab closes the popup.
+- **Systems:** the editor is imux itself drawing in an engine pane, so it runs wherever i-mux
+  does, with nothing to install or update but imux (micro's download, which a proxy can stop, is
+  not needed). Ctrl with a letter, and the arrows, Home, End, PgUp and PgDn with Shift, Ctrl or
+  Alt, reach it in every terminal, Windows' ConPTY included; Ctrl+Shift+Z and Ctrl+Tab only where
+  the terminal reports extended keys (the editor asks with `CSI > 4 ; 1 m`: xterm, iTerm2, kitty,
+  WezTerm, Ghostty, foot), so each has a key every terminal sends (Ctrl+Y, Ctrl+PgDn). On macOS,
+  Alt needs the terminal's Option as Meta, and Cmd+C / Cmd+V stay the terminal's. Reading the
+  clipboard starts a process (about half a second with PowerShell, so on Windows and under WSL a
+  terminal's own paste is the fast one); writing it starts one in the background; opening a file
+  in the pane starts none. A file another program holds open on Windows is written in place;
+  paths are compared as `sysx.PathKey` does (no case on Windows); every path goes as an argv.
+  Hot exit works on Windows too: Go turns the console's close event into SIGTERM.
 
 #### Closing the side panel (v0.21)
 
@@ -1792,12 +1907,13 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   messages by, v0.23 to v0.54, went with ✨,
   D65.)
   The values have keys 1, 2, 3…; `imux __settings menu <row>` opens one.
-- **Editor:** **Auto** (`editor = ""`: micro, `$VISUAL`, `$EDITOR`, nano; the row says which),
-  **micro** (got first when missing: `imux editor use micro` in a popup, D45), **nano**,
+- **Editor:** **i-mux** (`editor = ""`, the default since v0.87: i-mux's own editor in a pane,
+  D138), **micro** (got first when missing: `imux editor use micro` in a popup, D45), **nano**,
   **Neovim** (`editor = "nvim"`; when missing a popup says how to install it and offers `sudo
   apt-get install neovim` or `brew install neovim`), **Neovim + Copilot** (AI completion, D30:
   `imux __completion setup` in a popup; then **Sign in to GitHub Copilot…** is a row). Choosing
-  any other turns AI completion off.
+  any other turns AI completion off. Until v0.87 the first row was **Auto** (micro, `$VISUAL`,
+  `$EDITOR`, nano).
 - It applies at once: commands read the config each time; sidebars and the watcher reload it
   when its modification time changes.
 
@@ -3136,6 +3252,9 @@ written (in the agent CLIs, or by hand; i-mux does not write agents).
 | `@imux_fallback` | path to spec | switch (resume) | fallback LaunchSpec if a resume dies within 10 s |
 | `@imux_lock` | pid | switch | guards against concurrent switches on one pane |
 | `@imux_env` | `glm` | `imux env apply`/`clear` | the environment the pane's programs run with (D84) |
+| `@imux_role` | `editor` | the sidebar, the "No agents" pane, the editor's opener | what i-mux draws in the pane: `sidebar`, `empty` ("No agents"), `editor` (D138); none for agents and terminals |
+| `@imux_editor_pid` | `48213` | the editor | the editor process, woken when a file is handed over (D138) |
+| `@imux_editor_open` | `17 {"path":…}` | the editor's opener | the last file handed over: a sequence number and the request (D138) |
 
 ### 9.5 Launch, switch and exit mechanics
 
@@ -3316,9 +3435,10 @@ Agents use their own shell tool to call i-mux. Inside a pane, `TMUX`, `TMUX_PANE
 | `imux doctor` | The engine presence/version and terminfo, agents installed (paths, versions, nvm PATH), `~/.imux` perms, socket, watcher status, key hints (VS Code), CLI flag sanity checks via `--help` parsing (never with a prompt). |
 | `imux web [open <file\|url>\|stop]` | The live preview (D47): the folders served and their pages; open a page; stop the servers. |
 | `imux env [ls\|new [<name>]\|edit <name>\|rm <name>\|apply <name> [--pane %N] [--yes]\|clear [--pane %N] [--yes]]` | Environments (D84): list them (names and keys, never values), make one (with no name, in a terminal: the New environment dialog) or edit one in the editor, delete one, apply one to a pane or remove it (an agent asks first unless `--yes`). |
+| `imux editor [install [--yes]\|use auto\|micro\|nano\|nvim]` | Which editor files open in (i-mux's own by default, D138); get micro (D45); choose one, as Settings → Editor does. |
 | `imux config [init\|path\|show]` | Write a commented default config / print the path / print the effective config. |
 | `imux version` | Version, commit, build date. |
-| internal | `__exec <spec>`, `__menu [--sessions\|--session <agent>:<id>]`, `__click <range-arg>`, `__pane-died`, `__watch run\|ensure\|stop\|status`, `__status` |
+| internal | `__exec <spec>`, `__menu [--sessions\|--session <agent>:<id>]`, `__click <range-arg>`, `__pane-died`, `__watch run\|ensure\|stop\|status`, `__status`, `__edit [--line N] [--pane P] <path>` (a file in the editor: its pane, or inline), `__editor [--root DIR] [--line N] [--preview] <path>` (i-mux's editor, D138) |
 
 Session naming: `<sanitized basename(cwd)>-<first 4 hex of sha256(cwd)>`. The engine forbids `.` and `:`
 in session names.
@@ -3532,6 +3652,7 @@ sequenceDiagram
 | `auto/<id>/` | 0700 | `imux __auto exec` | a schedule's runs: `runs.json` (the last 20, with their command line), `<start>.log` each (the CLI's output, line by line), `current.json` and `run.lock` while one runs |
 | `models.json` | 0600 | the Scheduler's Run panel | each agent CLI's models, for a day (D61) |
 | `commit/<hash>.txt` | 0600 | the Git view's commit message box (atomic rename) | a project's commit message while it is written; gone once committed (D65) |
+| `editor/unsaved/` | 0700 | i-mux's editor | `<hash>.json` (0600): a file's edits left unsaved when its editor pane went (path, text, when), given back when the file opens again and deleted then (D138) |
 | `env/` | 0700 | the Env view, `imux env`; the user edits them | `<name>.env` (0600): an environment's `KEY=VALUE` lines (D84); `.apply-<random>` (0600) while a shell takes one, deleted by the shell |
 | The engine socket | engine-managed | The engine | `/tmp/imux-core-<uid>/imux` (dir 0700) |
 

@@ -1012,6 +1012,42 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M131: i-mux's own editor, in a pane with tabs (added 2026-12-02)
+
+User request: the editor that opened from Files was not liked: it covered the left panel, which
+looked closed, and had no tabs as VS Code has ("the Files view is a bit useless"). Asked whether
+to write an editor of our own or use VS Code's; VS Code's (Monaco) cannot run in a terminal, so
+i-mux gets its own, like VS Code's, in three steps (D138).
+
+- [ ] **T131.1 The editor pane and its tabs** · L
+  - AC: D138, §9.3 "The editor": `imux __editor` (`internal/editview` on `internal/textedit`):
+    tabs with a preview tab, the path, line numbers, the current line, the scroll bar, the
+    status bar; VS Code's keys and mouse; the clipboard both ways; UTF-8, BOM and CRLF kept;
+    saving through a temporary file; an agent's change shown at once, Overwrite / Reload when
+    saving over one; Save / Don't Save / Cancel; unsaved edits kept in `~/.imux/editor/unsaved`
+    and given back; Find and Go to Line. The pane (`internal/editpane`): Files, search, Go to
+    File, the viewer's `v`, Open, New File, MERGE CHANGES and Config file open in it, made
+    beside the target pane and handed later files through `@imux_editor_open` and a wake;
+    Files selects the file shown; editor panes are left out of the agents, the target, the
+    phone and snapshots, and a tab left with an editor keeps its sidebar. Settings → Editor:
+    i-mux (the default), micro, nano, Neovim, Neovim + Copilot; the first file no longer offers
+    micro. Unit tests (the text and its undo, words, indentation, the keys' decoding, drawing,
+    reading and writing files, the hand-over); e2e: a click in Files opens the pane beside the
+    agent with the file, a second file is a second tab, typing and Ctrl+S write it, an agent's
+    change shows, Ctrl+W on the last tab closes the pane; README and GUIDE.
+- [ ] **T131.2 Colors for code** · M · deps: T131.1
+  - AC: D138: syntax colors from the theme (VS Code's Dark+ on the i-mux theme) for Go, Python,
+    JavaScript and TypeScript, JSON, YAML, TOML, Markdown, shell, Rust, C, C++, C#, Java,
+    Kotlin, Swift, HTML and XML, CSS, SQL, Makefile, Dockerfile, Ruby, PHP, Lua, PowerShell,
+    ini and `.env`, diffs; block comments and strings that span lines; only the lines shown
+    are worked out, from states kept per line. Unit tests per language.
+- [ ] **T131.3 More of VS Code's editing** · M · deps: T131.1
+  - AC: Replace (Ctrl+H); Toggle Line Comment (Ctrl+/); move and copy lines (Alt+↑↓,
+    Shift+Alt+↑↓) and delete a line; brackets and quotes closed as they are typed; word wrap
+    (Alt+Z); a tab's right-click menu (Close Others, Close to the Right, Close Saved, Copy Path,
+    Copy Relative Path, Reveal in Files); the editor's open files back after a restart; the
+    lines changed since the last commit marked in the gutter.
+
 ## M130: The phone told when work is done, and answering from the notification (added 2026-12-01)
 
 User request: two of the phone apps' features i-mux lacked: a notification when an agent finishes, and Allow / Deny on a permission prompt's notification (D137).
