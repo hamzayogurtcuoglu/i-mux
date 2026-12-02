@@ -1021,8 +1021,9 @@ the moves.
 
 - [ ] **T134.1 Panes dragged by their title** · M · deps: i-mux-core's C12.3 and C12.4 (its E20)
   - AC: D141, §9.3 "Moving a pane with the mouse": the pin moved to the engine with the pane
-    drag; the binding (a drag on a pane's label moves it, elsewhere on a border resizes; never a
-    sidebar); sidebars refuse drops; after a move the sidebars keep their width, tab names and
+    drag; the labels as `#[range=control|0]` and `MouseDrag1Control0` → `move-pane -M` (a drag
+    elsewhere on a border resizes); `drag-drop off` on sidebars; `pane-drop-style` from the
+    theme; the dropped pane focused; after a move the sidebars keep their width, tab names and
     labels follow, a tab left empty behaves as when its last pane exits, the editor pane stays
     its window's editor. e2e on the engine: a title dropped on another pane's left part joins
     it there, on its centre swaps them, on a tab moves it into that tab; Esc cancels; a drag on
