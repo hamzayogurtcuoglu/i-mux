@@ -1012,6 +1012,41 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M135: Open files in sight, and files moved like VS Code's (added 2026-12-02, planned)
+
+User report: "I cannot see the open file anywhere"; a file should open where it can be found,
+the sidebar should list the open files under PROJECTS and AGENTS, and files should move as in
+VS Code. Each task gets its decision in ARCHITECTURE.md when it starts (extends D138, D141).
+Order: T135.1, T135.2, T135.3, T135.4, then T135.5.
+
+- [ ] **T135.1 OPEN FILES in the sidebar** · M
+  - AC: a section OPEN FILES under AGENTS, as VS Code's Open Editors: every file open in the
+    editor panes of the project, its name and folder, ● when unsaved; a click shows it (the
+    editor pane opens if it was closed), × closes it (asking when unsaved), a right-click offers
+    Close, Close Others, Close Saved and Reveal in Files; it folds like the other sections and
+    follows the editor at once (the editor publishes its open files, e.g. a pane option, and
+    wakes the sidebars). Unit tests of the section's rows and actions; e2e: a file opened from
+    Files is listed, a click on its row shows it, × closes it.
+- [ ] **T135.2 Where files open: beside the agent or in their own tab** · S · deps: T135.1
+  - AC: Settings → Editor → "Open files": beside the agent (today's editor pane, the default) or
+    in a tab of their own ("📝 Editor" in the tab bar, the editor at full width, one per
+    project); a file opened from anywhere goes there and that tab is shown. The editor pane
+    dragged into another tab (D141) stays the project's editor. e2e for both.
+- [ ] **T135.3 File tabs reordered by dragging** · S
+  - AC: in the editor's tab strip a file's tab dragged left or right takes that place, as in
+    VS Code; the order is kept with the open files (and OPEN FILES follows it). Unit tests in
+    `internal/editview`.
+- [ ] **T135.4 A file dropped on an agent** · M · deps: T135.1
+  - AC: a file's tab (or an OPEN FILES row, or a file in Files) dragged onto an agent's pane gives
+    the agent that file: its path typed into the agent's input as a pasted image's is (no Enter),
+    the agent focused. Needs the engine to tell the editor where a drag that left its pane ended
+    (a drop target outside the pane), as E20 does for panes: planned with i-mux-core first. e2e
+    with a fake agent.
+- [ ] **T135.5 Two editors side by side** · L · deps: T135.3, T135.4
+  - AC: a file's tab dropped on a pane's side opens a second editor there with that file (VS
+    Code's split editor); each editor pane keeps its own tabs, OPEN FILES groups them by editor,
+    and a file opened from Files goes to the editor used last. e2e.
+
 ## M134: Moving a pane with the mouse, like VS Code (added 2026-12-02)
 
 User request: "can we move the windows with the mouse, anything anywhere, as VS Code does?": a
