@@ -292,7 +292,8 @@ imux/
 │   ├── bus/                      # panes/read/send/wait, target resolution, idle detection
 │   ├── editpane/                 # the editor pane: made beside the agent, files handed to it (D138)
 │   ├── editview/                 # i-mux's own editor: tabs, drawing, keys, mouse, files (D138)
-│   └── textedit/                 #   its text: lines, cursor, selection, undo, find (pure)
+│   ├── textedit/                 #   its text: lines, cursor, selection, undo, find (pure)
+│   └── syntax/                   #   its colors for code: a line's pieces from tables (pure)
 ├── testdata/                     # SYNTHETIC fixtures only (see TASKS.md, testing strategy)
 ├── e2e/                          # end-to-end tests: separate the engine socket, fake agents
 │   └── fakeagents/               # shell scripts that record argv/env and print screens;
@@ -1804,6 +1805,22 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
 - **Look:** the theme (D68): the text on the theme's pane background (on the i-mux and terminal
   themes the terminal's own), the current line on surface0, the selection on selection_bg, line
   numbers in overlay0 and the cursor's in text, the tab strip as the tab bar's.
+- **Colors for code (v0.87, T131.2):** `internal/syntax` cuts each line into pieces of a kind
+  (comment, string, escape, number, keyword, declaration, type, constant, function, built-in,
+  tag, attribute or key, heading, meta, added, removed, code, link) from tables, not grammars:
+  a C-like colorer with each language's comments, strings, words and habits (a name before `(`
+  is a function, one like `FooBar` a type in Java's family, `@name` a decorator, `#` lines the
+  preprocessor's, `$name` a shell's variable, `name!` a Rust macro, a string before `:` a JSON
+  key), and its own for Markdown, HTML and XML, YAML, TOML and ini files, diffs and ignore files;
+  Batch, Makefiles and CSS add to the C-like one. A line is colored knowing only the state the
+  line above ended in (in a block comment, in a string that goes on: Go's raw strings, Python's
+  `"""`, template literals, HTML comments, fenced code); a tab keeps each line's state, works
+  them out as far down as the screen shows, and again from the first line an edit changed
+  (`Buffer.Changed`). A 100,000-line file opens in about 20 ms and goes to its end in about
+  40 ms; a key and its frame take a fraction of a millisecond. Each language of the status bar
+  has its colors; plain text has none. The colors are the theme's (keywords mauve, strings green,
+  numbers and constants peach, types yellow, functions blue, comments overlay1 in italics), and
+  VS Code's Dark+ in 256 colors on the i-mux theme.
 - **In a popup:** an editor chosen in Settings (micro, nano, Neovim, Neovim + Copilot, a command
   of one's own) opens in a popup as before (D27). With i-mux's editor, a file opened from a popup
   that has no pane to send it to (a skill's, a job's, an environment's) opens in the same editor
