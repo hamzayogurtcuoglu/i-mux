@@ -414,3 +414,25 @@ func TestDetectIndent(t *testing.T) {
 		}
 	}
 }
+
+// TestChanged: the first line changed since the last ask, for colors.
+func TestChanged(t *testing.T) {
+	b := at("a\nb\nc|")
+	if c := b.Changed(); c != 0 {
+		t.Errorf("a new text: %d", c)
+	}
+	if c := b.Changed(); c != -1 {
+		t.Errorf("nothing changed: %d", c)
+	}
+	b.Type("x")
+	b.SetCursor(Pos{Line: 1}, false)
+	b.Type("y")
+	if c := b.Changed(); c != 1 {
+		t.Errorf("lines 1 and 2 changed: %d", c)
+	}
+	b.Undo()
+	b.Undo()
+	if c := b.Changed(); c != 1 {
+		t.Errorf("undone: %d", c)
+	}
+}

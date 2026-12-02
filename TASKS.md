@@ -1058,13 +1058,23 @@ i-mux gets its own, like VS Code's, in three steps (D138).
     backup per editor), saving over a newer file without asking (edits given back that are
     older, a file an agent made), a link to a file not yet there replaced by a file, a double
     click's pin arriving alone, Find's marks after a reload, a question wider than the pane.
-- [ ] **T131.2 Colors for code** · M · deps: T131.1
+- [x] **T131.2 Colors for code** · M · deps: T131.1
   - AC: D138: the size gate at 16 MiB (`make size`, CI's size job, §17), as the editor alone
     passes 15 MiB. Syntax colors from the theme (VS Code's Dark+ on the i-mux theme) for Go, Python,
     JavaScript and TypeScript, JSON, YAML, TOML, Markdown, shell, Rust, C, C++, C#, Java,
     Kotlin, Swift, HTML and XML, CSS, SQL, Makefile, Dockerfile, Ruby, PHP, Lua, PowerShell,
     ini and `.env`, diffs; block comments and strings that span lines; only the lines shown
     are worked out, from states kept per line. Unit tests per language.
+  - Status: done (the gate with T131.1; `internal/syntax`: the C-like colorer and its tables,
+    Markdown, HTML and XML, YAML, ini and TOML, diff, ignore files, and Batch, Makefile and CSS
+    on the C-like one; Scala, Dart, Kotlin, Swift, C#, Java, PHP, Perl, R, Lua, Ruby, SQL,
+    PowerShell, Protocol Buffers, Terraform, go.mod too; the editor's `colorer` per tab,
+    `Buffer.Changed`, `syntaxStyles`). Unit tests: `TestLanguages` (each language's pieces,
+    strings and comments across lines, Rust's lifetimes not strings, `0x1F` and `1.5e-3`),
+    every colorer on odd lines in every state, `TestColors` (func and var in their color, a
+    `/*` coloring the lines below until undone, plain text uncolored), every language of the
+    status bar colored. Seen in a real pane on the i-mux theme: VS Code's Dark+. A 100,000-line
+    Go file: open 18 ms, its end 42 ms, a key and its frame 0.14 ms. imux 15.85 MB.
 - [ ] **T131.3 More of VS Code's editing** · M · deps: T131.1
   - AC: Replace (Ctrl+H); Toggle Line Comment (Ctrl+/); move and copy lines (Alt+↑↓,
     Shift+Alt+↑↓) and delete a line; brackets and quotes closed as they are typed; word wrap

@@ -201,6 +201,10 @@ merge conflict open there too.
   it.
 - **Nothing is lost:** closing a tab with edits asks to save; if the pane goes without asking
   (the tab or the project closed, i-mux quit), your edits come back the next time the file opens.
+- **Colors for code** in your theme's colors (VS Code's dark colors on the i-mux theme): Go,
+  Python, JavaScript and TypeScript, JSON, YAML, TOML, Markdown, shell scripts, Rust, C and
+  C++, C#, Java, Kotlin, Swift, HTML and XML, CSS, SQL, Makefiles, Dockerfiles, Ruby, PHP, Lua,
+  PowerShell, `.env` and ini files, diffs and more.
 - The status bar says where the cursor is, the indentation, `UTF-8`, `LF` or `CRLF` (both kept
   as the file has them) and the language.
 

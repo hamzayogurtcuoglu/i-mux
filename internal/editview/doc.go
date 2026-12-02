@@ -57,13 +57,15 @@ type Doc struct {
 	// New: the file was not there when the tab opened; saving makes it.
 	New bool
 
-	disk stamp // the file as last read or written
+	disk stamp    // the file as last read or written
+	hl   *colorer // its colors (T131.2); nil for plain text
 }
 
 // openDoc reads the file at path into a tab. A file that is not there is
 // an empty new one, written by the first save.
 func openDoc(path string) *Doc {
 	d := &Doc{Path: path, Lang: langOf(path)}
+	d.hl = colorerFor(d.Lang)
 	d.Buf = textedit.New("")
 	d.setup("")
 	if err := d.read(); err != nil {

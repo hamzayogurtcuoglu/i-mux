@@ -1,31 +1,34 @@
 package editview
 
 import (
+	"github.com/hamzayogurtcuoglu/i-mux/internal/syntax"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
 )
 
 // styles are the escapes the editor draws with, from the theme (D68).
 type styles struct {
-	base       string // the text's background and color: every cell starts here
-	bg, fg     string // the background and the text color alone
-	curLineBg  string // the cursor's line
-	selBg      string // the selection
-	matchBg    string // Find's matches
-	curMatchBg string // the match gone to
-	gutter     string // line numbers
-	gutterCur  string // the cursor's line number
-	faint      string // hints, control characters drawn
-	strip      string // the tab strip's background
-	tab        string // a tab's text on the strip
-	tabOpen    string // the open tab: background and text
-	tabMark    string // ● and × on a tab
-	crumb      string // the path above the text
-	crumbLast  string // its file name
-	status     string // the status bar: background and text
-	statusDim  string // the status bar's quieter text
-	ok, warn   string // a message that went well, one that did not
-	accent     string // a button's text, the focus
-	panel      string // Find, Go to Line and questions: background and text
+	base       string                  // the text's background and color: every cell starts here
+	bg, fg     string                  // the background and the text color alone
+	code       string                  // the text's color with no bold or italics: code that is no piece of a kind
+	syn        [syntax.Link + 1]string // the kinds of code (T131.2)
+	curLineBg  string                  // the cursor's line
+	selBg      string                  // the selection
+	matchBg    string                  // Find's matches
+	curMatchBg string                  // the match gone to
+	gutter     string                  // line numbers
+	gutterCur  string                  // the cursor's line number
+	faint      string                  // hints, control characters drawn
+	strip      string                  // the tab strip's background
+	tab        string                  // a tab's text on the strip
+	tabOpen    string                  // the open tab: background and text
+	tabMark    string                  // ● and × on a tab
+	crumb      string                  // the path above the text
+	crumbLast  string                  // its file name
+	status     string                  // the status bar: background and text
+	statusDim  string                  // the status bar's quieter text
+	ok, warn   string                  // a message that went well, one that did not
+	accent     string                  // a button's text, the focus
+	panel      string                  // Find, Go to Line and questions: background and text
 	panelDim   string
 	field      string // a text field on the panel
 	button     string // a button on the panel
@@ -70,6 +73,8 @@ func stylesOf(p theme.Palette) styles {
 		base:       base,
 		bg:         bg,
 		fg:         fg,
+		code:       plainAttrs + fg,
+		syn:        syntaxStyles(p),
 		curLineBg:  p.Surface0.Bg(),
 		selBg:      p.SelectionBg.Bg(),
 		matchBg:    theme.Tint(p, p.Yellow, 0.22, "\x1b[48;5;58m"),

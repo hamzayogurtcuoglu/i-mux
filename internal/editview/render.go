@@ -9,6 +9,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/cellwidth"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/syntax"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/textedit"
 )
 
@@ -378,9 +379,9 @@ func (e *Editor) textRow(d *Doc, line int) string {
 		case inMatch(marks, i):
 			bg = st.matchBg
 		}
-		fg := st.fg
-		if colors != nil && i < len(colors) && colors[i] != "" {
-			fg = colors[i]
+		fg := st.code
+		if i < len(colors) && colors[i] != syntax.Plain {
+			fg = st.syn[colors[i]]
 		}
 		vis := w
 		switch {
@@ -406,7 +407,7 @@ func (e *Editor) textRow(d *Doc, line int) string {
 		put(st.selBg, " ") // the line break is selected too
 		used++
 	}
-	put(lineBg+st.fg, strings.Repeat(" ", max(lay.textW-used, 0)))
+	put(lineBg+st.code, strings.Repeat(" ", max(lay.textW-used, 0)))
 	sb.WriteString(e.barCell(d, line-d.Top))
 	return sb.String() + reset
 }
@@ -428,9 +429,14 @@ func (e *Editor) problemRow(d *Doc, r int) string {
 	return style + strings.Repeat(" ", lead) + text + strings.Repeat(" ", max(e.w-lead-w, 0)) + reset
 }
 
-// colors are the colors of line's runes ("" for the text's own); nil when
-// the file has none (T131.2 colors code).
-func (e *Editor) colors(d *Doc, line int) []string { return nil }
+// colors are the kinds of line's runes for their colors (T131.2); nil
+// for a file without colors.
+func (e *Editor) colors(d *Doc, line int) []syntax.Kind {
+	if d.hl == nil {
+		return nil
+	}
+	return d.hl.line(d.Buf, line)
+}
 
 // matchesOn are the matches on line (ms are in order).
 func matchesOn(ms []textedit.Match, line int) []textedit.Match {

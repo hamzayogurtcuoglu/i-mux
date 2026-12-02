@@ -11,6 +11,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/cellwidth"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/syntax"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/textedit"
 )
@@ -511,5 +512,42 @@ func TestSaveThroughALinkToNothing(t *testing.T) {
 	li, _ := os.Lstat(link)
 	if err != nil || string(got) != "rules" || li.Mode()&os.ModeSymlink == 0 {
 		t.Errorf("target %q %v, link kept %v", got, err, li.Mode()&os.ModeSymlink != 0)
+	}
+}
+
+// TestColors (T131.2): code is drawn in its kinds' colors, and an edit
+// that opens a block comment colors the lines below it too, until undone.
+func TestColors(t *testing.T) {
+	e, _, _ := testEditor(t, map[string]string{"c.go": "package c\n\nfunc f() {}\nvar x = 1\n", "n.txt": "func f\n"})
+	e.Open(editpane.Request{Path: "c.go"})
+	row := func(i int) string {
+		rows, _, _, _ := e.Frame()
+		return rows[e.lay.textY+i]
+	}
+	storage, comment := st.syn[syntax.Storage], st.syn[syntax.Comment]
+	if !strings.Contains(row(2), storage+"func") || !strings.Contains(row(3), storage+"var") {
+		t.Fatalf("func and var not colored: %q", row(2))
+	}
+	e.Key(key("down"))
+	typeText(e, "/*")
+	if !strings.Contains(row(2), comment+"func") || !strings.Contains(row(3), comment+"var") {
+		t.Errorf("an open block comment does not color the lines below: %q", row(3))
+	}
+	e.Key(key("ctrl+z"))
+	if !strings.Contains(row(3), storage+"var") {
+		t.Errorf("undone, the comment still colors: %q", row(3))
+	}
+	e.Open(editpane.Request{Path: "n.txt"})
+	if strings.Contains(row(0), storage) {
+		t.Error("plain text colored")
+	}
+}
+
+// TestEveryLanguageHasColors: each language the editor names is colored.
+func TestEveryLanguageHasColors(t *testing.T) {
+	for _, l := range langs {
+		if l.lang.ID != "plaintext" && syntax.For(l.lang.ID) == nil {
+			t.Errorf("%s (%s) has no colors", l.lang.Name, l.lang.ID)
+		}
 	}
 }
