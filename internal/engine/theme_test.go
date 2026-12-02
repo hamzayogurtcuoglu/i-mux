@@ -155,8 +155,18 @@ func TestThemeKeepsPanes(t *testing.T) {
 	if got := find(nord); got != "set-option -gq "+OptDefaultColours+" off" {
 		t.Errorf("nord: %q", got)
 	}
-	if last := nord[len(nord)-1]; last[2] != OptDefaultColours {
-		t.Errorf("not last: %v", last)
+	// The engine's own options come last, every one quiet: an older engine
+	// server fails on them, and a failing command stops the ones after it.
+	at := -1
+	for i, c := range nord {
+		if len(c) >= 3 && c[2] == OptDefaultColours {
+			at = i
+		}
+	}
+	for _, c := range nord[at:] {
+		if c[1] != "-gq" && c[1] != "-gqu" {
+			t.Errorf("not quiet after %s: %v", OptDefaultColours, c)
+		}
 	}
 	for _, name := range []string{"terminal", theme.Default} {
 		if got := find(ThemeOptions(theme.Builtin(name), engine)); got != "set-option -gqu "+OptDefaultColours {
@@ -165,5 +175,30 @@ func TestThemeKeepsPanes(t *testing.T) {
 	}
 	if got := find(ThemeOptions(theme.Builtin("nord"), Version{Major: 3, Minor: 8})); got != "" {
 		t.Errorf("the engine got %q", got)
+	}
+}
+
+// TestThemeDropStyle (D141): the drop zone of a dragged pane is the theme's
+// selection under its text, quietly; the classic look leaves the engine's;
+// an engine without the option gets nothing.
+func TestThemeDropStyle(t *testing.T) {
+	engine := Version{Major: 3, Minor: 8, Engine: "imux-core 1.0.0"}
+	find := func(cmds []Cmd) string {
+		for _, c := range cmds {
+			if len(c) >= 3 && c[2] == OptDropStyle {
+				return strings.Join(c, " ")
+			}
+		}
+		return ""
+	}
+	p := theme.Builtin("nord")
+	if got, want := find(ThemeOptions(p, engine)), "set-option -gq "+OptDropStyle+" bg="+p.SelectionBg.Engine()+",fg="+p.Text.Engine(); got != want {
+		t.Errorf("nord: %q, want %q", got, want)
+	}
+	if got := find(ThemeOptions(theme.Builtin(theme.Default), engine)); got != "set-option -gqu "+OptDropStyle {
+		t.Errorf("the classic look: %q", got)
+	}
+	if got := find(ThemeOptions(p, Version{Major: 3, Minor: 8})); got != "" {
+		t.Errorf("an engine without it: %q", got)
 	}
 }

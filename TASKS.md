@@ -1019,7 +1019,7 @@ pane dragged by its title to another pane's side, its centre or another tab (D14
 its drop zones are the engine's (i-mux-core's E20, C12.3 and C12.4); i-mux binds it and follows
 the moves.
 
-- [ ] **T134.1 Panes dragged by their title** · M · deps: i-mux-core's C12.3 and C12.4 (its E20)
+- [x] **T134.1 Panes dragged by their title** · M · deps: i-mux-core's C12.3 and C12.4 (its E20)
   - AC: D141, §9.3 "Moving a pane with the mouse": the pin moved to the engine with the pane
     drag; the labels as `#[range=control|0]` and `MouseDrag1Control0` → `move-pane -M` (a drag
     elsewhere on a border resizes); `drag-drop off` on sidebars; `pane-drop-style` from the
@@ -1031,6 +1031,16 @@ the moves.
   - The hook: `pane-moved` (i-mux-core fires it as tmux 3.8) runs `__pane-moved`, which closes a
     tab left with only its sidebar and redraws the sidebars; `MouseDown1Control0` focuses the
     pane and `MouseDown3Control0` opens its menu, as on the border.
+  - Status: done (`engine.PaneLabel` as a `control|0` range; `MouseDrag1Control0 move-pane -M`,
+    `MouseDown1Control0` focuses (not a sidebar), `MouseDown3Control0` the menu; `pane-moved` runs
+    `__pane-moved` (`OnlySidebars`: a tab left with only its sidebar closes) and redraws the
+    sidebars; sidebars get `drag-drop off` quietly, when added and when their program starts; the
+    theme's `pane-drop-style` (selection under the text), quiet and last; the engine pinned with
+    E20). `TestOnlySidebars`, `TestThemeDropStyle`, `TestThemeKeepsPanes` (the engine's own options
+    last and quiet); e2e `TestDragPaneByLabel` (a label dropped on the other agent's left part:
+    it goes there and is focused, the sidebar stays, it has `drag-drop` off) and
+    `TestDragPaneToTab` (a tab's only agent dropped on another tab joins it, and its tab closes),
+    three times in a row. GUIDE's keys table.
 - [ ] **T134.2 Moving a pane without the mouse** · S · deps: T134.1
   - AC: the pane menu's "Move to…" offers the same places (left, right, above or below another
     pane, another tab) for terminals that report no drags and for the keyboard.

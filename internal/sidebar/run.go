@@ -136,7 +136,8 @@ func Run(ctx context.Context, o Options) error {
 	_, _ = s.t.Run(ctx, engine.Cmd{"set-option", "-p", "-t", o.Pane, OptRole, RoleSidebar},
 		engine.Cmd{"set-option", "-p", "-t", o.Pane, OptPID, strconv.Itoa(os.Getpid())},
 		engine.Cmd{"set-option", "-p", "-t", o.Pane, "remain-on-exit", "off"},
-		engine.Cmd{"set-option", "-p", "-t", o.Pane, "@imux_label", "i-mux"})
+		engine.Cmd{"set-option", "-p", "-t", o.Pane, "@imux_label", "i-mux"},
+		engine.Cmd{"set-option", "-pq", "-t", o.Pane, engine.OptDragDrop, "off"})
 
 	sigs := make(chan os.Signal, 4)
 	sysx.Notify(sigs, sysx.SIGUSR1, sysx.SIGWINCH, sysx.SIGTERM, sysx.SIGHUP, sysx.SIGINT)

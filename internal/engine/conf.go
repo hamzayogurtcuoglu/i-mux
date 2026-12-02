@@ -232,7 +232,8 @@ func BoundKeys(in *ConfInput) []string {
 		ks = append(ks, "root MouseDown1Status", "root MouseUp1Status")
 	}
 	if t.Mouse {
-		ks = append(ks, "root MouseDown3Border", "root MouseDown1Pane", "root SecondClick1Pane", "root DoubleClick1Pane", "root TripleClick1Pane")
+		ks = append(ks, "root MouseDown3Border", "root MouseDown1Pane", "root SecondClick1Pane", "root DoubleClick1Pane", "root TripleClick1Pane",
+			"root MouseDrag1Control0", "root MouseDown1Control0", "root MouseDown3Control0")
 	}
 	if in.Cfg.Paste.Images {
 		ks = append(ks, "root C-v", "root M-v")
@@ -285,8 +286,10 @@ func GenerateConf(in *ConfInput) string {
 	w("set -g  pane-border-status top")
 	// Windows are named after the active pane's agent ("claude"), not its process ("node").
 	w("set -g  automatic-rename-format %s", Quote("#{?@imux_agent,#{@imux_agent},#{pane_current_command}}"))
-	// A named pane shows its name first: " backend fix · Claude ".
-	w("set -g  pane-border-format %s", Quote(" #{?@imux_name,#{@imux_name} · ,}#{?@imux_label,#{@imux_label},#{pane_current_command}} #{?@imux_env,· 🔑 #{@imux_env} ,}#{?@imux_flag,#{@imux_flag} ,}"))
+	// A named pane shows its name first: " backend fix · Claude ". The label
+	// is a control range, the pane's handle: a press there is
+	// MouseDown1Control0 and a drag MouseDrag1Control0 (D141).
+	w("set -g  pane-border-format %s", Quote(PaneLabel))
 	w("set -g  status-right %s", Quote("#{?@imux_status,#{@imux_status} · ,}%H:%M "))
 	w("set -g  status-right-length 80")
 	w("set -g  status-left-length 32") // session names are <dir>-<hash>; the default 10 cuts them
@@ -410,6 +413,12 @@ func GenerateConf(in *ConfInput) string {
 	if cfg.Workspace.Mouse {
 		w("# Right-click on a pane border opens that pane's menu (-t = is the pane under the mouse).")
 		w("bind -n MouseDown3Border run-shell -t = -b %s", Quote(UICommand(in.Self, "__menu", pane)))
+		w("# A pane's label is its handle (D141): dragged, the engine moves the pane where it is")
+		w("# dropped (move-pane -M); pressed, it focuses the pane (not a sidebar), and a right press")
+		w("# opens the pane's menu as on its border.")
+		w("bind -n MouseDrag1Control0 move-pane -M")
+		w("bind -n MouseDown1Control0 if -F -t= %s { select-pane -t= } {}", Quote("#{!=:#{@imux_role},sidebar}"))
+		w("bind -n MouseDown3Control0 run-shell -t = -b %s", Quote(UICommand(in.Self, "__menu", pane)))
 		w("# A sidebar acts on a click at once, so a double or triple click on it must not select it")
 		w("# (the engine's own bindings do, 300 ms after a double click: the focus went back to the sidebar),")
 		w("# and the second and third press reach a sidebar only if the first did: a click that showed")
@@ -439,6 +448,9 @@ func GenerateConf(in *ConfInput) string {
 	// What is copied reaches the system clipboard too, for terminals that
 	// ignore OSC 52 (D121).
 	w("set-hook -g pane-set-clipboard %s", QuoteDouble(runShell(in.Self, "__clip")))
+	// A pane moved (dragged by its label, D141): a tab left with only its
+	// sidebar closes, and the sidebars redraw.
+	w("set-hook -g pane-moved %s", QuoteDouble(runShell(in.Self, "__pane-moved", "#{hook_old_window}")))
 	w("# The terminal turned light or dark (DEC mode 2031): the theme may follow it (D68).")
 	w("set-hook -g client-light-theme %s", QuoteDouble(runShell(in.Self, "__theme", "appearance", "light")))
 	w("set-hook -g client-dark-theme %s", QuoteDouble(runShell(in.Self, "__theme", "appearance", "dark")))
@@ -452,6 +464,17 @@ func GenerateConf(in *ConfInput) string {
 	w("source-file -q %s", Quote(in.LocalConf))
 	return b.String()
 }
+
+// PaneLabel is the panes' border label: the pane's name, its agent or
+// program, its environment and its flag, as one control range (D141).
+const PaneLabel = "#[range=control|0] #{?@imux_name,#{@imux_name} · ,}#{?@imux_label,#{@imux_label},#{pane_current_command}} #{?@imux_env,· 🔑 #{@imux_env} ,}#{?@imux_flag,#{@imux_flag} ,}#[norange]"
+
+// OptDragDrop is the engine's pane flag that lets a pane be dragged and
+// dropped onto (i-mux-core's E20); sidebars have it off (D141).
+const OptDragDrop = "drag-drop"
+
+// OptDropStyle is the engine's style of a drop zone (E20).
+const OptDropStyle = "pane-drop-style"
 
 // AllSidebarHooks are the hooks that wake the sidebars on macOS and Linux
 // (SidebarHooks).

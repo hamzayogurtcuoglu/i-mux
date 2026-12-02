@@ -56,6 +56,41 @@ func init() {
 		Hidden:  true,
 		Run:     runSidebarRefresh,
 	})
+	register(&command{
+		Name:    "__pane-moved",
+		Args:    "<old window>",
+		Summary: "cmd.internal",
+		Hidden:  true,
+		Run:     runPaneMoved,
+	})
+}
+
+// runPaneMoved is the engine's pane-moved hook (D141): a pane was dragged out
+// of the window @N; a tab left with only its sidebar closes, as when its
+// last agent closes, and the sidebars redraw.
+func runPaneMoved(e *Env, args []string) error {
+	ctx := context.Background()
+	t := engine.New(paths.EngineConf())
+	if len(args) == 1 && strings.HasPrefix(args[0], "@") {
+		if out, err := t.Run(ctx, engine.Cmd{"list-panes", "-t", args[0], "-F", "#{@imux_role}"}); err == nil && OnlySidebars(out) {
+			_, _ = t.Run(ctx, engine.Cmd{"kill-window", "-t", args[0]})
+		}
+	}
+	sidebar.RefreshAll(ctx, t)
+	return nil
+}
+
+// OnlySidebars reports whether the roles of a window's panes, one a line,
+// are its sidebars' alone: no agent, terminal or editor is left in it.
+func OnlySidebars(roles string) bool {
+	n := 0
+	for _, r := range strings.Split(strings.TrimSuffix(roles, "\n"), "\n") {
+		if r != sidebar.RoleSidebar {
+			return false
+		}
+		n++
+	}
+	return n > 0
 }
 
 // runSidebar is the sidebar process in its pane (§9.3 "Sidebar").

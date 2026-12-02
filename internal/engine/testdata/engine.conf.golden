@@ -25,7 +25,7 @@ set -s  set-clipboard on
 set -g  focus-events on
 set -g  pane-border-status top
 set -g  automatic-rename-format '#{?@imux_agent,#{@imux_agent},#{pane_current_command}}'
-set -g  pane-border-format ' #{?@imux_name,#{@imux_name} · ,}#{?@imux_label,#{@imux_label},#{pane_current_command}} #{?@imux_env,· 🔑 #{@imux_env} ,}#{?@imux_flag,#{@imux_flag} ,}'
+set -g  pane-border-format '#[range=control|0] #{?@imux_name,#{@imux_name} · ,}#{?@imux_label,#{@imux_label},#{pane_current_command}} #{?@imux_env,· 🔑 #{@imux_env} ,}#{?@imux_flag,#{@imux_flag} ,}#[norange]'
 set -g  status-right '#{?@imux_status,#{@imux_status} · ,}%H:%M '
 set -g  status-right-length 80
 set -g  status-left-length 32
@@ -123,6 +123,12 @@ bind -n MouseDown1Status if-shell -F '#{?#{m:imux:*,#{mouse_status_range}},0,1}'
 bind -n MouseUp1Status if-shell -F '#{m:imux:*,#{mouse_status_range}}' "run-shell -b '/opt/imux/bin/imux __click #{mouse_status_range} --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'"
 # Right-click on a pane border opens that pane's menu (-t = is the pane under the mouse).
 bind -n MouseDown3Border run-shell -t = -b '/opt/imux/bin/imux __menu --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
+# A pane's label is its handle (D141): dragged, the engine moves the pane where it is
+# dropped (move-pane -M); pressed, it focuses the pane (not a sidebar), and a right press
+# opens the pane's menu as on its border.
+bind -n MouseDrag1Control0 move-pane -M
+bind -n MouseDown1Control0 if -F -t= '#{!=:#{@imux_role},sidebar}' { select-pane -t= } {}
+bind -n MouseDown3Control0 run-shell -t = -b '/opt/imux/bin/imux __menu --pane #{pane_id} --client #{client_name} --ui >/dev/null 2>&1 || true'
 # A sidebar acts on a click at once, so a double or triple click on it must not select it
 # (the engine's own bindings do, 300 ms after a double click: the focus went back to the sidebar),
 # and the second and third press reach a sidebar only if the first did: a click that showed
@@ -134,12 +140,13 @@ bind -n MouseDown1Pane if -F -t= '#{&&:#{==:#{@imux_role},sidebar},#{==:#{@imux_
 bind -n SecondClick1Pane if -F -t= '#{||:#{!=:#{@imux_role},sidebar},#{==:#{pane_id},#{@imux_press}}}' { send -M } {}
 bind -n DoubleClick1Pane if -F -t= '#{==:#{@imux_role},sidebar}' { send -M } { select-pane -t=; if -F '#{||:#{pane_in_mode},#{mouse_any_flag}}' { send -M } { copy-mode -H; send -X select-word; run -d0.3; send -X copy-pipe-and-cancel } }
 bind -n TripleClick1Pane if -F -t= '#{==:#{@imux_role},sidebar}' { if -F -t= '#{==:#{pane_id},#{@imux_press}}' { send -M } {} } { select-pane -t=; if -F '#{||:#{pane_in_mode},#{mouse_any_flag}}' { send -M } { copy-mode -H; send -X select-line; run -d0.3; send -X copy-pipe-and-cancel } }
-set -g  @imux_keys 'root C-\,root C-p,prefix a,prefix S,imux-resize h,imux-resize j,imux-resize k,imux-resize l,imux-resize Left,imux-resize Down,imux-resize Up,imux-resize Right,imux-resize H,imux-resize J,imux-resize K,imux-resize L,imux-resize S-Left,imux-resize S-Down,imux-resize S-Up,imux-resize S-Right,imux-resize Escape,imux-resize Enter,imux-resize q,prefix b,prefix v,prefix -,prefix r,prefix ?,prefix H,prefix J,prefix K,prefix L,prefix c,prefix ,,root MouseDown1Status,root MouseUp1Status,root MouseDown3Border,root MouseDown1Pane,root SecondClick1Pane,root DoubleClick1Pane,root TripleClick1Pane,root C-v,root M-v'
+set -g  @imux_keys 'root C-\,root C-p,prefix a,prefix S,imux-resize h,imux-resize j,imux-resize k,imux-resize l,imux-resize Left,imux-resize Down,imux-resize Up,imux-resize Right,imux-resize H,imux-resize J,imux-resize K,imux-resize L,imux-resize S-Left,imux-resize S-Down,imux-resize S-Up,imux-resize S-Right,imux-resize Escape,imux-resize Enter,imux-resize q,prefix b,prefix v,prefix -,prefix r,prefix ?,prefix H,prefix J,prefix K,prefix L,prefix c,prefix ,,root MouseDown1Status,root MouseUp1Status,root MouseDown3Border,root MouseDown1Pane,root SecondClick1Pane,root DoubleClick1Pane,root TripleClick1Pane,root MouseDrag1Control0,root MouseDown1Control0,root MouseDown3Control0,root C-v,root M-v'
 
 # Pane lifecycle and watcher.
 set-hook -g pane-died "run-shell -b '/opt/imux/bin/imux __pane-died #{pane_id} #{pane_dead_status} --ui >/dev/null 2>&1 || true'"
 set-hook -g client-attached "run-shell -b '/opt/imux/bin/imux __watch ensure --ui >/dev/null 2>&1 || true'"
 set-hook -g pane-set-clipboard "run-shell -b '/opt/imux/bin/imux __clip --ui >/dev/null 2>&1 || true'"
+set-hook -g pane-moved "run-shell -b '/opt/imux/bin/imux __pane-moved #{hook_old_window} --ui >/dev/null 2>&1 || true'"
 # The terminal turned light or dark (DEC mode 2031): the theme may follow it (D68).
 set-hook -g client-light-theme "run-shell -b '/opt/imux/bin/imux __theme appearance light --ui >/dev/null 2>&1 || true'"
 set-hook -g client-dark-theme "run-shell -b '/opt/imux/bin/imux __theme appearance dark --ui >/dev/null 2>&1 || true'"

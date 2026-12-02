@@ -66,7 +66,8 @@ func ThemeOptions(p theme.Palette, v Version) []Cmd {
 		for _, o := range classicUnset(v) {
 			out = append(out, Cmd{"set-option", "-gu", o})
 		}
-		return append(out, keepPanes(p, v)...)
+		out = append(out, keepPanes(p, v)...)
+		return append(out, dropStyle(p, v)...)
 	}
 	// The whole window in the theme (D70): every pane (the agents' too) on
 	// its panel and text color with its 16 colors, as a terminal theme
@@ -98,7 +99,21 @@ func ThemeOptions(p theme.Palette, v Version) []Cmd {
 	style("menu-style", "bg="+p.PanelBg.Engine()+",fg="+p.Text.Engine())
 	style("menu-selected-style", "bg="+p.SelectionBg.Engine()+",fg="+p.Text.Engine())
 	style("menu-border-style", "bg="+p.PanelBg.Engine()+",fg="+p.Surface1.Engine())
-	return append(out, keepPanes(p, v)...)
+	out = append(out, keepPanes(p, v)...)
+	return append(out, dropStyle(p, v)...)
+}
+
+// dropStyle is the drop zone's style while a pane is dragged (D141): the
+// theme's selection under its text; the engine's own with the classic look.
+// Quiet and last, as keepPanes: an older engine server has no such option.
+func dropStyle(p theme.Palette, v Version) []Cmd {
+	if v.Engine == "" {
+		return nil
+	}
+	if p.Classic {
+		return []Cmd{{"set-option", "-gqu", OptDropStyle}}
+	}
+	return []Cmd{{"set-option", "-gq", OptDropStyle, "bg=" + p.SelectionBg.Engine() + ",fg=" + p.Text.Engine()}}
 }
 
 // classicUnset are the styles the i-mux theme leaves to the engine.

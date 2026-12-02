@@ -89,7 +89,9 @@ func (w *WS) AddSidebar(ctx context.Context, pane string) (string, error) {
 		engine.Cmd{"set-option", "-p", "-t", id, sidebar.OptRole, sidebar.RoleSidebar},
 		engine.Cmd{"set-option", "-p", "-t", id, "remain-on-exit", "off"},
 		engine.Cmd{"set-option", "-p", "-t", id, "@imux_label", "i-mux"},
-		engine.Cmd{"set-option", "-w", "-t", pane, sidebar.OptLast, pane})
+		engine.Cmd{"set-option", "-w", "-t", pane, sidebar.OptLast, pane},
+		// Neither dragged nor dropped onto (D141); quiet for an older engine.
+		engine.Cmd{"set-option", "-pq", "-t", id, engine.OptDragDrop, "off"})
 	return id, err
 }
 

@@ -67,6 +67,7 @@ them) switches its view.
 | the **tab bar** at the top, over the terminal · its **+** (or `prefix c`) · **×** · **⏻ Exit** | one tab per task, with its agents and state; click to switch · a new tab with the agent you pick (`prefix ,` names a tab) · close the tab · back to the terminal, or quit i-mux |
 | close a project's last agent | the project stays open and says **No agents**: press an agent's key (or click it) there, or **+** next to AGENTS, to start one |
 | `prefix b` | hide or show the sidebar |
+| drag a pane's **label** (its title, "Claude · opus", on its top border) | move the pane, as an editor group in VS Code: a colored zone shows where it goes as you drag. Drop it on another pane's left, right, top or bottom part and it goes there; on its middle and the two swap places; on a tab of the tab bar and it moves into that tab (a tab it leaves empty closes). `Esc`, or letting go on the pane itself, moves nothing. A click on the label focuses the pane; a right-click opens its menu. The sidebar stays where it is |
 | `prefix H` `J` `K` `L` | swap the active pane with the one on that side (left, down, up, right) |
 | `prefix r`, then `h` `j` `k` `l` or the arrows (Shift: faster), `Esc` | resize the active pane |
 | `prefix ?` (or `?` in the sidebar) | every key: type to find one, Enter runs it |

@@ -6,6 +6,13 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Move a pane with the mouse, as in VS Code.** Drag a pane by its label (its title on the top
+  border): a colored zone shows where it goes. Drop it on another pane's side and it goes there,
+  on its middle and the two swap, on a tab and it moves into that tab (a tab left empty closes).
+  `Esc` cancels. Needs the engine that comes with this release.
+
 ## [0.88.0] - 2026-12-02
 
 ### Added
