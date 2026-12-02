@@ -6,6 +6,47 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.87.0] - 2026-12-02
+
+### Added
+
+- **i-mux's own editor, beside the agent, with tabs.** A click on a file in Files opens it in a
+  pane between the panel and the agent, as VS Code opens a file between its explorer and its
+  chat, instead of a popup that covered the panel. A click opens a preview tab that the next
+  click replaces; typing in it or a double click keeps it. VS Code's keys and mouse, your
+  system's clipboard both ways, Find (Ctrl+F) and Go to Line (Ctrl+G); BOM and CRLF stay as the
+  file has them. When an agent changes a file you have open it shows at once, and saving over
+  an agent's change asks first; edits left unsaved when the pane goes come back next time.
+  Search results, Go to File (Ctrl+P), New File and merge conflicts open there too.
+- **Colors for code**, VS Code's dark colors on the i-mux theme (your theme's otherwise): Go,
+  Python, JavaScript and TypeScript, Rust, C and C++, Java, C#, shell, YAML, JSON, Markdown, HTML,
+  CSS, SQL and some twenty more.
+- **More of VS Code's editing:** Replace (Ctrl+R; `$1` with a regular expression), Toggle Line
+  Comment (Ctrl+/), moving, copying and deleting lines (Alt+↑ ↓, Shift+Alt+↑ ↓, Ctrl+Shift+K),
+  brackets and quotes closed as you type, word wrap (Alt+Z), right-click menus on the tabs and
+  the text, and the lines that differ from what git has staged marked in the gutter.
+- **The editor comes back with its tabs** when i-mux restores a project, each file on the line
+  it was.
+- **Limits shows Claude's spend limit and your own status line's budget.** Behind a Claude
+  gateway the spend limit is drawn with its dollars; with an API key or a gateway of your own,
+  which give no plan windows, the panel shows the budget line of your Claude status line.
+
+### Changed
+
+- **Files open in i-mux's editor unless you chose another.** Settings → Editor still offers
+  micro, nano, Neovim and Neovim + Copilot, which open in a popup as before; the first file
+  no longer offers to download micro.
+
+### Fixed
+
+- **Limits no longer shows readings that ended.** A Claude window whose reset has passed is not
+  drawn at 0 %; Copilot's plan reading is the newest one, and once its reset date has passed
+  it is named with its date instead of drawn (newer Copilot versions no longer write it;
+  `/usage` in Copilot shows it). "This month" counts only this month's AI credits and premium
+  requests.
+- **Copilot's rate-limit messages are recognized:** its session, weekly and model limits mark
+  the agent limited, and "You've used over N% of your usage limit" is a warning.
+
 ## [0.86.2] - 2026-12-02
 
 ### Fixed
