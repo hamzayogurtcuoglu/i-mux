@@ -1036,6 +1036,14 @@ User request: two of the phone apps' features i-mux lacked: a notification when 
     its name with an on/off switch, not "on — turn off" text (owner's request: "— off" read as an
     action). Checked at a phone's size.
   - Status: done (`toggle` items in `openSheet`, `role="switch"`, `.switch`).
+- [ ] **T130.4 The computer switcher looks like a title again** · XS
+  - AC: owner's report (2026-12-02, a screenshot): with several computers paired, the title at
+    the top shrank to a 46-pixel pill at the right, with a white knob over the computer's name:
+    T130.3's `.switch` style for a setting's switch also caught the title, whose class for the
+    switcher (D130) was `switch` too. The title's class is its own (`picker`) and the switch's
+    style stays inside the menu's items. Checked at a phone's size: the name and ▾ at the left
+    as before, the settings' switches unchanged.
+  - Status: planned.
 
 ## M129: The phone's app from GitHub Pages (added 2026-12-01)
 
