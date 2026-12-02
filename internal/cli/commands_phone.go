@@ -180,7 +180,8 @@ func phoneSetRelay(e *Env, st *phone.Store, self, rawURL, secret string) error {
 	return nil
 }
 
-// phoneRelayStatus is the relay's line: its address and state, or how to
+// phoneRelayStatus is the relay's line: where the phone opens i-mux through
+// it, the app on GitHub Pages (D136), the relay and its state, or how to
 // set one up.
 func phoneRelayStatus(e *Env, st *phone.Store) {
 	r := st.Relay()
@@ -200,7 +201,8 @@ func phoneRelayStatus(e *Env, st *phone.Store) {
 	case rs.Error != "":
 		state = i18n.T("phone.relay_connecting") + " " + rs.Error
 	}
-	fmt.Fprintf(e.Stdout, "  %s/r/%s/  (%s: %s)\n", r.URL, r.Room, i18n.T("phone.via_relay"), state)
+	ver, _, _ := version.Info()
+	fmt.Fprintf(e.Stdout, "  %s/%s/  (%s, %s: %s)\n", phone.AppBase(), phone.AppVersion(ver), r.URL, i18n.T("phone.via_relay"), state)
 }
 
 // runPhoneServe is the server (`imux __phone-serve`, started by `imux phone

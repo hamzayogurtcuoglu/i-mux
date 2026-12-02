@@ -6,6 +6,14 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **The computer switcher at the top of the phone's list looks like a title again.** With
+  several computers paired, 0.86.1 drew it as a small switch at the right, with a white knob over
+  the computer's name.
+- **`imux phone` says where the phone opens i-mux through a relay**: the app on GitHub Pages,
+  not the relay's old page, which only says to pair again.
+
 ## [0.86.1] - 2026-12-01
 
 ### Changed

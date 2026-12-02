@@ -1036,14 +1036,17 @@ User request: two of the phone apps' features i-mux lacked: a notification when 
     its name with an on/off switch, not "on — turn off" text (owner's request: "— off" read as an
     action). Checked at a phone's size.
   - Status: done (`toggle` items in `openSheet`, `role="switch"`, `.switch`).
-- [ ] **T130.4 The computer switcher looks like a title again** · XS
+- [x] **T130.4 The computer switcher looks like a title again** · XS
   - AC: owner's report (2026-12-02, a screenshot): with several computers paired, the title at
     the top shrank to a 46-pixel pill at the right, with a white knob over the computer's name:
     T130.3's `.switch` style for a setting's switch also caught the title, whose class for the
     switcher (D130) was `switch` too. The title's class is its own (`picker`) and the switch's
     style stays inside the menu's items. Checked at a phone's size: the name and ▾ at the left
     as before, the settings' switches unchanged.
-  - Status: planned.
+  - Status: done. `.titles.picker`; `.sheet-item .switch`. Checked in Chromium at 412 × 915
+    with two computers paired: in 0.86.1's app the title was 46 pixels wide at x 246 with the
+    knob drawn over it, as in the owner's screenshot; now it is at x 14, 278 pixels wide, no
+    knob; the menu's switches the same in both.
 
 ## M129: The phone's app from GitHub Pages (added 2026-12-01)
 
@@ -1101,12 +1104,12 @@ Pages; the relay carries only sealed messages (D136).
 - [x] **T129.4 Docs** · XS · deps: T129.1, T129.2, T129.3
   - AC: GUIDE (the phone through a relay, trusting a relay), the relay's README, CHANGELOG.
   - Status: done. README and README.tr too.
-- [ ] **T129.5 `imux phone` names the app's address** · XS
+- [x] **T129.5 `imux phone` names the app's address** · XS
   - AC: D136: through a relay, `imux phone` (and the Phone popup, `imux phone on`, `imux phone
     relay`) gave the relay's own page, `<relay>/r/<room>/`, which since D136 only says to pair
     again (found 2026-12-01 after the release); it gives the app's address on GitHub Pages and
     the relay. A test: the line names the app, the relay, and not the room's page.
-  - Status: planned.
+  - Status: done. `phoneRelayStatus`; `TestPhoneRelayStatus` fails on the old line.
 
 ## M128: Photos through the relay (added 2026-12-01)
 
