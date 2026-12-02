@@ -1101,6 +1101,12 @@ Pages; the relay carries only sealed messages (D136).
 - [x] **T129.4 Docs** · XS · deps: T129.1, T129.2, T129.3
   - AC: GUIDE (the phone through a relay, trusting a relay), the relay's README, CHANGELOG.
   - Status: done. README and README.tr too.
+- [ ] **T129.5 `imux phone` names the app's address** · XS
+  - AC: D136: through a relay, `imux phone` (and the Phone popup, `imux phone on`, `imux phone
+    relay`) gave the relay's own page, `<relay>/r/<room>/`, which since D136 only says to pair
+    again (found 2026-12-01 after the release); it gives the app's address on GitHub Pages and
+    the relay. A test: the line names the app, the relay, and not the room's page.
+  - Status: planned.
 
 ## M128: Photos through the relay (added 2026-12-01)
 
