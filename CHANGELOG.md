@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.86.2] - 2026-12-02
+
 ### Fixed
 
 - **The computer switcher at the top of the phone's list looks like a title again.** With
