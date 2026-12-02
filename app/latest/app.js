@@ -286,7 +286,7 @@ function forgetComputer(path) {
 function listTitle() {
   const many = computers().length > 1;
   setTitle(many ? (me && me.computer || "i-mux") + " ▾" : "i-mux", many ? "" : (me && me.computer) || "");
-  $("#top .titles").classList.toggle("switch", many);
+  $("#top .titles").classList.toggle("picker", many);
 }
 $("#top .titles").onclick = () => {
   if (watching || views.length || computers().length < 2) return;
