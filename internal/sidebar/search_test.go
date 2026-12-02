@@ -193,8 +193,11 @@ func TestSearchFlow(t *testing.T) {
 	r.calls = nil
 	typeKeys(s, "enter")
 	got := strings.Join(r.calls, "\n")
-	if !strings.Contains(got, "__editor --root "+dir+" --line 3 --col 8 --len 6 --preview -- "+filepath.Join(dir, "src", "app.go")) {
-		t.Errorf("open: %s", got)
+	// The editor's command as the engine gets it (quoted as the system
+	// needs: Windows' paths have backslashes).
+	want := strings.Join(engine.Program("/opt/imux", "__editor", "--root", dir, "--line", "3", "--col", "8", "--len", "6", "--preview", "--", filepath.Join(dir, "src", "app.go")), " ")
+	if !strings.Contains(got, want) {
+		t.Errorf("open: %s\nwant %s", got, want)
 	}
 	typeKeys(s, "down", "delete")
 	if len(s.find.Results) != 1 || s.find.Results[0].Line != 3 {
