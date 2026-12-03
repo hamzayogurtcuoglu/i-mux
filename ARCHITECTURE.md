@@ -131,7 +131,7 @@ done by the engine, i-mux-core, on a dedicated socket. i-mux only:
 | D49 | **`imux` asks which project to open, unless it starts in one that is open** (added 2026-11-11, v0.46, at the user's request; extends D22): outside tmux and without arguments, `imux` in the folder of an open project attaches to it; anywhere else, when projects are open or the last session can be restored, it shows the project picker with **↺ Restore last session** first (when there is one), then **this folder**, then the open and recent projects. With nothing open and nothing to restore it opens its folder as before (the home folder: the picker). | The user's workspace stopped coming back: the picker that offers it showed only in the home folder, so `imux` started elsewhere made a new project without a word, and the last session was offered only from home. |
 | D50 | **A setting opens a menu of its values; the editor is one of them** (added 2026-11-11, v0.46, at the user's request): a click on a Settings row (or Enter on it, or its letter) opens a small menu of its values with `●` on the current one; choosing one saves it and opens Settings again. Nothing cycles any more. **Editor** lists Auto (micro, `$VISUAL`, `$EDITOR`, nano), micro (got when missing, D45), nano, Neovim, and Neovim + Copilot, which is AI completion (D30) and replaces its row. | Cycling hid the other values and made the user step through them; a list shows them all, as the commit agent's menu already did. The user wants to pick the editor among the ones i-mux knows, not only to turn AI completion on. |
 | D51 | **A click on an HTML file asks how to open it** (added 2026-11-11, v0.46, at the user's request; changes D47): a menu at the click offers **Open in browser**, **Open in a new tab**, **Edit** and **View** (v0.47: shorter, without the 🌐); Settings has no row for it any more (`[web] enabled = false` makes the click edit at once). | The user wants to choose each time (the page to look at, or its source to fix) rather than once in Settings. |
-| D52 | **The tab bar starts where the terminal does** (added 2026-11-11, v0.46, at the user's request): the tabs begin above the agent's pane, past the sidebar, wherever the panel's edge is: dragged, closed to the rail, hidden (`prefix b`), or a pane zoomed (then at the left edge). Only tmux formats do it, so nothing has to keep it in step. | Over the sidebar the tabs ran into the rail and the panel's title; above the terminal they sit over what they switch. |
+| D52 | **The tab bar starts where the terminal does** (superseded by D145: the tabs start at the window's edge) (added 2026-11-11, v0.46, at the user's request): the tabs begin above the agent's pane, past the sidebar, wherever the panel's edge is: dragged, closed to the rail, hidden (`prefix b`), or a pane zoomed (then at the left edge). Only tmux formats do it, so nothing has to keep it in step. | Over the sidebar the tabs ran into the rail and the panel's title; above the terminal they sit over what they switch. |
 | D53 | **After a click showed another project or tab, that client's presses on a sidebar are dropped for 0.5 s** (added 2026-11-11, v0.46.1, from a failing CI run; completes D39): the sidebar that switches the client sets `@imux_moved` to the client's name in the same tmux call, with `run-shell -b -C -d 0.5` clearing it; `MouseDown1Pane` drops a press on a sidebar while it names that client. | tmux 3.7 reports a press in another pane as a new press (`MouseDown1Pane`), not as the second press of a double click (`SecondClick1Pane`), so D39's guard missed it there: a double click on project B went to B and back to A. Homebrew's tmux on macOS is 3.8; the macOS e2e job caught it. tmux has no clock in milliseconds to compare presses, so the sidebar marks the switch and tmux ends the mark. |
 | D54 | **Menus take the mouse on every tmux: before 3.5 i-mux draws them in a popup** (added 2026-11-11, v0.47, at the user's request): on tmux 3.2 to 3.4 every menu i-mux opens (display-menu) is shown by `imux __menu-popup` in a popup the size of the menu, where the menu would be: its title, its items with their keys, separators. The item under the pointer lights up; a click or Enter chooses one, and so does its key; Esc, q and ✕ close it. The chosen command runs once the popup has closed, as display-menu runs it: its formats expanded for the menu's pane and client. tmux 3.5+ keeps its own menus (`-M -O`). | On tmux before 3.5 a menu that a mouse binding did not open takes no mouse: a click closed it without choosing anything, and the user had to use the keyboard. Every i-mux menu is opened by a program (the sidebar, a click handler), never by tmux's mouse bindings. A popup's program gets the mouse on every tmux. |
 | D55 | **"Working" is what the agent says: Claude Code, Codex, Copilot and Antigravity work while they show their busy line** (added 2026-11-11, v0.47, at the user's request; refines D38): a screen change of these agents counts as work only while the screen's last 16 non-blank lines show what the agent shows while it works, and only then: `esc to interrupt` (Claude Code's and Codex's progress line, Antigravity's "Press esc to interrupt generation"), `ctrl+c interrupt` (Copilot's footer). Other agents (OpenCode, until v0.62.4: D78) keep D38's rule. | The spinner turned while the user moved through a list in the Copilot CLI (its screen changed above the input line too), not only after a prompt. Each of these CLIs shows how to interrupt it exactly while it works. |
@@ -224,6 +224,8 @@ done by the engine, i-mux-core, on a dedicated socket. i-mux only:
 | D142 | **The sidebar lists the open files, as VS Code's Open Editors** (added 2026-12-03, at the owner's request; M135, T135.1; extends D138): under AGENTS a section **OPEN FILES** lists every file open in the project's editor panes, in every tab of i-mux, one group per editor pane when there are two or more ("Editor 1", "Editor 2 · its tab"). A row is the file's icon (Files' icons), its name and its folder dimmed, in italics while it is a preview tab, ● while it has unsaved edits; the file shown by the editor used last is on the selection's background. A click shows the file in its editor (its tab of i-mux shown, the pane focused); × (on the row under the pointer, where ● was) closes it, the editor asking first when it has edits; a right-click offers Close, Close Others, Close Saved and Close All (in that editor), Copy Path, Copy Relative Path and Reveal in Files. The title's buttons save and close every open file (Save All, Close All). The section folds like the others, is there only while a file is open, and with too little room keeps its first rows and "+N more…" (a menu of the rest). It follows the editor at once: the editor records its tabs, now with which have edits, on its pane (`@imux_editor_files`) as soon as they change (not only once a second) and wakes the project's sidebars; the sidebars read them with the panes they read anyway, and hand their requests to the editor as files are handed over (`@imux_editor_open`, which now carries an operation: close, close-others, close-saved, close-all, save-all). An editor that has to ask (edits to keep or not, a file changed on disk) brings its pane into sight. | The owner: "I cannot see the open file anywhere": an editor pane sits beside one agent in one tab and says nothing in the others, and its tab strip shows only its own files. VS Code's Open Editors is where its users look. The sidebars already read every pane in one engine call, so the list costs no process and no call more; the editor's wake is the signal the sidebars already take (SIGUSR1; a named event on Windows), so it is the same on macOS, Linux, WSL and Windows, with no process per click (a menu's item starts imux once, as the explorer's do: 20–50 ms on Windows). |
 | D143 | **Files open beside the agent, or in an Editor tab of their own** (added 2026-12-03, at the owner's request; M135, T135.2; extends D138 and D142): while i-mux's editor is the editor, Settings → Editor offers **Open files beside the agent** (the default: D138's editor pane in the tab whose sidebar or agent opened the file) or **Open files in their own tab** (`editor_open = "tab"`): the project gets one tab of i-mux, "📝 Editor", with its sidebar and the editor at full width beside it, as VS Code's editor area beside its chat. A file opened from anywhere (Files, search, Go to File, the menus, New File, MERGE CHANGES, OPEN FILES) goes to the project's editor (the one used last in the project, `@imux_editor_last`; else the Editor tab's; else any) and its tab is shown; with none, the Editor tab is made after the current tab, its sidebar on the view the file came from. Open to the Side splits the project's editor. The editor pane dragged into another tab (D141) stays the project's editor; the Editor tab, left with only its sidebar, closes as any tab does. The Editor tab never gets the "No agents" pane: its sidebar's target is the editor (its + starts an agent beside it); with its last file the tab closes (the project's only tab: "No agents", as D138). Snapshots record it (`editor_tab`) and a restore makes it again with its files, in its place among the tabs. | The owner: a file should open "where it can be found", in a tab of its own as VS Code shows its editor area. The editor beside the agent stays the default: it is what D138 made, and it shows a file beside the agent that changes it. Engine windows and options only, so the same on macOS, Linux, WSL and Windows; no process per file, but the editor's and the tab's sidebar's the first time. |
 | D144 | **Files move with the mouse, as in VS Code** (added 2026-12-03, at the owner's request; M135, T135.3–T135.5; needs i-mux-core's E21, C12.6, `drag-item`; extends D138, D141, D142): **a file's tab dragged along the editor's tab strip takes the place of the tab under the pointer** at once (the strip scrolls at its ends; Ctrl+Shift+PgUp / PgDn do the same from the keyboard where the terminal passes them), and the order is kept with the tabs (OPEN FILES follows it, a restart keeps it). **Dragged off the strip, the file goes where it is dropped:** over its own editor's text the editor shows where (the half by the nearest edge, or the whole text); over another pane the engine does (as for a pane, D141), the drag being the engine's from there (`drag-item`). Dropped on an agent's or a terminal's centre, the file's path is typed into it as a pasted image's is (no Enter) and the pane gets the focus; on another editor's centre the file moves into that editor; on a side of any pane (its own editor's included) a new editor pane opens there with the file (VS Code's split editor), the file leaving the editor it came from (an editor left without files closes). A file of Files or a row of OPEN FILES dragged out of the sidebar goes the same way (it stays where it was). Esc, a release on the strip, on the sidebar or outside the panes does nothing more. Two editors side by side each keep their tabs; OPEN FILES groups them; a file opened from Files goes to the editor used last. | The owner: "files moved like VS Code's": reordering tabs, dropping a file on the chat, splitting the editor by dragging a tab to a side are what an editor's users do with the mouse. A program in a pane sees the mouse only over its pane, so a drop elsewhere needs the engine (its E21, C12.6: the drag a program starts, drawn and followed as a pane's, the drop reported to the program); everything else is the editor's own. The same on every system: the engine reads the mouse alike on macOS, Linux and Windows; the drop starts imux once (20–50 ms on Windows), the drag itself none. |
+| D145 | **The tab bar scrolls like VS Code's tabs, from the window's edge** (added 2026-12-03, at the owner's request; M136, T136.1; supersedes D52; refines D48 and D91): the tabs start at the window's left edge, over the sidebar too (D52's blank over the sidebar is gone: the tabs take its room). **Tabs that do not fit never cover + or ⏻ Exit:** only the tabs are cut, and **‹** or **›** at that end of the strip shows that tabs are hidden there. **The wheel over the tab bar scrolls the strip a tab at a time** (the next tab's number lands right after ‹), without switching tabs; **a click on ‹ or › scrolls a page** (the tab cut at that end comes into sight, the first or about the last). Switching tabs another way (keys, the sidebar, +, closing one) shows the current tab, centred when the strip is cut; a click on a tab switches to it and leaves the strip where it is. Elsewhere on the status line the wheel keeps the engine's default. | The owner: with many tabs they ran over Exit (the engine cuts a line's right part before its left one) and the tabs past the edge could not be reached with the mouse; the blank over the sidebar was room the tabs needed. VS Code's strip scrolls with the wheel and keeps the active tab in sight. Only engine formats and bindings do it (the engine's status list, §9.3 "Tabs"): no process per wheel notch, so it costs the same on macOS, Linux, WSL and Windows (where a process start is 20–50 ms, D92). |
+| D146 | **The Agents view scrolls when its rows do not fit** (added 2026-12-03, at the owner's request; M136, T136.2; refines §9.3 "Sidebar v4" and D142): when the panel is short, blank rows go first, then the other projects' agents fold into one row each and OPEN FILES keeps three rows and "+N more…", as before; rows that still do not fit are no longer cut: PROJECTS, AGENTS and OPEN FILES scroll under a scroll bar (the wheel, the keyboard and a click on the bar, as the other views' lists, D42, D66), and "Continue this chat in" and the toolbar stay at the bottom. | The owner asked what happens when the panel has many rows: they were cut, so agents and projects past the bottom could not be reached. Every other view's list scrolls; the same code (`withList`) does it here, on every system alike. |
 
 ## 4. Components
 
@@ -1451,7 +1453,9 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   images). Rename moved to the agent's row (v0.26), the changed files to Source Control, Limits
   and Help to the rail.
 - Default width 32. When rows do not fit: blank lines go, then the other projects' agent groups
-  shrink to one row each, then rows are cut above the bottom blocks.
+  shrink to one row each, then OPEN FILES keeps three rows and "+N more…" (D142); rows that
+  still do not fit scroll (v0.91, D146): PROJECTS, AGENTS and OPEN FILES, drawn a column
+  narrower, under a scroll bar ("Scroll bars"), the bottom blocks under them.
 
 #### Tabs (v0.8)
 
@@ -1478,17 +1482,61 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
 - Clicks on imux ranges act on `MouseUp1Status` (window ranges keep `MouseDown1Status`): a menu
   that opens while the button is still down is closed by the release (measured: 0 of 4 menus
   survived a 600 ms press; 2 of 4 a 30 ms click).
-- **Over the terminal** (v0.46, D52): the bar starts with as many blanks as the window's sidebar
-  is wide, plus its border: `#{?window_zoomed_flag,,#{P:#{?#{==:#{@imux_role},sidebar},#{p/#{e|+:#{pane_width},1}/:},}}}`
-  (version 3.2 expands a modifier's argument given between `/`s), so the first tab is above the
-  agent's pane and moves with the panel's edge; the engine redraws the bar when a pane is resized or
-  closed. Before version 3.4 the blanks are the current window's range (a click there is a click
-  on the current tab).
+- **From the window's edge** (v0.91, D145): the first tab is at the window's left edge, over the
+  sidebar too. From v0.46 to v0.90 (D52) the bar started with a blank as wide as the sidebar and its
+  border, so the tabs began above the agent's pane; with many tabs they needed that room.
 - **⏻ Exit** at the right end (D48, §9.3 "Leaving i-mux").
 - The state glyph always takes its column (a space when idle) so the × and later tabs stay put.
 - Every range is followed by a cell outside any range: version 3.4 makes a range one cell longer
   than drawn, so a range right after another lost its first cell (the × of the current tab took
   the click as a window click; measured in Ubuntu 24.04's version 3.4).
+
+#### Many tabs: the strip scrolls (v0.91, D145)
+
+```
+‹ 4 api work ●   5 tests     6 Claude    ×   7 docs     8 Codex › +              ⏻ Exit
+```
+
+- **The engine's list:** the tabs are the status line's list (`#[list=on]`, tmux 3.8's
+  `format_draw`), **+** follows it and **⏻ Exit** is on the right. When the line is too short the
+  engine cuts the list first, so + and Exit stay whole, and draws its markers over the ends it
+  cut: **‹** (`list=left-marker`) and **›** (`list=right-marker`), two columns each, bold.
+- **Where the strip starts:** not scrolled, the list's focus (`list=focus`) is the current tab:
+  the engine centres it when the strip is cut (tmux's own way), so a tab switched to by keys, the
+  sidebar, + or a closed tab is in sight. Scrolled, the strip starts `@imux_tabs_x` columns into
+  the tabs, a session option read while `@imux_tabs_for` names the current window: the bar puts
+  as many blanks in place of the tabs before that column, then a focus exactly as wide as the
+  list gets (`client_width` less + and Exit, measured with `#{w:}`) over the tabs from there
+  (`#{=-N:}` then `#{=N:}` of the tabs' loop), then one blank when tabs follow (so › shows). The
+  engine centres a focus as wide as the list on the list, which starts the list at that column.
+  When the column and the list's width pass the tabs' end (a tab closed, a wider terminal), the
+  bar follows the current tab again.
+- **The wheel** over the tab bar (`WheelUpStatus`, `WheelDownStatus` and their `StatusDefault`
+  forms, on status line 0, when the tabs do not fit) scrolls a tab: the next tab's start, or the
+  previous one's, goes right after ‹ (one column before it, where ‹ covers the blank between
+  the tabs and the tab's first blank). **A click on ‹ or ›** (`MouseDown1StatusDefault` on their
+  two columns: they are outside any range) scrolls a page: the tab cut by › comes first, or the
+  tab a list's width before the first one in sight. Both set `@imux_tabs_for` to the current
+  window.
+- **In the bindings' formats:** where the strip starts now (`@imux_tabs_x`, kept within the
+  tabs; not scrolled, the engine's centring of the current tab, computed from the width of the
+  tabs before it and its own) is computed once and put into the formula stored in
+  `@imux_tabs_right` / `_left` / `_pright` / `_pleft` / `_keep` with a substitution
+  (`#{E:#{s/QS/<where>/:@imux_tabs_right}}`). The formulas find the tab at a column as the last
+  `range=window|N` that `#{=N:}` keeps of the tabs (`s/.*range=window.([0-9]+).*/\1/`), a tab's
+  column as the width of what is before its range, and the window after or before one in
+  `#{W: #{window_index}}`.
+- **A click on a tab** (`MouseDown1Status` on another window's range) switches to it and leaves
+  the strip where it is: `@imux_tabs_x` where the strip is (less the ×'s three columns when the
+  tab that loses its × is before it) and `@imux_tabs_for` the new tab.
+- **Other switches** leave `@imux_tabs_for` on another window, so the strip follows the current
+  tab; `pane-focus-in` (index 9, after the sidebars' hook) then clears both options, so going
+  back to the scrolled tab does not bring its old place back.
+- **Cost:** no process, so it is alike on every system. Not scrolled, the bar expands the tabs'
+  loop once, as before; scrolled and cut, four times (about 1 ms with 50 tabs); a wheel notch or
+  a click on ‹ › about 2 ms with 50 tabs.
+- The wheel over the tab bar no longer switches tabs (the engine's default, `next-window` and
+  `previous-window`, kept on the other status lines).
 
 #### Leaving i-mux (v0.46, D48)
 
@@ -2725,7 +2773,7 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
   thumb of `max(1, view²/total)` rows placed by `top`; nothing when all fits. Track `│` in color
   236, thumb `┃` in 245. `ScrollTo` turns a click on row y of the bar into a top row (the first
   row: the top, the last: the end).
-- **Where:** the sidebar's Explorer, Source Control and Skills lists (`scrolled`: the bar is a cell
+- **Where:** the sidebar's Agents view (v0.91, D146), Explorer, Source Control and Skills lists (`scrolled`: the bar is a cell
   whose action is `ActScroll`; the keyboard skips it); search; Go to File; the folder picker; the
   pager. A click on the bar scrolls there; in the pager a drag too (mouse mode 1002).
 - **The sidebar's lists and the keyboard** (v0.56, D66): `Render` reports the list it scrolled
