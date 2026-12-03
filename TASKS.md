@@ -1030,12 +1030,15 @@ with Vim still a choice, and without the menu comparing it to another editor.
   - Status: `WS.SetName`, `FreeName` and `runRef` in `internal/workspace/names.go`; `RefFor`'s
     recorded part is `refKnown` (`delta.go`). `TestUniqueNames`, `TestNamesOfSameFolderRuns`
     (fails with the old guess).
-- [ ] **T139.2 Terminals restored** · M · D150
+- [x] **T139.2 Terminals restored** · M · D150
   - AC: Capture records live non-agent panes (`Shell`, their folder, their name); Restore makes
     a shell in that folder in its tab and place, with its name; a tab of terminals only comes
     back; a project without agents but with terminals comes back with them; old snapshots
     restore as before.
   - AC: unit tests for Capture and Restore with a terminal (the recorded engine commands).
+  - Status: `PaneSnap.Shell` / `Dir` from `pane_current_path` and an empty
+    `pane_start_command`; `panesOf` and `shellDir` in `internal/workspace/snapshot.go`.
+    `TestCaptureRestoreTerminals`; the engine's default shell itself is e2e's.
 - [ ] **T139.3 i-mux's editor first, Vim a choice** · S · D151
   - AC: Settings → Editor: "i-mux (default)" first, then micro, nano, Vim, Neovim, Neovim +
     Copilot; `editor use vim`; `__settings set editor vim`; EditorChoice knows `vim`.

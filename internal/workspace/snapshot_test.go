@@ -45,6 +45,10 @@ func TestCapture(t *testing.T) {
 	if t1.Name != "api work" || t1.Active || len(t1.Panes) != 2 || t1.Panes[0].Agent != "" || t1.Panes[1].Agent != "" {
 		t.Fatalf("tab 1 %+v", t1)
 	}
+	// D150: the live shell is a terminal to bring back, the dead pane not.
+	if !t1.Panes[0].Shell || t1.Panes[1].Shell || t0.Panes[0].Shell {
+		t.Fatalf("terminals %+v", t1.Panes)
+	}
 	if t0.Editor == nil || t0.Editor.String() != tabs.String() || t1.Editor != nil {
 		t.Errorf("the editor's tabs: %+v, %+v", t0.Editor, t1.Editor)
 	}
@@ -268,5 +272,74 @@ func TestArrange(t *testing.T) {
 	}
 	if w.arrange(ctx, "%7", []string{"sidebar", "pane:0"}, ids) || w.arrange(ctx, "%7", []string{"sidebar", "pane:0", "editor:1"}, ids) {
 		t.Error("arranged with a pane more, or one missing")
+	}
+}
+
+// TestCaptureRestoreTerminals (D150): a live shell is recorded with its
+// folder and name, a pane running a command is not; Restore makes the
+// shell again in that folder (the project's when it is gone), with its
+// name, beside the agent; a project of terminals only comes back with them.
+func TestCaptureRestoreTerminals(t *testing.T) {
+	testutil.SkipOnWindows(t, "POSIX agent paths (/opt/bin); Windows spawns agents in the e2e suite")
+	w, f, h := testWS(t)
+	ctx := context.Background()
+	dir := h.Project
+	sub := filepath.Join(dir, "web")
+	testutil.WriteFile(t, filepath.Join(sub, "x"), nil)
+	row := func(role, agent, name, path, start string) string {
+		return strings.Join([]string{dir, "0", "", "L0", "1", role, agent, name, "0", "", "", "", "", path, start}, "\t")
+	}
+	f.replies["list-panes"] = strings.Join([]string{
+		row("", "claude", "", dir, "/opt/imux/bin/imux __exec x"),
+		row("", "", "server", sub, ""),
+		row("", "", "", dir, "/opt/imux/bin/imux __view a.go"),
+	}, "\n") + "\n"
+	got, err := w.Capture(ctx)
+	if err != nil || len(got) != 1 || len(got[0].Tabs[0].Panes) != 3 {
+		t.Fatalf("capture %+v %v", got, err)
+	}
+	ps := got[0].Tabs[0].Panes
+	if ps[0].Shell || !ps[1].Shell || ps[1].Dir != sub || ps[1].Name != "server" || ps[2].Shell {
+		t.Fatalf("panes %+v", ps)
+	}
+
+	f.errs["has-session"] = "can't find session: x"
+	f.replies["new-session"] = "%7\n"
+	f.replies["split-window"] = "%8\n"
+	f.replies["list-panes"] = ""
+	f.calls = nil
+	snap := &ProjectSnap{Dir: dir, Tabs: []TabSnap{{Panes: []PaneSnap{
+		{Agent: "claude"}, {Shell: true, Dir: sub, Name: "server"}, {Shell: true, Dir: filepath.Join(dir, "gone")},
+	}}}}
+	if _, err := w.Restore(ctx, nil, snap); err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, c := range f.calls {
+		lines = append(lines, strings.Join(c, " "))
+	}
+	all := strings.Join(lines, "\n")
+	for _, want := range []string{
+		"split-window -h -t %7 -c " + sub + " -P -F #{pane_id}\n",
+		"split-window -h -t %7 -c " + dir + " -P -F #{pane_id}\n",
+		"set-option -p -t %8 @imux_name server",
+	} {
+		if !strings.Contains(all+"\n", want) {
+			t.Errorf("no %q in:\n%s", want, all)
+		}
+	}
+
+	// Terminals only: the session is a shell, not the "No agents" pane.
+	f.calls = nil
+	if _, err := w.Restore(ctx, nil, &ProjectSnap{Dir: dir, Tabs: []TabSnap{{Panes: []PaneSnap{{Shell: true, Dir: dir}}}}}); err != nil {
+		t.Fatal(err)
+	}
+	lines = nil
+	for _, c := range f.calls {
+		lines = append(lines, strings.Join(c, " "))
+	}
+	all = strings.Join(lines, "\n")
+	if !strings.Contains(all+"\n", "new-session -d -s "+SessionName(dir)+" -c "+dir+" -P -F #{pane_id}\n") || strings.Contains(all, "__empty") {
+		t.Errorf("terminals only:\n%s", all)
 	}
 }

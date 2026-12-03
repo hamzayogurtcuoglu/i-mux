@@ -21,12 +21,17 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
 )
 
-// PaneSnap is one agent pane of a saved tab (§9.3 "Recent and restore").
+// PaneSnap is one agent pane or terminal of a saved tab (§9.3 "Recent and
+// restore").
 type PaneSnap struct {
 	Agent session.AgentID `json:"agent,omitempty"` // "" for a shell
 	Name  string          `json:"name,omitempty"`
 	Run   *TrailEntry     `json:"run,omitempty"` // the pane's current run
 	Env   string          `json:"env,omitempty"` // its environment's name (D84)
+	// Shell marks a live terminal: the engine's default shell, no agent
+	// (D150). Restore starts a shell in Dir, the folder its shell was in.
+	Shell bool   `json:"shell,omitempty"`
+	Dir   string `json:"dir,omitempty"`
 }
 
 // TabSnap is one saved tab (window).
@@ -135,7 +140,7 @@ func (w *WS) Capture(ctx context.Context) ([]ProjectSnap, error) {
 	var projects []ProjectSnap
 	byDir := map[string]int{}
 	tabOf := map[string]int{} // dir + window index → tab
-	for _, r := range engine.Rows(out, 13) {
+	for _, r := range engine.Rows(out, 15) {
 		dir := r[0]
 		pi, ok := byDir[dir]
 		if !ok {
@@ -176,12 +181,18 @@ func (w *WS) Capture(ctx context.Context) ([]ProjectSnap, error) {
 		}
 		tab.Order = append(tab.Order, "pane:"+strconv.Itoa(len(tab.Panes)))
 		ps := PaneSnap{Name: r[7], Env: r[10]}
-		if r[8] != "1" && r[6] != "" {
+		switch {
+		case r[8] == "1":
+		case r[6] != "":
 			ps.Agent = session.AgentID(r[6])
 			if l := ParseTrail(r[9]).Last(); l != nil && l.Agent == ps.Agent {
 				e := *l
 				ps.Run = &e
 			}
+		case strings.TrimSpace(r[14]) == "":
+			// A terminal: the engine's default shell (D150), not a program
+			// i-mux or the user started in the pane.
+			ps.Shell, ps.Dir, ps.Env = true, r[13], ""
 		}
 		tab.Panes = append(tab.Panes, ps)
 	}
@@ -269,7 +280,7 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 	activeWin := ""
 	var later []TabSnap // Editor tabs before the first agent's (D143)
 	for _, tab := range snap.Tabs {
-		panes := w.agentsOf(tab)
+		panes := w.panesOf(tab)
 		if len(panes) == 0 {
 			switch {
 			case !tab.EditorTab || tab.Editor == nil:
@@ -284,31 +295,47 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 		}
 		first := ""
 		ids := map[string]string{} // the panes made, by their Order keys
-		for i, p := range panes {
-			l := Launch{Agent: p.Agent, CWD: snap.Dir, ResumeID: w.resumeID(ctx, f, p, snap.Dir), Env: p.Env}
+		made := 0
+		for _, rp := range panes {
+			p, i := rp.PaneSnap, rp.at
+			dir := snap.Dir
+			if p.Shell {
+				dir = shellDir(p.Dir, snap.Dir)
+			}
 			var create func(cmd []string) engine.Cmd
 			target := "" // a split or a window: the options' current pane
 			switch {
-			case i > 0:
+			case first != "":
 				create = func(cmd []string) engine.Cmd {
 					// No -d: the options that follow in the batch go to the
 					// new pane, which must be the current one.
-					return append(engine.Cmd{"split-window", "-h", "-t", first, "-c", snap.Dir, "-P", "-F", "#{pane_id}"}, cmd...)
+					return append(engine.Cmd{"split-window", "-h", "-t", first, "-c", dir, "-P", "-F", "#{pane_id}"}, cmd...)
 				}
 			case res.Pane == "":
 				target = sessionTarget(name)
 				create = func(cmd []string) engine.Cmd {
-					return append(engine.Cmd{"new-session", "-d", "-s", name, "-c", snap.Dir, "-P", "-F", "#{pane_id}"}, cmd...)
+					return append(engine.Cmd{"new-session", "-d", "-s", name, "-c", dir, "-P", "-F", "#{pane_id}"}, cmd...)
 				}
 			default:
 				create = func(cmd []string) engine.Cmd {
-					return append(engine.Cmd{"new-window", "-t", "=" + name + ":", "-c", snap.Dir, "-P", "-F", "#{pane_id}"}, cmd...)
+					return append(engine.Cmd{"new-window", "-t", "=" + name + ":", "-c", dir, "-P", "-F", "#{pane_id}"}, cmd...)
 				}
 			}
-			pane, err := w.launchNew(ctx, l, target, create)
-			if err != nil && l.ResumeID != "" {
-				l.ResumeID = "" // start it fresh rather than lose the tab
+			var pane string
+			var err error
+			if p.Shell {
+				// The engine's default shell (D150): no command.
+				var out string
+				if out, err = w.T.Run(ctx, create(nil)); err == nil {
+					pane, err = newPaneID(out)
+				}
+			} else {
+				l := Launch{Agent: p.Agent, CWD: snap.Dir, ResumeID: w.resumeID(ctx, f, p, snap.Dir), Env: p.Env}
 				pane, err = w.launchNew(ctx, l, target, create)
+				if err != nil && l.ResumeID != "" {
+					l.ResumeID = "" // start it fresh rather than lose the tab
+					pane, err = w.launchNew(ctx, l, target, create)
+				}
 			}
 			if err != nil {
 				if res.Pane == "" {
@@ -316,8 +343,9 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 				}
 				continue
 			}
+			made++
 			ids["pane:"+strconv.Itoa(i)] = pane
-			if i == 0 {
+			if first == "" {
 				first = pane
 				if res.Pane == "" {
 					res.Pane = pane
@@ -341,7 +369,7 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 		for k, ed := range w.reopenEditor(ctx, first, snap.Dir, tab.Editor, tab.Editors) {
 			ids["editor:"+strconv.Itoa(k)] = ed
 		}
-		if tab.Layout != "" && len(panes) == len(tab.Panes) && (len(tab.Order) == 0 || w.arrange(ctx, first, tab.Order, ids)) {
+		if tab.Layout != "" && made == len(tab.Panes) && (len(tab.Order) == 0 || w.arrange(ctx, first, tab.Order, ids)) {
 			_, _ = w.T.Run(ctx, engine.Cmd{"select-layout", "-t", first, tab.Layout})
 		}
 		if tab.Active {
@@ -373,6 +401,35 @@ func (w *WS) agentsOf(tab TabSnap) []PaneSnap {
 		}
 	}
 	return panes
+}
+
+// restorePane is a pane Restore makes and its place in its tab's Panes.
+type restorePane struct {
+	PaneSnap
+	at int
+}
+
+// panesOf lists the panes of tab that Restore makes, in order: its agents
+// that are installed and its terminals (D150).
+func (w *WS) panesOf(tab TabSnap) []restorePane {
+	var panes []restorePane
+	for i, p := range tab.Panes {
+		if p.Shell || p.Agent != "" && w.Installed(p.Agent) {
+			panes = append(panes, restorePane{p, i})
+		}
+	}
+	return panes
+}
+
+// shellDir is where a restored terminal starts: the folder its shell was
+// in, else the project's (gone, or not recorded).
+func shellDir(dir, project string) string {
+	if dir != "" {
+		if fi, err := os.Stat(dir); err == nil && fi.IsDir() {
+			return dir
+		}
+	}
+	return project
 }
 
 // startsAgent reports whether Restore starts an agent of snap.
