@@ -1012,6 +1012,33 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M139: Names that stay apart, terminals that come back, i-mux's editor first (added 2026-12-04)
+
+User report: on a friend's computer two agents of one project, named differently, both ended up
+with the same name, and History shows the same name again and again. After quitting i-mux the
+terminals that were open were gone. Files should open in i-mux's editor unless another is chosen,
+with Vim still a choice, and without the menu comparing it to another editor.
+
+- [ ] **T139.1 Unique names in a project** · M · D149
+  - AC: `WS.SetName` gives a pane its name, or the next free `name N` when another pane of its
+    project has it (case ignored); rename, History and `imux name`, a conversation brought back,
+    a named start and Restore all use it; a rename that had to change the name says so.
+  - AC: a conversation is named from a pane's current run as Discover finds it, from an earlier
+    run only by its recorded file or id; one claimed by two named panes gets no name.
+  - AC: unit tests: two panes renamed to one name end up `x` and `x 2`; two Claude runs of one
+    folder without recorded files do not take each other's names (fails before the change).
+- [ ] **T139.2 Terminals restored** · M · D150
+  - AC: Capture records live non-agent panes (`Shell`, their folder, their name); Restore makes
+    a shell in that folder in its tab and place, with its name; a tab of terminals only comes
+    back; a project without agents but with terminals comes back with them; old snapshots
+    restore as before.
+  - AC: unit tests for Capture and Restore with a terminal (the recorded engine commands).
+- [ ] **T139.3 i-mux's editor first, Vim a choice** · S · D151
+  - AC: Settings → Editor: "i-mux (default)" first, then micro, nano, Vim, Neovim, Neovim +
+    Copilot; `editor use vim`; `__settings set editor vim`; EditorChoice knows `vim`.
+  - AC: a config whose `editor` comment is the pre-D138 one gets the new comment once on load;
+    unit test with a synthetic config.
+
 ## M138: Claude Code in its fullscreen renderer (added 2026-12-03)
 
 User report: on the owner's machine, text selected in Claude Code is copied at once; on a
