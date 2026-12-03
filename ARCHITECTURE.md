@@ -223,6 +223,7 @@ done by the engine, i-mux-core, on a dedicated socket. i-mux only:
 | D141 | **A pane moves with the mouse, as an editor group does in VS Code** (added 2026-12-02, at the owner's request; M134; needs the engine's pane drag, i-mux-core's E20, C12.3 and C12.4): a pane's title, its border label ("Claude · opus", "Editor"), is its handle. Dragging it, the engine shows where the pane will go over the pane under the pointer: its left, right, top or bottom part (that pane splits there, the dragged one on that side) or its centre (the two swap); over a tab of the tab bar, the pane moves into that tab. The release moves it and it gets the focus; Esc, a release on the pane itself or outside any pane cancels. Dragging a border anywhere but on a title still resizes (the edge drag). The sidebar is neither dragged nor dropped onto; the editor pane, terminals and the "No agents" pane move like agents. The moves are the engine's own (`join-pane`, `swap-pane`, `break-pane`), so the sidebars, the tab names and the snapshots follow as after any change of the layout. | The owner: "can we move the windows with the mouse, anything anywhere, as VS Code does?". `prefix H/J/K/L` (D67) only swaps neighbours. The drag belongs in the engine: it follows the pointer with no process per motion (a process start costs 20–50 ms on Windows, D89), and the drop zone is drawn over the panes, which i-mux cannot draw from outside them. tmux 3.8 has nothing like it (its `move-pane -M` drags floating panes), so it is i-mux-core's own. It is the same on every system: the engine reads the mouse the same way on macOS, Linux and Windows (ConPTY reports drags); where a terminal reports no mouse, `prefix H/J/K/L` stays. |
 | D142 | **The sidebar lists the open files, as VS Code's Open Editors** (added 2026-12-03, at the owner's request; M135, T135.1; extends D138): under AGENTS a section **OPEN FILES** lists every file open in the project's editor panes, in every tab of i-mux, one group per editor pane when there are two or more ("Editor 1", "Editor 2 · its tab"). A row is the file's icon (Files' icons), its name and its folder dimmed, in italics while it is a preview tab, ● while it has unsaved edits; the file shown by the editor used last is on the selection's background. A click shows the file in its editor (its tab of i-mux shown, the pane focused); × (on the row under the pointer, where ● was) closes it, the editor asking first when it has edits; a right-click offers Close, Close Others, Close Saved and Close All (in that editor), Copy Path, Copy Relative Path and Reveal in Files. The title's buttons save and close every open file (Save All, Close All). The section folds like the others, is there only while a file is open, and with too little room keeps its first rows and "+N more…" (a menu of the rest). It follows the editor at once: the editor records its tabs, now with which have edits, on its pane (`@imux_editor_files`) as soon as they change (not only once a second) and wakes the project's sidebars; the sidebars read them with the panes they read anyway, and hand their requests to the editor as files are handed over (`@imux_editor_open`, which now carries an operation: close, close-others, close-saved, close-all, save-all). An editor that has to ask (edits to keep or not, a file changed on disk) brings its pane into sight. | The owner: "I cannot see the open file anywhere": an editor pane sits beside one agent in one tab and says nothing in the others, and its tab strip shows only its own files. VS Code's Open Editors is where its users look. The sidebars already read every pane in one engine call, so the list costs no process and no call more; the editor's wake is the signal the sidebars already take (SIGUSR1; a named event on Windows), so it is the same on macOS, Linux, WSL and Windows, with no process per click (a menu's item starts imux once, as the explorer's do: 20–50 ms on Windows). |
 | D143 | **Files open beside the agent, or in an Editor tab of their own** (added 2026-12-03, at the owner's request; M135, T135.2; extends D138 and D142): while i-mux's editor is the editor, Settings → Editor offers **Open files beside the agent** (the default: D138's editor pane in the tab whose sidebar or agent opened the file) or **Open files in their own tab** (`editor_open = "tab"`): the project gets one tab of i-mux, "📝 Editor", with its sidebar and the editor at full width beside it, as VS Code's editor area beside its chat. A file opened from anywhere (Files, search, Go to File, the menus, New File, MERGE CHANGES, OPEN FILES) goes to the project's editor (the one used last in the project, `@imux_editor_last`; else the Editor tab's; else any) and its tab is shown; with none, the Editor tab is made after the current tab, its sidebar on the view the file came from. Open to the Side splits the project's editor. The editor pane dragged into another tab (D141) stays the project's editor; the Editor tab, left with only its sidebar, closes as any tab does. The Editor tab never gets the "No agents" pane: its sidebar's target is the editor (its + starts an agent beside it); with its last file the tab closes (the project's only tab: "No agents", as D138). Snapshots record it (`editor_tab`) and a restore makes it again with its files, in its place among the tabs. | The owner: a file should open "where it can be found", in a tab of its own as VS Code shows its editor area. The editor beside the agent stays the default: it is what D138 made, and it shows a file beside the agent that changes it. Engine windows and options only, so the same on macOS, Linux, WSL and Windows; no process per file, but the editor's and the tab's sidebar's the first time. |
+| D144 | **Files move with the mouse, as in VS Code** (added 2026-12-03, at the owner's request; M135, T135.3–T135.5; needs i-mux-core's E21, C12.6, `drag-item`; extends D138, D141, D142): **a file's tab dragged along the editor's tab strip takes the place of the tab under the pointer** at once (the strip scrolls at its ends; Ctrl+Shift+PgUp / PgDn do the same from the keyboard where the terminal passes them), and the order is kept with the tabs (OPEN FILES follows it, a restart keeps it). **Dragged off the strip, the file goes where it is dropped:** over its own editor's text the editor shows where (the half by the nearest edge, or the whole text); over another pane the engine does (as for a pane, D141), the drag being the engine's from there (`drag-item`). Dropped on an agent's or a terminal's centre, the file's path is typed into it as a pasted image's is (no Enter) and the pane gets the focus; on another editor's centre the file moves into that editor; on a side of any pane (its own editor's included) a new editor pane opens there with the file (VS Code's split editor), the file leaving the editor it came from (an editor left without files closes). A file of Files or a row of OPEN FILES dragged out of the sidebar goes the same way (it stays where it was). Esc, a release on the strip, on the sidebar or outside the panes does nothing more. Two editors side by side each keep their tabs; OPEN FILES groups them; a file opened from Files goes to the editor used last. | The owner: "files moved like VS Code's": reordering tabs, dropping a file on the chat, splitting the editor by dragging a tab to a side are what an editor's users do with the mouse. A program in a pane sees the mouse only over its pane, so a drop elsewhere needs the engine (its E21, C12.6: the drag a program starts, drawn and followed as a pane's, the drop reported to the program); everything else is the editor's own. The same on every system: the engine reads the mouse alike on macOS, Linux and Windows; the drop starts imux once (20–50 ms on Windows), the drag itself none. |
 
 ## 4. Components
 
@@ -1960,6 +1961,46 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
 - **Systems:** engine windows and options, the same on macOS, Linux, WSL and Windows; the first
   file starts the editor and the tab's sidebar (two processes, once), later files none.
 
+#### Moving files with the mouse (v0.90, D144)
+
+- **Along the tab strip:** a press on a file's tab and a drag left or right move the tab: it takes
+  the place of the tab under the pointer once the pointer is where the moved tab would be (so
+  tabs of different widths do not swap back and forth); at the strip's ends (‹ ›) the tab moves
+  on and the strip scrolls. The release leaves it there; nothing else changes (the tab stays
+  the one shown). Ctrl+Shift+PgUp / Ctrl+Shift+PgDn move the shown tab left or right (VS Code's
+  Move Editor Left / Right) where the terminal reports them. The order is in the tabs the editor
+  records (`@imux_editor_files`): OPEN FILES and a restart follow it.
+- **Off the strip, over its editor:** the editor draws where the file would go over its text: the
+  half by the nearest edge (within a third of the width or height, as the engine's pane drag) or
+  the whole text for its centre. A release on a side splits the editor there with the file (a new
+  editor pane, `split-window -h|-v [-b]`), the tab leaving this editor; on the centre or the strip
+  nothing moves.
+- **Out of its pane:** as soon as a tab is dragged off the strip the editor records the file on
+  its pane (`@imux_drag`) and asks the engine to follow the drag (`drag-item -t <pane>
+  <command>`, i-mux-core's E21): over its own pane the editor goes on getting the mouse; over
+  another pane the engine draws the zone (`pane-drop-style`, D141), never over a sidebar
+  (`drag-drop off`). However the drag ends outside the pane (a drop, a release elsewhere, Esc),
+  the engine runs `imux __drop --from <pane> --pane #{drop_pane} --side #{drop_side}` (argv
+  form, X1), which reads and clears the file and tells the editor the drag is over:
+  - **centre of an agent's pane:** the path is typed into the agent as a pasted image's is
+    (`ImageText`, `paste-buffer -p`, no Enter) and the agent gets the focus;
+  - **centre of a terminal:** the path is typed, quoted when it has blanks;
+  - **centre of another editor:** the file opens there (its cursor kept) and leaves the editor it
+    came from;
+  - **a side of a pane:** a new editor pane opens on that side with the file, which leaves the
+    editor it came from;
+  - nothing else (no zone: the sidebar, the status line, outside; Esc).
+- **From the sidebar:** a file of Files, or a row of OPEN FILES, dragged out of the sidebar is
+  carried the same way (the sidebar records it and asks the engine); it opens in an editor or
+  is given to an agent as above, and stays where it was.
+- **Two editors:** each editor pane keeps its own tabs; OPEN FILES groups them ("Editor 1",
+  "Editor 2"); a file opened from Files goes to the editor used last (`@imux_editor`, and
+  `@imux_editor_last` in the Editor tab's mode, D143).
+- **Systems:** the drag is the engine's beyond the editor's pane, the same on macOS, Linux, WSL
+  and Windows (ConPTY reports drags); a drop starts imux once; the moves are engine commands and
+  options. A terminal that reports no drags keeps the keys and the menus (Open to the Side, Add
+  to Agent).
+
 #### Closing the side panel (v0.21)
 
 - A click on the active view's icon closes the panel, as in the editor: the sidebar pane narrows
@@ -3525,6 +3566,7 @@ written (in the agent CLIs, or by hand; i-mux does not write agents).
 | `@imux_editor_pid` | `48213` | the editor | the editor process, woken when a file is handed over (D138) |
 | `@imux_editor_open` | `17 {"path":…}` | the editor's opener, OPEN FILES | the last file handed over: a sequence number and the request (D138); with `"op"` an operation on its tabs: `close`, `close-others`, `close-saved`, `close-all`, `save-all` (D142) |
 | `@imux_editor_files` | `{"files":[{"path":…,"line":12,"dirty":true}],"active":0}` | the editor | its tabs, for snapshots (a restored tab of i-mux opens them again, D138, T131.3) and OPEN FILES (D142): recorded at once when a file opens, closes, moves or gets or loses its edits, which wakes the project's sidebars |
+| `@imux_drag` | `/home/u/p/main.go` | the editor, the sidebar | the file a drag out of the pane carries, read and cleared by `imux __drop` when the engine's `drag-item` ends (D144) |
 
 ### 9.5 Launch, switch and exit mechanics
 

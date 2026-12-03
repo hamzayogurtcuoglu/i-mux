@@ -1070,17 +1070,22 @@ Order: T135.1, T135.2, T135.3, T135.4, then T135.5.
     replaced by an agent (an agent's key or History in the Editor tab opens it beside the
     editor: `Switch` splits, `TestSwitchKeepsAnEditor`; environments leave editors alone), and a
     project left with only its Editor tab stays in PROJECTS (`TestGatherEditorTab`).
-- [ ] **T135.3 File tabs reordered by dragging** · S
+- [ ] **T135.3 File tabs reordered by dragging** · S · D144
   - AC: in the editor's tab strip a file's tab dragged left or right takes that place, as in
     VS Code; the order is kept with the open files (and OPEN FILES follows it). Unit tests in
     `internal/editview`.
-- [ ] **T135.4 A file dropped on an agent** · M · deps: T135.1
+- [ ] **T135.4 A file dropped on an agent** · M · deps: T135.1 · D144, i-mux-core E21/C12.6
   - AC: a file's tab (or an OPEN FILES row, or a file in Files) dragged onto an agent's pane gives
     the agent that file: its path typed into the agent's input as a pasted image's is (no Enter),
     the agent focused. Needs the engine to tell the editor where a drag that left its pane ended
     (a drop target outside the pane), as E20 does for panes: planned with i-mux-core first. e2e
     with a fake agent.
-- [ ] **T135.5 Two editors side by side** · L · deps: T135.3, T135.4
+  - Design (D144, §9.3 "Moving files with the mouse"): the engine's `drag-item` (i-mux-core's
+    E21, C12.6) follows a file dragged out of the editor or the sidebar; `imux __drop` runs on
+    every end: the path typed into an agent or a terminal, the file moved into another editor,
+    or (T135.5) a new editor on a pane's side. A tab with unsaved edits moves with them (a
+    hand-over backup the receiving editor gives back, as its hot exit does).
+- [ ] **T135.5 Two editors side by side** · L · deps: T135.3, T135.4 · D144
   - AC: a file's tab dropped on a pane's side opens a second editor there with that file (VS
     Code's split editor); each editor pane keeps its own tabs, OPEN FILES groups them by editor,
     and a file opened from Files goes to the editor used last. e2e.
