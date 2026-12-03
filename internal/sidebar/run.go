@@ -138,7 +138,9 @@ func Run(ctx context.Context, o Options) error {
 		engine.Cmd{"set-option", "-p", "-t", o.Pane, OptPID, strconv.Itoa(os.Getpid())},
 		engine.Cmd{"set-option", "-p", "-t", o.Pane, "remain-on-exit", "off"},
 		engine.Cmd{"set-option", "-p", "-t", o.Pane, "@imux_label", "i-mux"},
-		engine.Cmd{"set-option", "-pq", "-t", o.Pane, engine.OptDragDrop, "off"})
+		engine.Cmd{"set-option", "-pq", "-t", o.Pane, engine.OptDragDrop, "off"},
+		// The panel takes the rows above it, up to the screen's first row (D147).
+		engine.Cmd{"set-option", "-pq", "-t", o.Pane, engine.OptOverStatus, "on"})
 
 	sigs := make(chan os.Signal, 4)
 	sysx.Notify(sigs, sysx.SIGUSR1, sysx.SIGWINCH, sysx.SIGTERM, sysx.SIGHUP, sysx.SIGINT)

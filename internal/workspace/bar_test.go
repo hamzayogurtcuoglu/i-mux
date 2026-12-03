@@ -98,7 +98,8 @@ func TestAgentBarOverflow(t *testing.T) {
 		t.Fatalf("layouts too wide: mid %d short %d", wMid, wShort)
 	}
 	bar := AgentBar(barAgentsFixture, true)
-	if !strings.HasPrefix(bar, "#[align=left]#{?#{e|<:#{client_width},"+itoa(wFull)+"},#{?#{e|<:#{client_width},"+itoa(wMid)+"},") {
+	room := "#{e|-:#{client_width}," + engine.TabsPad() + "}"
+	if !strings.HasPrefix(bar, "#[align=left]"+engine.TabPad+"#{?#{e|<:"+room+","+itoa(wFull)+"},#{?#{e|<:"+room+","+itoa(wMid)+"},") {
 		t.Fatalf("outer conditionals: %.120s", bar)
 	}
 	// Branches of conditionals must not contain bare commas from styles.

@@ -264,14 +264,16 @@ func TestExplorerTitle(t *testing.T) {
 
 	// ⋯, then a click on Show Hidden Files (Go to File…, a line, then it):
 	// The engine's menu has its first item right below the clicked row, i-mux's
-	// popup menu (before version 3.5) a title row first.
+	// popup menu (before version 3.5) a title row first. A menu is the
+	// window's: from the screen's first row (the panel's over the tab bar,
+	// D147) its top border is below the tab bar, on row 2.
 	time.Sleep(500 * time.Millisecond)
 	x, y = button("⋯")
 	mark := c.Mark()
 	c.Click(0, x, y)
 	c.waitScreenAfter(h, mark, "Show Hidden Files", 5*time.Second)
 	time.Sleep(600 * time.Millisecond) // past the popup's first 400 ms
-	item := y + 3
+	item := max(y, 2) + 3
 	c.Write(sgrMouse(35, x+4, item, 'M'))
 	time.Sleep(100 * time.Millisecond)
 	c.Click(0, x+4, item)

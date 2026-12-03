@@ -502,6 +502,12 @@ const PaneLabel = "#[range=control|0] #{?@imux_name,#{@imux_name} · ,}#{?@imux_
 // dropped onto (i-mux-core's E20); sidebars have it off (D141).
 const OptDragDrop = "drag-drop"
 
+// OptOverStatus is the engine's pane flag that gives a pane at the window's
+// top its border line and the status lines above it (i-mux-core's E22): the
+// sidebar sets it, so the panel starts on the screen's first row, beside the
+// tab bar (D147). An engine without it ignores `set -pq`.
+const OptOverStatus = "pane-over-status"
+
 // OptDropStyle is the engine's style of a drop zone (E20).
 const OptDropStyle = "pane-drop-style"
 

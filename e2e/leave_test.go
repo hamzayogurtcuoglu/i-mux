@@ -13,9 +13,11 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 )
 
-// TestTabsOverTheTerminal (T58.2): the first tab starts above the agent's
-// pane, past the sidebar; it follows the panel when it closes to the rail,
-// and starts at the left edge when a pane is zoomed.
+// TestTabsOverTheTerminal (T58.2, T137.1): the first tab starts above the
+// agent's pane, past the sidebar; the panel's first row is the screen's
+// first (D147) and a click there reaches it; the first tab follows the panel
+// when it closes to the rail, and starts at the left edge when a pane is
+// zoomed.
 func TestTabsOverTheTerminal(t *testing.T) {
 	h := newH(t, sidebarConfig)
 	agentPane, bar := h.startWithSidebar()
@@ -36,7 +38,12 @@ func TestTabsOverTheTerminal(t *testing.T) {
 		t.Fatalf("the agent pane starts at %d", num(agentPane, "#{pane_left}"))
 	}
 
+	// The panel takes the rows above it (D147): its first row is the
+	// screen's first, and a click there reaches it.
 	x, y := h.rowOf(bar, "🤖")
+	if y != 1 || num(bar, "#{pane_top}") != -1 {
+		t.Fatalf("the panel's first row on the screen's row %d (pane_top %d)", y, num(bar, "#{pane_top}"))
+	}
 	c.Click(0, x, y)
 	h.waitFor("panel closed", 5*time.Second, func() bool { return num(bar, "#{pane_width}") == sidebar.ClosedWidth })
 	over("the tab over the agent, the panel closed", func() int { return num(agentPane, "#{pane_left}") + 2 })

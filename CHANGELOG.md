@@ -6,6 +6,13 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The left panel goes up to the top, beside the tabs**, as VS Code's side bar beside its editor
+  tabs: its first row is the screen's first row, with no blank row or "i-mux" line above it, and
+  the tabs stay past it, above the agents. Restart i-mux once after updating: the engine server
+  that is already running draws the old layout.
+
 ## [0.92.0] - 2026-12-03
 
 ### Changed

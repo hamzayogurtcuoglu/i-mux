@@ -58,17 +58,20 @@ func AgentOfRange(x string) (session.AgentID, bool) {
 
 // AgentBar renders status-format[1] (§9.3): the agent bar for the active
 // pane, highlighted by engine formats alone (no imux process on focus
-// changes). With clickable, every region is a `range=user|imux:<x>`.
+// changes), past the sidebar as the tab bar (D147). With clickable, every
+// region is a `range=user|imux:<x>`.
 //
-// Overflow (Q29): when the client is narrower than the full bar, entries of
-// agents that are not installed are dropped; when still too narrow, short
-// names are used.
+// Overflow (Q29): when the room past the sidebar is narrower than the full
+// bar, entries of agents that are not installed are dropped; when still too
+// narrow, short names are used.
 func AgentBar(agents []BarAgent, clickable bool) string {
 	full, wFull := barVariant(agents, clickable, true, false)
 	mid, wMid := barVariant(agents, clickable, false, false)
 	short, _ := barVariant(agents, clickable, false, true)
-	return "#[align=left]" + "#{?#{e|<:#{client_width}," + itoa(wFull) + "}," +
-		"#{?#{e|<:#{client_width}," + itoa(wMid) + "}," + short + "," + mid + "}," + full + "}"
+	// Past the sidebar, as the tab bar: the panel takes the rows above it (D147).
+	room := "#{e|-:#{client_width}," + engine.TabsPad() + "}"
+	return "#[align=left]" + engine.TabPad + "#{?#{e|<:" + room + "," + itoa(wFull) + "}," +
+		"#{?#{e|<:" + room + "," + itoa(wMid) + "}," + short + "," + mid + "}," + full + "}"
 }
 
 // barVariant renders one layout and returns it with its estimated width.

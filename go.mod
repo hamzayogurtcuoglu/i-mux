@@ -4,6 +4,6 @@ go 1.27.0
 
 require (
 	github.com/BurntSushi/toml v1.6.0
-	github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261203095451-500bcaf709bd
+	github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261203131057-6ad336f65b49
 	golang.org/x/sys v0.49.0
 )

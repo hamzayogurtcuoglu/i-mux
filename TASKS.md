@@ -1037,7 +1037,7 @@ User report, after v0.91: the tabs ran over the left panel. The owner meant the 
 tabs stay where they were; the panel and what it opens go up to the top", as VS Code's side bar
 beside its editor tabs.
 
-- [ ] **T137.1 The tabs back beside the panel, the panel up to the top** · M · D147 · needs an
+- [x] **T137.1 The tabs back beside the panel, the panel up to the top** · M · D147 · needs an
   i-mux-core pane option that gives a pane the rows above it
   - AC: the tabs start past the sidebar again (D52), with D145's scrolling; the sidebar's first
     row is the screen's first row, beside the tab bar, with no label line above it; clicks,
@@ -1046,9 +1046,14 @@ beside its editor tabs.
     generated configuration); e2e: the first tab past the sidebar (`TestTabsOverTheTerminal`),
     the strip with the blank (`TestTabStrip`), a click on the screen's first row over the panel
     reaches the panel.
-  - Status: the tabs past the sidebar again in v0.91.1 (`TabPad` before the list, `TabsRoom` and
-    the ‹ › columns offset by `TabsPad`; `TestTabsOverTheTerminal` back, `TestTabStrip` with the
-    blank). The panel at the top waits for i-mux-core's pane option.
+  - Status: done. The tabs past the sidebar again in v0.91.1 (`TabPad` before the list,
+    `TabsRoom` and the ‹ › columns offset by `TabsPad`; `TestTabsOverTheTerminal` back,
+    `TestTabStrip` with the blank). The panel at the top: i-mux-core 6ad336f's
+    `pane-over-status` (E22, C12.7), pinned; the sidebar sets it on its pane when it starts
+    (`engine.OptOverStatus`, `set -pq`, so an older engine ignores it); the agent bar starts past
+    the sidebar as the tab bar. `TestTabsOverTheTerminal` checks that the panel's first row is
+    the screen's first and that a click there reaches it. Windows not tried by hand: the
+    engine draws and routes it alike there.
 
 ## M136: The tab bar and the Agents view scroll (added 2026-12-03, v0.91)
 
