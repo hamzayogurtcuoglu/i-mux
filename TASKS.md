@@ -1070,10 +1070,16 @@ Order: T135.1, T135.2, T135.3, T135.4, then T135.5.
     replaced by an agent (an agent's key or History in the Editor tab opens it beside the
     editor: `Switch` splits, `TestSwitchKeepsAnEditor`; environments leave editors alone), and a
     project left with only its Editor tab stays in PROJECTS (`TestGatherEditorTab`).
-- [ ] **T135.3 File tabs reordered by dragging** · S · D144
+- [x] **T135.3 File tabs reordered by dragging** · S · D144
   - AC: in the editor's tab strip a file's tab dragged left or right takes that place, as in
     VS Code; the order is kept with the open files (and OPEN FILES follows it). Unit tests in
     `internal/editview`.
+  - Status: done (`dragTab`: a press on a tab arms it, a drag along the strip moves it to the
+    place where the pointer would be over it, so tabs of other widths never swap back and
+    forth; ‹ › move it on a place; Ctrl+Shift+PgUp / PgDn, VS Code's Move Editor Left / Right;
+    the tabs' widths and offset kept from the last frame; the order is published with the
+    tabs). `TestTabDrag` (to the end, a wide tab over a narrow one, a narrow tab over a wide
+    one's end and start, the keys, the published order, past ‹).
 - [ ] **T135.4 A file dropped on an agent** · M · deps: T135.1 · D144, i-mux-core E21/C12.6
   - AC: a file's tab (or an OPEN FILES row, or a file in Files) dragged onto an agent's pane gives
     the agent that file: its path typed into the agent's input as a pasted image's is (no Enter),

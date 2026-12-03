@@ -1057,3 +1057,117 @@ func TestOperationsFromOpenFiles(t *testing.T) {
 		t.Error("Close All left tabs")
 	}
 }
+
+// TestTabDrag (D144): a tab dragged along the strip takes the place where
+// the pointer would be over it, so a wide tab and a narrow one do not swap
+// back and forth; past the strip's ‹ › it moves on a place; the tab shown
+// stays the one shown; Ctrl+Shift+PgUp / PgDn move it a place; the order
+// is what OPEN FILES is told.
+func TestTabDrag(t *testing.T) {
+	e, _, h := testEditor(t, map[string]string{"a.go": "a\n", "a-much-longer-name.go": "b\n", "c.go": "c\n"})
+	for _, n := range []string{"a.go", "a-much-longer-name.go", "c.go"} {
+		e.Open(editpane.Request{Path: n})
+	}
+	names := func() string {
+		var out []string
+		for _, d := range e.docs {
+			out = append(out, filepath.Base(d.Path))
+		}
+		return strings.Join(out, " ")
+	}
+	at := func(i int) (int, int) { // tab i's first and last columns
+		e.Frame()
+		for _, hit := range e.tabHits {
+			if hit.i == i {
+				return hit.x0, hit.x1 - 1
+			}
+		}
+		t.Fatalf("no tab %d", i)
+		return 0, 0
+	}
+	x0, _ := at(0)
+	e.Mouse(mouse{x: x0 + 1, y: 0})
+	_, end := at(2)
+	e.Mouse(mouse{x: end, y: 0, motion: true})
+	e.Frame()
+	if got := names(); got != "a-much-longer-name.go c.go a.go" || filepath.Base(e.doc().Path) != "a.go" {
+		t.Fatalf("dragged to the end: %s, shown %s", got, e.doc().Path)
+	}
+	// The wide tab dragged a little onto the narrow one before it: it
+	// moves once the pointer is where it would be, and stays.
+	e.Mouse(mouse{x: end, y: 0, release: true})
+	e.click = clickState{}
+	x0, x1 := at(0)
+	e.Mouse(mouse{x: x1, y: 0})
+	_, c1 := at(1)
+	for _, x := range []int{c1, c1 - 1, c1, c1 - 1} {
+		e.Mouse(mouse{x: x, y: 0, motion: true})
+		e.Frame()
+	}
+	if got := names(); got != "c.go a-much-longer-name.go a.go" {
+		t.Errorf("the wide tab over the narrow one: %s", got)
+	}
+	e.Mouse(mouse{x: c1, y: 0, release: true})
+	_ = x0
+
+	e.Key(key("ctrl+shift+pgdown"))
+	e.Key(key("ctrl+shift+pgdown"))
+	if got := names(); got != "c.go a.go a-much-longer-name.go" || filepath.Base(e.doc().Path) != "a-much-longer-name.go" {
+		t.Errorf("Move Editor Right: %s", got)
+	}
+	e.Key(key("ctrl+shift+pgup"))
+	if got := names(); got != "c.go a-much-longer-name.go a.go" {
+		t.Errorf("Move Editor Left: %s", got)
+	}
+	e.publish()
+	if p := h.published[len(h.published)-1]; filepath.Base(p.Files[0].Path) != "c.go" || p.Active != 1 {
+		t.Errorf("published %+v", p)
+	}
+	// The narrow a.go dragged onto the wide tab's end does not swap (the
+	// pointer would not be over it); on its start it does, once.
+	e.click = clickState{}
+	ax, _ := at(2)
+	e.Mouse(mouse{x: ax + 1, y: 0})
+	w0, w1 := at(1)
+	e.Mouse(mouse{x: w1, y: 0, motion: true})
+	e.Frame()
+	if got := names(); got != "c.go a-much-longer-name.go a.go" {
+		t.Errorf("a narrow tab over a wide one's end: %s", got)
+	}
+	e.Mouse(mouse{x: w0 + 1, y: 0, motion: true})
+	e.Frame()
+	e.Mouse(mouse{x: w0 + 2, y: 0, motion: true})
+	if got := names(); got != "c.go a.go a-much-longer-name.go" {
+		t.Errorf("a narrow tab over a wide one's start: %s", got)
+	}
+	e.Mouse(mouse{x: w0 + 2, y: 0, release: true})
+
+	// Reports that come before the next frame: the widths follow the move.
+	e.click = clickState{}
+	cx, _ := at(0)
+	e.Mouse(mouse{x: cx + 1, y: 0})
+	_, last := at(2)
+	e.Mouse(mouse{x: last, y: 0, motion: true})
+	e.Mouse(mouse{x: last - 1, y: 0, motion: true})
+	e.Mouse(mouse{x: last, y: 0, release: true})
+	if got := names(); got != "a.go a-much-longer-name.go c.go" {
+		t.Errorf("two reports in one frame: %s", got)
+	}
+	e.Key(key("ctrl+shift+pgup"))
+	e.Key(key("ctrl+shift+pgup"))
+
+	// More tabs than fit: past ‹ the tab moves a place to the left.
+	e.Resize(30, 10)
+	e.Show(2)
+	e.Frame()
+	if e.tabOff != 1 {
+		t.Fatalf("the tabs fit in 30 columns: %v", e.tabW)
+	}
+	x0, _ = at(2)
+	e.click = clickState{}
+	e.Mouse(mouse{x: max(x0, 1) + 1, y: 0})
+	e.Mouse(mouse{x: 0, y: 0, motion: true})
+	if got := names(); got != "c.go a-much-longer-name.go a.go" {
+		t.Errorf("past ‹: %s", got)
+	}
+}

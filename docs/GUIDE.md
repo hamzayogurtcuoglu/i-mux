@@ -187,7 +187,9 @@ merge conflict open there too.
 - **Tabs** at the top, one per file: a click in Files opens a *preview* tab (its name in italics)
   that the next click replaces; type in it, or double-click it (in Files or on its tab), and it
   stays. ● marks unsaved changes, × closes a tab; Ctrl+W closes the open one, Ctrl+PgDn and
-  Ctrl+PgUp go to the next and previous, Alt+1…9 to one. Closing the last tab closes the pane.
+  Ctrl+PgUp go to the next and previous, Alt+1…9 to one. Drag a tab along the strip to move it
+  (Ctrl+Shift+PgUp / Ctrl+Shift+PgDn move the open one where your terminal passes them).
+  Closing the last tab closes the pane.
   Right-click a tab for Close, Close Others, Close to the Right, Close Saved, Close All (each tab
   with edits asks first), Copy Path, Copy Relative Path and Reveal in Files. When i-mux brings a
   tab back after a restart, its editor comes back with its files, each where its cursor was.

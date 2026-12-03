@@ -266,12 +266,15 @@ func (e *Editor) tabStrip() string {
 	}
 	var full strings.Builder
 	e.tabHits = e.tabHits[:0]
+	e.tabW = e.tabW[:0]
 	x := 0
 	off := 0
 	if total > e.w {
 		off = 1 // ‹ takes the first column
 	}
+	e.tabOff = off
 	for i, c := range cells {
+		e.tabW = append(e.tabW, c.w)
 		full.WriteString(c.text)
 		h := tabHit{i: i, x0: x - e.tabLeft + off, x1: x + c.w - e.tabLeft + off, close: -1}
 		if c.closeAt >= 0 {

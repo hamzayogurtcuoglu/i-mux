@@ -14,6 +14,7 @@ const (
 	dragText
 	dragLines
 	dragBar
+	dragTab // a file's tab along the strip (D144)
 )
 
 // clickState counts quick presses on one cell: a double click selects a
@@ -42,7 +43,7 @@ func (e *Editor) Mouse(m mouse) {
 		return
 	}
 	if m.release {
-		e.drag = dragNone
+		e.drag, e.dragDoc = dragNone, nil
 		return
 	}
 	if m.motion {
@@ -162,6 +163,8 @@ func (e *Editor) tabClick(m mouse, count int) {
 			if count >= 2 {
 				e.pin()
 			}
+			// A drag from here moves the tab (D144).
+			e.drag, e.dragDoc = dragTab, e.docs[h.i]
 		}
 		return
 	}
@@ -300,6 +303,10 @@ func (e *Editor) dragTo(x, y int) {
 	if d == nil || e.drag == dragNone {
 		return
 	}
+	if e.drag == dragTab {
+		e.dragTabTo(x, y)
+		return
+	}
 	lay := e.lay
 	b := d.Buf
 	if e.drag == dragBar {
@@ -332,4 +339,67 @@ func (e *Editor) dragTo(x, y int) {
 		b.Select(e.dragFrom, p)
 	}
 	e.reveal(d, false)
+}
+
+// dragTabTo follows a tab dragged along the strip (D144): it takes the
+// place where the pointer would be over it, so tabs of other widths do not
+// swap back and forth; on the strip's ‹ or › it moves on a place and the
+// strip follows.
+func (e *Editor) dragTabTo(x, y int) {
+	i := e.indexOf(e.dragDoc)
+	if i < 0 || y != 0 || len(e.tabW) != len(e.docs) {
+		return
+	}
+	if e.tabOff > 0 {
+		switch {
+		case x < e.tabOff:
+			e.moveTab(i, i-1)
+			return
+		case x >= e.w-1:
+			e.moveTab(i, i+1)
+			return
+		}
+	}
+	p := x - e.tabOff + e.tabLeft // the column on the whole strip
+	var others []int
+	for k, w := range e.tabW {
+		if k != i {
+			others = append(others, w)
+		}
+	}
+	over := func(j int) bool { // the pointer is over the tab were it at place j
+		at := 0
+		for _, w := range others[:j] {
+			at += w
+		}
+		return p >= at && p < at+e.tabW[i]
+	}
+	if over(i) {
+		return
+	}
+	for j := range e.docs {
+		if j != i && over(j) {
+			e.moveTab(i, j)
+			return
+		}
+	}
+}
+
+// moveTab puts tab i at place j (Move Editor Left / Right, a tab dragged);
+// the tab shown stays the one shown.
+func (e *Editor) moveTab(i, j int) {
+	if i == j || i < 0 || j < 0 || i >= len(e.docs) || j >= len(e.docs) {
+		return
+	}
+	shown, d := e.doc(), e.docs[i]
+	if len(e.tabW) == len(e.docs) {
+		// The widths in the new order: more reports of a drag may come
+		// before the next frame.
+		w := e.tabW[i]
+		e.tabW = append(e.tabW[:i], e.tabW[i+1:]...)
+		e.tabW = append(e.tabW[:j], append([]int{w}, e.tabW[j:]...)...)
+	}
+	e.docs = append(e.docs[:i], e.docs[i+1:]...)
+	e.docs = append(e.docs[:j], append([]*Doc{d}, e.docs[j:]...)...)
+	e.cur = e.indexOf(shown)
 }

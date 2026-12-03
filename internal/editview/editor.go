@@ -103,8 +103,11 @@ type Editor struct {
 	drag     int
 	dragFrom textedit.Pos
 	dragUnit int
+	dragDoc  *Doc // the tab dragged along the strip (dragTab)
 	hoverTab int
 	tabLeft  int
+	tabOff   int   // the strip's first column of tabs: 1 behind ‹ when they do not fit
+	tabW     []int // each tab's width on the whole strip, as last drawn
 
 	// What the last frame drew where, for the mouse.
 	lay      layout
@@ -547,6 +550,12 @@ func (e *Editor) Key(ev event) {
 		return
 	case "ctrl+pgup", "ctrl+shift+tab":
 		e.Next(-1)
+		return
+	case "ctrl+shift+pgup":
+		e.moveTab(e.cur, e.cur-1) // Move Editor Left (D144)
+		return
+	case "ctrl+shift+pgdown":
+		e.moveTab(e.cur, e.cur+1) // Move Editor Right
 		return
 	case "ctrl+f":
 		e.openFind()
