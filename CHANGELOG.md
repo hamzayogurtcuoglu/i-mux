@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.92.0] - 2026-12-03
+
 ### Changed
 
 - **Claude Code starts in its fullscreen renderer in i-mux**, so text you select in it with the
