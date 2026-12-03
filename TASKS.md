@@ -1012,6 +1012,21 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M138: Claude Code in its fullscreen renderer (added 2026-12-03)
+
+User report: on the owner's machine, text selected in Claude Code is copied at once; on a
+friend's, a click made the pane jump to the bottom. The friend's Claude used its classic
+renderer, which leaves the mouse to the engine; `/tui fullscreen` fixed it. The owner wants
+i-mux to start Claude that way by itself.
+
+- [ ] **T138.1 Claude starts fullscreen** · S · D148
+  - AC: a Claude launch spec has `CLAUDE_CODE_NO_FLICKER=1`; none with
+    `[workspace] claude_fullscreen = false`, with either variable already in the environment,
+    or with a `tui` key in Claude's user settings (the configured home, `$CLAUDE_CONFIG_DIR`);
+    a pane's environment (D84) overrides it; other agents get nothing; on Windows
+    `CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT=1` too. The template and docs/CONFIG.md have the key.
+    Unit tests with a synthetic Claude home; CHANGELOG, README.md and README.tr.md.
+
 ## M137: The panel at the top, the tabs beside it (added 2026-12-03)
 
 User report, after v0.91: the tabs ran over the left panel. The owner meant the opposite: "the
