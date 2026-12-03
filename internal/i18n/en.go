@@ -841,6 +841,7 @@ var en = map[string]string{
 	"open.missing":                     "No such folder: %s",
 	"open.opened":                      "Opened %s",
 	"rename.done":                      "Pane named %q",
+	"rename.taken":                     "%q is taken in this project: named %q",
 	"menu.switch":                      "Switch to %s (with context)",
 	"menu.start":                       "Start %s here",
 	"menu.not_installed":               "(not installed)",

@@ -842,6 +842,7 @@ var tr = map[string]string{
 	"open.missing":                     "Böyle bir klasör yok: %s",
 	"open.opened":                      "%s açıldı",
 	"rename.done":                      "Pane'in adı %q oldu",
+	"rename.taken":                     "%q bu projede kullanılıyor: adı %q oldu",
 	"menu.switch":                      "%s ile devam et (bağlamla)",
 	"menu.start":                       "Burada başlat: %s",
 	"menu.not_installed":               "(kurulu değil)",

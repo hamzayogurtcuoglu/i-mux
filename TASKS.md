@@ -1019,7 +1019,7 @@ with the same name, and History shows the same name again and again. After quitt
 terminals that were open were gone. Files should open in i-mux's editor unless another is chosen,
 with Vim still a choice, and without the menu comparing it to another editor.
 
-- [ ] **T139.1 Unique names in a project** · M · D149
+- [x] **T139.1 Unique names in a project** · M · D149
   - AC: `WS.SetName` gives a pane its name, or the next free `name N` when another pane of its
     project has it (case ignored); rename, History and `imux name`, a conversation brought back,
     a named start and Restore all use it; a rename that had to change the name says so.
@@ -1027,6 +1027,9 @@ with Vim still a choice, and without the menu comparing it to another editor.
     run only by its recorded file or id; one claimed by two named panes gets no name.
   - AC: unit tests: two panes renamed to one name end up `x` and `x 2`; two Claude runs of one
     folder without recorded files do not take each other's names (fails before the change).
+  - Status: `WS.SetName`, `FreeName` and `runRef` in `internal/workspace/names.go`; `RefFor`'s
+    recorded part is `refKnown` (`delta.go`). `TestUniqueNames`, `TestNamesOfSameFolderRuns`
+    (fails with the old guess).
 - [ ] **T139.2 Terminals restored** · M · D150
   - AC: Capture records live non-agent panes (`Shell`, their folder, their name); Restore makes
     a shell in that folder in its tab and place, with its name; a tab of terminals only comes

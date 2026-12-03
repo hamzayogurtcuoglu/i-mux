@@ -293,11 +293,8 @@ func runRename(e *Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	c := engine.Cmd{"set-option", "-p", "-t", p.ID, sidebar.OptName, name}
-	if name == "" {
-		c = engine.Cmd{"set-option", "-p", "-u", "-t", p.ID, sidebar.OptName}
-	}
-	if _, err := w.T.Run(ctx, c); err != nil {
+	asked := name
+	if name, err = w.SetName(ctx, p.ID, name); err != nil {
 		return err
 	}
 	// The agent's name is its conversation's in History too; a name taken
@@ -305,14 +302,16 @@ func runRename(e *Env, args []string) error {
 	f := sources.New(w.Cfg)
 	if name != "" {
 		w.RememberNames(ctx, f, func(q *workspace.Pane) bool { return q.ID == p.ID })
-	} else if last := p.Trail.Last(); last != nil {
-		if r, err := w.RefFor(ctx, f, *last, p.CWD); err == nil && r.ID != "" {
-			_ = w.NameConversation(ctx, f, r.Key(), "")
-		}
+	} else if r, ok := w.CurrentConversation(ctx, f, p); ok {
+		_ = w.NameConversation(ctx, f, r.Key(), "")
 	}
 	w.RefreshSidebars(ctx)
 	if *clientF != "" {
-		w.Message(ctx, *clientF, p.ID, i18n.T("rename.done", name))
+		msg := i18n.T("rename.done", name)
+		if !strings.EqualFold(name, asked) {
+			msg = i18n.T("rename.taken", asked, name) // D149
+		}
+		w.Message(ctx, *clientF, p.ID, msg)
 	}
 	return nil
 }

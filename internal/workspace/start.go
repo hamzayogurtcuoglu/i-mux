@@ -15,7 +15,6 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/nerdfont"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
@@ -230,7 +229,7 @@ func (w *WS) StartPrompt(ctx context.Context, p *Pane, id session.AgentID, promp
 		pane = np
 	}
 	if name != "" {
-		_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-p", "-t", pane, sidebar.OptName, name})
+		_, _ = w.SetName(ctx, pane, name)
 	}
 	w.RefreshSidebars(ctx)
 	if w.pasteMode(l) {

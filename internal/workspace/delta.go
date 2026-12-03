@@ -14,6 +14,30 @@ import (
 // session id, else the newest file of that agent for cwd written during the
 // run (mtime ≥ start, started before the run ended).
 func (w *WS) RefFor(ctx context.Context, f *sources.Finder, e TrailEntry, cwd string) (session.Ref, error) {
+	if r, err := w.refKnown(ctx, f, e, cwd); err == nil {
+		return r, nil
+	}
+	prov := f.Provider(e.Agent)
+	if prov == nil {
+		return session.Ref{}, sources.ErrNotFound
+	}
+	refs, err := prov.Find(ctx, session.Query{CWD: cwd, Since: e.StartTime().Add(-discoverSlack)})
+	if err != nil {
+		return session.Ref{}, err
+	}
+	end := e.EndTime()
+	for _, r := range refs {
+		if !end.IsZero() && !r.StartedAt.IsZero() && r.StartedAt.After(end.Add(discoverSlack)) {
+			continue // a later run's session
+		}
+		return r, nil
+	}
+	return session.Ref{}, sources.ErrNotFound
+}
+
+// refKnown is the session of trail entry e by what the trail recorded: its
+// file, its session id; sources.ErrNotFound when neither finds one.
+func (w *WS) refKnown(ctx context.Context, f *sources.Finder, e TrailEntry, cwd string) (session.Ref, error) {
 	prov := f.Provider(e.Agent)
 	if prov == nil {
 		return session.Ref{}, sources.ErrNotFound
@@ -32,17 +56,6 @@ func (w *WS) RefFor(ctx context.Context, f *sources.Finder, e TrailEntry, cwd st
 		if refs, _ := prov.Find(ctx, session.Query{ID: e.SessionID, CWD: cwd}); len(refs) > 0 {
 			return refs[0], nil
 		}
-	}
-	refs, err := prov.Find(ctx, session.Query{CWD: cwd, Since: e.StartTime().Add(-discoverSlack)})
-	if err != nil {
-		return session.Ref{}, err
-	}
-	end := e.EndTime()
-	for _, r := range refs {
-		if !end.IsZero() && !r.StartedAt.IsZero() && r.StartedAt.After(end.Add(discoverSlack)) {
-			continue // a later run's session
-		}
-		return r, nil
 	}
 	return session.Ref{}, sources.ErrNotFound
 }

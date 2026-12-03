@@ -324,7 +324,7 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 				}
 			}
 			if p.Name != "" {
-				_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-p", "-t", pane, sidebar.OptName, p.Name})
+				_, _ = w.SetName(ctx, pane, p.Name)
 			}
 		}
 		if first == "" {
