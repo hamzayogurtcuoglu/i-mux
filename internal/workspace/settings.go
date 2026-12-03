@@ -270,8 +270,8 @@ func (w *WS) SettingMenu(which, pane, client string) *Menu {
 }
 
 // EditorChoice is the Editor row's value (D50): copilot (AI completion,
-// D30), imux (i-mux's own, the default: D138), micro, nano, nvim, or custom
-// (another editor in the config).
+// D30), imux (i-mux's own, the default: D138), micro, nano, vim (D151),
+// nvim, or custom (another editor in the config).
 func EditorChoice(cfg *config.Config) string {
 	if cfg.Completion.Enabled {
 		return "copilot"
@@ -281,7 +281,7 @@ func EditorChoice(cfg *config.Config) string {
 	}
 	f := strings.Fields(cfg.Editor)
 	switch b := filepath.Base(f[0]); b {
-	case "micro", "nano", "nvim":
+	case "micro", "nano", "vim", "nvim":
 		return b
 	}
 	return "custom"
@@ -295,6 +295,8 @@ func (w *WS) editorLabel() string {
 		return i18n.T("settings.editor_imux")
 	case "nvim":
 		return "Neovim"
+	case "vim":
+		return "Vim"
 	case "copilot":
 		return i18n.T("settings.editor_copilot")
 	case "custom":
@@ -304,8 +306,9 @@ func (w *WS) editorLabel() string {
 	}
 }
 
-// EditorMenu chooses the editor files open in (D50): i-mux's own (D138),
-// micro (got first when missing, D45), nano, Neovim, Neovim + Copilot (AI
+// EditorMenu chooses the editor files open in (D50): i-mux's own (D138,
+// the default), micro (got first when missing, D45), nano, Vim (D151),
+// Neovim, Neovim + Copilot (AI
 // completion, D30). An editor that is missing opens `imux editor use` in a
 // popup, which gets it or says how; a configured command of one's own is
 // shown first.
@@ -334,6 +337,10 @@ func (w *WS) EditorMenu(pane, client string) *Menu {
 	if !have("nano") {
 		nano.Cmd = use("nano")
 	}
+	vim := MenuItem{Name: mark("vim") + "Vim", Key: "V", Cmd: set("vim")}
+	if !have("vim") {
+		vim.Cmd = use("vim")
+	}
 	nvim := MenuItem{Name: mark("nvim") + "Neovim", Key: "v", Cmd: set("nvim")}
 	if !have("nvim") {
 		nvim.Cmd = use("nvim")
@@ -343,7 +350,7 @@ func (w *WS) EditorMenu(pane, client string) *Menu {
 		// Setting it up installs the plugin and signs in (D30).
 		copilot.Cmd = w.popupCmd("90%", "80%", append([]string{"__completion", "setup"}, tgt...)...)
 	}
-	m.Items = append(m.Items, micro, nano, nvim, Separator(), copilot)
+	m.Items = append(m.Items, micro, nano, vim, nvim, Separator(), copilot)
 	if cur == "imux" {
 		// Where i-mux's editor opens files (D143).
 		in := "beside"

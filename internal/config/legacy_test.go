@@ -66,3 +66,30 @@ func TestMigrateFile(t *testing.T) {
 		t.Fatalf("set on an old file:\n%s", b)
 	}
 }
+
+// TestMigrateEditorComment (D151): the pre-D138 comment above `editor`,
+// which said "" means micro, becomes the template's, in the file's own line
+// ends; the value and the other lines stay; once.
+func TestMigrateEditorComment(t *testing.T) {
+	if !strings.Contains(Template, editorComment) {
+		t.Fatal("the template's comment above editor is not editorComment")
+	}
+	dir := t.TempDir()
+	p := filepath.Join(dir, "config.toml")
+	for _, nl := range []string{"\n", "\r\n"} {
+		old := strings.ReplaceAll("locale = \"\"\n\n"+oldEditorComment+"editor = \"vim\"\n", "\n", nl)
+		if err := os.WriteFile(p, []byte(old), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if moved, err := MigrateFile(p); err != nil || !moved {
+			t.Fatalf("moved %v: %v", moved, err)
+		}
+		b, _ := os.ReadFile(p)
+		if want := strings.ReplaceAll("locale = \"\"\n\n"+editorComment+"editor = \"vim\"\n", "\n", nl); string(b) != want {
+			t.Fatalf("%q:\n%q\nwant\n%q", nl, b, want)
+		}
+		if moved, _ := MigrateFile(p); moved {
+			t.Fatal("again")
+		}
+	}
+}

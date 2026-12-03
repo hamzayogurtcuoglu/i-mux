@@ -205,7 +205,7 @@ func setNotifications(value string) error {
 // auto) and turns AI completion off.
 func setEditor(value string) error {
 	switch value {
-	case "auto", "imux", "micro", "nano", "nvim", "copilot":
+	case "auto", "imux", "micro", "nano", "vim", "nvim", "copilot":
 	default:
 		return fmt.Errorf("editor: invalid value %q", value)
 	}

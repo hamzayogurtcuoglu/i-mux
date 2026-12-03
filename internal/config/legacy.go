@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 )
@@ -45,10 +46,29 @@ var oldHeader = regexp.MustCompile(`(?m)^([ \t]*)\[[ \t]*` + oldName + `[ \t]*\]
 // workspaceHeader is a [workspace] header line.
 var workspaceHeader = regexp.MustCompile(`(?m)^[ \t]*\[[ \t]*workspace[ \t]*\]`)
 
-// MigrateFile renames the old-named section's header in the config at path
-// to [workspace] (D128): its keys and comments stay. Nothing changes when
-// the file is missing, has no old header, or already has [workspace]. It
-// reports whether the file changed.
+// oldEditorComment is the comment above `editor` in configs written before
+// i-mux had its own editor (D138), which says "" means micro.
+const oldEditorComment = "# Editor files open in from the sidebar and search (\"micro\", \"vim\", \"code\" ...).\n" +
+	"# \"\" = micro, then $VISUAL, $EDITOR, nano, vim.\n"
+
+// editorComment is what the template says above `editor` now (D151).
+const editorComment = "# Editor files open in from the sidebar and search. \"\" = i-mux's own, the\n" +
+	"# default: a pane beside the agent with a tab per file. A terminal editor\n" +
+	"# (\"micro\", \"nano\", \"vim\", \"nvim\" ...) opens in a popup instead.\n"
+
+// newEditorComment replaces the pre-D138 comment above `editor` with the
+// current one (D151), in the file's own line ends.
+func newEditorComment(s string) string {
+	s = strings.Replace(s, oldEditorComment, editorComment, 1)
+	crlf := func(x string) string { return strings.ReplaceAll(x, "\n", "\r\n") }
+	return strings.Replace(s, crlf(oldEditorComment), crlf(editorComment), 1)
+}
+
+// MigrateFile brings the config at path up to date in place, its keys and
+// other comments kept: the old-named section's header becomes [workspace]
+// (D128) unless the file already has one, and the pre-D138 comment above
+// `editor` says what "" means now (D151). Nothing changes when the file is
+// missing or has neither. It reports whether the file changed.
 func MigrateFile(path string) (bool, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -58,10 +78,13 @@ func MigrateFile(path string) (bool, error) {
 		return false, err
 	}
 	s := string(b)
-	if !oldHeader.MatchString(s) || workspaceHeader.MatchString(s) {
+	out := s
+	if oldHeader.MatchString(out) && !workspaceHeader.MatchString(out) {
+		out = oldHeader.ReplaceAllString(out, "${1}[workspace]${2}")
+	}
+	if out = newEditorComment(out); out == s {
 		return false, nil
 	}
-	out := oldHeader.ReplaceAllString(s, "${1}[workspace]${2}")
 	if _, _, err := Parse([]byte(out)); err != nil {
 		return false, err
 	}

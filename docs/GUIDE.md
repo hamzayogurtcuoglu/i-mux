@@ -245,9 +245,9 @@ VS Code's editor area; every file you open goes there and that tab comes up
 (`editor_open = "tab"` in the config). Drag the editor into another tab and it stays the one files
 go to; the Editor tab comes back after a restart.
 
-Settings → **Editor** chooses another editor instead (`imux editor use <editor>`): micro (i-mux
-gets it for you, 5 MB), nano, Neovim, or Neovim + Copilot (AI completion, above); those open in a
-popup over the panes. Binary files and files over 16 MB do not open in i-mux's editor:
+i-mux's editor is the default. Settings → **Editor** chooses another editor instead
+(`imux editor use <editor>`): micro (i-mux gets it for you, 5 MB), nano, Vim, Neovim, or Neovim +
+Copilot (AI completion, above); those open in a popup over the panes. Binary files and files over 16 MB do not open in i-mux's editor:
 right-click them for Open in VS Code or View. The mouse wheel scrolls everywhere.
 
 ## Web pages, live

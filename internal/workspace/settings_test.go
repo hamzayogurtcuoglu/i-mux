@@ -159,8 +159,9 @@ func TestSettingMenus(t *testing.T) {
 	}
 }
 
-// TestEditorMenu (D50): Auto, micro, nano, Neovim, Neovim + Copilot; a
-// missing editor is got (or explained) in a popup; ● on the current one.
+// TestEditorMenu (D50, D151): i-mux (the default), micro, nano, Vim,
+// Neovim, Neovim + Copilot; a missing editor is got (or explained) in a
+// popup; ● on the current one.
 func TestEditorMenu(t *testing.T) {
 	i18n.SetLocale("en")
 	w, _, _ := testWS(t)
@@ -180,7 +181,7 @@ func TestEditorMenu(t *testing.T) {
 		return strings.Join(r, "|")
 	}
 	m := w.EditorMenu("%1", "c1")
-	if m.Title != "Editor" || names(m) != "i ● i-mux: tabs, like VS Code|m   micro · download (5 MB)|n   nano|v   Neovim| |c   Neovim + Copilot (AI)| |b ● Open files beside the agent|t   Open files in their own tab" {
+	if m.Title != "Editor" || names(m) != "i ● i-mux (default)|m   micro · download (5 MB)|n   nano|V   Vim|v   Neovim| |c   Neovim + Copilot (AI)| |b ● Open files beside the agent|t   Open files in their own tab" {
 		t.Fatalf("menu %q", names(m))
 	}
 	for key, want := range map[string]string{
@@ -190,6 +191,7 @@ func TestEditorMenu(t *testing.T) {
 		"m": "editor use micro --popup", // missing: got in a popup
 		"n": "__settings set editor nano",
 		"v": "editor use nvim --popup", // missing: explained in a popup
+		"V": "editor use vim --popup",
 		"c": "__completion setup --pane %1 --client c1",
 	} {
 		if c := cmdOf(m, key); !strings.Contains(c, want) {
@@ -199,12 +201,16 @@ func TestEditorMenu(t *testing.T) {
 	if w.editorLabel() != "i-mux" {
 		t.Errorf("label %q", w.editorLabel())
 	}
-	have["nvim"] = true
+	have["nvim"], have["vim"] = true, true
 	editor.OurMicro = func() string { return "/home/u/.imux/tools/micro-2.0.15/micro" }
 	w.Cfg.Editor = "nvim"
 	m = w.EditorMenu("%1", "c1")
 	if !strings.Contains(names(m), "v ● Neovim") || !strings.Contains(cmdOf(m, "m"), "__settings set editor micro") || !strings.Contains(cmdOf(m, "v"), "__settings set editor nvim") {
 		t.Errorf("nvim chosen, micro there: %q", names(m))
+	}
+	w.Cfg.Editor = "/usr/bin/vim"
+	if m = w.EditorMenu("%1", "c1"); EditorChoice(w.Cfg) != "vim" || w.editorLabel() != "Vim" || !strings.Contains(names(m), "V ● Vim") || !strings.Contains(cmdOf(m, "V"), "__settings set editor vim") {
+		t.Errorf("vim chosen: %q", names(m))
 	}
 	w.Cfg.Completion.Enabled = true
 	if c := EditorChoice(w.Cfg); c != "copilot" || !strings.Contains(cmdOf(w.EditorMenu("", ""), "c"), "__settings set editor copilot") {

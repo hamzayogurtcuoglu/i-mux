@@ -20,7 +20,7 @@ func init() {
 	register(&command{
 		Name:    "editor",
 		Summary: "cmd.editor",
-		Args:    "[install [--yes] | use imux|micro|nano|nvim]",
+		Args:    "[install [--yes] | use imux|micro|nano|vim|nvim]",
 		Run:     runEditor,
 	})
 }
@@ -37,7 +37,7 @@ func runEditor(e *Env, args []string) error {
 	install := len(pos) == 1 && pos[0] == "install"
 	use := len(pos) == 2 && pos[0] == "use"
 	if len(pos) > 0 && !install && !use {
-		return &UsageError{Msg: i18n.T("cli.usage", "editor [install [--yes] | use imux|micro|nano|nvim]")}
+		return &UsageError{Msg: i18n.T("cli.usage", "editor [install [--yes] | use imux|micro|nano|vim|nvim]")}
 	}
 	cfg, err := loadConfig(e)
 	if err != nil {
@@ -114,9 +114,9 @@ func askYes(e *Env, in io.Reader, q string) bool {
 }
 
 // useEditor makes files open in name (Settings → Editor, D50): i-mux's
-// own (imux, or auto: D138); micro, got first when missing; nano or Neovim,
-// installed with apt-get or Homebrew when missing and the user says so,
-// else it says how.
+// own (imux, or auto: D138); micro, got first when missing; nano, Vim
+// (D151) or Neovim, installed with apt-get or Homebrew when missing and the
+// user says so, else it says how.
 func useEditor(e *Env, name string) error {
 	switch name {
 	case "micro":
@@ -125,7 +125,7 @@ func useEditor(e *Env, name string) error {
 				return err
 			}
 		}
-	case "nano", "nvim":
+	case "nano", "vim", "nvim":
 		bin, pkg := name, name
 		if name == "nvim" {
 			pkg = "neovim"
@@ -136,7 +136,7 @@ func useEditor(e *Env, name string) error {
 		}
 	case "auto", "imux":
 	default:
-		return &UsageError{Msg: i18n.T("cli.usage", "editor use imux|micro|nano|nvim")}
+		return &UsageError{Msg: i18n.T("cli.usage", "editor use imux|micro|nano|vim|nvim")}
 	}
 	if err := setEditor(name); err != nil {
 		return err

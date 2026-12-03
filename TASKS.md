@@ -1039,11 +1039,14 @@ with Vim still a choice, and without the menu comparing it to another editor.
   - Status: `PaneSnap.Shell` / `Dir` from `pane_current_path` and an empty
     `pane_start_command`; `panesOf` and `shellDir` in `internal/workspace/snapshot.go`.
     `TestCaptureRestoreTerminals`; the engine's default shell itself is e2e's.
-- [ ] **T139.3 i-mux's editor first, Vim a choice** · S · D151
+- [x] **T139.3 i-mux's editor first, Vim a choice** · S · D151
   - AC: Settings → Editor: "i-mux (default)" first, then micro, nano, Vim, Neovim, Neovim +
     Copilot; `editor use vim`; `__settings set editor vim`; EditorChoice knows `vim`.
   - AC: a config whose `editor` comment is the pre-D138 one gets the new comment once on load;
     unit test with a synthetic config.
+  - Status: `EditorMenu` / `EditorChoice` (`internal/workspace/settings.go`), `useEditor`,
+    `setEditor`; `newEditorComment` in `MigrateFile` (`internal/config/legacy.go`).
+    `TestEditorMenu`, `TestMigrateEditorComment`; docs/GUIDE.md and docs/CONFIG.md.
 
 ## M138: Claude Code in its fullscreen renderer (added 2026-12-03)
 

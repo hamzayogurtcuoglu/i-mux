@@ -39,9 +39,9 @@ update_check  = true
 # UI language: "" = from IMUX_LANG / LANG; "en" or "tr".
 locale        = ""
 
-# Editor files open in from the sidebar and search. "" = i-mux's own, in a pane
-# beside the agent with a tab per file, like VS Code's; a terminal editor
-# ("micro", "nano", "nvim", "vim" ...) opens in a popup instead.
+# Editor files open in from the sidebar and search. "" = i-mux's own, the
+# default: a pane beside the agent with a tab per file. A terminal editor
+# ("micro", "nano", "vim", "nvim" ...) opens in a popup instead.
 editor        = ""
 
 # Where i-mux's editor opens files: "beside" the agent (a pane in the tab the

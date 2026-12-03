@@ -1151,7 +1151,7 @@ var tr = map[string]string{
 	"editor.menu_goto":            "Satıra Git…",
 	"editor.menu_comment":         "Satır Yorumunu Aç/Kapat",
 	"settings.editor_imux":        "i-mux",
-	"settings.editor_imux_row":    "i-mux: sekmeli, VS Code gibi",
+	"settings.editor_imux_row":    "i-mux (varsayılan)",
 	"settings.editor_open_beside": "Dosyaları ajanın yanında aç",
 	"settings.editor_open_tab":    "Dosyaları kendi sekmelerinde aç",
 

@@ -1150,7 +1150,7 @@ var en = map[string]string{
 	"editor.menu_goto":            "Go to Line…",
 	"editor.menu_comment":         "Toggle Line Comment",
 	"settings.editor_imux":        "i-mux",
-	"settings.editor_imux_row":    "i-mux: tabs, like VS Code",
+	"settings.editor_imux_row":    "i-mux (default)",
 	"settings.editor_open_beside": "Open files beside the agent",
 	"settings.editor_open_tab":    "Open files in their own tab",
 
