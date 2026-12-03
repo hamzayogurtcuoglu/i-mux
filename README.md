@@ -276,6 +276,9 @@ approve_words = ["yes", "allow"]  # the words that make a choice an approval
 
 [handoff]
 on_arrival = "wait"     # wait for you | "continue" the unfinished request
+
+[workspace]
+claude_fullscreen = true  # Claude Code in its fullscreen renderer: a drag copies (unless you chose one with /tui)
 ```
 
 See [Configuration](docs/CONFIG.md) for every option.

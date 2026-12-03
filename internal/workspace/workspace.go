@@ -318,9 +318,13 @@ func (w *WS) Spec(l Launch) (*launch.Spec, TrailEntry, error) {
 	if pathEnv == "" {
 		pathEnv = os.Getenv("PATH")
 	}
+	env := map[string]string{"PATH": pathEnv}
+	if l.Agent == session.Claude {
+		w.claudeFullscreen(env) // before the pane's environment, which may set its own (D148)
+	}
 	spec := &launch.Spec{
 		Agent: l.Agent, Bin: r.Path, Args: argv, Dir: l.CWD,
-		Env: envWith(map[string]string{"PATH": pathEnv}, l.Env), Pane: l.Pane, MaxArgBytes: w.Cfg.Handoff.MaxArgBytes,
+		Env: envWith(env, l.Env), Pane: l.Pane, MaxArgBytes: w.Cfg.Handoff.MaxArgBytes,
 	}
 	if err := spec.Validate(); err != nil {
 		return nil, TrailEntry{}, err

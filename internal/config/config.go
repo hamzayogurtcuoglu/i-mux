@@ -234,6 +234,10 @@ type Workspace struct {
 	RenameTabKey   string `toml:"rename_tab_key_prefix"`
 	Mouse          bool   `toml:"mouse"`
 	HistoryLimit   int    `toml:"history_limit"`
+	// ClaudeFullscreen starts Claude Code in its fullscreen renderer, which
+	// takes the mouse and copies what is selected in it (D148), unless the
+	// user chose a renderer themselves.
+	ClaudeFullscreen bool `toml:"claude_fullscreen"`
 }
 
 // Config is the effective configuration.
@@ -385,6 +389,7 @@ func Default() *Config {
 			RenameTabKey:     ",",
 			Mouse:            true,
 			HistoryLimit:     50000,
+			ClaudeFullscreen: true,
 		},
 		Theme:  theme.Config{Name: theme.Default},
 		Hooks:  Hooks{Enabled: true},

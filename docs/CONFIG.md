@@ -75,6 +75,7 @@ line number.
 | `workspace.agent_bar` | `false` | Clickable agent bar (second status line), the older alternative to the sidebar. |
 | `workspace.mouse` | `true` | Mouse support (clicks on the agent bar, pane borders and menus). |
 | `workspace.history_limit` | `50000` | Scrollback lines kept per pane. |
+| `workspace.claude_fullscreen` | `true` | Start Claude Code in its fullscreen renderer: a drag selects in Claude and copies on release, the wheel scrolls its conversation. Not when you chose a renderer (Claude's /tui, CLAUDE_CODE_NO_FLICKER); your settings files are not changed. |
 | `hooks.enabled` | `true` | Agents i-mux starts tell it what they do: Claude Code through its hooks, Codex through its notify program (unless your Codex config has one). Their state in the sidebar is then exact; other agents are read from their screen. Your own agent settings files are not changed. |
 | `theme.name` | `"i-mux"` | The colors of the sidebar, popups, menus and tab bar: i-mux (its own colors, on the terminal's background), catppuccin, catppuccin-latte, terminal (the terminal's own colors), tokyo-night, tokyo-night-day, dracula, nord, gruvbox, gruvbox-light, one-dark, one-light, solarized, solarized-light, kanagawa, kanagawa-lotus, rose-pine, rose-pine-dawn, vesper. Settings (⚙) → Theme picks one. |
 | `theme.auto_switch` | `false` | Follow the terminal's light or dark background: light_name on a light one, dark_name on a dark one ("" = name's light or dark sibling, e.g. catppuccin-latte). |
@@ -332,6 +333,10 @@ agent_bar         = false
 mouse             = true
 # Scrollback lines kept per pane.
 history_limit     = 50000
+# Start Claude Code in its fullscreen renderer: a drag selects in Claude and copies
+# on release, the wheel scrolls its conversation. Not when you chose a renderer
+# (Claude's /tui, CLAUDE_CODE_NO_FLICKER); your settings files are not changed.
+claude_fullscreen = true
 
 [hooks]
 # Agents i-mux starts tell it what they do: Claude Code through its hooks, Codex

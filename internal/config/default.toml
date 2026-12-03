@@ -221,6 +221,10 @@ agent_bar         = false
 mouse             = true
 # Scrollback lines kept per pane.
 history_limit     = 50000
+# Start Claude Code in its fullscreen renderer: a drag selects in Claude and copies
+# on release, the wheel scrolls its conversation. Not when you chose a renderer
+# (Claude's /tui, CLAUDE_CODE_NO_FLICKER); your settings files are not changed.
+claude_fullscreen = true
 
 [hooks]
 # Agents i-mux starts tell it what they do: Claude Code through its hooks, Codex

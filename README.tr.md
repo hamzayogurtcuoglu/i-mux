@@ -276,6 +276,9 @@ approve_words = ["yes", "allow"]  # bir seçeneği onay yapan kelimeler
 
 [handoff]
 on_arrival = "wait"     # sizi bekler | "continue": yarım kalan isteğe devam eder
+
+[workspace]
+claude_fullscreen = true  # Claude Code tam ekran çizimiyle: sürükleyip seçmek kopyalar (/tui ile seçmediyseniz)
 ```
 
 Tüm seçenekler için [Configuration](docs/CONFIG.md) belgesine bakın.

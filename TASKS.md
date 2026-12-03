@@ -1019,13 +1019,17 @@ friend's, a click made the pane jump to the bottom. The friend's Claude used its
 renderer, which leaves the mouse to the engine; `/tui fullscreen` fixed it. The owner wants
 i-mux to start Claude that way by itself.
 
-- [ ] **T138.1 Claude starts fullscreen** · S · D148
+- [x] **T138.1 Claude starts fullscreen** · S · D148
   - AC: a Claude launch spec has `CLAUDE_CODE_NO_FLICKER=1`; none with
     `[workspace] claude_fullscreen = false`, with either variable already in the environment,
     or with a `tui` key in Claude's user settings (the configured home, `$CLAUDE_CONFIG_DIR`);
     a pane's environment (D84) overrides it; other agents get nothing; on Windows
     `CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT=1` too. The template and docs/CONFIG.md have the key.
     Unit tests with a synthetic Claude home; CHANGELOG, README.md and README.tr.md.
+  - Status: `WS.claudeFullscreen` (`internal/workspace/claudetui.go`) fills the spec's
+    environment before the pane's; the Windows extra in `claudetui_windows.go`.
+    `TestClaudeFullscreen` (also on Windows) and `TestClaudeFullscreenSpec`, which fails without
+    the change. Not tried on a real Windows machine.
 
 ## M137: The panel at the top, the tabs beside it (added 2026-12-03)
 

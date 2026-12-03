@@ -6,6 +6,16 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Claude Code starts in its fullscreen renderer in i-mux**, so text you select in it with the
+  mouse is copied as soon as you let go, and the wheel scrolls its conversation. Claude picked
+  its classic renderer for some users, which left the mouse to i-mux: a click there jumped the
+  pane to the bottom instead of copying. A renderer you chose yourself (Claude's `/tui`,
+  `CLAUDE_CODE_NO_FLICKER`, `CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN`) is kept, your settings files
+  are not changed, and `[workspace] claude_fullscreen = false` turns it off. A Claude already
+  running changes when it restarts.
+
 ## [0.91.1] - 2026-12-03
 
 ### Fixed
