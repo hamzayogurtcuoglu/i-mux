@@ -40,6 +40,10 @@ const (
 	OptEditorTab = "@imux_editor_tab"
 	// optTabAuto is a tab's name in the tab bar (sidebar.OptTabAuto).
 	optTabAuto = "@imux_tab_auto"
+	// OptDrag is the file a drag out of a pane carries (D144): set by the
+	// editor or the sidebar when the engine follows the drag (drag-item),
+	// read and cleared by `imux __drop` when it ends.
+	OptDrag = "@imux_drag"
 	// OptFiles are a pane's tabs (Tabs as JSON), for a restart to bring
 	// them back (T131.3).
 	OptFiles = "@imux_editor_files"
@@ -66,6 +70,14 @@ type Request struct {
 	Preview bool   `json:"preview,omitempty"` // a preview tab (a click in Files)
 	Pin     bool   `json:"pin,omitempty"`     // only keep path's preview tab (a double click)
 	Op      string `json:"op,omitempty"`      // "": show Path; else an Op* on the tabs
+	// Moved: Path comes from another editor, its unsaved edits with it
+	// (given back here as a hot exit's, D144).
+	Moved bool `json:"moved,omitempty"`
+	// Target and Side are where a drag of Path out of the pane ended
+	// (OpDrop): the pane and left, right, top, bottom or centre; "" for
+	// none.
+	Target string `json:"target,omitempty"`
+	Side   string `json:"side,omitempty"`
 }
 
 // Operations on an editor's tabs (Request.Op), from OPEN FILES (D142).
@@ -75,6 +87,7 @@ const (
 	OpCloseSaved  = "close-saved"  // the tabs without edits
 	OpCloseAll    = "close-all"    // every tab
 	OpSaveAll     = "save-all"     // every tab with edits
+	OpDrop        = "drop"         // the drag of Path out of the pane ended, on Target's Side (D144)
 )
 
 // Ops are the operations an editor takes.
@@ -319,6 +332,43 @@ func Send(ctx context.Context, eng *engine.Client, pane string, req Request, foc
 	return nil
 }
 
+// DropCommand is the command the engine runs when a drag out of a pane ends
+// (drag-item, D144): imux __drop with the pane the drag left, the pane and
+// side dropped on (empty for none) and the client.
+func DropCommand(self string) string {
+	return engine.RunShell(self, "__drop", "--from=#{pane_id}", "--pane=#{drop_pane}", "--side=#{drop_side}", "--client=#{client_name}")
+}
+
+// DragOut asks the engine to follow the drag of path out of pane (D144:
+// i-mux-core's drag-item), the file in the pane's OptDrag. false: it does
+// not (the drag is over, or an engine without drag-item).
+func DragOut(ctx context.Context, eng *engine.Client, self, pane, path string) bool {
+	_, err := eng.Run(ctx,
+		engine.Cmd{"set-option", "-p", "-t", pane, OptDrag, path},
+		engine.Cmd{"drag-item", "-t", pane, DropCommand(self)})
+	return err == nil
+}
+
+// SplitAt opens req's file in a new editor pane on side (left, right, top,
+// bottom) of pane, as VS Code splits its editor (D144); the new pane gets
+// the focus and its tab is shown.
+func SplitAt(ctx context.Context, eng *engine.Client, self string, t Target, pane, side string, req Request) error {
+	split := engine.Cmd{"split-window", "-l", "50%", "-t", pane}
+	switch side {
+	case "left":
+		split = append(split, "-h", "-b")
+	case "right":
+		split = append(split, "-h")
+	case "top":
+		split = append(split, "-v", "-b")
+	case "bottom":
+		split = append(split, "-v")
+	default:
+		return errors.New("no side: " + side)
+	}
+	return makePane(ctx, eng, self, t, split, req, engine.Cmd{"select-window"})
+}
+
 // make1 makes the editor pane with req's file: before the agent pane (left
 // of it, or above it when it is narrow).
 func make1(ctx context.Context, eng *engine.Client, self string, t Target, w window, req Request) error {
@@ -337,7 +387,8 @@ func make1(ctx context.Context, eng *engine.Client, self string, t Target, w win
 // the new pane, and gives the pane its options (and more) in the same
 // engine call.
 func makePane(ctx context.Context, eng *engine.Client, self string, t Target, split engine.Cmd, req Request, more ...engine.Cmd) error {
-	return run(ctx, eng, t, split, editorArgs(self, t.Root, req), more...)
+	_, err := run(ctx, eng, t, split, editorArgs(self, t.Root, req), more...)
+	return err
 }
 
 // editorArgs is the editor's command line with req's file.
@@ -479,8 +530,9 @@ func ReopenTab(ctx context.Context, eng *engine.Client, self string, t Target, s
 }
 
 // run runs split with the editor of args in the new pane, and gives the
-// pane its options (and more) in the same engine call.
-func run(ctx context.Context, eng *engine.Client, t Target, split engine.Cmd, args []string, more ...engine.Cmd) error {
+// pane its options (and more) in the same engine call; it returns the pane.
+func run(ctx context.Context, eng *engine.Client, t Target, split engine.Cmd, args []string, more ...engine.Cmd) (string, error) {
+	split = append(split, "-P", "-F", "#{pane_id}")
 	if t.Root != "" {
 		split = append(split, "-c", engine.EscapeFormat(t.Root))
 	}
@@ -494,23 +546,24 @@ func run(ctx context.Context, eng *engine.Client, t Target, split engine.Cmd, ar
 		opt("@imux_cwd", t.Root),
 		opt("@imux_label", i18n.T("editor.label")),
 	}, more...)
-	_, err := eng.Run(ctx, cmds...)
-	return err
+	out, err := eng.Run(ctx, cmds...)
+	return strings.TrimSpace(strings.SplitN(out, "\n", 2)[0]), err
 }
 
 // Reopen brings an editor pane back in the window of t's pane with tabs
 // (a restored tab of i-mux): where Open makes one, the files read by the
-// editor from the pane's OptFiles. The focus stays where it was.
-func Reopen(ctx context.Context, eng *engine.Client, self string, t Target, tabs Tabs) error {
+// editor from the pane's OptFiles. The focus stays where it was. It returns
+// the editor pane ("" when the window has one already).
+func Reopen(ctx context.Context, eng *engine.Client, self string, t Target, tabs Tabs) (string, error) {
 	if t.Pane == "" || len(tabs.Files) == 0 {
-		return errors.New("nothing to reopen")
+		return "", errors.New("nothing to reopen")
 	}
 	w, err := find(ctx, eng, t.Pane)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if w.pane != "" {
-		return nil // the window has its editor
+		return "", nil // the window has its editor
 	}
 	split := engine.Cmd{"split-window", "-h", "-b", "-l", Width, "-t", w.from}
 	switch {
@@ -527,19 +580,32 @@ func Reopen(ctx context.Context, eng *engine.Client, self string, t Target, tabs
 	return run(ctx, eng, t, split, args, engine.Cmd{"set-option", "-p", OptFiles, tabs.String()}, back)
 }
 
+// ReopenBeside brings a restored tab's next editor back right of editor
+// pane ed, with tabs (two editors side by side, D144); the focus stays
+// where it was. It returns the new pane.
+func ReopenBeside(ctx context.Context, eng *engine.Client, self string, t Target, ed string, tabs Tabs) (string, error) {
+	if ed == "" || len(tabs.Files) == 0 {
+		return "", errors.New("nothing to reopen")
+	}
+	split := engine.Cmd{"split-window", "-h", "-l", "50%", "-t", ed}
+	args := []string{self, "__editor", "--root", t.Root, "--restore"}
+	return run(ctx, eng, t, split, args, engine.Cmd{"set-option", "-p", OptFiles, tabs.String()}, engine.Cmd{"last-pane"})
+}
+
 // Host is the engine as an editor pane's editor sees it: the files handed
 // over to it, Files, the engine's buffer.
 type Host struct {
 	eng  *engine.Client
 	pane string
-	seq  int64 // the last request taken
+	self string // imux, for the commands the engine runs (a drop's)
+	seq  int64  // the last request taken
 	ctx  context.Context
 }
 
 // NewHost is the engine around pane, the editor's own, which it marks as
-// an editor pane with this process.
-func NewHost(eng *engine.Client, pane string) *Host {
-	h := &Host{eng: eng, pane: pane, ctx: context.Background()}
+// an editor pane with this process; self is imux.
+func NewHost(eng *engine.Client, pane, self string) *Host {
+	h := &Host{eng: eng, pane: pane, self: self, ctx: context.Background()}
 	_, _ = eng.Run(h.ctx,
 		engine.Cmd{"set-option", "-p", "-t", pane, OptRole, RoleEditor},
 		engine.Cmd{"set-option", "-p", "-t", pane, OptPID, strconv.Itoa(os.Getpid())},
@@ -671,6 +737,23 @@ func (h *Host) Publish(t Tabs) {
 	if err == nil {
 		wakeAll(out)
 	}
+}
+
+// DragOut asks the engine to follow the drag of path out of the pane
+// (D144); false: it does not, the drag is over.
+func (h *Host) DragOut(path string) bool { return DragOut(h.ctx, h.eng, h.self, h.pane, path) }
+
+// MoveTo shows path in pane ("" this one) as a file moved from this editor
+// (D144): on its centre, in that editor (its edits given back there); on a
+// side, in a new editor there (root the project).
+func (h *Host) MoveTo(path, root, pane, side string) error {
+	if pane == "" {
+		pane = h.pane
+	}
+	if side == "centre" {
+		return Send(h.ctx, h.eng, pane, Request{Path: path, Moved: true}, true)
+	}
+	return SplitAt(h.ctx, h.eng, h.self, Target{Pane: pane, Root: root}, pane, side, Request{Path: path})
 }
 
 // Raise brings the pane into sight with the focus: its tab of i-mux shown,

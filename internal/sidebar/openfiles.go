@@ -381,3 +381,39 @@ func OpenFileMenuItems(self, client, ed, from string, slot engine.Slot) []string
 	add("editor.menu_reveal", "f", "reveal")
 	return items
 }
+
+// press is a file's row pressed (Files, OPEN FILES): it opens when the
+// button comes up, unless a drag carried the file out (D144).
+type press struct {
+	a        Action
+	x, y     int
+	dragging bool
+}
+
+// released opens the file pressed, unless it was dragged.
+func (s *sidebar) released() {
+	p := s.press
+	s.press = nil
+	if p == nil || p.dragging {
+		return
+	}
+	a := p.a
+	// The loop runs it (and gathers then), at once.
+	time.AfterFunc(0, func() { s.clicks <- a })
+}
+
+// dragFrom follows a drag that began on a file's row: the first motion
+// away from the press asks the engine to carry the file out of the
+// sidebar, and it does not open (D144).
+func (s *sidebar) dragFrom(ctx context.Context, x, y int) {
+	p := s.press
+	if p == nil || p.dragging || x == p.x && y == p.y {
+		return
+	}
+	p.dragging = true
+	path := p.a.Path
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(s.model.CWD, path)
+	}
+	editpane.DragOut(ctx, s.t, s.o.Self, s.o.Pane, path)
+}

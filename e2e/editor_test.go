@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
@@ -336,4 +337,145 @@ func TestEditorTab(t *testing.T) {
 	if n := len(strings.Fields(h.mustEngine("list-windows", "-a", "-F", "#{window_id}"))); n != 1 || len(editors()) != 1 {
 		t.Errorf("%d tabs and editors %v after the move, want one tab and the editor", n, editors())
 	}
+}
+
+// TestDropFiles (T135.4, T135.5, D144): a file's tab dragged out of the
+// editor onto the agent types its path there (no Enter), the file staying
+// open; dragged onto the agent's right side it opens in a new editor there
+// and leaves the editor it came from (which closes with its last file); a
+// file of Files dragged onto the agent is typed there and opens nowhere.
+func TestDropFiles(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	t.Setenv("EDITOR", "vi")
+	t.Setenv("VISUAL", "")
+	for name, text := range map[string]string{"notes.txt": "hello\n", "other.txt": "other\n"} {
+		testutil.WriteFile(t, filepath.Join(h.Homes.Project, name), []byte(text))
+	}
+	agent, bar := h.startWithSidebar()
+	h.run("claude", 1)
+	c, _ := h.attach(160, 40)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+	h.openView(c, bar, "📁", "explorer")
+	time.Sleep(500 * time.Millisecond)
+	x, y := h.rowOf(bar, "notes.txt")
+	c.Click(0, x, y)
+	editors := func() []string {
+		var out []string
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
+			if f := strings.Fields(l); len(f) == 2 && f[1] == "editor" {
+				out = append(out, f[0])
+			}
+		}
+		return out
+	}
+	ed := ""
+	h.waitFor("the editor pane", 10*time.Second, func() bool {
+		if e := editors(); len(e) == 1 {
+			ed = e[0]
+		}
+		return ed != "" && strings.Contains(h.screen(ed), "hello")
+	})
+	num := func(pane, f string) int {
+		n, _ := strconv.Atoi(h.paneOpt(pane, f))
+		return n
+	}
+	// drag presses at x0, y0, moves a few rows down (the editor asks the
+	// engine to follow), then to x1, y1, and lets go there.
+	drag := func(x0, y0, x1, y1 int) {
+		c.Write(sgrMouse(0, x0, y0, 'M'))
+		time.Sleep(50 * time.Millisecond)
+		c.Write(sgrMouse(32, x0+1, y0+4, 'M'))
+		time.Sleep(300 * time.Millisecond)
+		c.Write(sgrMouse(32, x1, y1, 'M'))
+		time.Sleep(100 * time.Millisecond)
+		c.Write(sgrMouse(32, x1+1, y1, 'M'))
+		time.Sleep(100 * time.Millisecond)
+		c.Write(sgrMouse(0, x1+1, y1, 'm'))
+	}
+	tab := func(pane string) (int, int) { return num(pane, "#{pane_left}") + 4, num(pane, "#{pane_top}") + 2 }
+	middle := func(pane string) (int, int) {
+		return num(pane, "#{pane_left}") + num(pane, "#{pane_width}")/2, num(pane, "#{pane_top}") + 2 + num(pane, "#{pane_height}")/2
+	}
+
+	// Onto the agent's middle: the path typed there; the file stays open.
+	time.Sleep(600 * time.Millisecond) // past the editor's first clicks (sidebar.PopupGuard)
+	x0, y0 := tab(ed)
+	x1, y1 := middle(agent)
+	drag(x0, y0, x1, y1)
+	h.waitFor("the path typed into the agent", 10*time.Second, func() bool {
+		return strings.Contains(h.screen(agent), "notes.txt")
+	})
+	if !strings.Contains(h.paneOpt(ed, "#{@imux_editor_files}"), "notes.txt") || h.paneOpt(agent, "#{pane_active}") != "1" {
+		t.Errorf("after the drop on the agent: files %q, agent focused %s", h.paneOpt(ed, "#{@imux_editor_files}"), h.paneOpt(agent, "#{pane_active}"))
+	}
+
+	// Onto the agent's right side: a new editor there with the file; the
+	// editor it left closes with its last file.
+	time.Sleep(500 * time.Millisecond)
+	x0, y0 = tab(ed)
+	x1, y1 = num(agent, "#{pane_left}")+num(agent, "#{pane_width}")-3, num(agent, "#{pane_top}")+2+num(agent, "#{pane_height}")/2
+	drag(x0, y0, x1, y1)
+	var moved string
+	h.waitFor("a new editor right of the agent, the old one gone", 10*time.Second, func() bool {
+		e := editors()
+		if len(e) != 1 || e[0] == ed {
+			return false
+		}
+		moved = e[0]
+		return strings.Contains(h.paneOpt(moved, "#{@imux_editor_files}"), "notes.txt") && num(moved, "#{pane_left}") > num(agent, "#{pane_left}")
+	})
+
+	// A file of Files onto the agent: typed there, opened nowhere.
+	time.Sleep(500 * time.Millisecond)
+	x0, y0 = h.rowOf(bar, "other.txt")
+	x1, y1 = middle(agent)
+	drag(x0, y0, x1, y1)
+	h.waitFor("other.txt typed into the agent", 10*time.Second, func() bool {
+		return strings.Contains(h.screen(agent), "other.txt")
+	})
+	time.Sleep(500 * time.Millisecond)
+	if strings.Contains(h.paneOpt(moved, "#{@imux_editor_files}"), "other.txt") {
+		t.Error("the dragged file of Files opened in the editor")
+	}
+
+	// Two editors side by side (T135.5): other.txt opened (in the editor
+	// used last) and dropped on the agent's left side makes a second one;
+	// each keeps its files, OPEN FILES groups them, and the next file goes
+	// to the editor used last.
+	x, y = h.rowOf(bar, "other.txt")
+	c.Click(0, x, y)
+	h.waitFor("other.txt in the editor", 10*time.Second, func() bool {
+		return strings.Contains(h.paneOpt(moved, "#{@imux_editor_files}"), "other.txt")
+	})
+	time.Sleep(600 * time.Millisecond)
+	strip := strings.SplitN(h.screen(moved), "\n", 2)[0]
+	_, y0 = tab(moved)
+	x0 = num(moved, "#{pane_left}") + 1 + sidebar.DisplayWidth(strip[:strings.Index(strip, "other.txt")])
+	x1, y1 = num(agent, "#{pane_left}")+2, num(agent, "#{pane_top}")+2+num(agent, "#{pane_height}")/2
+	drag(x0, y0, x1, y1)
+	var second string
+	h.waitFor("a second editor", 10*time.Second, func() bool {
+		for _, e := range editors() {
+			if e != moved {
+				second = e
+			}
+		}
+		return second != "" && strings.Contains(h.paneOpt(second, "#{@imux_editor_files}"), "other.txt") &&
+			!strings.Contains(h.paneOpt(moved, "#{@imux_editor_files}"), "other.txt") &&
+			strings.Contains(h.paneOpt(moved, "#{@imux_editor_files}"), "notes.txt")
+	})
+	h.openView(c, bar, "🤖", "agents")
+	h.waitFor("OPEN FILES grouped by editor", 10*time.Second, func() bool {
+		s := h.screen(bar)
+		return strings.Contains(s, "Editor 1") && strings.Contains(s, "Editor 2")
+	})
+	h.mustEngine("select-pane", "-t", second)
+	time.Sleep(300 * time.Millisecond)
+	h.openView(c, bar, "📁", "explorer")
+	time.Sleep(500 * time.Millisecond)
+	x, y = h.rowOf(bar, "notes.txt")
+	c.Click(0, x, y)
+	h.waitFor("notes.txt in the editor used last", 10*time.Second, func() bool {
+		return strings.Contains(h.paneOpt(second, "#{@imux_editor_files}"), "notes.txt")
+	})
 }

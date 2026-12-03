@@ -139,7 +139,7 @@ func TestRequests(t *testing.T) {
 func TestReopen(t *testing.T) {
 	tabs := Tabs{Active: 1, Files: []TabFile{{Path: "/home/test/p/a.go", Line: 3, Col: 2}, {Path: "/home/test/p/b.go"}}}
 	r := &fakeRunner{win: "@1\t\t%2", panes: "%1\tsidebar\t\t0\t43\n%2\t\t\t0\t150\n"}
-	if err := Reopen(context.Background(), client(r), "/opt/imux", Target{Pane: "%2", Root: "/home/test/p"}, tabs); err != nil {
+	if _, err := Reopen(context.Background(), client(r), "/opt/imux", Target{Pane: "%2", Root: "/home/test/p"}, tabs); err != nil {
 		t.Fatal(err)
 	}
 	got := strings.Join(r.calls, "\n")
@@ -155,8 +155,20 @@ func TestReopen(t *testing.T) {
 		t.Errorf("%d engine calls, want one", len(r.calls))
 	}
 	r = &fakeRunner{win: "@1\t%7\t%2", panes: "%7\teditor\t0\t0\t60\n%2\t\t\t0\t80\n"}
-	if err := Reopen(context.Background(), client(r), "/opt/imux", Target{Pane: "%2", Root: "/home/test/p"}, tabs); err != nil || len(r.calls) != 0 {
+	if _, err := Reopen(context.Background(), client(r), "/opt/imux", Target{Pane: "%2", Root: "/home/test/p"}, tabs); err != nil || len(r.calls) != 0 {
 		t.Errorf("a second editor: %v %v", r.calls, err)
+	}
+	// Two editors side by side (D144): the next right of the first, its
+	// files in the same call, the focus back where it was.
+	r = &fakeRunner{}
+	if _, err := ReopenBeside(context.Background(), client(r), "/opt/imux", Target{Pane: "%2", Root: "/home/test/p"}, "%7", tabs); err != nil {
+		t.Fatal(err)
+	}
+	got = strings.Join(r.calls, "\n")
+	for _, want := range []string{"split-window -h -l 50% -t %7 -P -F #{pane_id}", "__editor --root /home/test/p --restore", "set-option -p " + OptFiles + " " + tabs.String(), "last-pane"} {
+		if !strings.Contains(got, want) || len(r.calls) != 1 {
+			t.Errorf("beside: %q lacks %q", got, want)
+		}
 	}
 }
 
@@ -308,5 +320,37 @@ func TestOpenInTab(t *testing.T) {
 	}
 	if got := strings.Join(r.calls, "\n"); !strings.Contains(got, "split-window -h -l 50% -t %7") || !strings.Contains(got, "select-window") {
 		t.Errorf("Open to the Side: %q", got)
+	}
+}
+
+// TestDragOutAndSplitAt (D144): a drag out records the file on the pane
+// and asks the engine to follow it, with imux __drop for its end; a side
+// splits that way with the editor.
+func TestDragOutAndSplitAt(t *testing.T) {
+	ctx := context.Background()
+	r := &fakeRunner{}
+	if !DragOut(ctx, client(r), "/opt/imux", "%5", "/home/test/p/a.go") {
+		t.Fatal("the drag not followed")
+	}
+	got := strings.Join(r.calls, "\n")
+	for _, want := range []string{"set-option -p -t %5 " + OptDrag + " /home/test/p/a.go", "drag-item -t %5 run-shell -b", "__drop --from=#{pane_id} --pane=#{drop_pane} --side=#{drop_side}"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q lacks %q", got, want)
+		}
+	}
+	for side, want := range map[string]string{
+		"left": "split-window -l 50% -t %7 -h -b", "right": "split-window -l 50% -t %7 -h",
+		"top": "split-window -l 50% -t %7 -v -b", "bottom": "split-window -l 50% -t %7 -v",
+	} {
+		r := &fakeRunner{}
+		if err := SplitAt(ctx, client(r), "/opt/imux", Target{Root: "/home/test/p"}, "%7", side, Request{Path: "/home/test/p/a.go"}); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(r.calls, "\n"); !strings.Contains(got, want) || !strings.Contains(got, "__editor --root /home/test/p -- /home/test/p/a.go") {
+			t.Errorf("%s: %q", side, got)
+		}
+	}
+	if err := SplitAt(ctx, client(&fakeRunner{}), "/opt/imux", Target{}, "%7", "centre", Request{Path: "/x"}); err == nil {
+		t.Error("a split on the centre")
 	}
 }

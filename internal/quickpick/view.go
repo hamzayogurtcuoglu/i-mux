@@ -376,7 +376,7 @@ func Run(p *Pick, in, out *os.File) (int, string, error) {
 				if !sidebar.EarlyClick() {
 					r = m.Click(ev.X, ev.Y)
 				}
-			case sidebar.EvMove:
+			case sidebar.EvMove, sidebar.EvDrag:
 				m.Move(ev.X, ev.Y)
 			case sidebar.EvScroll:
 				m.Scroll(ev.Key == "up")

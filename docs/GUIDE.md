@@ -201,6 +201,12 @@ merge conflict open there too.
   preview; right-click for Close, Close Others, Close Saved, Close All, Copy Path, Copy Relative
   Path and Reveal in Files. The title's 💾 saves every file and ⊠ closes them all. Click the
   title to fold it; a short panel shows the first files and "+N more…".
+- **Drag files where you want them**, as in VS Code: drag a tab off the strip and drop it on an
+  agent to give it the file (its path is typed in, as a pasted image's; nothing is sent until you
+  press Enter), on another editor to move it there, or on a side of any pane, the editor's own
+  included, to open a second editor there (the file leaves the first, unsaved changes and all).
+  While you drag, a colored zone shows where it will go. Files and OPEN FILES rows drag the same
+  way (they stay where they are); Esc or letting go elsewhere does nothing.
 - **VS Code's keys:** Ctrl+S saves, Ctrl+Z / Ctrl+Y undo and redo, Ctrl+C / Ctrl+X / Ctrl+V copy,
   cut and paste with your system's clipboard (a line when nothing is selected), Ctrl+A selects
   all and Ctrl+L a line, Ctrl+F finds (Enter next, Shift+Enter previous; Alt+C, Alt+W, Alt+R for

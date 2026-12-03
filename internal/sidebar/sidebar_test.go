@@ -40,10 +40,11 @@ func TestParse(t *testing.T) {
 		{"\x1b[A\x1b[B\x1bOA\t\x1b[Z", true, []Event{{Key: "up"}, {Key: "down"}, {Key: "up"}, {Key: "tab"}, {Key: "backtab"}}, ""},
 		// Left press at column 5, row 7; its release and wheel events are
 		// ignored; a right press is a right click.
-		{"\x1b[<0;5;7M\x1b[<0;5;7m\x1b[<64;5;7M\x1b[<2;1;1M", true, []Event{{Kind: EvClick, X: 5, Y: 7}, {Kind: EvScroll, Key: "up", X: 5, Y: 7}, {Kind: EvRightClick, X: 1, Y: 1}}, ""},
-		// Motion with no button (35) and with the left one held (32) moves
-		// the hover; a report at column 0 is the pointer leaving.
-		{"\x1b[<35;9;3M\x1b[<32;10;3M\x1b[<35;0;0M", true, []Event{{Kind: EvMove, X: 9, Y: 3}, {Kind: EvMove, X: 10, Y: 3}, {Kind: EvMove}}, ""},
+		{"\x1b[<0;5;7M\x1b[<0;5;7m\x1b[<64;5;7M\x1b[<2;1;1M\x1b[<2;1;1m", true, []Event{{Kind: EvClick, X: 5, Y: 7}, {Kind: EvRelease, X: 5, Y: 7}, {Kind: EvScroll, Key: "up", X: 5, Y: 7}, {Kind: EvRightClick, X: 1, Y: 1}}, ""},
+		// Motion with no button (35) moves the hover, a report at column 0
+		// being the pointer leaving; with the left one held (32) it is a
+		// drag (D144).
+		{"\x1b[<35;9;3M\x1b[<32;10;3M\x1b[<35;0;0M", true, []Event{{Kind: EvMove, X: 9, Y: 3}, {Kind: EvDrag, X: 10, Y: 3}, {Kind: EvMove}}, ""},
 		// An incomplete sequence is kept for the next read.
 		{"x\x1b[<0;12", true, []Event{{Key: "x"}}, "\x1b[<0;12"},
 		{"\x1b[", true, nil, "\x1b["},
@@ -827,7 +828,6 @@ func TestClickAtOnce(t *testing.T) {
 		{Action{Kind: ActFocus, Pane: "%9"}, false}, // in another window
 		{Action{Kind: ActProject, Session: "other"}, false},
 		{Action{Kind: ActSwitch, Agent: "codex"}, false},
-		{Action{Kind: ActOpenFile, Path: "a.go"}, false}, // a popup
 		{Action{Kind: ActSearch}, false},
 		{Action{Kind: ActNewAgent}, menus},
 		{Action{Kind: ActSettings}, menus},
@@ -855,6 +855,27 @@ func TestClickAtOnce(t *testing.T) {
 			if !c.wait {
 				t.Errorf("%d: %+v waited", i, c.a)
 			}
+		}
+	}
+	// A file opens when the button comes up, at once; dragged away first,
+	// it does not (D144: the drag carries it).
+	for _, a := range []Action{{Kind: ActOpenFile, Path: "a.go"}, {Kind: ActEditorShow, Pane: "%5", Path: "/p/a.go"}} {
+		s.screen = Screen{Lines: []Line{{Text: "row", Action: a}}}
+		s.lastClick = time.Time{}
+		s.handle(ctx, Event{Kind: EvClick, X: 1, Y: 1})
+		select {
+		case got := <-s.clicks:
+			t.Errorf("%+v ran on the press", got)
+		case <-time.After(100 * time.Millisecond):
+		}
+		s.handle(ctx, Event{Kind: EvRelease, X: 1, Y: 1})
+		select {
+		case got := <-s.clicks:
+			if got != a {
+				t.Errorf("the release ran %+v", got)
+			}
+		case <-time.After(5 * time.Second):
+			t.Errorf("%+v did not run on the release", a)
 		}
 	}
 }

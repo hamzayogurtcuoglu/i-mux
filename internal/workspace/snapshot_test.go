@@ -185,6 +185,17 @@ func TestCaptureEditorTab(t *testing.T) {
 	if t0.EditorTab || !t1.EditorTab || !t1.Sidebar || len(t1.Panes) != 0 || t1.Editor == nil || t1.Editor.String() != tabs.String() {
 		t.Errorf("tabs %+v, %+v", t0, t1)
 	}
+	// Two editors side by side (D144): both recorded, in their order.
+	second := editpane.Tabs{Files: []editpane.TabFile{{Path: dir + "/b.go"}}}
+	f.replies = map[string]string{"list-panes": strings.Join([]string{
+		row("0", "1", "", "claude", "", ""),
+		row("0", "1", "editor", "", tabs.String(), ""),
+		row("0", "1", "editor", "", second.String(), ""),
+	}, "\n") + "\n"}
+	got, _ = w.Capture(context.Background())
+	if tab := got[0].Tabs[0]; tab.Editor == nil || tab.Editor.String() != tabs.String() || len(tab.Editors) != 1 || tab.Editors[0].String() != second.String() {
+		t.Errorf("two editors: %+v", tab)
+	}
 }
 
 // TestRestoreEditorTab (D143): a restored project's Editor tab comes back
@@ -232,5 +243,30 @@ func TestRestoreEditorTab(t *testing.T) {
 	}
 	if session < 0 || editor < session || bar == "" || shown == "" {
 		t.Errorf("session at %d, editor at %d, sidebar %q, shown %q", session, editor, bar, shown)
+	}
+}
+
+// TestArrange (D144): a restored tab's panes are put back in the order they
+// were in, so its layout's cells go to the same panes: swaps where needed,
+// nothing when a pane is missing or the count differs.
+func TestArrange(t *testing.T) {
+	w, f, _ := testWS(t)
+	ctx := context.Background()
+	f.replies["list-panes"] = "%8\n%7\n%9\n"
+	ids := map[string]string{"sidebar": "%8", "pane:0": "%7", "editor:0": "%9"}
+	if !w.arrange(ctx, "%7", []string{"sidebar", "editor:0", "pane:0"}, ids) {
+		t.Fatal("not arranged")
+	}
+	var swaps []string
+	for _, c := range f.calls {
+		if line := strings.Join(c, " "); strings.Contains(line, "swap-pane") {
+			swaps = append(swaps, line[strings.Index(line, "swap-pane"):])
+		}
+	}
+	if len(swaps) != 1 || swaps[0] != "swap-pane -d -s %9 -t %7" {
+		t.Errorf("swaps %q", swaps)
+	}
+	if w.arrange(ctx, "%7", []string{"sidebar", "pane:0"}, ids) || w.arrange(ctx, "%7", []string{"sidebar", "pane:0", "editor:1"}, ids) {
+		t.Error("arranged with a pane more, or one missing")
 	}
 }

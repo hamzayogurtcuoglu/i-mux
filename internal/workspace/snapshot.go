@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,6 +39,12 @@ type TabSnap struct {
 	// Editor is the tab's editor pane: its tabs, brought back with it
 	// (T131.3).
 	Editor *editpane.Tabs `json:"editor,omitempty"`
+	// Editors are its other editor panes, side by side (D144).
+	Editors []editpane.Tabs `json:"editors,omitempty"`
+	// Order is its panes in the window's order, the one Layout's cells
+	// take: "sidebar", "pane:<i>" (Panes[i]) and "editor:<k>" (Editor,
+	// then Editors), so a restore puts them back in it (D144).
+	Order []string `json:"order,omitempty"`
 	// EditorTab is the project's Editor tab (D143): made again with its
 	// editor's files, though it has no agent.
 	EditorTab bool `json:"editor_tab,omitempty"`
@@ -147,18 +155,26 @@ func (w *WS) Capture(ctx context.Context) ([]ProjectSnap, error) {
 		tab.EditorTab = tab.EditorTab || strings.TrimSpace(r[12]) == "1"
 		if r[5] == sidebar.RoleSidebar {
 			tab.Sidebar = true
+			tab.Order = append(tab.Order, "sidebar")
 			continue
 		}
 		if r[5] == editpane.RoleEditor {
 			// The editor (D138): its tabs, not a pane to start.
-			if t, ok := editpane.ParseTabs(r[11]); ok && tab.Editor == nil {
-				tab.Editor = &t
+			if t, ok := editpane.ParseTabs(r[11]); ok {
+				if tab.Editor == nil {
+					tab.Editor = &t
+					tab.Order = append(tab.Order, "editor:0")
+				} else {
+					tab.Editors = append(tab.Editors, t)
+					tab.Order = append(tab.Order, "editor:"+strconv.Itoa(len(tab.Editors)))
+				}
 			}
 			continue
 		}
 		if r[5] == sidebar.RoleEmpty {
 			continue // "No agents": nothing to bring back
 		}
+		tab.Order = append(tab.Order, "pane:"+strconv.Itoa(len(tab.Panes)))
 		ps := PaneSnap{Name: r[7], Env: r[10]}
 		if r[8] != "1" && r[6] != "" {
 			ps.Agent = session.AgentID(r[6])
@@ -267,6 +283,7 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 			continue
 		}
 		first := ""
+		ids := map[string]string{} // the panes made, by their Order keys
 		for i, p := range panes {
 			l := Launch{Agent: p.Agent, CWD: snap.Dir, ResumeID: w.resumeID(ctx, f, p, snap.Dir), Env: p.Env}
 			var create func(cmd []string) engine.Cmd
@@ -299,6 +316,7 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 				}
 				continue
 			}
+			ids["pane:"+strconv.Itoa(i)] = pane
 			if i == 0 {
 				first = pane
 				if res.Pane == "" {
@@ -315,11 +333,15 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 		if tab.Name != "" {
 			_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-w", "-t", first, "@imux_tab", tab.Name})
 		}
-		if tab.Sidebar {
-			w.maybeSidebar(ctx, first)
+		if tab.Sidebar && w.Cfg.Workspace.Sidebar {
+			if bar, err := w.AddSidebar(ctx, first); err == nil {
+				ids["sidebar"] = bar
+			}
 		}
-		w.reopenEditor(ctx, first, snap.Dir, tab.Editor)
-		if tab.Layout != "" && len(panes) == len(tab.Panes) {
+		for k, ed := range w.reopenEditor(ctx, first, snap.Dir, tab.Editor, tab.Editors) {
+			ids["editor:"+strconv.Itoa(k)] = ed
+		}
+		if tab.Layout != "" && len(panes) == len(tab.Panes) && (len(tab.Order) == 0 || w.arrange(ctx, first, tab.Order, ids)) {
 			_, _ = w.T.Run(ctx, engine.Cmd{"select-layout", "-t", first, tab.Layout})
 		}
 		if tab.Active {
@@ -389,7 +411,7 @@ func (w *WS) restoreEmpty(ctx context.Context, name string, snap *ProjectSnap) (
 	}
 	for _, t := range snap.Tabs {
 		if t.Editor != nil {
-			w.reopenEditor(ctx, pane, snap.Dir, t.Editor)
+			w.reopenEditor(ctx, pane, snap.Dir, t.Editor, t.Editors)
 			break
 		}
 	}
@@ -398,14 +420,67 @@ func (w *WS) restoreEmpty(ctx context.Context, name string, snap *ProjectSnap) (
 }
 
 // reopenEditor brings a restored tab's editor pane back beside pane, with
-// those of its files that are still there (T131.3).
-func (w *WS) reopenEditor(ctx context.Context, pane, dir string, tabs *editpane.Tabs) {
+// those of its files that are still there (T131.3), and its other editors
+// right of it, side by side (D144). It returns the editor panes made, by
+// their place in Editor and Editors ("" for one not made).
+func (w *WS) reopenEditor(ctx context.Context, pane, dir string, tabs *editpane.Tabs, more []editpane.Tabs) []string {
 	if tabs == nil {
-		return
+		return nil
 	}
-	if t := tabs.There(); len(t.Files) > 0 {
-		_ = editpane.Reopen(ctx, w.T, w.Self, editpane.Target{Pane: pane, Root: dir}, t)
+	t := editpane.Target{Pane: pane, Root: dir}
+	made := make([]string, 1+len(more))
+	ed := ""
+	if first := tabs.There(); len(first.Files) > 0 {
+		ed, _ = editpane.Reopen(ctx, w.T, w.Self, t, first)
+		made[0] = ed
 	}
+	for i, m := range more {
+		next := m.There()
+		if len(next.Files) == 0 {
+			continue
+		}
+		var p string
+		var err error
+		if ed == "" {
+			p, err = editpane.Reopen(ctx, w.T, w.Self, t, next)
+		} else {
+			p, err = editpane.ReopenBeside(ctx, w.T, w.Self, t, ed, next)
+		}
+		if err == nil && strings.HasPrefix(p, "%") {
+			ed, made[i+1] = p, p
+		}
+	}
+	return made
+}
+
+// arrange puts a restored tab's panes in the order they were in (Order), so
+// that its layout's cells go to the same panes: ids are the panes made, by
+// their keys. It reports whether the window holds exactly them, in that
+// order now.
+func (w *WS) arrange(ctx context.Context, pane string, order []string, ids map[string]string) bool {
+	out, err := w.T.Run(ctx, engine.Cmd{"list-panes", "-t", pane, "-F", "#{pane_id}"})
+	if err != nil {
+		return false
+	}
+	cur := strings.Fields(out)
+	if len(cur) != len(order) {
+		return false
+	}
+	for i, key := range order {
+		want := ids[key]
+		j := slices.Index(cur, want)
+		if want == "" || j < 0 {
+			return false
+		}
+		if j == i {
+			continue
+		}
+		if _, err := w.T.Run(ctx, engine.Cmd{"swap-pane", "-d", "-s", want, "-t", cur[i]}); err != nil {
+			return false
+		}
+		cur[i], cur[j] = cur[j], cur[i]
+	}
+	return true
 }
 
 // reopenEditorTab brings a project's Editor tab back (D143) as its last
@@ -428,6 +503,26 @@ func (w *WS) reopenEditorTab(ctx context.Context, session, dir string, tab TabSn
 	}
 	if tab.Name != "" {
 		_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-w", "-t", pane, "@imux_tab", tab.Name})
+	}
+	// Its other editors, side by side (D144), then the layout they had.
+	ids := map[string]string{"editor:0": pane}
+	ed := pane
+	for i, m := range tab.Editors {
+		if next := m.There(); len(next.Files) > 0 {
+			if p, err := editpane.ReopenBeside(ctx, w.T, w.Self, t, ed, next); err == nil && strings.HasPrefix(p, "%") {
+				ed, ids["editor:"+strconv.Itoa(i+1)] = p, p
+			}
+		}
+	}
+	if out, err := w.T.Run(ctx, engine.Cmd{"list-panes", "-t", pane, "-F", "#{pane_id}\t#{" + sidebar.OptRole + "}"}); err == nil {
+		for _, r := range engine.Rows(out, 2) {
+			if r[1] == sidebar.RoleSidebar {
+				ids["sidebar"] = r[0]
+			}
+		}
+	}
+	if tab.Layout != "" && len(tab.Order) > 0 && w.arrange(ctx, pane, tab.Order, ids) {
+		_, _ = w.T.Run(ctx, engine.Cmd{"select-layout", "-t", pane, tab.Layout})
 	}
 	return pane
 }

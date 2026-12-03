@@ -109,6 +109,10 @@ func (e *Editor) Frame() (rows []string, cx, cy int, show bool) {
 		x := e.jumpBox(rows)
 		cx, cy, show = x, lay.textY, e.focused
 	}
+	if e.drag == dragTab && e.dropZone.side != "" {
+		e.drawZone(rows)
+		show = false
+	}
 	if e.menu != nil {
 		e.menuBox(rows)
 		show = false

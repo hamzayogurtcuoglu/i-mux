@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -85,6 +86,42 @@ func (b *backups) keep(d *Doc) {
 		b.written[key] = text
 	}
 }
+
+// handOver writes d's edits for another editor to give back: a tab moved
+// there (D144). They are left as by an editor that is gone (pid 0), so the
+// next editor that opens the file takes them.
+func (b *backups) handOver(d *Doc) error {
+	if b == nil {
+		return errors.New("no place for unsaved edits")
+	}
+	k := backup{Path: d.Path, Text: d.Buf.Text(), At: time.Now().UnixNano()}
+	if d.disk.ok {
+		k.Disk = d.disk.mod.UnixNano()
+	}
+	data, err := json.Marshal(k)
+	if err != nil {
+		return err
+	}
+	if err := paths.EnsureDir(b.dir); err != nil {
+		return err
+	}
+	if err := paths.WriteFile(b.handed(d.Path), data); err != nil {
+		return err
+	}
+	b.drop(d.Path) // this editor's own: the hand-over is the newest
+	return nil
+}
+
+// takeBack removes the edits handed over for path (the move failed).
+func (b *backups) takeBack(d *Doc) {
+	if b != nil {
+		_ = os.Remove(b.handed(d.Path))
+		b.keep(d)
+	}
+}
+
+// handed is where path's edits handed to another editor go.
+func (b *backups) handed(path string) string { return b.prefix(path) + "-0.json" }
 
 // drop forgets this editor's edits of path: saved, or not wanted.
 func (b *backups) drop(path string) {

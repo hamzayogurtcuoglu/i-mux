@@ -22,6 +22,8 @@ const (
 	EvFocus                       // the pane gained (Key "in") or lost ("out") the focus (mode 1004)
 	EvColor                       // a terminal's OSC reply: Key its number ("11": the background), Text its value
 	EvTheme                       // the terminal turned light or dark (DEC 2031 / 996): Key "light" or "dark"
+	EvDrag                        // the pointer moved to X, Y with the left button down (D144)
+	EvRelease                     // the left button went up at X, Y (D144)
 )
 
 // Event is one key press or mouse click.
@@ -254,8 +256,9 @@ func Parse(in []byte, final bool) ([]Event, []byte) {
 }
 
 // mouse decodes the body "b;x;y" of an SGR report: a left-button press
-// (b == 0, final 'M') is a click, a right one a right-click; a motion (32 +
-// the button, 35 with none) moves the hover.
+// (b == 0, final 'M') is a click, a right one a right-click; a motion with
+// no button (35) moves the hover, one with the left button down (32) is a
+// drag; the left button's release (final 'm') is a release.
 func mouse(body string, final byte) (Event, bool) {
 	var f [3]int
 	n := 0
@@ -274,10 +277,23 @@ func mouse(body string, final byte) (Event, bool) {
 			start = k + 1
 		}
 	}
-	if n != 3 || final != 'M' {
+	if n != 3 {
+		return Event{}, false
+	}
+	if final == 'm' {
+		// A release: the left button's ends a file's press (D144).
+		if f[0]&3 == 0 && f[0]&96 == 0 {
+			return Event{Kind: EvRelease, X: f[1], Y: f[2]}, true
+		}
+		return Event{}, false
+	}
+	if final != 'M' {
 		return Event{}, false
 	}
 	if f[0]&32 != 0 && f[0]&64 == 0 {
+		if f[0]&3 == 0 {
+			return Event{Kind: EvDrag, X: f[1], Y: f[2]}, true
+		}
 		return Event{Kind: EvMove, X: f[1], Y: f[2]}, true
 	}
 	switch f[0] {

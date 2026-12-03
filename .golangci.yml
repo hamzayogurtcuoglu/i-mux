@@ -26,8 +26,10 @@ linters:
     misspell:
       locale: US
       # Agents write British spellings in their data; we must match them.
+      # The engine's drop side is "centre" (i-mux-core's drag-item, #{drop_side}).
       ignore-rules:
         - cancelled
+        - centre
   exclusions:
     rules:
       - path: _test\.go

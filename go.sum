@@ -1,8 +1,6 @@
 github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=
 github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
-github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261123065932-dc10d8102664 h1:5R8lHDpFm5evn4I7bY878kfmhJsdZjNfhaX2+wMxHIc=
-github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261123065932-dc10d8102664/go.mod h1:LriVCgJj3JxfMXPZ8j1pz4f0UAU/PXEaeSjAigQZxuM=
-github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261202171727-81ff1ea857a1 h1:tvJ+n16X3p7ZahMFYwNgSXHdkJxMVpQPcorMrkLoT8I=
-github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261202171727-81ff1ea857a1/go.mod h1:LriVCgJj3JxfMXPZ8j1pz4f0UAU/PXEaeSjAigQZxuM=
+github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261203061601-eca421ad55c6 h1:oe11UN6zAtA76/ZOr4xzuitdIpvLWujRU5+IM5vwMQw=
+github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261203061601-eca421ad55c6/go.mod h1:LriVCgJj3JxfMXPZ8j1pz4f0UAU/PXEaeSjAigQZxuM=
 golang.org/x/sys v0.49.0 h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA=
 golang.org/x/sys v0.49.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=

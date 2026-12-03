@@ -43,13 +43,21 @@ func (e *Editor) Mouse(m mouse) {
 		return
 	}
 	if m.release {
-		e.drag, e.dragDoc = dragNone, nil
+		if d, side := e.dragDoc, e.dropZone.side; e.drag == dragTab && d != nil && side != "" && side != "centre" {
+			e.endDrag()
+			e.moveOut(d, "", side) // its own editor split (D144)
+			return
+		}
+		e.endDrag()
 		return
 	}
 	if m.motion {
 		e.dragTo(m.x, m.y)
 		return
 	}
+	// A press starts afresh: what a drag out of the pane left (its zone,
+	// the engine following it) goes (D144).
+	e.endDrag()
 	if e.ask != nil {
 		if m.button == 0 {
 			for _, h := range e.askHits {
@@ -347,7 +355,15 @@ func (e *Editor) dragTo(x, y int) {
 // strip follows.
 func (e *Editor) dragTabTo(x, y int) {
 	i := e.indexOf(e.dragDoc)
-	if i < 0 || y != 0 || len(e.tabW) != len(e.docs) {
+	if i < 0 {
+		return
+	}
+	if y != 0 {
+		e.dragOff(x, y)
+		return
+	}
+	e.dropZone = zone{}
+	if len(e.tabW) != len(e.docs) {
 		return
 	}
 	if e.tabOff > 0 {
@@ -402,4 +418,70 @@ func (e *Editor) moveTab(i, j int) {
 	e.docs = append(e.docs[:i], e.docs[i+1:]...)
 	e.docs = append(e.docs[:j], append([]*Doc{d}, e.docs[j:]...)...)
 	e.cur = e.indexOf(shown)
+}
+
+// zone is where a tab dragged off the strip would go over its own editor
+// (D144): side left, right, top, bottom or centre ("" none), and the cells
+// that show it.
+type zone struct {
+	side       string
+	x, y, w, h int
+}
+
+// dragOff follows a tab dragged off the strip: the first time, the engine
+// is asked to follow it out of the pane; over this editor, the zone where
+// it would go: the half by the nearest edge (within a third of the width
+// or height, as the engine's pane drag), or the whole editor for its
+// centre.
+func (e *Editor) dragOff(x, y int) {
+	if !e.dragOut && e.host != nil {
+		e.dragOut = e.host.DragOut(e.dragDoc.Path)
+	}
+	h := e.h - 1 // under the strip
+	if x <= 0 || x >= e.w-1 || y < 1 || y >= h || h < 2 {
+		// The outermost cells: on the way out of the pane, where the
+		// engine shows the zone from here.
+		e.dropZone = zone{}
+		return
+	}
+	fx, fy := (float64(x)+0.5)/float64(e.w), (float64(y-1)+0.5)/float64(h)
+	side, d := "left", fx
+	for _, c := range []struct {
+		s string
+		d float64
+	}{{"right", 1 - fx}, {"top", fy}, {"bottom", 1 - fy}} {
+		if c.d < d {
+			side, d = c.s, c.d
+		}
+	}
+	z := zone{side: side, x: 0, y: 1, w: e.w, h: h}
+	switch {
+	case d >= 1.0/3:
+		z.side = "centre"
+	case side == "left":
+		z.w = (e.w + 1) / 2
+	case side == "right":
+		z.w = (e.w + 1) / 2
+		z.x = e.w - z.w
+	case side == "top":
+		z.h = (h + 1) / 2
+	case side == "bottom":
+		z.h = (h + 1) / 2
+		z.y = 1 + h - z.h
+	}
+	e.dropZone = z
+}
+
+// drawZone draws the drop zone over rows: its cells' text on the
+// selection's background, as the engine draws a pane's.
+func (e *Editor) drawZone(rows []string) {
+	z := e.dropZone
+	if e.drag != dragTab || z.side == "" {
+		return
+	}
+	for r := z.y; r < z.y+z.h && r < len(rows); r++ {
+		row := rows[r]
+		rows[r] = sidebar.Cut(row, 0, z.x) + reset + st.selBg + sidebar.Plain(sidebar.Cut(row, z.x, z.w)) + reset +
+			sidebar.Cut(row, z.x+z.w, max(e.w-z.x-z.w, 0))
+	}
 }

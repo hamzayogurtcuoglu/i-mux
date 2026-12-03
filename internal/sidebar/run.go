@@ -56,10 +56,11 @@ type sidebar struct {
 	lastClick  time.Time
 	lastClickY int // row of the last click
 
-	hx, hy     int  // the pointer (1-based; hx 0: not over the sidebar)
-	noTip      Item // the button clicked last: no label for it until the pointer leaves it
-	px, py     int  // the motion report before it
-	moves      int  // motion reports so far (the way-out check's turn)
+	hx, hy     int    // the pointer (1-based; hx 0: not over the sidebar)
+	noTip      Item   // the button clicked last: no label for it until the pointer leaves it
+	press      *press // a file's row pressed, until the button comes up (D144)
+	px, py     int    // the motion report before it
+	moves      int    // motion reports so far (the way-out check's turn)
 	idle       chan int
 	selected   string // the explorer's selected path (relative)
 	menuX      int    // where the last right-click was (the menu opens there)
@@ -282,7 +283,7 @@ func Run(ctx context.Context, o Options) error {
 				// typing into the commit box changes only the box.
 				typing := s.box.Focused && (ev.Kind == EvKey || ev.Kind == EvPaste) || s.searchTyping(ev)
 				switch {
-				case ev.Kind == EvMove || ev.Kind == EvRightClick:
+				case ev.Kind == EvMove || ev.Kind == EvRightClick || ev.Kind == EvDrag || ev.Kind == EvRelease:
 				case ev.Kind == EvClick || ev.Kind == EvFocus || typing:
 					paint = true // the row it selected; the box
 				case ev.Kind == EvPaste:
@@ -567,6 +568,14 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 	if s.model.View == ViewSearch && ev.Kind == EvKey && s.searchListKey(ev.Key) {
 		return
 	}
+	if ev.Kind == EvDrag {
+		s.dragFrom(ctx, ev.X, ev.Y)
+		return
+	}
+	if ev.Kind == EvRelease {
+		s.released()
+		return
+	}
 	if ev.Kind == EvMove {
 		s.moved(ev.X, ev.Y)
 		return
@@ -711,6 +720,13 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 		case ActEditorMore:
 			s.menuX, s.menuY = ev.X, ev.Y
 		}
+		if a.Kind == ActOpenFile || a.Kind == ActEditorShow {
+			// A file opens when the button comes up: a drag carries it
+			// out of the sidebar instead (D144).
+			s.press = &press{a: a, x: ev.X, y: ev.Y}
+			return
+		}
+		s.press = nil
 		wait := time.Duration(0)
 		if s.waits(ctx, a) {
 			wait = OpenAfter

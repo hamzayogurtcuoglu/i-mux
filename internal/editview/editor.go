@@ -43,6 +43,13 @@ type Host interface {
 	// Raise brings the pane into sight with the focus (a question about an
 	// operation from OPEN FILES, D142).
 	Raise()
+	// DragOut asks the engine to follow the drag of path out of the pane
+	// (D144); false: it does not, the drag is over.
+	DragOut(path string) bool
+	// MoveTo shows path, a file leaving this editor, in pane ("" this one):
+	// on side "centre" in that editor, on a side in a new editor there
+	// (D144).
+	MoveTo(path, root, pane, side string) error
 }
 
 // Clipboard is the computer's clipboard.
@@ -104,6 +111,8 @@ type Editor struct {
 	dragFrom textedit.Pos
 	dragUnit int
 	dragDoc  *Doc // the tab dragged along the strip (dragTab)
+	dragOut  bool // the engine follows it out of the pane (D144)
+	dropZone zone // where it would go over this editor, off the strip
 	hoverTab int
 	tabLeft  int
 	tabOff   int   // the strip's first column of tabs: 1 behind ‹ when they do not fit
@@ -166,6 +175,14 @@ func (e *Editor) Open(req editpane.Request) {
 	if i := e.tabOf(path); i >= 0 {
 		e.cur = i
 		d := e.docs[i]
+		switch {
+		case req.Moved && !d.Dirty():
+			e.restore(d) // the edits of the editor it came from (D144)
+		case req.Moved:
+			// It has its own: the moved ones are kept for later, given back
+			// as a hot exit's the next time the file opens.
+			e.say(msgWarn, i18n.T("editor.moved_kept", filepath.Base(path)))
+		}
 		if !req.Preview || req.Pin {
 			d.Preview = false
 		}
@@ -213,6 +230,18 @@ func (e *Editor) Do(req editpane.Request) {
 		e.Open(req)
 		return
 	}
+	if req.Op == editpane.OpDrop {
+		// A drag out of the pane ended (D144): over (unless another drag
+		// began meanwhile), and the file moves when it was dropped on an
+		// editor or a pane's side.
+		if e.dragDoc == nil || sysx.PathKey(e.dragDoc.Path) == sysx.PathKey(filepath.Clean(req.Path)) {
+			e.endDrag()
+		}
+		if i := e.tabOf(filepath.Clean(req.Path)); i >= 0 && req.Target != "" && req.Side != "" && e.ask == nil {
+			e.moveOut(e.docs[i], req.Target, req.Side)
+		}
+		return
+	}
 	if e.ask != nil {
 		e.raise()
 		return
@@ -255,6 +284,38 @@ func (e *Editor) Do(req editpane.Request) {
 	if e.ask != nil {
 		e.raise()
 	}
+}
+
+// endDrag forgets a tab's drag.
+func (e *Editor) endDrag() {
+	e.drag, e.dragDoc, e.dragOut, e.dropZone = dragNone, nil, false, zone{}
+}
+
+// moveOut moves d's file to pane ("" this one, D144): on its centre into
+// that editor, on a side into a new editor there. Its unsaved edits go with
+// it (written for the other editor to give back, as a hot exit's), and its
+// tab here closes without asking.
+func (e *Editor) moveOut(d *Doc, pane, side string) {
+	if e.host == nil || pane == "" && side == "centre" {
+		return
+	}
+	moved := d.Dirty()
+	if moved {
+		if err := e.backups.handOver(d); err != nil {
+			// Nowhere to put the edits: the tab stays, with them.
+			e.say(msgWarn, i18n.T("editor.move_failed", filepath.Base(d.Path), firstLine(err.Error())))
+			return
+		}
+	}
+	if err := e.host.MoveTo(d.Path, e.Root, pane, side); err != nil {
+		if moved {
+			e.backups.takeBack(d)
+		}
+		e.say(msgWarn, i18n.T("editor.move_failed", filepath.Base(d.Path), firstLine(err.Error())))
+		return
+	}
+	d.Buf.MarkSaved() // the edits went with it: nothing to ask or keep here
+	e.closeNow(e.indexOf(d))
 }
 
 // raise brings the pane into sight with the focus.

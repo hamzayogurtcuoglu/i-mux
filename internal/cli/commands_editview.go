@@ -67,7 +67,7 @@ func runEditorPane(e *Env, args []string) error {
 	o := editview.Options{In: os.Stdin, Out: os.Stdout, Root: *root, Open: reqs, Icons: sidebar.IconTheme(cfg), Refresh: refreshTheme}
 	if pane := engine.PaneOfEnv(); pane != "" {
 		if w, _, err := newWorkspace(e, false); err == nil && editpane.IsEditor(context.Background(), w.T, pane) {
-			h := editpane.NewHost(w.T, pane)
+			h := editpane.NewHost(w.T, pane, w.Self)
 			o.Host = h
 			if t, ok := h.Tabs(); ok && *restore {
 				t = t.There()

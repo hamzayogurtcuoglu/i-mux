@@ -392,3 +392,30 @@ func TestGatherEditorTab(t *testing.T) {
 		t.Errorf("projects %v lack the one with only an editor", names)
 	}
 }
+
+// TestDragFileOut (D144): a file's row pressed and dragged asks the engine
+// to carry the file (its path from the project) out of the sidebar, and it
+// does not open when the button comes up.
+func TestDragFileOut(t *testing.T) {
+	s, r := openSidebar(t)
+	ctx := context.Background()
+	s.clicks = make(chan Action, 4)
+	s.screen = Screen{Lines: []Line{{Text: "row", Action: Action{Kind: ActOpenFile, Path: filepath.Join("cmd", "main.go")}}}}
+	s.handle(ctx, Event{Kind: EvClick, X: 5, Y: 1})
+	s.handle(ctx, Event{Kind: EvDrag, X: 5, Y: 1}) // not yet away from the press
+	if strings.Contains(strings.Join(r.calls, "\n"), "drag-item") {
+		t.Fatal("a drag before the pointer moved")
+	}
+	s.handle(ctx, Event{Kind: EvDrag, X: 6, Y: 2})
+	s.handle(ctx, Event{Kind: EvDrag, X: 7, Y: 3})
+	got := strings.Join(r.calls, "\n")
+	if strings.Count(got, "drag-item -t %0") != 1 || !strings.Contains(got, filepath.Join(s.model.CWD, "cmd", "main.go")) {
+		t.Errorf("calls %q", got)
+	}
+	s.handle(ctx, Event{Kind: EvRelease, X: 7, Y: 3})
+	select {
+	case a := <-s.clicks:
+		t.Errorf("a dragged file opened: %+v", a)
+	case <-time.After(100 * time.Millisecond):
+	}
+}

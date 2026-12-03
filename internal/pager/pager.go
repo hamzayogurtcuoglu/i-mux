@@ -506,7 +506,7 @@ func (p *Pager) Mouse(ev sidebar.Event) {
 			p.note = ""
 			p.Top = sidebar.ScrollTo(len(p.Lines), p.view, row)
 		}
-	case sidebar.EvMove:
+	case sidebar.EvMove, sidebar.EvDrag:
 		if p.dragging {
 			p.Top = sidebar.ScrollTo(len(p.Lines), p.view, min(max(row, 0), p.view-1))
 		}

@@ -55,6 +55,13 @@ func TestPagerScrolls(t *testing.T) {
 	if p.Top != 87 {
 		t.Errorf("wheel: top %d", p.Top)
 	}
+	// The bar dragged: the button held while the pointer moves comes as a
+	// drag (D144), and scrolls as a motion did.
+	p.Mouse(sidebar.Event{Kind: sidebar.EvClick, X: 30, Y: 2})
+	p.Mouse(sidebar.Event{Kind: sidebar.EvDrag, X: 30, Y: 6})
+	if p.Top < 40 || p.Top > 50 {
+		t.Errorf("the bar dragged halfway: top %d", p.Top)
+	}
 	if !p.Key("q") {
 		t.Error("q did not close")
 	}

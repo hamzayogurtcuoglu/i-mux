@@ -1080,7 +1080,7 @@ Order: T135.1, T135.2, T135.3, T135.4, then T135.5.
     the tabs' widths and offset kept from the last frame; the order is published with the
     tabs). `TestTabDrag` (to the end, a wide tab over a narrow one, a narrow tab over a wide
     one's end and start, the keys, the published order, past ‹).
-- [ ] **T135.4 A file dropped on an agent** · M · deps: T135.1 · D144, i-mux-core E21/C12.6
+- [x] **T135.4 A file dropped on an agent** · M · deps: T135.1 · D144, i-mux-core E21/C12.6
   - AC: a file's tab (or an OPEN FILES row, or a file in Files) dragged onto an agent's pane gives
     the agent that file: its path typed into the agent's input as a pasted image's is (no Enter),
     the agent focused. Needs the engine to tell the editor where a drag that left its pane ended
@@ -1091,10 +1091,36 @@ Order: T135.1, T135.2, T135.3, T135.4, then T135.5.
     every end: the path typed into an agent or a terminal, the file moved into another editor,
     or (T135.5) a new editor on a pane's side. A tab with unsaved edits moves with them (a
     hand-over backup the receiving editor gives back, as its hot exit does).
-- [ ] **T135.5 Two editors side by side** · L · deps: T135.3, T135.4 · D144
+  - Status: done (`editpane.DragOut`, `DropCommand`, `SplitAt`, `OptDrag`, `OpDrop`,
+    `Request.Moved/Target/Side`, `Host.DragOut/MoveTo`; the editor asks the engine once when a
+    tab leaves the strip and draws its own zones over its text; `Editor.moveOut` with the
+    hand-over backup (`backups.handOver`, `takeBack`), `Open` giving moved edits back to an open
+    tab without edits; `imux __drop`: the path typed into an agent (`ImageText`) or a terminal
+    (`typedPath`), a sidebar's file opened in the editor or a new one on the side, an editor told
+    to move its file; the sidebar's `EvDrag`/`EvRelease`, file rows opening on the release,
+    `dragFrom`). `TestDragTabOut`, `TestMovedIntoAnOpenTab`, `TestDragOutAndSplitAt`,
+    `TestDragFileOut`, `TestTypedPath`, `TestClickAtOnce`, `TestParse`; e2e `TestDropFiles` (a
+    tab onto the agent's centre types its path, onto its right side moves it into a new editor
+    there; a file of Files onto the agent is typed and opens nowhere), three times and with the
+    argv forms. The engine pinned with i-mux-core's C12.6 (eca421a). From the review: a
+    hand-over that cannot be written cancels the move; a file with edits in both editors does
+    not move; a path typed into a terminal is single-quoted per shell (POSIX, PowerShell); a
+    press clears what a drag out left and a late drop ends only its own drag; no zone at the
+    pane's edge; the pager and Quick Open take drags as motions (`TestDragLeftovers`,
+    `TestPagerScrolls`).
+- [x] **T135.5 Two editors side by side** · L · deps: T135.3, T135.4 · D144
   - AC: a file's tab dropped on a pane's side opens a second editor there with that file (VS
     Code's split editor); each editor pane keeps its own tabs, OPEN FILES groups them by editor,
     and a file opened from Files goes to the editor used last. e2e.
+  - Status: done (a tab dropped on a side of any pane, its own editor's included, opens a new
+    editor there and leaves the one it came from, which closes with its last file; each keeps
+    its tabs; OPEN FILES groups them; files go to the editor used last; snapshots record every
+    editor of a tab, `TabSnap.Editors`, and `ReopenBeside` brings them back side by side). e2e
+    `TestDropFiles` (a second editor made by a drop on the agent's left side, each with its
+    files, OPEN FILES' "Editor 1" and "Editor 2", a file of Files in the editor used last);
+    `TestCaptureEditorTab` (two editors recorded), `TestReopen` (the next one beside). From
+    the review: snapshots record the panes' order and a restore puts them back in it before the
+    layout (`TestArrange`); the Editor tab's other editors come back too.
 
 ## M134: Moving a pane with the mouse, like VS Code (added 2026-12-02)
 

@@ -1984,18 +1984,33 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   form, X1), which reads and clears the file and tells the editor the drag is over:
   - **centre of an agent's pane:** the path is typed into the agent as a pasted image's is
     (`ImageText`, `paste-buffer -p`, no Enter) and the agent gets the focus;
-  - **centre of a terminal:** the path is typed, quoted when it has blanks;
+  - **centre of a terminal:** the path is typed, in single quotes when a shell would read
+    something in it (no `$`, backquote or `!` expanded: `'\''` in a POSIX shell, `''` in
+    PowerShell, the shell of panes on Windows);
   - **centre of another editor:** the file opens there (its cursor kept) and leaves the editor it
-    came from;
+    came from; when both editors have unsaved edits of it, nothing moves and the status line
+    says so;
   - **a side of a pane:** a new editor pane opens on that side with the file, which leaves the
     editor it came from;
   - nothing else (no zone: the sidebar, the status line, outside; Esc).
 - **From the sidebar:** a file of Files, or a row of OPEN FILES, dragged out of the sidebar is
-  carried the same way (the sidebar records it and asks the engine); it opens in an editor or
-  is given to an agent as above, and stays where it was.
+  carried the same way (the sidebar records it and asks the engine at the first motion away
+  from the press); it opens in an editor or is given to an agent as above, and stays where it
+  was. So that a drag opens nothing (and, with the Editor tab, D143, switches no tab before
+  it can start), these two rows open their file when the button comes up rather than on the
+  press ("Clicks at once"); a double click still keeps a preview.
 - **Two editors:** each editor pane keeps its own tabs; OPEN FILES groups them ("Editor 1",
   "Editor 2"); a file opened from Files goes to the editor used last (`@imux_editor`, and
-  `@imux_editor_last` in the Editor tab's mode, D143).
+  `@imux_editor_last` in the Editor tab's mode, D143). Snapshots record every editor of a tab
+  (`editor`, then `editors`), and a restore brings them back side by side, each with its files;
+  snapshots also record the panes' order (`order`), and a restore puts the panes back in it
+  (`swap-pane`) before it gives the window its layout, so each cell gets its own pane.
+- **Unsaved edits move with the file:** the editor it leaves writes them as an editor that is
+  gone leaves them (the hot exit's `~/.imux/editor/unsaved/<hash>-0.json`), and the editor it
+  goes to gives them back as it opens the file (or at once, when it had the file open without
+  edits; with edits of its own, it keeps them and the moved ones wait as a hot exit's); the tab
+  it left closes without asking. A move that fails, or edits that cannot be written for it,
+  keep the tab and its edits.
 - **Systems:** the drag is the engine's beyond the editor's pane, the same on macOS, Linux, WSL
   and Windows (ConPTY reports drags); a drop starts imux once; the moves are engine commands and
   options. A terminal that reports no drags keeps the keys and the menus (Open to the Side, Add
@@ -2650,8 +2665,9 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
 
 - **At once:** a click runs its action as soon as the sidebar reads the press: a view on the rail
   (open, switch, close the panel), a folder, a section's fold, an agent (its pane gets the focus;
-  in another tab or project the client goes there), a project, "Continue this chat in", a file
-  (the editor popup), search, Go to File, a diff, the folder picker, a skill's dialog. The press
+  in another tab or project the client goes there), a project, "Continue this chat in", search,
+  Go to File, a diff, the folder picker, a skill's dialog. A file of Files or OPEN FILES opens
+  when the button comes up instead (v0.90, D144): a drag carries it out of the sidebar. The press
   itself is drawn from the model (the row it selected); the action's redraw is the one gather
   (two before). In the e2e tests with eight projects open a project is shown ~5 ms after the press
   (~354 ms before) and a view ~0-15 ms after it.

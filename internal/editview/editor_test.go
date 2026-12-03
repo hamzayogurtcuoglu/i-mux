@@ -1,6 +1,7 @@
 package editview
 
 import (
+	"errors"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -28,6 +29,10 @@ type fakeHost struct {
 	tabs      []editpane.Tabs
 	published []editpane.Tabs
 	raised    int
+	dragged   []string // DragOut's files
+	noDrag    bool     // DragOut fails: the engine does not follow
+	moved     []string // MoveTo's "path pane side"
+	moveErr   error
 }
 
 func (h *fakeHost) Requests() []editpane.Request {
@@ -46,6 +51,15 @@ func (h *fakeHost) SetTabs(t editpane.Tabs) {
 }
 func (h *fakeHost) Publish(t editpane.Tabs) { h.published = append(h.published, t) }
 func (h *fakeHost) Raise()                  { h.raised++ }
+func (h *fakeHost) DragOut(p string) bool {
+	h.dragged = append(h.dragged, p)
+	return !h.noDrag
+}
+
+func (h *fakeHost) MoveTo(p, _, pane, side string) error {
+	h.moved = append(h.moved, p+" "+pane+" "+side)
+	return h.moveErr
+}
 
 // deadPID is no process's: pids are never this big.
 const deadPID = 99999991
@@ -1169,5 +1183,152 @@ func TestTabDrag(t *testing.T) {
 	e.Mouse(mouse{x: 0, y: 0, motion: true})
 	if got := names(); got != "c.go a-much-longer-name.go a.go" {
 		t.Errorf("past ‹: %s", got)
+	}
+}
+
+// TestDragTabOut (D144): a tab dragged off the strip asks the engine once
+// to follow it out of the pane; over the editor the zone where it would go
+// is drawn (a side's half, or the whole editor); a release on a side moves
+// the file into a new editor there, its unsaved edits handed over and its
+// tab here closed without asking; on the centre nothing moves; the drop
+// the engine reports moves it too, and ends the drag in any case.
+func TestDragTabOut(t *testing.T) {
+	e, root, h := testEditor(t, map[string]string{"a.go": "a\n", "b.go": "b\n", "c.go": "c\n"})
+	for _, n := range []string{"a.go", "b.go", "c.go"} {
+		e.Open(editpane.Request{Path: n})
+	}
+	e.Frame()
+	tabAt := func(name string) int {
+		for _, hit := range e.tabHits {
+			if filepath.Base(e.docs[hit.i].Path) == name {
+				return hit.x0 + 1
+			}
+		}
+		t.Fatalf("no tab %s", name)
+		return 0
+	}
+	press := func(name string) {
+		e.click = clickState{}
+		e.Mouse(mouse{x: tabAt(name), y: 0})
+	}
+	press("b.go")
+	typeText(e, "edited ")
+	press("b.go")
+	e.Mouse(mouse{x: 40, y: 10, motion: true})
+	e.Mouse(mouse{x: 41, y: 10, motion: true})
+	if len(h.dragged) != 1 || h.dragged[0] != filepath.Join(root, "b.go") {
+		t.Fatalf("the engine asked %v, want b.go once", h.dragged)
+	}
+	if e.dropZone.side != "centre" {
+		t.Errorf("the middle's zone: %+v", e.dropZone)
+	}
+	e.Mouse(mouse{x: 78, y: 10, motion: true})
+	rows, _, _, _ := e.Frame()
+	if e.dropZone.side != "right" || e.dropZone.x != 40 || e.dropZone.w != 40 || !strings.Contains(rows[10], st.selBg) {
+		t.Fatalf("the right side's zone: %+v", e.dropZone)
+	}
+	e.Mouse(mouse{x: 78, y: 10, release: true})
+	if len(h.moved) != 1 || h.moved[0] != filepath.Join(root, "b.go")+"  right" || e.tabOf(filepath.Join(root, "b.go")) >= 0 || e.ask != nil {
+		t.Fatalf("moved %v, %d tabs, asked %v", h.moved, len(e.docs), e.ask != nil)
+	}
+	other := New(root, nil, nil) // the editor it went to: the edits come back
+	other.Resize(80, 20)
+	other.Open(editpane.Request{Path: "b.go"})
+	if got := other.doc().Buf.Text(); got != "edited b\n" || !other.doc().Dirty() {
+		t.Errorf("handed over: %q dirty %v", got, other.doc().Dirty())
+	}
+
+	// The centre moves nothing; the engine's drop on another editor does.
+	press("c.go")
+	e.Mouse(mouse{x: 40, y: 10, motion: true})
+	e.Mouse(mouse{x: 40, y: 10, release: true})
+	if len(h.moved) != 1 || e.tabOf(filepath.Join(root, "c.go")) < 0 {
+		t.Fatalf("a release on the centre moved: %v", h.moved)
+	}
+	press("c.go")
+	e.Mouse(mouse{x: 40, y: 25, motion: true}) // out of the pane: the engine's from here
+	e.Do(editpane.Request{Op: editpane.OpDrop, Path: filepath.Join(root, "c.go"), Target: "%9", Side: "centre"})
+	if e.drag != dragNone || len(h.moved) != 2 || h.moved[1] != filepath.Join(root, "c.go")+" %9 centre" || e.tabOf(filepath.Join(root, "c.go")) >= 0 {
+		t.Fatalf("the engine's drop: drag %d, moved %v", e.drag, h.moved)
+	}
+	// A drop on nothing only ends the drag; one the engine would not
+	// follow leaves the drag inside the pane.
+	press("a.go")
+	h.noDrag = true
+	e.Mouse(mouse{x: 40, y: 10, motion: true})
+	e.Do(editpane.Request{Op: editpane.OpDrop, Path: filepath.Join(root, "a.go")})
+	if e.drag != dragNone || len(h.moved) != 2 || len(e.docs) != 1 {
+		t.Errorf("a drop on nothing: drag %d, moved %v, %d tabs", e.drag, h.moved, len(e.docs))
+	}
+	// A move that fails keeps the tab and its edits.
+	e.Open(editpane.Request{Path: "b.go"})
+	typeText(e, "again ")
+	h.moveErr = errors.New("gone")
+	e.moveOut(e.doc(), "%9", "left")
+	if d := e.doc(); filepath.Base(d.Path) != "b.go" || !d.Dirty() || e.msg == "" {
+		t.Errorf("a failed move: %s dirty %v, %q", d.Path, d.Dirty(), e.msg)
+	}
+	// Edits with nowhere to go: no move, the tab keeps them.
+	h.moveErr = nil
+	moves := len(h.moved)
+	e.backups.dir = filepath.Join(root, "a.go", "no") // under a file: nothing can be written
+	e.msg = ""
+	e.moveOut(e.doc(), "%9", "left")
+	if d := e.doc(); len(h.moved) != moves || filepath.Base(d.Path) != "b.go" || !d.Dirty() || e.msg == "" {
+		t.Errorf("a hand-over that failed moved: %v, dirty %v, %q", h.moved[moves:], d.Dirty(), e.msg)
+	}
+}
+
+// TestDragLeftovers (D144): what a drag out of the pane left (the engine
+// following it, its zone) goes with the next press, so a click on a tab
+// splits nothing; a drop reported late for another file does not end a
+// drag begun since.
+func TestDragLeftovers(t *testing.T) {
+	e, root, h := testEditor(t, map[string]string{"a.go": "a\n", "b.go": "b\n"})
+	e.Open(editpane.Request{Path: "a.go"})
+	e.Open(editpane.Request{Path: "b.go"})
+	e.Frame()
+	x := e.tabHits[1].x0 + 1
+	e.Mouse(mouse{x: x, y: 0})
+	e.Mouse(mouse{x: 70, y: 10, motion: true}) // out by the right: the engine's from here
+	e.click = clickState{}
+	e.Mouse(mouse{x: e.tabHits[0].x0 + 1, y: 0}) // a click on a tab before the drop came
+	e.Mouse(mouse{x: e.tabHits[0].x0 + 1, y: 0, release: true})
+	if len(h.moved) != 0 || len(e.docs) != 2 {
+		t.Fatalf("a click after a drag out moved %v", h.moved)
+	}
+	e.click = clickState{}
+	e.Mouse(mouse{x: e.tabHits[0].x0 + 1, y: 0})
+	e.Mouse(mouse{x: 40, y: 10, motion: true})
+	e.Do(editpane.Request{Op: editpane.OpDrop, Path: filepath.Join(root, "b.go")})
+	if e.drag != dragTab || filepath.Base(e.dragDoc.Path) != "a.go" {
+		t.Errorf("a late drop of b.go ended a.go's drag: %d", e.drag)
+	}
+	// Leaving by an edge shows no zone of its own.
+	e.Mouse(mouse{x: 79, y: 10, motion: true})
+	if e.dropZone.side != "" {
+		t.Errorf("a zone at the edge: %+v", e.dropZone)
+	}
+}
+
+// TestMovedIntoAnOpenTab (D144): a file moved into an editor that has it
+// open without edits takes the moved edits; one with its own keeps them.
+func TestMovedIntoAnOpenTab(t *testing.T) {
+	e, root, _ := testEditor(t, map[string]string{"m.go": "m\n"})
+	e.Open(editpane.Request{Path: "m.go"})
+	src := New(root, nil, nil)
+	src.Resize(80, 20)
+	src.Open(editpane.Request{Path: "m.go"})
+	typeText(src, "moved ")
+	src.backups.handOver(src.doc())
+	e.Open(editpane.Request{Path: filepath.Join(root, "m.go"), Moved: true})
+	if got := e.doc().Buf.Text(); got != "moved m\n" {
+		t.Errorf("an open tab without edits: %q", got)
+	}
+	typeText(e, "mine ")
+	src.backups.handOver(src.doc())
+	e.Open(editpane.Request{Path: filepath.Join(root, "m.go"), Moved: true})
+	if got := e.doc().Buf.Text(); got != "mine moved m\n" {
+		t.Errorf("an open tab with its own edits: %q", got)
 	}
 }
