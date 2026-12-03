@@ -1012,7 +1012,7 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
-## M135: Open files in sight, and files moved like VS Code's (added 2026-12-02, planned)
+## M135: Open files in sight, and files moved like VS Code's (added 2026-12-02, v0.90)
 
 User report: "I cannot see the open file anywhere"; a file should open where it can be found,
 the sidebar should list the open files under PROJECTS and AGENTS, and files should move as in

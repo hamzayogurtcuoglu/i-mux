@@ -6,6 +6,37 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.90.0] - 2026-12-03
+
+### Added
+
+- **OPEN FILES in the sidebar, as VS Code's Open Editors.** Under AGENTS, every file open in the
+  project's editors, in every tab: its name and folder, ● while it has unsaved changes, the one
+  on screen highlighted, a preview in italics, a group per editor when there are two. Click a
+  file to bring it up in its editor, × (where the pointer is) or Delete to close it (with
+  changes, the editor comes up and asks first), double-click to keep a preview; right-click for
+  Close, Close Others, Close Saved, Close All, Copy Path, Copy Relative Path and Reveal in Files.
+  The title's buttons save and close every file.
+- **Files in a tab of their own.** Settings → Editor → **Open files in their own tab**
+  (`editor_open = "tab"`): one "📝 Editor" tab per project, the editor at full width beside the
+  sidebar. Every file you open goes there and that tab comes up; the tab comes back after a
+  restart. **Beside the agent** stays the default.
+- **Drag files where you want them, as in VS Code.** Drag a tab along the editor's strip to
+  reorder it (Ctrl+Shift+PgUp / PgDn too). Drag it off the strip and drop it on an agent to give
+  it the file (its path is typed in, nothing is sent until you press Enter), on another editor to
+  move it there, or on a side of any pane, the editor's own included, to open a second editor
+  there; unsaved changes move with it. A colored zone shows where it will go. Files and OPEN
+  FILES rows drag the same way. Needs the engine that comes with this release.
+- Two editors side by side each keep their tabs, and both come back after a restart in their
+  places.
+
+### Changed
+
+- A file of Files or OPEN FILES opens when the mouse button comes up, so a drag carries it
+  instead of opening it.
+- An agent started from the Editor tab (+, an agent's key, History) opens beside the editor, never
+  in its place.
+
 ## [0.89.0] - 2026-12-02
 
 ### Added
