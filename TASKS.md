@@ -1019,7 +1019,7 @@ the sidebar should list the open files under PROJECTS and AGENTS, and files shou
 VS Code. Each task gets its decision in ARCHITECTURE.md when it starts (extends D138, D141).
 Order: T135.1, T135.2, T135.3, T135.4, then T135.5.
 
-- [ ] **T135.1 OPEN FILES in the sidebar** · M
+- [ ] **T135.1 OPEN FILES in the sidebar** · M · D142
   - AC: a section OPEN FILES under AGENTS, as VS Code's Open Editors: every file open in the
     editor panes of the project, its name and folder, ● when unsaved; a click shows it (the
     editor pane opens if it was closed), × closes it (asking when unsaved), a right-click offers
@@ -1027,6 +1027,13 @@ Order: T135.1, T135.2, T135.3, T135.4, then T135.5.
     follows the editor at once (the editor publishes its open files, e.g. a pane option, and
     wakes the sidebars). Unit tests of the section's rows and actions; e2e: a file opened from
     Files is listed, a click on its row shows it, × closes it.
+  - Design (D142, §9.3 "Open files in the sidebar"): a group per editor pane when there are two
+    or more; previews in italics; the file the editor used last shows on the selection's
+    background; the menu also has Close All, Copy Path and Copy Relative Path, and the title
+    Save All and Close All; "+N more…" when the panel is short. The editor records its tabs
+    (with `dirty`) at once when they change and wakes the sidebars; requests carry an `op`
+    (`close`, `close-others`, `close-saved`, `close-all`, `save-all`); an editor that asks
+    shows itself. A row whose editor is gone opens the file in a new editor pane.
 - [ ] **T135.2 Where files open: beside the agent or in their own tab** · S · deps: T135.1
   - AC: Settings → Editor → "Open files": beside the agent (today's editor pane, the default) or
     in a tab of their own ("📝 Editor" in the tab bar, the editor at full width, one per

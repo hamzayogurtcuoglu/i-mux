@@ -221,6 +221,7 @@ done by the engine, i-mux-core, on a dedicated socket. i-mux only:
 | D139 | **The limits panel shows only readings that still hold, and what the CLIs report now** (added 2026-12-02, at the owner's request; M132; refines D25): **A reading that no longer holds is not drawn.** A Claude window whose reset time has passed is left out (D25 drew it at 0 %); when none is left, a dim line says when Claude last reported. Copilot's plan reading is the newest one by its own time (not the first session that has one), and once its reset date has passed it is not drawn either: a line says when Copilot last wrote it, what it was, and that `/usage` in Copilot shows it, because newer Copilot versions (1.0.115 and later, here) no longer write `quotaSnapshots` in their session files. Its figures carry no unit ("156600 of 200000 used"): on Copilot's AI-credit billing they are AI credits, on the older one premium requests, and the snapshot does not say which. **This month on this computer** (Copilot) counts only this month: AI credits from each model call's `session.usage_record` (`copilotUsage.totalNanoAiu`, 10⁹ per credit), and premium requests as the growth of each session's `session.usage_checkpoint` / `session.shutdown` total since the month began (a session resumed this month no longer brings its whole total). The files are read backwards until they leave the month, without loading the sessions (no `sqlite3` process per session). **Claude's spend limit:** behind a Claude gateway, Claude Code also reports `rate_limits.spend_limit` (`used_percentage`, `resets_at`; with a newer gateway `used_usd`, `limit_usd` and `period`); it is recorded with the windows and drawn as a bar with "$12.30 of $500". **The user's own status line:** with an API key or a gateway of one's own (`ANTHROPIC_BASE_URL`), Claude reports no window at all, and such a gateway often shows its budget in the status line instead. `imux __statusline` already runs that line (D25), so it keeps the first line it printed that has a percentage or an amount of money (colors removed), with its time, and the panel shows it while no Claude window holds. **Copilot's limit messages:** the watcher knows the rate-limit lines of Copilot's help (`copilot help limits`): the session's, the week's, the model's and the plain one are limits, "You've used over N% of your … usage limit" is a warning. | Owner's report (2026-12-02): the panel showed Copilot at 78 % "as of Nov 23" with its reset date (Dec 1) past, and Claude at "weekly 0 %" while Claude's own status line showed a weekly budget in dollars ("why did these break again?"). Copilot stopped writing its quota and moved to AI credits; the owner's Claude moved to a company gateway, which gives Claude Code no plan windows. An old number drawn as current is worse than none. The status line is what the user already reads: it costs no process (imux runs it anyway) and needs no code for any one company's gateway. The same on every system: files are read as before, and the status line runs through `sysx.UserShell` as before (sh, Git Bash or PowerShell). |
 | D140 | **Search lives in the side panel, as VS Code's Search view** (added 2026-12-02, v0.88, at the owner's request; M133; refines D26 and D42, whose search popup goes): the rail's 🔍 shows a **Search view in the panel** instead of a 90% popup over the panes. It has a query box with Match Case (Aa), Match Whole Word (ab) and Use Regular Expression (.*), › for a replace box with Replace All, and ⋯ for "files to include" and "files to exclude" (VS Code's globs). Below them come the count and the results as a tree beside the agent; a match opens in the editor pane (D138) at its place, the match selected. Results come as you type (200 ms after the last key; a new search cancels the one before), from the files Search read before (git's list, else the walk, D63), several files at a time, every match of a line its own result, at most 10,000. **Replace** replaces one match, a file's or all of them, the last after a question in the panel. It replaces only the results shown, each checked against the file as it is now, and writes the file as the editor saves (D138); `$1` works as in VS Code (and the editor's Replace). Find in Folder… opens the view with the folder to include. The query and its options are kept per tab (`@imux_search`) and come back when the sidebar restarts. | The owner: the search "opens a huge popup, not like VS Code". It hid the agent and the editor, and the results went with it once one was opened. In the panel the results stay beside the editor while one goes through them, as in VS Code. Everything runs in the sidebar's process (goroutines, no process per search), so it is the same on macOS, Linux and Windows and costs no process start, slow on Windows (D89). Files are written through a temporary file renamed over them, as the editor does; on Windows a file another program holds open is written in place. Alt+C, Alt+W and Alt+R need the terminal's Option key as Meta on macOS, as in the editor; every toggle is a click too. |
 | D141 | **A pane moves with the mouse, as an editor group does in VS Code** (added 2026-12-02, at the owner's request; M134; needs the engine's pane drag, i-mux-core's E20, C12.3 and C12.4): a pane's title, its border label ("Claude · opus", "Editor"), is its handle. Dragging it, the engine shows where the pane will go over the pane under the pointer: its left, right, top or bottom part (that pane splits there, the dragged one on that side) or its centre (the two swap); over a tab of the tab bar, the pane moves into that tab. The release moves it and it gets the focus; Esc, a release on the pane itself or outside any pane cancels. Dragging a border anywhere but on a title still resizes (the edge drag). The sidebar is neither dragged nor dropped onto; the editor pane, terminals and the "No agents" pane move like agents. The moves are the engine's own (`join-pane`, `swap-pane`, `break-pane`), so the sidebars, the tab names and the snapshots follow as after any change of the layout. | The owner: "can we move the windows with the mouse, anything anywhere, as VS Code does?". `prefix H/J/K/L` (D67) only swaps neighbours. The drag belongs in the engine: it follows the pointer with no process per motion (a process start costs 20–50 ms on Windows, D89), and the drop zone is drawn over the panes, which i-mux cannot draw from outside them. tmux 3.8 has nothing like it (its `move-pane -M` drags floating panes), so it is i-mux-core's own. It is the same on every system: the engine reads the mouse the same way on macOS, Linux and Windows (ConPTY reports drags); where a terminal reports no mouse, `prefix H/J/K/L` stays. |
+| D142 | **The sidebar lists the open files, as VS Code's Open Editors** (added 2026-12-03, at the owner's request; M135, T135.1; extends D138): under AGENTS a section **OPEN FILES** lists every file open in the project's editor panes, in every tab of i-mux, one group per editor pane when there are two or more ("Editor 1", "Editor 2 · its tab"). A row is the file's icon (Files' icons), its name and its folder dimmed, in italics while it is a preview tab, ● while it has unsaved edits; the file shown by the editor used last is on the selection's background. A click shows the file in its editor (its tab of i-mux shown, the pane focused); × (on the row under the pointer, where ● was) closes it, the editor asking first when it has edits; a right-click offers Close, Close Others, Close Saved and Close All (in that editor), Copy Path, Copy Relative Path and Reveal in Files. The title's buttons save and close every open file (Save All, Close All). The section folds like the others, is there only while a file is open, and with too little room keeps its first rows and "+N more…" (a menu of the rest). It follows the editor at once: the editor records its tabs, now with which have edits, on its pane (`@imux_editor_files`) as soon as they change (not only once a second) and wakes the project's sidebars; the sidebars read them with the panes they read anyway, and hand their requests to the editor as files are handed over (`@imux_editor_open`, which now carries an operation: close, close-others, close-saved, close-all, save-all). An editor that has to ask (edits to keep or not, a file changed on disk) brings its pane into sight. | The owner: "I cannot see the open file anywhere": an editor pane sits beside one agent in one tab and says nothing in the others, and its tab strip shows only its own files. VS Code's Open Editors is where its users look. The sidebars already read every pane in one engine call, so the list costs no process and no call more; the editor's wake is the signal the sidebars already take (SIGUSR1; a named event on Windows), so it is the same on macOS, Linux, WSL and Windows, with no process per click (a menu's item starts imux once, as the explorer's do: 20–50 ms on Windows). |
 
 ## 4. Components
 
@@ -1881,6 +1882,57 @@ moving a session to another CLI as our extra. Drawn in the terminal with our own
   paths are compared as `sysx.PathKey` does (no case on Windows); every path goes as an argv.
   Hot exit works on Windows too: Go turns the console's close event into SIGTERM.
 
+#### Open files in the sidebar (v0.90, D142)
+
+```
+ ▾ AGENTS                       +
+   🟠 Claude · opus      2m  ●
+ ▾ OPEN FILES                 💾 ⊠
+     main.go  cmd/api           ●
+     README.md                  ×
+   Editor 2 · Codex
+     config.toml  internal
+```
+
+- **Where:** the Agents view, under AGENTS: every file open in an editor pane of the project
+  (D138), in every tab of i-mux, as VS Code's Open Editors. The section is there while one file
+  at least is open; it folds as the others do (`@imux_fold`, `open-files`; folded, the title
+  says how many files).
+- **Rows:** the file's icon (Files' icons, D35), its name, its folder from the project dimmed
+  (from home outside it, as the editor's breadcrumbs), in italics while its tab is a preview; ●
+  at the right while it has unsaved edits. The file shown by the editor used last (the window's
+  `@imux_editor`, else the first editor) is on the selection's background. With two editor panes
+  or more (Open to the Side, a pane moved to another tab, D141) each has a group row, "Editor 1",
+  "Editor 2 · Codex" (the tab's name when it is in another tab), in the panes' order: a click
+  on it focuses that editor.
+- **Clicks:** a click on a row shows the file: the editor pane's tab of i-mux comes into sight
+  (its zoom undone), the pane gets the focus and the file's tab is shown as it was (a preview
+  stays one, the cursor where it was). On the row under the pointer, × takes ●'s place: it
+  closes the file, and the editor asks first when it has edits. A right-click: Close, Close
+  Others, Close Saved, Close All (in that file's editor), Copy Path, Copy Relative Path, Reveal
+  in Files (the sidebar's Files view with the file selected).
+- **Title buttons:** Save All (every open file with edits, in every editor) and Close All
+  (every file of every editor), VS Code's icons (💾 and ⊠ with emoji), their labels in the
+  title while the pointer is on them (D63).
+- **Room:** the section's rows come after the blank rows and the other projects' agents when
+  the panel is short: it keeps three rows at least and "+N more…", whose menu lists the rest.
+- **Following the editor:** the editor records its tabs on its pane (`@imux_editor_files`: each
+  file, its line and column, preview or not, unsaved or not, and the one shown) at once when a
+  file opens, closes or moves, the tab shown changes or a file gets or loses its edits, and
+  wakes the sidebars of the project (`@imux_sidebar_pid`, the same signal as their other
+  wakes); the cursor's place is still recorded once a second, without waking anyone. The
+  sidebars read the editor panes with the panes they read anyway (`list-panes -a`), so the list
+  costs no call more.
+- **Requests to the editor:** a click hands the editor a request as files are handed over
+  (`@imux_editor_open`, D138, and the editor's wake), with an operation: show (the file),
+  `close`, `close-others`, `close-saved`, `close-all`, `save-all`. The menu's items run `imux
+  __editor-op`, which does the same. An editor that has to ask (Save, Don't Save or Cancel; a
+  file changed on disk) shows its tab of i-mux and takes the focus, so the question is seen;
+  Save All saves the files that can be saved and asks about the first one changed on disk.
+- **Systems:** the same on macOS, Linux, WSL and Windows: pane options and the sidebars' wake
+  (SIGUSR1; a named event on Windows); a click starts no process, a menu's item starts imux once
+  (20–50 ms on Windows), as the explorer's do.
+
 #### Closing the side panel (v0.21)
 
 - A click on the active view's icon closes the panel, as in the editor: the sidebar pane narrows
@@ -3444,8 +3496,8 @@ written (in the agent CLIs, or by hand; i-mux does not write agents).
 | `@imux_env` | `glm` | `imux env apply`/`clear` | the environment the pane's programs run with (D84) |
 | `@imux_role` | `editor` | the sidebar, the "No agents" pane, the editor's opener | what i-mux draws in the pane: `sidebar`, `empty` ("No agents"), `editor` (D138); none for agents and terminals |
 | `@imux_editor_pid` | `48213` | the editor | the editor process, woken when a file is handed over (D138) |
-| `@imux_editor_open` | `17 {"path":…}` | the editor's opener | the last file handed over: a sequence number and the request (D138) |
-| `@imux_editor_files` | `{"files":[{"path":…,"line":12}],"active":0}` | the editor | its tabs, for snapshots: a restored tab of i-mux opens them again (D138, T131.3) |
+| `@imux_editor_open` | `17 {"path":…}` | the editor's opener, OPEN FILES | the last file handed over: a sequence number and the request (D138); with `"op"` an operation on its tabs: `close`, `close-others`, `close-saved`, `close-all`, `save-all` (D142) |
+| `@imux_editor_files` | `{"files":[{"path":…,"line":12,"dirty":true}],"active":0}` | the editor | its tabs, for snapshots (a restored tab of i-mux opens them again, D138, T131.3) and OPEN FILES (D142): recorded at once when a file opens, closes, moves or gets or loses its edits, which wakes the project's sidebars |
 
 ### 9.5 Launch, switch and exit mechanics
 
@@ -3631,7 +3683,7 @@ Agents use their own shell tool to call i-mux. Inside a pane, `TMUX`, `TMUX_PANE
 | `imux editor [install [--yes]\|use auto\|micro\|nano\|nvim]` | Which editor files open in (i-mux's own by default, D138); get micro (D45); choose one, as Settings → Editor does. |
 | `imux config [init\|path\|show]` | Write a commented default config / print the path / print the effective config. |
 | `imux version` | Version, commit, build date. |
-| internal | `__exec <spec>`, `__menu [--sessions\|--session <agent>:<id>]`, `__click <range-arg>`, `__pane-died`, `__watch run\|ensure\|stop\|status`, `__status`, `__edit [--line N] [--pane P] <path>` (a file in the editor: its pane, or inline), `__editor [--root DIR] [--line N] [--preview] <path>` (i-mux's editor, D138) |
+| internal | `__exec <spec>`, `__menu [--sessions\|--session <agent>:<id>]`, `__click <range-arg>`, `__pane-died`, `__watch run\|ensure\|stop\|status`, `__status`, `__edit [--line N] [--pane P] <path>` (a file in the editor: its pane, or inline), `__editor [--root DIR] [--line N] [--preview] <path>` (i-mux's editor, D138), `__editor-op <op> --pane P [--path F]` (an OPEN FILES menu's item: an operation on that editor's tabs, D142) |
 
 Session naming: `<sanitized basename(cwd)>-<first 4 hex of sha256(cwd)>`. The engine forbids `.` and `:`
 in session names.
