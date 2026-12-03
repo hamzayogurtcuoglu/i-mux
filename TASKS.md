@@ -1012,6 +1012,22 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M137: The panel at the top, the tabs beside it (added 2026-12-03, v0.92)
+
+User report, after v0.91: the tabs ran over the left panel. The owner meant the opposite: "the
+tabs stay where they were; the panel and what it opens go up to the top", as VS Code's side bar
+beside its editor tabs.
+
+- [ ] **T137.1 The tabs back beside the panel, the panel up to the top** · M · D147 · needs an
+  i-mux-core pane option that gives a pane the rows above it
+  - AC: the tabs start past the sidebar again (D52), with D145's scrolling; the sidebar's first
+    row is the screen's first row, beside the tab bar, with no label line above it; clicks,
+    hover, the wheel and drags on that row are the sidebar's; zoomed windows and windows
+    without a sidebar as before; an older engine shows the v0.90 layout. Unit tests (the
+    generated configuration); e2e: the first tab past the sidebar (`TestTabsOverTheTerminal`),
+    the strip with the blank (`TestTabStrip`), a click on the screen's first row over the panel
+    reaches the panel.
+
 ## M136: The tab bar and the Agents view scroll (added 2026-12-03, v0.91)
 
 User report: with many tabs open they run over ⏻ Exit, and tabs past the edge cannot be
