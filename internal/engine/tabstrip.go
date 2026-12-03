@@ -108,16 +108,28 @@ func fmax(a, b string) string       { return fif(fe("<", a, b), b, a) }
 func fnum(n int) string             { return strconv.Itoa(n) }
 func fminus(a string, n int) string { return fe("-", a, fnum(n)) }
 
+// TabPad is the tab bar's start: a blank as wide as the window's sidebar and
+// its border, so that the tabs begin above the agent's pane (D52, D147);
+// nothing when a pane is zoomed or the window has no sidebar. The engine
+// expands a modifier's argument given between "/"s, and redraws the bar when
+// a pane is resized or closed. An engine that lets the sidebar take the top
+// rows draws the sidebar over it (D147).
+const TabPad = "#{?window_zoomed_flag,,#{P:#{?#{==:#{@imux_role},sidebar},#{p/#{e|+:#{pane_width},1}/:},}}}"
+
+// TabsPad is the width of TabPad: the column the tab list starts at, for a
+// client's formats.
+func TabsPad() string { return "#{w:" + TabPad + "}" }
+
 // tabsPlace is where the scrolled strip starts.
 const tabsPlace = "#{" + OptTabsX + "}"
 
 // tabsWidth is the width of every tab.
 func tabsWidth() string { return "#{w:" + tabList(false) + "}" }
 
-// TabsRoom is the list's width: the status line less + and Exit (what the
-// engine gives the list when it cuts it), for a client's formats.
+// TabsRoom is the list's width: the status line less the pad, + and Exit
+// (what the engine gives the list when it cuts it), for a client's formats.
 func TabsRoom() string {
-	return fe("-", "#{client_width}", "#{w:#{l:"+tabPlus()+tabExit()+"}}")
+	return fe("-", fe("-", "#{client_width}", TabsPad()), "#{w:#{l:"+tabPlus()+tabExit()+"}}")
 }
 
 // tabsScrolled is true while the strip is scrolled: it was scrolled on the
@@ -148,15 +160,17 @@ func tabsStrip() string {
 		fif(fe("<", fe("+", tabsPlace, TabsRoom()), tabsWidth()), " ", "")
 }
 
-// TabFormat is the tab bar (status-format[0] with workspace.tabs): the
-// session's windows as tabs " <n> <name> <state> " from the window's left
-// edge (D145), the current one highlighted, each a window range (a click
-// selects it), then a "+" (range=user|imux:tab), and on the right ⏻ Exit
-// (range=user|imux:quit, D48). The tabs are the engine's list: when they do
-// not fit, only they are cut, ‹ and › mark the cut ends, and the strip
-// starts at OptTabsX while it is scrolled, else around the current tab.
+// TabFormat is the tab bar (status-format[0] with workspace.tabs): a blank as
+// wide as the sidebar (TabPad, on the panes' color, D91), the session's
+// windows as tabs " <n> <name> <state> ", the current one highlighted, each a
+// window range (a click selects it), then a "+" (range=user|imux:tab), and on
+// the right ⏻ Exit (range=user|imux:quit, D48). The tabs are the engine's
+// list (D145): when they do not fit, only they are cut, ‹ and › mark the cut
+// ends, and the strip starts at OptTabsX while it is scrolled, else around
+// the current tab.
 func TabFormat() string {
-	return "#[align=left list=on]" + tabMarks() +
+	return "#[align=left]#[bg=" + colorRef(TabBgToken) + "]" + TabPad + "#[default]" +
+		"#[align=left list=on]" + tabMarks() +
 		fif(tabsScrolled(), tabsStrip(), tabList(true)) +
 		"#[nolist]" + tabPlus() +
 		"#[align=right]" + tabExit()

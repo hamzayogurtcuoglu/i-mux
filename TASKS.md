@@ -1012,7 +1012,7 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
-## M137: The panel at the top, the tabs beside it (added 2026-12-03, v0.92)
+## M137: The panel at the top, the tabs beside it (added 2026-12-03)
 
 User report, after v0.91: the tabs ran over the left panel. The owner meant the opposite: "the
 tabs stay where they were; the panel and what it opens go up to the top", as VS Code's side bar
@@ -1027,6 +1027,9 @@ beside its editor tabs.
     generated configuration); e2e: the first tab past the sidebar (`TestTabsOverTheTerminal`),
     the strip with the blank (`TestTabStrip`), a click on the screen's first row over the panel
     reaches the panel.
+  - Status: the tabs past the sidebar again in v0.91.1 (`TabPad` before the list, `TabsRoom` and
+    the ‹ › columns offset by `TabsPad`; `TestTabsOverTheTerminal` back, `TestTabStrip` with the
+    blank). The panel at the top waits for i-mux-core's pane option.
 
 ## M136: The tab bar and the Agents view scroll (added 2026-12-03, v0.91)
 

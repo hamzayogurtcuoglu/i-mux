@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 )
 
 var (
@@ -29,12 +30,29 @@ func (h *H) tabBar(pane string) string {
 	return styleRe.ReplaceAllString(marksRe.ReplaceAllString(strings.TrimSuffix(left, "\n"), ""), "")
 }
 
-// tabCol returns the client column (1-based) of text in the tab bar, which
-// starts at the window's left edge (D145).
+// tabCol returns the client column (1-based) of text in the tab bar. The bar
+// starts past the window's sidebar (D52, D147), so it is read once the sidebar
+// has its width (43, or the rail's with the panel closed) and not while it
+// still has the one it grew to with an attaching client: the tabs move left
+// when it takes its width back.
 func (h *H) tabCol(pane, text string) int {
 	h.t.Helper()
+	settled := func() bool {
+		for _, l := range strings.Split(strings.TrimSpace(h.mustEngine("list-panes", "-t", pane, "-F", "#{@imux_role} #{pane_width} #{window_width}")), "\n") {
+			f := strings.Fields(l)
+			if len(f) == 3 && f[0] == "sidebar" && f[1] != "43" && f[1] != strconv.Itoa(sidebar.ClosedWidth) {
+				if ww, _ := strconv.Atoi(f[2]); ww >= 56 {
+					return false
+				}
+			}
+		}
+		return true
+	}
 	var bar string
 	h.waitFor("tab bar shows "+text, 10*time.Second, func() bool {
+		if !settled() {
+			return false
+		}
 		bar = h.tabBar(pane)
 		return strings.Contains(bar, text)
 	})
@@ -78,9 +96,22 @@ func TestTabs(t *testing.T) {
 	}
 	h.tabCol(agentPane, "1 Codex")
 
-	// A click on the first tab goes back.
+	// A click on the first tab goes back. The bar starts past the sidebar
+	// (D52), so the column is measured on the new tab once its sidebar is in.
+	codexPane := ""
+	for _, l := range strings.Split(h.mustEngine("list-panes", "-t", ":1", "-F", "#{pane_id} #{@imux_agent}"), "\n") {
+		if f := strings.Fields(l); len(f) == 2 && f[1] == "codex" {
+			codexPane = f[0]
+		}
+	}
+	if codexPane == "" {
+		t.Fatal("no codex pane in the new tab")
+	}
+	h.waitFor("the new tab's sidebar settled", 5*time.Second, func() bool {
+		return h.paneOpt(codexPane, "#{pane_left}") == h.paneOpt(agentPane, "#{pane_left}")
+	})
 	time.Sleep(500 * time.Millisecond)
-	first := h.tabCol(agentPane, "0 Claude")
+	first := h.tabCol(codexPane, "0 Claude")
 	c.Click(0, first+1, 1)
 	h.waitFor("client back on the first tab", 5*time.Second, func() bool { return window() == "0" })
 
@@ -92,8 +123,8 @@ func TestTabs(t *testing.T) {
 	h.tabCol(agentPane, "0 api work")
 }
 
-// TestTabStrip (T136.1, D145): the first tab is at the window's left edge;
-// with more tabs than fit, the wheel over the tab bar scrolls a tab a notch
+// TestTabStrip (T136.1, D145): the first tab starts past the sidebar (D52,
+// D147); with more tabs than fit, the wheel over the tab bar scrolls a tab a notch
 // (the next tab's number right after ‹) without switching tabs; a click on
 // › brings the tab it cut to the start; a click on a tab in sight switches
 // to it and leaves the strip where it is (less the ×'s three columns, which
@@ -107,13 +138,7 @@ func TestTabStrip(t *testing.T) {
 	const width = 100
 	c, client := h.attach(width, 30)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
-	if col := h.tabCol(agentPane, "0 Claude"); col != 2 {
-		t.Fatalf("the first tab's number in column %d", col)
-	}
-	session := h.paneOpt(agentPane, "#{session_name}")
-	for i := 1; i <= 24; i++ {
-		h.mustEngine("new-window", "-d", "-t", session+":", "-n", "tab"+strconv.Itoa(i))
-	}
+	first := h.tabCol(agentPane, "0 Claude") // once the sidebar has its width
 	num := func(format string) int {
 		t.Helper()
 		n, err := strconv.Atoi(h.paneOpt(agentPane, format))
@@ -122,7 +147,26 @@ func TestTabStrip(t *testing.T) {
 		}
 		return n
 	}
-	room, _ := strconv.Atoi(strings.TrimSpace(h.mustEngine("display-message", "-p", "-c", client, engine.TabsRoom())))
+	// The pad and the list's room are the client's current window's: the
+	// windows made here have no sidebar, so no pad.
+	geom := func() (pad, room int) {
+		t.Helper()
+		f := strings.Fields(h.mustEngine("display-message", "-p", "-c", client, engine.TabsPad()+" "+engine.TabsRoom()))
+		if len(f) != 2 {
+			t.Fatalf("pad and room %q", f)
+		}
+		pad, _ = strconv.Atoi(f[0])
+		room, _ = strconv.Atoi(f[1])
+		return pad, room
+	}
+	if pad, _ := geom(); first != num("#{pane_left}")+2 || pad != num("#{pane_left}") {
+		t.Fatalf("the first tab's number in column %d, the pad %d, the agent at %d", first, pad, num("#{pane_left}"))
+	}
+	session := h.paneOpt(agentPane, "#{session_name}")
+	for i := 1; i <= 24; i++ {
+		h.mustEngine("new-window", "-d", "-t", session+":", "-n", "tab"+strconv.Itoa(i))
+	}
+	pad, room := geom()
 	if room < 40 || num("#{w:#{E:status-format[0]}}") <= width {
 		t.Fatalf("the list's room %d; the tabs fit", room)
 	}
@@ -136,7 +180,7 @@ func TestTabStrip(t *testing.T) {
 		h.waitFor(what+": "+w, 5*time.Second, func() bool { return place() == w })
 	}
 
-	wheel := func(button int) { c.Write(sgrMouse(button, width/2, 1, 'M')) }
+	wheel := func(button int) { c.Write(sgrMouse(button, pad+room/2, 1, 'M')) }
 	wheel(65)
 	want("a notch on", column(1)-1, 0)
 	wheel(65)
@@ -146,12 +190,12 @@ func TestTabStrip(t *testing.T) {
 	want("a notch back", x, 0)
 
 	last := num(engine.TabsAt(strconv.Itoa(x + room - 3)))
-	c.Click(0, room, 1)
+	c.Click(0, pad+room, 1)
 	x = column(last) - 1
 	want("a page on", x, 0)
 
 	shown := num(engine.TabsAt(strconv.Itoa(x + 2)))
-	c.Click(0, 4, 1)
+	c.Click(0, pad+4, 1)
 	x -= 3
 	want("a tab in sight clicked", x, shown)
 
@@ -161,14 +205,16 @@ func TestTabStrip(t *testing.T) {
 	// release acts only on the range pressed). After 300 ms: a second press
 	// sooner is a double click's.
 	time.Sleep(400 * time.Millisecond)
+	pad, room = geom()
 	cut := num(engine.TabsAt(strconv.Itoa(x + room - 3)))
 	mark := c.Mark()
-	c.Click(0, column(cut)-x+1, 1) // its first column on screen
+	c.Click(0, pad+column(cut)-x+1, 1) // its first column on screen
 	h.waitFor("the tab cut by › current", 5*time.Second, func() bool { return h.paneOpt(agentPane, "#{active_window_index}") == strconv.Itoa(cut) })
 	time.Sleep(700 * time.Millisecond)
 	if strings.Contains(stripANSI(c.Output()[mark:]), "Close this tab") {
 		t.Fatal("the release closed the tab clicked")
 	}
+	_, room = geom()
 	x = num("#{" + engine.OptTabsX + "}")
 	if first := num(engine.TabsAt(strconv.Itoa(x + 2))); column(first) != x+1 || column(cut) < x+1 || column(cut+1)-1 > x+room-2 {
 		t.Fatalf("strip at %d (room %d): tab %d at %d–%d, the first in sight %d at %d", x, room, cut, column(cut), column(cut+1)-1, first, column(first))

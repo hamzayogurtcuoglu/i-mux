@@ -420,8 +420,10 @@ func GenerateConf(in *ConfInput) string {
 		w("bind -n WheelUpStatus if -F %s { if -F %s { %s } } { previous-window }", Quote(line0), Quote(tabsOver()), tabsSet(optTabsLeft))
 		w("bind -n WheelDownStatusDefault if -F %s { %s }", Quote(on), tabsSet(optTabsRight))
 		w("bind -n WheelUpStatusDefault if -F %s { %s }", Quote(on), tabsSet(optTabsLeft))
-		left := fe("<", "#{mouse_x}", fnum(tabMarkW))
-		right := "#{&&:" + fe(">=", "#{mouse_x}", fminus(TabsRoom(), tabMarkW)) + "," + fe("<", "#{mouse_x}", TabsRoom()) + "}"
+		// ‹ and › are the list's first and last tabMarkW columns, past the pad.
+		end := fe("+", TabsPad(), TabsRoom())
+		left := "#{&&:" + fe(">=", "#{mouse_x}", TabsPad()) + "," + fe("<", "#{mouse_x}", fe("+", TabsPad(), fnum(tabMarkW))) + "}"
+		right := "#{&&:" + fe(">=", "#{mouse_x}", fminus(end, tabMarkW)) + "," + fe("<", "#{mouse_x}", end) + "}"
 		w("# ‹ and › stay where they are: a press there within 300 ms of another (SecondClick, TripleClick)")
 		w("# pages again.")
 		for _, k := range statusPresses {

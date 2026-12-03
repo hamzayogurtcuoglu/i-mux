@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **The tabs are back beside the left panel**, above the agents, as before v0.91 (which had moved
+  them over the panel). They keep scrolling with the wheel and ‹ ›, and + and ⏻ Exit stay in
+  sight.
+
 ## [0.91.0] - 2026-12-03
 
 ### Added
