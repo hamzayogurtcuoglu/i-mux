@@ -1019,7 +1019,7 @@ reached ("let me scroll them left and right"); the blank at the top of the left 
 the tabs need; and what happens when the left panel has more rows than fit. Order: T136.1,
 then T136.2.
 
-- [ ] **T136.1 The tab bar scrolls, + and Exit always in sight** · M · D145
+- [x] **T136.1 The tab bar scrolls, + and Exit always in sight** · M · D145
   - AC: the first tab is at the window's left edge (no blank over the sidebar); with more tabs
     than fit, + and ⏻ Exit stay whole and work, and ‹ / › show the side where tabs are
     hidden; the wheel over the tab bar scrolls one tab per notch without switching tabs; a
@@ -1031,11 +1031,25 @@ then T136.2.
     as wide as the list; the bindings' positions computed in formats (`#{=N:}`, `#{w:}`,
     `s/…/\1/`), the current place substituted once into formulas kept in options;
     `pane-focus-in` clears the place after another switch.
-- [ ] **T136.2 The Agents view scrolls** · S · D146
+  - Status: done (`internal/engine/tabstrip.go`: `TabFormat` as the engine's list with ‹ and ›,
+    the scrolled strip as a focus as wide as the list, the formulas in `@imux_tabs_right`,
+    `_left`, `_pright`, `_pleft`, `_keep` and `_show`, `tabsSet`; `conf.go`: the wheel and ‹ › on
+    status line 0, the click on a tab that keeps the strip and shows a cut tab whole, a release
+    that acts only on the range pressed, quick presses on ‹ › paging, the engine's wheel defaults on the other
+    lines and with the tabs off, the `pane-focus-in[9]` hook; e2e `TestTabStrip` replaces
+    `TestTabsOverTheTerminal` (D52)). Forgetting the place after a switch by keys needs the
+    engine to fire `pane-focus-in` when the current window changes, as tmux 3.8 does: i-mux-core
+    500bcaf (`session_set_current`'s focus update and `session-window-changed`), pinned.
+    Windows not tried by hand: engine formats and bindings only, the same there; the e2e tests
+    pass with Windows' argv form here.
+- [x] **T136.2 The Agents view scrolls** · S · D146
   - AC: when PROJECTS, AGENTS and OPEN FILES do not fit after the blank rows, the folded
     projects and OPEN FILES' "+N more…", they scroll under a scroll bar (wheel, keyboard, a
     click on the bar) instead of being cut; "Continue this chat in" and the toolbar stay at the
     bottom. Unit tests: nothing is cut, the bar and the list's place are reported.
+  - Status: done (`renderAgents` returns the view's list: after the blank rows, the folded
+    projects and OPEN FILES' limit, the top is drawn a column narrower with `withList`; the
+    wheel, the keys and the bar use the views' code; `TestAgentsScroll`).
 
 ## M135: Open files in sight, and files moved like VS Code's (added 2026-12-02, v0.90)
 

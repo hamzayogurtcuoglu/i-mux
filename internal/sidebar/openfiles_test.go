@@ -138,7 +138,8 @@ func TestOpenFilesRoom(t *testing.T) {
 		files = append(files, OpenFile{Path: filepath.Join(m.CWD, fmt.Sprintf("f%02d.go", i))})
 	}
 	m.OpenFiles = []OpenGroup{{Pane: "%5", Files: files}}
-	full := len(renderAgents(m, 43-railW, 0)) // the rail's rows aside
+	lines, _ := renderAgents(m, 43-railW, 0)
+	full := len(lines) // the rail's rows aside
 	for _, h := range []int{full - 6, full - 12} {
 		sc := Render(m, 43, h, NoItem)
 		text := screenText(sc)

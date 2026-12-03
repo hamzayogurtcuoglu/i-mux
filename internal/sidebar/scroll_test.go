@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -57,7 +58,7 @@ func TestWheelStopsAtTheEnd(t *testing.T) {
 	if s.screen.List.Top != 28 {
 		t.Fatalf("up from past the end: top %d", s.screen.List.Top)
 	}
-	// Agents has no list: the wheel does nothing.
+	// Agents that fit have no list: the wheel does nothing.
 	s.model.View = ViewAgents
 	s.draw()
 	s.handle(ctx, Event{Kind: EvScroll, Key: "down", X: 20, Y: 5})
@@ -106,5 +107,44 @@ func TestKeysScrollTheList(t *testing.T) {
 	s.move(-1)
 	if s.selectedPath() != "" && s.screen.List.Holds(s.sel.Row) && s.sel.Cell != 0 {
 		t.Fatalf("up from the first file stayed on the list: %q", s.selectedPath())
+	}
+}
+
+// TestAgentsScroll (D146): an Agents view with more rows than fit, after the
+// other projects' agents folded, scrolls under a scroll bar instead of
+// cutting them: the wheel reaches the last project's row, and the toolbar
+// stays at the bottom.
+func TestAgentsScroll(t *testing.T) {
+	i18n.SetLocale("en")
+	m := model()
+	for i := range 10 {
+		name := "proj" + strconv.Itoa(10+i)
+		m.Projects = append(m.Projects, ProjectRow{Session: name + "-s", Name: name, Branch: "main", Panes: []PaneRow{
+			{ID: "%" + strconv.Itoa(20+i), Agent: "claude", Name: name + " task", State: StateIdle, Since: m.Now},
+		}})
+	}
+	var out bytes.Buffer
+	s := &sidebar{o: Options{Out: &out}, model: m, win: Window{Width: 43, Height: 20}, sel: NoItem, noTip: NoItem}
+	s.draw()
+	l := s.screen.List
+	if len(s.screen.Lines) != 20 || l.Start != 0 || l.N < 2 || l.Len <= l.N || l.Top != 0 {
+		t.Fatalf("%d lines, list %+v", len(s.screen.Lines), l)
+	}
+	bar := func(row int) Action {
+		cells := s.screen.Lines[row].Cells
+		return cells[len(cells)-1].Action
+	}
+	if !strings.Contains(Plain(s.screen.Lines[0].Text), "PROJECTS") || bar(0).Kind != ActScroll ||
+		!strings.Contains(Plain(s.screen.Lines[19].Text), "History") {
+		t.Fatalf("top:\n%s", screenText(s.screen))
+	}
+	ctx := context.Background()
+	for range l.Len {
+		s.handle(ctx, Event{Kind: EvScroll, Key: "down", X: 20, Y: 5})
+	}
+	l = s.screen.List
+	if last := s.screen.Lines[l.Start+l.N-1].ActionAt(railW + 1); l.Top != l.MaxTop() || last.Kind != ActProject || last.Session != "proj19-s" ||
+		strings.Contains(screenText(s.screen), "PROJECTS") || !strings.Contains(Plain(s.screen.Lines[19].Text), "History") {
+		t.Fatalf("end (%+v):\n%s", l, screenText(s.screen))
 	}
 }

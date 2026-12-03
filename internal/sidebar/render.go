@@ -844,7 +844,7 @@ func bottom(m Model, w int) []Line {
 // selected (keyboard; NoItem for none), §9.3 "Sidebar v4": Projects and
 // Agents at the top, "Continue this chat in" and the toolbar at the bottom.
 // When the rows do not fit, blank rows go first, then the other projects'
-// agents fold into one row each, then the top is cut.
+// agents fold into one row each, then the top scrolls (renderAgents).
 func Render(m Model, w, h int, sel Item) Screen {
 	if m.Closed {
 		return Screen{Lines: withRail(nil, m, w, h)}
@@ -868,7 +868,7 @@ func Render(m Model, w, h int, sel Item) Screen {
 	case ViewSearch:
 		content, list = renderSearch(m, cw, h)
 	default:
-		content = renderAgents(m, cw, h)
+		content, list = renderAgents(m, cw, h)
 	}
 	sc := Screen{Lines: withRail(content, m, w, h), List: list}
 	highlight(sc, sel, w)
@@ -879,9 +879,10 @@ func Render(m Model, w, h int, sel Item) Screen {
 // at the top, "Continue this chat in" and the toolbar at the bottom. When
 // the rows do not fit, blank rows go first, then the other projects' agents
 // fold into one row each, then OPEN FILES keeps openFilesMin rows and
-// "+N more…", then the top is cut.
-func renderAgents(m Model, w, h int) []Line {
-	upper := func(blanks, collapse bool, limit int) []Line {
+// "+N more…"; rows that still do not fit scroll (D146): the top, drawn a
+// column narrower, under a scroll bar, is the view's list.
+func renderAgents(m Model, w, h int) ([]Line, ListView) {
+	upper := func(w int, blanks, collapse bool, limit int) []Line {
 		up := top(m, w, blanks, collapse, -1, false)
 		open := openFilesRows(m, w, limit)
 		if blanks && len(open) > 0 {
@@ -889,22 +890,30 @@ func renderAgents(m Model, w, h int) []Line {
 		}
 		return append(up, open...)
 	}
-	up, down := upper(true, false, -1), bottom(m, w)
+	up, down := upper(w, true, false, -1), bottom(m, w)
+	var list ListView
 	if h > 0 && len(up)+len(down) > h {
-		up = upper(false, false, -1)
+		collapse, limit := false, -1
+		up = upper(w, false, collapse, limit)
 		if len(up)+len(down) > h {
-			up = upper(false, true, -1)
+			collapse = true
+			up = upper(w, false, collapse, limit)
 		}
 		if over := len(up) + len(down) - h; over > 0 {
 			if body := len(openFilesRows(m, w, -1)) - 1; body > openFilesMin+1 {
-				up = upper(false, true, max(body-over, openFilesMin+1))
+				limit = max(body-over, openFilesMin+1)
+				up = upper(w, false, collapse, limit)
 			}
-		}
-		if len(up)+len(down) > h {
-			up = up[:max(h-len(down), 0)]
 		}
 		if len(down) > h {
 			down = down[len(down)-h:]
+		}
+		if n := h - len(down); len(up) > n {
+			if n > 1 {
+				up, list = withList(nil, upper(w-1, false, collapse, limit), m.Scroll, n, w)
+			} else {
+				up = up[:max(n, 0)]
+			}
 		}
 	}
 	lines := append([]Line{}, up...)
@@ -913,7 +922,7 @@ func renderAgents(m Model, w, h int) []Line {
 			lines = append(lines, Line{Text: strings.Repeat(" ", w)})
 		}
 	}
-	return append(lines, down...)
+	return append(lines, down...), list
 }
 
 // highlight draws the keyboard selection in reverse video.

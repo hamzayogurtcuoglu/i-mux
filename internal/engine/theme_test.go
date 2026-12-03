@@ -102,14 +102,14 @@ func TestThemeHooks(t *testing.T) {
 	}
 }
 
-// TestTabBarColors (D91): the open tab and the blank over the sidebar are on
-// the panes' color (the terminal's with the i-mux theme, never the status
-// line's "default"); the strip is the status line's background.
+// TestTabBarColors (D91): the open tab and its × are on the panes' color
+// (the terminal's with the i-mux theme, never the status line's "default");
+// the other tabs and the strip are the status line's background.
 func TestTabBarColors(t *testing.T) {
-	f := TabFormat()
+	other, current := tabItems()
 	open := "#{" + ColorOpt(TabBgToken) + "}"
-	if strings.Count(f, "bg="+open) != 3 || strings.Contains(f, "surface0") {
-		t.Errorf("tab format:\n%s", f)
+	if strings.Count(current, "bg="+open) != 2 || strings.Contains(other, "bg=") || strings.Contains(TabFormat(), "surface0") {
+		t.Errorf("tabs:\n%s\n%s", other, current)
 	}
 	opt := func(p theme.Palette, name string) string {
 		for _, c := range ThemeOptions(p, Version{Major: 3, Minor: 8}) {

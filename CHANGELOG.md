@@ -6,6 +6,28 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The tab bar scrolls, as VS Code's tabs.** With more tabs than fit, only the tabs are cut:
+  **+** and **⏻ Exit** always stay in sight and work, and **‹** or **›** at the strip's ends shows
+  where tabs are hidden. The mouse wheel over the tab bar scrolls it a tab at a time (it no
+  longer switches tabs there), a click on ‹ or › scrolls a page, a click on a tab switches to it
+  without moving the strip (a tab cut at an end comes whole into sight), and a tab you switch to
+  by keys comes into sight.
+- **The Agents view scrolls.** When PROJECTS, AGENTS and OPEN FILES do not fit the panel, they
+  scroll under a scroll bar (the wheel, the keys, a click on the bar) instead of losing their
+  last rows; "Continue this chat in" and the toolbar stay at the bottom.
+
+### Changed
+
+- **The tabs start at the window's left edge**, over the sidebar too: the blank above the
+  sidebar is gone, so more tabs fit.
+
+### Fixed
+
+- A click on a tab near its end could ask to close it: the tab bar's buttons now act only when
+  the button is released where it was pressed.
+
 ## [0.90.0] - 2026-12-03
 
 ### Added

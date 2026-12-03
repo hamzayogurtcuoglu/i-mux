@@ -37,13 +37,6 @@ func (in *ConfInput) Clickable() bool {
 	return (in.AgentBar != "" || in.Cfg.Workspace.Tabs) && in.Cfg.Workspace.Mouse
 }
 
-// TabPad is the tab bar's start: a blank as wide as the window's sidebar and
-// its border, so that the tabs begin above the agent's pane (D52); nothing
-// when a pane is zoomed or the window has no sidebar. The engine expands a
-// modifier's argument given between "/"s (3.2 too), and redraws the bar
-// when a pane is resized or closed.
-const TabPad = "#{?window_zoomed_flag,,#{P:#{?#{==:#{@imux_role},sidebar},#{p/#{e|+:#{pane_width},1}/:},}}}"
-
 // OptMoved names the client a sidebar click just showed another project or
 // tab (D53): while it is set, MouseDown1Pane drops that client's presses on
 // a sidebar. version 3.7 and later report a double click's second press as a
@@ -62,36 +55,6 @@ func MovedCmds(client string) []Cmd {
 		{"set-option", "-g", OptMoved, client},
 		{"run-shell", "-b", "-C", "-d", MovedFor, "set-option -gu " + OptMoved},
 	}
-}
-
-// TabFormat is the tab bar (status-format[0] with workspace.tabs): a blank as
-// wide as the sidebar (TabPad), the session's windows as tabs " <n> <name>
-// <state> ", the current one highlighted, each a window range (a click
-// selects it), then a "+" (range=user|imux:tab), and on the right ⏻ Exit
-// (range=user|imux:quit, D48).
-func TabFormat() string {
-	closeRange, tabRange, quitRange := "#[range=user|imux:close]", "#[range=user|imux:tab]", "#[range=user|imux:quit]"
-	pad := TabPad
-	// The state glyph always takes its column (a space when idle), so the
-	// × and the next tabs do not move when an agent starts or stops.
-	tab := " #I #{?@imux_tab,#{@imux_tab},#{?@imux_tab_auto,#{@imux_tab_auto},#W}} #{?@imux_tab_state,#{@imux_tab_state}, }"
-	// Every range is followed by a cell outside any range: version 3.4 makes a
-	// range one cell longer than drawn, so a range right after another loses
-	// its first cell (the current tab took the click on its ×). The × takes
-	// 3 columns, like the +.
-	// An editor's tabs (D91): the strip is the status line's background, a
-	// shade darker than the panes; the open tab and the blank over the
-	// sidebar are on the panes' color, so the open tab opens onto its pane.
-	open := colorRef(TabBgToken)
-	// The first tab starts at the pane's edge, as an editor's does.
-	return "#[align=left]#[bg=" + open + "]" + pad + "#[default]" +
-		"#{W:" +
-		"#[range=window|#{window_index}]#[fg=" + colorRef("subtext0") + "]" + tab + " #[norange default] ," +
-		"#[range=window|#{window_index}]#[bg=" + open + " fg=" + colorRef("text") + " bold]" + tab + "#[norange] " +
-		closeRange + "#[bg=" + open + " fg=" + colorRef("overlay1") + " nobold] × #[norange default] " +
-		"}" +
-		tabRange + "#[fg=" + colorRef("subtext0") + "] + #[norange default]" +
-		"#[align=right]" + quitRange + "#[fg=" + colorRef("subtext0") + "] " + i18n.T("tabs.exit") + " #[norange default] "
 }
 
 // Silent is appended to every shell command imux's bindings, hooks and menu
@@ -184,6 +147,17 @@ func ResizeMode() string {
 	return "switch-client -T " + ResizeTable + " ; display-message -d 0 " + Quote(EscapeMessage(i18n.T("resize.mode")))
 }
 
+// statusPresses are a press on the status line and the second and third
+// within 300 ms, which the engine reports as other keys (tmux 3.8): on ‹ and
+// › each one pages, so ‹ or › clicked quickly pages again.
+var statusPresses = []string{"MouseDown", "SecondClick", "TripleClick"}
+
+// OptStatusPress is the client and the range of the last press on the
+// status line ("<client> <range>"), which a release must match to act.
+const OptStatusPress = "@imux_spress"
+
+const statusPressed = "#{client_name} #{mouse_status_range}"
+
 // BoundKeys lists the "table key" pairs the config binds, so a reload can
 // unbind keys that a changed config no longer uses.
 func BoundKeys(in *ConfInput) []string {
@@ -230,6 +204,16 @@ func BoundKeys(in *ConfInput) []string {
 	}
 	if in.Clickable() {
 		ks = append(ks, "root MouseDown1Status", "root MouseUp1Status")
+	}
+	if t.Mouse {
+		// The engine's defaults too: a reload that turns the tabs off binds them again.
+		ks = append(ks, "root WheelUpStatus", "root WheelDownStatus")
+		if t.Tabs {
+			ks = append(ks, "root WheelUpStatusDefault", "root WheelDownStatusDefault")
+			for _, k := range statusPresses {
+				ks = append(ks, "root "+k+"1StatusDefault")
+			}
+		}
 	}
 	if t.Mouse {
 		ks = append(ks, "root MouseDown3Border", "root MouseDown1Pane", "root SecondClick1Pane", "root DoubleClick1Pane", "root TripleClick1Pane",
@@ -298,6 +282,12 @@ func GenerateConf(in *ConfInput) string {
 		w("# Tab bar at the top: the session's windows, and + for a new tab.")
 		w("set -g  status-position top")
 		w("set -g  status-format[0] %s", Quote(TabFormat()))
+		if cfg.Workspace.Mouse {
+			w("# Where the tab strip should start, from where it starts now (%s): the wheel's and ‹ ›'s (D145).", tabsHere)
+			for _, f := range tabsFormulas() {
+				w("set -g  %s %s", f[0], Quote(f[1]))
+			}
+		}
 	} else {
 		w("set -g  status-position bottom")
 		w("set -gu status-format[0]")
@@ -403,12 +393,44 @@ func GenerateConf(in *ConfInput) string {
 	if in.Clickable() {
 		w("# Clicks on imux regions (range=user|imux:<x>) go to imux when the button is released: a menu")
 		w("# opened while it is still down would be closed by the release. Other status clicks keep the engine's default.")
-		w("bind -n MouseDown1Status if-shell -F %s %s",
-			Quote("#{?#{m:imux:*,#{mouse_status_range}},0,1}"),
-			QuoteDouble("switch-client -t ="))
+		w("# The release acts only on the range that was pressed (%s): a press that switched tabs or", OptStatusPress)
+		w("# scrolled the tab strip may have put another range under the pointer, as a tab's × (D145).")
+		press := "set -gF " + OptStatusPress + " '" + statusPressed + "'"
+		if cfg.Workspace.Tabs {
+			w("# A click on another tab switches to it and leaves the tab strip where it is, but for showing")
+			w("# that tab whole (D145).")
+			keep := "#{&&:#{==:#{mouse_status_line},0},#{==:#{mouse_status_range},window},#{!:#{window_active}}," + tabsOver() + "}"
+			w("bind -n MouseDown1Status { %s ; if -F %s {} { if -F -t= %s { %s ; switch-client -t= ; %s ; %s } { switch-client -t= } } }",
+				press, Quote("#{m:imux:*,#{mouse_status_range}}"), Quote(keep), tabsSetX(optTabsKeep), tabsSetFor, tabsSetX(optTabsShow))
+		} else {
+			w("bind -n MouseDown1Status { %s ; if-shell -F %s %s }", press,
+				Quote("#{?#{m:imux:*,#{mouse_status_range}},0,1}"),
+				QuoteDouble("switch-client -t ="))
+		}
 		w("bind -n MouseUp1Status if-shell -F %s %s",
-			Quote("#{m:imux:*,#{mouse_status_range}}"),
+			Quote("#{&&:#{m:imux:*,#{mouse_status_range}},#{==:#{"+OptStatusPress+"},"+statusPressed+"}}"),
 			QuoteDouble(runShell(in.Self, "__click", "#{mouse_status_range}", pane)))
+	}
+	if cfg.Workspace.Mouse && cfg.Workspace.Tabs {
+		w("# The wheel over the tab bar scrolls its tabs when they do not fit, a tab a notch, and a click")
+		w("# on ‹ or › a page (D145); the wheel elsewhere on the status line keeps the engine's default.")
+		line0 := "#{==:#{mouse_status_line},0}"
+		on := "#{&&:" + line0 + "," + tabsOver() + "}"
+		w("bind -n WheelDownStatus if -F %s { if -F %s { %s } } { next-window }", Quote(line0), Quote(tabsOver()), tabsSet(optTabsRight))
+		w("bind -n WheelUpStatus if -F %s { if -F %s { %s } } { previous-window }", Quote(line0), Quote(tabsOver()), tabsSet(optTabsLeft))
+		w("bind -n WheelDownStatusDefault if -F %s { %s }", Quote(on), tabsSet(optTabsRight))
+		w("bind -n WheelUpStatusDefault if -F %s { %s }", Quote(on), tabsSet(optTabsLeft))
+		left := fe("<", "#{mouse_x}", fnum(tabMarkW))
+		right := "#{&&:" + fe(">=", "#{mouse_x}", fminus(TabsRoom(), tabMarkW)) + "," + fe("<", "#{mouse_x}", TabsRoom()) + "}"
+		w("# ‹ and › stay where they are: a press there within 300 ms of another (SecondClick, TripleClick)")
+		w("# pages again.")
+		for _, k := range statusPresses {
+			w("bind -n %s1StatusDefault { set -gF %s '%s' ; if -F %s { if -F %s { %s } { if -F %s { %s } } } }",
+				k, OptStatusPress, statusPressed, Quote(on), Quote(left), tabsSet(optTabsPrev), Quote(right), tabsSet(optTabsNext))
+		}
+	} else if cfg.Workspace.Mouse {
+		w("bind -n WheelDownStatus next-window")
+		w("bind -n WheelUpStatus previous-window")
 	}
 	if cfg.Workspace.Mouse {
 		w("# Right-click on a pane border opens that pane's menu (-t = is the pane under the mouse).")
@@ -459,6 +481,11 @@ func GenerateConf(in *ConfInput) string {
 		for _, h := range SidebarHooks {
 			w("set-hook -g %s %s", h, QuoteDouble(runShell(in.Self, "__sidebar-refresh")))
 		}
+	}
+	if cfg.Workspace.Tabs && cfg.Workspace.Mouse {
+		w("# Another tab is current: the tab strip follows it again (D145). After the line above, which")
+		w("# sets the hook's first command and drops the others.")
+		w("set-hook -g 'pane-focus-in[9]' %s", QuoteDouble(tabsForget))
 	}
 	w("")
 	w("source-file -q %s", Quote(in.LocalConf))

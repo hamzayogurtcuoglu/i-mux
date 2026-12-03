@@ -5,45 +5,10 @@ package e2e
 import (
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 )
-
-// TestTabsOverTheTerminal (T58.2): the first tab starts above the agent's
-// pane, past the sidebar; it follows the panel when it closes to the rail,
-// and starts at the left edge when a pane is zoomed.
-func TestTabsOverTheTerminal(t *testing.T) {
-	h := newH(t, sidebarConfig)
-	agentPane, bar := h.startWithSidebar()
-	h.run("claude", 1)
-	c, _ := h.attach(140, 40)
-	c.waitScreen(h, "AGENTS", 10*time.Second)
-	num := func(p, f string) int {
-		n, _ := strconv.Atoi(strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", p, f)))
-		return n
-	}
-	// " 0 Claude": the tab starts at the pane's edge (D91) with a blank, then its number.
-	over := func(what string, want func() int) {
-		t.Helper()
-		h.waitFor(what, 5*time.Second, func() bool { return h.tabCol(agentPane, "0 Claude") == want() })
-	}
-	over("the tab over the agent", func() int { return num(agentPane, "#{pane_left}") + 2 })
-	if num(agentPane, "#{pane_left}") < 20 {
-		t.Fatalf("the agent pane starts at %d", num(agentPane, "#{pane_left}"))
-	}
-
-	x, y := h.rowOf(bar, "🤖")
-	c.Click(0, x, y)
-	h.waitFor("panel closed", 5*time.Second, func() bool { return num(bar, "#{pane_width}") == sidebar.ClosedWidth })
-	over("the tab over the agent, the panel closed", func() int { return num(agentPane, "#{pane_left}") + 2 })
-
-	h.mustEngine("resize-pane", "-Z", "-t", agentPane)
-	over("the tab at the left edge, zoomed", func() int { return 2 })
-}
 
 // TestExitButton (T56.1, T56.2): ⏻ Exit at the right of the tab bar opens
 // its menu; Back to the terminal detaches the client and the agents keep
