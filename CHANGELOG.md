@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.93.0] - 2026-12-03
+
 ### Changed
 
 - **The left panel goes up to the top, beside the tabs**, as VS Code's side bar beside its editor
