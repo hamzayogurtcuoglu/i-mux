@@ -401,11 +401,12 @@ func (s *sidebar) draw() {
 	s.model.Selected, s.model.Tip, s.model.Commit = s.selected, "", s.box
 	s.find.Hot = s.hotRow()
 	s.model.Search = s.find
+	s.model.HotFile = s.hotFile()
 	s.screen = Render(s.model, s.win.Width, s.win.Height, s.sel)
-	if hot := s.hotRow(); hot != s.find.Hot {
-		// Another result under the pointer now (one dismissed, the results
-		// new): its buttons, at once.
-		s.find.Hot = hot
+	if hot, file := s.hotRow(), s.hotFile(); hot != s.find.Hot || file != s.model.HotFile {
+		// Another result or open file under the pointer now (one dismissed
+		// or closed, the rows new): its buttons, at once.
+		s.find.Hot, s.model.HotFile = hot, file
 		s.model.Search = s.find
 		s.screen = Render(s.model, s.win.Width, s.win.Height, s.sel)
 	}
@@ -439,7 +440,8 @@ func (s *sidebar) draw() {
 // isMenu reports actions that open a menu.
 func isMenu(k ActionKind) bool {
 	switch k {
-	case ActFileMenu, ActSkillMenu, ActProjectMenu, ActAgentMenu, ActSettings, ActSCMMenuAt, ActAutoMenu, ActMachineMenu, ActEnvMenu, ActMCPMenu:
+	case ActFileMenu, ActSkillMenu, ActProjectMenu, ActAgentMenu, ActSettings, ActSCMMenuAt, ActAutoMenu, ActMachineMenu, ActEnvMenu, ActMCPMenu,
+		ActEditorMenu, ActEditorMore:
 		return true
 	}
 	return false
@@ -501,11 +503,16 @@ func (s *sidebar) moved(x, y int) {
 func (s *sidebar) hover(x, y int) {
 	before := s.screen.HoverAt(s.hx, s.hy, s.win.Width)
 	s.hx, s.hy = x, y
-	if now := s.screen.HoverAt(x, y, s.win.Width); now != before {
+	now := s.screen.HoverAt(x, y, s.win.Width)
+	if now != before {
 		if now != s.noTip {
 			s.noTip = NoItem // the pointer left the clicked button: its label again next time
 		}
 		s.draw()
+		return
+	}
+	if s.hotFile() != s.model.HotFile {
+		s.draw() // onto an open file's row where its × goes, from a blank (D142)
 	}
 }
 
@@ -639,6 +646,9 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 			menu = Action{Kind: ActProjectMenu, Session: a.Session}
 		case ActFocus, ActAgentMenu:
 			menu = Action{Kind: ActAgentMenu, Pane: a.Pane}
+		case ActEditorShow, ActEditorClose:
+			// An open file: its menu (D142).
+			menu = Action{Kind: ActEditorMenu, Pane: a.Pane, Path: a.Path}
 		default:
 			return
 		}
@@ -664,6 +674,8 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 				s.edit(ctx, s.win.Client, a.Path, editpane.Request{Pin: true})
 			case a.Kind == ActSearchOpen:
 				s.openMatch(ctx, s.win.Client, a, true)
+			case a.Kind == ActEditorShow:
+				s.showOpen(ctx, s.win.Client, a, true) // keeps a preview (D142)
 			}
 			return
 		}
@@ -696,6 +708,8 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 			s.menuX, s.menuY = ev.X, ev.Y // its menus open at the click
 		case ActSCM, ActFileMenu:
 			s.menuX, s.menuY = ev.X, ev.Y // ⋯ and ▾ drop down from the button
+		case ActEditorMore:
+			s.menuX, s.menuY = ev.X, ev.Y
 		}
 		wait := time.Duration(0)
 		if s.waits(ctx, a) {
@@ -724,6 +738,11 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 	case "esc", "q":
 		s.sel = NoItem
 		s.focusTarget(ctx)
+	case "delete":
+		// The selected open file closes (D142).
+		if a := s.screen.ActionOf(s.sel); a.Kind == ActEditorShow || a.Kind == ActEditorClose {
+			s.do(ctx, Action{Kind: ActEditorClose, Pane: a.Pane, Path: a.Path})
+		}
 	case "v":
 		s.do(ctx, Action{Kind: ActSplitH})
 	case "-":
@@ -976,6 +995,27 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 		return
 	case ActFileMenu:
 		s.fileMenu(ctx, client, a, s.menuX, s.menuY)
+		return
+	case ActEditorShow:
+		s.showOpen(ctx, client, a, false)
+		return
+	case ActEditorClose:
+		// The editor asks when the file has edits, and shows itself then.
+		_ = editpane.Send(ctx, s.t, a.Pane, editpane.Request{Op: editpane.OpClose, Path: a.Path}, false)
+		return
+	case ActEditorAll:
+		for _, g := range s.model.OpenFiles {
+			_ = editpane.Send(ctx, s.t, g.Pane, editpane.Request{Op: a.Section}, false)
+		}
+		return
+	case ActEditorFocus:
+		_, _ = s.t.Run(ctx, append(movedFor(a, client), engine.Cmd{"select-window", "-t", a.Pane}, engine.Cmd{"select-pane", "-t", a.Pane})...)
+		return
+	case ActEditorMenu:
+		s.openFileMenu(ctx, client, a, s.menuX, s.menuY)
+		return
+	case ActEditorMore:
+		s.openMoreMenu(ctx, client, s.menuX, s.menuY)
 		return
 	case ActSkillNew:
 		s.skillStart(ctx, client, "dialog")

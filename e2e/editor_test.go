@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
@@ -121,4 +122,120 @@ func TestEditorPane(t *testing.T) {
 		return !strings.Contains(h.mustEngine("list-panes", "-a", "-F", "#{@imux_role}"), "editor")
 	})
 	h.waitFor("the agent's room back", 5*time.Second, func() bool { return num(agent, "#{pane_width}") == agentW })
+}
+
+// TestOpenFiles (T135.1, D142): files opened from Files are listed under
+// OPEN FILES at once, ● on the one with edits; a click on a row shows its
+// file in the editor, which gets the focus; × under the pointer closes a
+// saved file at once; the row's menu closes the saved ones; × on a file
+// with edits makes the editor ask, in sight; with the last file the section
+// goes.
+func TestOpenFiles(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	t.Setenv("EDITOR", "vi")
+	t.Setenv("VISUAL", "")
+	for name, text := range map[string]string{"notes.txt": "hello\n", "main.go": "package main\n", "other.txt": "other\n"} {
+		testutil.WriteFile(t, filepath.Join(h.Homes.Project, name), []byte(text))
+	}
+	agent, bar := h.startWithSidebar()
+	h.run("claude", 1)
+	c, _ := h.attach(160, 40)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+	h.openView(c, bar, "📁", "explorer")
+	time.Sleep(500 * time.Millisecond)
+
+	x, y := h.rowOf(bar, "notes.txt")
+	c.Click(0, x, y)
+	ed := ""
+	h.waitFor("the editor pane", 10*time.Second, func() bool {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
+			if f := strings.Fields(l); len(f) == 2 && f[1] == "editor" {
+				ed = f[0]
+			}
+		}
+		return ed != "" && strings.Contains(h.screen(ed), "hello")
+	})
+	c.Write("x") // an edit: notes.txt has edits, and is kept
+	files := func() string { return h.paneOpt(ed, "#{@imux_editor_files}") }
+	tab := func(name string) (editpane.TabFile, int) {
+		t, _ := editpane.ParseTabs(files())
+		for i, f := range t.Files {
+			if filepath.Base(f.Path) == name {
+				return f, i
+			}
+		}
+		return editpane.TabFile{}, -1
+	}
+	h.waitFor("notes.txt edited", 5*time.Second, func() bool { f, _ := tab("notes.txt"); return f.Dirty })
+	time.Sleep(500 * time.Millisecond) // past the double click
+	x, y = h.rowOf(bar, "main.go")
+	c.Click(0, x, y)
+	time.Sleep(60 * time.Millisecond)
+	c.Click(0, x, y) // a double click keeps it
+	h.waitFor("main.go kept", 5*time.Second, func() bool { f, i := tab("main.go"); return i >= 0 && !f.Preview })
+	time.Sleep(500 * time.Millisecond)
+	x, y = h.rowOf(bar, "other.txt")
+	c.Click(0, x, y)
+	h.waitFor("other.txt opened", 5*time.Second, func() bool { _, i := tab("other.txt"); return i >= 0 })
+	h.openView(c, bar, "🤖", "agents")
+	h.waitFor("OPEN FILES", 10*time.Second, func() bool {
+		return strings.Contains(h.screen(bar), "OPEN FILES") && strings.HasSuffix(strings.TrimRight(h.lineOf(bar, "notes.txt"), " "), "●") &&
+			strings.Contains(h.screen(bar), "other.txt")
+	})
+
+	// A click shows notes.txt in the editor, which gets the focus.
+	h.mustEngine("select-pane", "-t", agent)
+	x, y = h.rowOf(bar, "notes.txt")
+	c.Click(0, x, y)
+	h.waitFor("notes.txt shown", 5*time.Second, func() bool {
+		t, _ := editpane.ParseTabs(files())
+		_, i := tab("notes.txt")
+		return t.Active == i && h.paneOpt(ed, "#{pane_active}") == "1"
+	})
+
+	// × under the pointer closes a saved file at once.
+	left, _ := strconv.Atoi(h.paneOpt(bar, "#{pane_left}"))
+	width, _ := strconv.Atoi(h.paneOpt(bar, "#{pane_width}"))
+	closeOf := func(name string) {
+		t.Helper()
+		_, y := h.rowOf(bar, name)
+		x := left + width - 1
+		h.waitFor("× on "+name, 5*time.Second, func() bool {
+			c.Write(sgrMouse(35, x, y, 'M')) // the pointer moves there
+			return strings.Contains(h.lineOf(bar, name), "×")
+		})
+		c.Click(0, x, y)
+	}
+	closeOf("other.txt")
+	h.waitFor("other.txt closed", 5*time.Second, func() bool {
+		_, i := tab("other.txt")
+		return i < 0 && !strings.Contains(h.screen(bar), "other.txt")
+	})
+
+	// The row's menu: Close Saved closes main.go, notes.txt stays.
+	time.Sleep(500 * time.Millisecond)
+	x, y = h.rowOf(bar, "main.go")
+	c.Click(2, x, y)
+	c.waitScreen(h, "Close Saved", 5*time.Second)
+	c.Write("s")
+	h.waitFor("main.go closed", 5*time.Second, func() bool {
+		_, m := tab("main.go")
+		_, n := tab("notes.txt")
+		return m < 0 && n >= 0
+	})
+
+	// × on a file with edits: the editor asks, in sight; Don't Save closes
+	// it, the last, and the section goes with it.
+	h.mustEngine("select-pane", "-t", agent)
+	closeOf("notes.txt")
+	h.waitFor("the editor asks, focused", 5*time.Second, func() bool {
+		return strings.Contains(h.screen(ed), "Unsaved changes") && h.paneOpt(ed, "#{pane_active}") == "1"
+	})
+	c.Write("n")
+	h.waitFor("OPEN FILES gone", 10*time.Second, func() bool {
+		return !strings.Contains(h.mustEngine("list-panes", "-a", "-F", "#{@imux_role}"), "editor") && !strings.Contains(h.screen(bar), "OPEN FILES")
+	})
+	if got := h.readFile(filepath.Join(h.Homes.Project, "notes.txt")); got != "hello\n" {
+		t.Errorf("Don't Save wrote notes.txt: %q", got)
+	}
 }

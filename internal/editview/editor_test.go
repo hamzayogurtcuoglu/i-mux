@@ -21,11 +21,13 @@ import (
 
 // fakeHost records what the editor asks of the engine.
 type fakeHost struct {
-	reqs     []editpane.Request
-	revealed []string
-	buffer   string
-	inFiles  []string
-	tabs     []editpane.Tabs
+	reqs      []editpane.Request
+	revealed  []string
+	buffer    string
+	inFiles   []string
+	tabs      []editpane.Tabs
+	published []editpane.Tabs
+	raised    int
 }
 
 func (h *fakeHost) Requests() []editpane.Request {
@@ -42,6 +44,8 @@ func (h *fakeHost) ShowInFiles(p string)  { h.inFiles = append(h.inFiles, p) }
 func (h *fakeHost) SetTabs(t editpane.Tabs) {
 	h.tabs = append(h.tabs, t)
 }
+func (h *fakeHost) Publish(t editpane.Tabs) { h.published = append(h.published, t) }
+func (h *fakeHost) Raise()                  { h.raised++ }
 
 // deadPID is no process's: pids are never this big.
 const deadPID = 99999991
@@ -962,5 +966,94 @@ func TestTabsRecorded(t *testing.T) {
 	e.recordTabs()
 	if len(h.tabs) != 2 || h.tabs[1].Active != 0 {
 		t.Errorf("a tab shown was not recorded: %+v", h.tabs)
+	}
+}
+
+// TestPublishForOpenFiles (D142): what OPEN FILES shows is recorded at
+// once, with the edits, and only when it changed (not when the cursor
+// moves).
+func TestPublishForOpenFiles(t *testing.T) {
+	e, root, h := testEditor(t, map[string]string{"a.go": "1\n2\n", "b.go": "b\n"})
+	e.Open(editpane.Request{Path: "a.go"})
+	e.Open(editpane.Request{Path: "b.go", Preview: true})
+	e.publish()
+	e.publish()
+	if len(h.published) != 1 || len(h.published[0].Files) != 2 || !h.published[0].Files[1].Preview {
+		t.Fatalf("published %+v", h.published)
+	}
+	e.Key(key("down"))
+	e.publish()
+	if len(h.published) != 1 {
+		t.Errorf("a cursor's move woke the sidebars: %d", len(h.published))
+	}
+	typeText(e, "x")
+	e.publish()
+	if len(h.published) != 2 {
+		t.Fatalf("an edit was not published: %d", len(h.published))
+	}
+	if f := h.published[1].Files[1]; !f.Dirty || f.Preview || f.Path != filepath.Join(root, "b.go") {
+		t.Errorf("the edited file: %+v", f)
+	}
+	e.Save()
+	e.publish()
+	if len(h.published) != 3 || h.published[2].Files[1].Dirty {
+		t.Errorf("a save was not published: %+v", h.published)
+	}
+}
+
+// TestOperationsFromOpenFiles (D142): OPEN FILES closes and saves through
+// the requests; one that has to ask brings the editor into sight, and one
+// that comes while it asks waits.
+func TestOperationsFromOpenFiles(t *testing.T) {
+	e, root, h := testEditor(t, map[string]string{"a.go": "a\n", "b.go": "b\n", "c.go": "c\n", "d.go": "d\n"})
+	abs := func(n string) string { return filepath.Join(root, n) }
+	for _, n := range []string{"a.go", "b.go", "c.go", "d.go"} {
+		e.Open(editpane.Request{Path: n})
+	}
+	e.Show(1)
+	typeText(e, "edit ")
+	e.Do(editpane.Request{Op: editpane.OpClose, Path: abs("a.go")})
+	if len(e.docs) != 3 || e.ask != nil || h.raised != 0 {
+		t.Fatalf("closing a saved file: %d tabs, asked %v, raised %d", len(e.docs), e.ask != nil, h.raised)
+	}
+	e.Do(editpane.Request{Op: editpane.OpClose, Path: abs("b.go")})
+	if e.ask == nil || h.raised != 1 {
+		t.Fatalf("closing a file with edits: asked %v, raised %d", e.ask != nil, h.raised)
+	}
+	e.Do(editpane.Request{Op: editpane.OpCloseAll})
+	if len(e.docs) != 3 || h.raised != 2 {
+		t.Fatalf("an operation while asking was not held: %d tabs, raised %d", len(e.docs), h.raised)
+	}
+	e.Key(key("esc")) // Cancel
+	e.Do(editpane.Request{Op: editpane.OpCloseSaved})
+	if len(e.docs) != 1 || filepath.Base(e.doc().Path) != "b.go" {
+		t.Fatalf("Close Saved left %d tabs", len(e.docs))
+	}
+	for _, n := range []string{"c.go", "d.go"} {
+		e.Open(editpane.Request{Path: n})
+		typeText(e, n+" ")
+	}
+	touch(t, abs("d.go"), "an agent's\n", time.Now().Add(time.Hour))
+	e.Do(editpane.Request{Op: editpane.OpSaveAll})
+	for n, want := range map[string]string{"b.go": "edit b\n", "c.go": "c.go c\n", "d.go": "an agent's\n"} {
+		if got, _ := os.ReadFile(abs(n)); string(got) != want {
+			t.Errorf("Save All: %s is %q", n, got)
+		}
+	}
+	if e.ask == nil || filepath.Base(e.doc().Path) != "d.go" || h.raised != 3 {
+		t.Fatalf("Save All over a newer file: asked %v, shown %s, raised %d", e.ask != nil, e.doc().Path, h.raised)
+	}
+	e.Key(key("esc"))
+	e.Do(editpane.Request{Op: editpane.OpCloseOthers, Path: abs("c.go")})
+	if e.ask == nil || filepath.Base(e.doc().Path) != "d.go" {
+		t.Fatalf("Close Others with edits did not ask: %d tabs", len(e.docs))
+	}
+	e.Key(key("n")) // Don't Save d.go
+	if len(e.docs) != 1 || filepath.Base(e.doc().Path) != "c.go" {
+		t.Fatalf("Close Others left %d tabs", len(e.docs))
+	}
+	e.Do(editpane.Request{Op: editpane.OpCloseAll})
+	if !e.Done() {
+		t.Error("Close All left tabs")
 	}
 }

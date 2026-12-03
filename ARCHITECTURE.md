@@ -3683,7 +3683,7 @@ Agents use their own shell tool to call i-mux. Inside a pane, `TMUX`, `TMUX_PANE
 | `imux editor [install [--yes]\|use auto\|micro\|nano\|nvim]` | Which editor files open in (i-mux's own by default, D138); get micro (D45); choose one, as Settings → Editor does. |
 | `imux config [init\|path\|show]` | Write a commented default config / print the path / print the effective config. |
 | `imux version` | Version, commit, build date. |
-| internal | `__exec <spec>`, `__menu [--sessions\|--session <agent>:<id>]`, `__click <range-arg>`, `__pane-died`, `__watch run\|ensure\|stop\|status`, `__status`, `__edit [--line N] [--pane P] <path>` (a file in the editor: its pane, or inline), `__editor [--root DIR] [--line N] [--preview] <path>` (i-mux's editor, D138), `__editor-op <op> --pane P [--path F]` (an OPEN FILES menu's item: an operation on that editor's tabs, D142) |
+| internal | `__exec <spec>`, `__menu [--sessions\|--session <agent>:<id>]`, `__click <range-arg>`, `__pane-died`, `__watch run\|ensure\|stop\|status`, `__status`, `__edit [--line N] [--pane P] <path>` (a file in the editor: its pane, or inline), `__editor [--root DIR] [--line N] [--preview] <path>` (i-mux's editor, D138), `__editor-op <op> --pane P [--slot N]` (an OPEN FILES menu's item: an operation on that editor's tabs, its file in the menu's slot, D124, D142) |
 
 Session naming: `<sanitized basename(cwd)>-<first 4 hex of sha256(cwd)>`. The engine forbids `.` and `:`
 in session names.

@@ -191,6 +191,14 @@ merge conflict open there too.
   Right-click a tab for Close, Close Others, Close to the Right, Close Saved, Close All (each tab
   with edits asks first), Copy Path, Copy Relative Path and Reveal in Files. When i-mux brings a
   tab back after a restart, its editor comes back with its files, each where its cursor was.
+- **OPEN FILES** in the sidebar's Agents view, under AGENTS, lists every file open in the
+  project's editors, in every tab, as VS Code's Open Editors: its name and folder, ● while it
+  has unsaved changes, the one on screen highlighted, a preview in italics (with two editors,
+  each has its own group). Click a file to bring it up in its editor, × (where the pointer is) or
+  Delete to close it (with changes, the editor comes up and asks first), double-click to keep a
+  preview; right-click for Close, Close Others, Close Saved, Close All, Copy Path, Copy Relative
+  Path and Reveal in Files. The title's 💾 saves every file and ⊠ closes them all. Click the
+  title to fold it; a short panel shows the first files and "+N more…".
 - **VS Code's keys:** Ctrl+S saves, Ctrl+Z / Ctrl+Y undo and redo, Ctrl+C / Ctrl+X / Ctrl+V copy,
   cut and paste with your system's clipboard (a line when nothing is selected), Ctrl+A selects
   all and Ctrl+L a line, Ctrl+F finds (Enter next, Shift+Enter previous; Alt+C, Alt+W, Alt+R for

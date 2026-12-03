@@ -212,6 +212,9 @@ type Model struct {
 	Tip         string      // the label of the title button under the pointer, shown in the title (D63)
 	Commit      CommitBox   // the Git view's commit message box (D65)
 	Search      SearchState // the Search view (D140)
+	OpenFiles   []OpenGroup // the project's editor panes and their files (OPEN FILES, D142)
+	OpenCur     string      // the editor pane whose shown file is on the selection's background
+	HotFile     string      // the OPEN FILES row under the pointer (openKey): its × shows
 }
 
 // Window is what a refresh learned about the sidebar's own window.
@@ -241,9 +244,12 @@ type Window struct {
 	SearchIn, SearchSaved string
 }
 
-const paneFormat = "#{pane_id}\t#{@imux_role}\t#{@imux_agent}\t#{@imux_label}\t#{@imux_state}\t#{pane_active}\t#{pane_dead}\t#{@imux_cwd}\t#{pane_current_path}\t#{session_name}\t#{@imux_name}\t#{window_id}\t#{window_active}\t#{pane_width}\t#{pane_height}\t#{@imux_state_at}\t#{@imux_done_at}\t#{@imux_seen}\t#{@imux_start}\t#{session_attached}\t#{pane_title}\t#{@imux_env}\t#{@imux_approved}"
+const paneFormat = "#{pane_id}\t#{@imux_role}\t#{@imux_agent}\t#{@imux_label}\t#{@imux_state}\t#{pane_active}\t#{pane_dead}\t#{@imux_cwd}\t#{pane_current_path}\t#{session_name}\t#{@imux_name}\t#{window_id}\t#{window_active}\t#{pane_width}\t#{pane_height}\t#{@imux_state_at}\t#{@imux_done_at}\t#{@imux_seen}\t#{@imux_start}\t#{session_attached}\t#{pane_title}\t#{@imux_env}\t#{@imux_approved}" +
+	// An editor pane's tabs, its tab's name as the tab bar shows it, and
+	// its window's editor used last (OPEN FILES, D142).
+	"\t#{" + editpane.OptFiles + "}\t#{?@imux_tab,#{@imux_tab},#{?@imux_tab_auto,#{@imux_tab_auto},#W}}\t#{" + editpane.OptEditor + "}"
 
-const paneFields = 23
+const paneFields = 26
 
 // OptRenamePane and OptRename carry a rename through the command prompt:
 // the pane to name and the answer. A prompt's template turns "%1" into the
@@ -482,6 +488,8 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	}
 	var all []raw
 	var seen []engine.Cmd
+	var open []OpenGroup // the project's editor panes (OPEN FILES, D142)
+	usedEditor := ""
 	for _, r := range engine.Rows(sec["panes"], paneFields) {
 		if r[1] == RoleSidebar {
 			continue
@@ -490,6 +498,15 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 			// Not an agent, never the target (D138).
 			if r[11] == win.ID && r[6] != "1" {
 				win.Editor = r[0]
+				usedEditor = strings.TrimSpace(r[25])
+			}
+			if r[9] == win.Session && r[6] != "1" {
+				if g, ok := openGroup(r[0], r[23]); ok {
+					if r[11] != win.ID {
+						g.Tab = strings.TrimSpace(r[24])
+					}
+					open = append(open, g)
+				}
 			}
 			continue
 		}
@@ -578,6 +595,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		Target: panes[target].row.ID, NoAgents: panes[target].empty, TargetEnv: panes[target].env, Now: now, Fold: fold, View: view, Closed: closed, Icons: s.iconTheme(term, program),
 		SCMView: scmView, SCMSort: scmSort, SCMClosed: s.SCMClosed,
 	}
+	m.OpenCur, m.OpenFiles = openGroups(open, usedEditor)
 	if m.Target != win.Last && win.ID != "" {
 		_, _ = s.T.Run(ctx, engine.Cmd{"set-option", "-w", "-t", win.ID, OptLast, m.Target})
 		win.Last = m.Target

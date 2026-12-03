@@ -74,7 +74,7 @@ and where the work stopped. No re-explaining, no copy-paste.
   <tr>
     <td valign="top">
       <img src="docs/images/icons/files.svg" width="16" alt=""> <b>Explorer, editor and search</b><br>
-      A file tree with icons, a VS Code-like editor with tabs beside the agent (colors, Replace, git changes in the gutter), Quick Open (<code>Ctrl+P</code>) and VS Code-style search and replace in the side panel.
+      A file tree with icons, a VS Code-like editor with tabs beside the agent (colors, Replace, git changes in the gutter), its open files listed in the sidebar, Quick Open (<code>Ctrl+P</code>) and VS Code-style search and replace in the side panel.
     </td>
     <td valign="top">
       <img src="docs/images/icons/git.svg" width="16" alt=""> <b>Source control</b><br>

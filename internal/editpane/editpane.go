@@ -49,15 +49,29 @@ const (
 	viewFiles = "explorer"
 )
 
-// Request is a file to show in the editor.
+// Request is a file to show in the editor, or with Op an operation on its
+// tabs (OPEN FILES, D142).
 type Request struct {
-	Path    string `json:"path"`              // absolute
+	Path    string `json:"path,omitempty"`    // absolute
 	Line    int    `json:"line,omitempty"`    // from 1; 0: where it was
 	Col     int    `json:"col,omitempty"`     // from 1
 	Len     int    `json:"len,omitempty"`     // characters selected from Col (a search's match, D140)
 	Preview bool   `json:"preview,omitempty"` // a preview tab (a click in Files)
 	Pin     bool   `json:"pin,omitempty"`     // only keep path's preview tab (a double click)
+	Op      string `json:"op,omitempty"`      // "": show Path; else an Op* on the tabs
 }
+
+// Operations on an editor's tabs (Request.Op), from OPEN FILES (D142).
+const (
+	OpClose       = "close"        // Path's tab, asking when it has edits
+	OpCloseOthers = "close-others" // every tab but Path's
+	OpCloseSaved  = "close-saved"  // the tabs without edits
+	OpCloseAll    = "close-all"    // every tab
+	OpSaveAll     = "save-all"     // every tab with edits
+)
+
+// Ops are the operations an editor takes.
+var Ops = []string{OpClose, OpCloseOthers, OpCloseSaved, OpCloseAll, OpSaveAll}
 
 // Tabs are an editor's tabs as a restart brings them back: its files and
 // the one shown.
@@ -72,6 +86,25 @@ type TabFile struct {
 	Line    int    `json:"line,omitempty"` // from 1
 	Col     int    `json:"col,omitempty"`  // from 1
 	Preview bool   `json:"preview,omitempty"`
+	Dirty   bool   `json:"dirty,omitempty"` // unsaved edits (OPEN FILES' ●, D142)
+}
+
+// View is what OPEN FILES shows of t (D142): the files in their order, the
+// one shown, previews and edits; not where the cursors are.
+func (t Tabs) View() string {
+	var b strings.Builder
+	b.WriteString(strconv.Itoa(t.Active))
+	for _, f := range t.Files {
+		b.WriteByte(0)
+		b.WriteString(f.Path)
+		if f.Preview {
+			b.WriteString("\x01p")
+		}
+		if f.Dirty {
+			b.WriteString("\x01d")
+		}
+	}
+	return b.String()
 }
 
 // String is t as OptFiles holds it.
@@ -219,11 +252,10 @@ func find(ctx context.Context, eng *engine.Client, pane string) (window, error) 
 
 // handOver gives req to the editor pane of w and focuses it.
 func handOver(ctx context.Context, eng *engine.Client, w window, req Request) error {
-	data, err := json.Marshal(req)
+	v, err := openValue(req)
 	if err != nil {
 		return err
 	}
-	v := strconv.FormatInt(time.Now().UnixNano(), 10) + " " + string(data)
 	if _, err := eng.Run(ctx,
 		engine.Cmd{"set-option", "-p", "-t", w.pane, OptOpen, v},
 		engine.Cmd{"select-pane", "-t", w.pane}); err != nil {
@@ -231,6 +263,41 @@ func handOver(ctx context.Context, eng *engine.Client, w window, req Request) er
 	}
 	if w.pid > 0 {
 		_ = sysx.Wake(w.pid)
+	}
+	return nil
+}
+
+// openValue is OptOpen's value for req: a new sequence number and req.
+func openValue(req Request) (string, error) {
+	data, err := json.Marshal(req)
+	if err != nil {
+		return "", err
+	}
+	return strconv.FormatInt(time.Now().UnixNano(), 10) + " " + string(data), nil
+}
+
+// Send hands req to the editor of pane, an editor pane (OPEN FILES, D142):
+// a file to show or an operation on its tabs. focus brings the pane into
+// sight (its tab of i-mux shown, a zoom undone) with the focus. first run
+// before, in the same engine call (the client's mark when the pane is in
+// another tab: engine.MovedCmds).
+func Send(ctx context.Context, eng *engine.Client, pane string, req Request, focus bool, first ...engine.Cmd) error {
+	v, err := openValue(req)
+	if err != nil {
+		return err
+	}
+	cmds := append(append([]engine.Cmd{}, first...),
+		engine.Cmd{"set-option", "-p", "-t", pane, OptOpen, v},
+		engine.Cmd{"display-message", "-p", "-t", pane, "#{" + OptPID + "}"})
+	if focus {
+		cmds = append(cmds, engine.Cmd{"select-window", "-t", pane}, engine.Cmd{"select-pane", "-t", pane})
+	}
+	out, err := eng.Run(ctx, cmds...)
+	if err != nil {
+		return err
+	}
+	if pid, err := strconv.Atoi(strings.TrimSpace(out)); err == nil && pid > 1 {
+		_ = sysx.Wake(pid)
 	}
 	return nil
 }
@@ -369,21 +436,29 @@ func parse(v string) (int64, Request, bool) {
 		return 0, Request{}, false
 	}
 	var r Request
-	if json.Unmarshal([]byte(js), &r) != nil || r.Path == "" {
+	if json.Unmarshal([]byte(js), &r) != nil || r.Path == "" && r.Op == "" {
 		return 0, Request{}, false
 	}
 	return seq, r, true
 }
 
 // Reveal makes the sidebars of path's project show and select it.
-func (h *Host) Reveal(path string) {
+func (h *Host) Reveal(path string) { reveal(h.ctx, h.eng, path) }
+
+// reveal makes the sidebars show and select path in Files.
+func reveal(ctx context.Context, eng *engine.Client, path string) {
 	v := strconv.FormatInt(time.Now().UnixNano(), 10) + ":reveal:" + path
-	out, err := h.eng.Run(h.ctx,
+	out, err := eng.Run(ctx,
 		engine.Cmd{"set-option", "-g", optReveal, v},
 		engine.Cmd{"list-panes", "-a", "-F", "#{" + optSidebarPID + "}"})
 	if err != nil {
 		return
 	}
+	wakeAll(out)
+}
+
+// wakeAll wakes the processes of out, a pid a line (the sidebars').
+func wakeAll(out string) {
 	for _, l := range strings.Split(out, "\n") {
 		if pid, err := strconv.Atoi(strings.TrimSpace(l)); err == nil && pid > 1 {
 			_ = sysx.Wake(pid)
@@ -429,6 +504,24 @@ func (h *Host) SetTabs(t Tabs) {
 	_, _ = h.eng.Run(h.ctx, engine.Cmd{"set-option", "-p", "-t", h.pane, OptFiles, t.String()})
 }
 
+// Publish records the editor's tabs on its pane and wakes the sidebars of
+// its project, whose OPEN FILES show them (D142).
+func (h *Host) Publish(t Tabs) {
+	out, err := h.eng.Run(h.ctx,
+		engine.Cmd{"set-option", "-p", "-t", h.pane, OptFiles, t.String()},
+		engine.Cmd{"list-panes", "-s", "-t", h.pane, "-F", "#{" + optSidebarPID + "}"})
+	if err == nil {
+		wakeAll(out)
+	}
+}
+
+// Raise brings the pane into sight with the focus: its tab of i-mux shown,
+// a zoom undone (an editor that asks about an operation from OPEN FILES,
+// D142).
+func (h *Host) Raise() {
+	_, _ = h.eng.Run(h.ctx, engine.Cmd{"select-window", "-t", h.pane}, engine.Cmd{"select-pane", "-t", h.pane})
+}
+
 // Tabs are the tabs recorded on the pane (false: none).
 func (h *Host) Tabs() (Tabs, bool) {
 	out, err := h.eng.Run(h.ctx, engine.Cmd{"show-options", "-pqv", "-t", h.pane, OptFiles})
@@ -440,11 +533,16 @@ func (h *Host) Tabs() (Tabs, bool) {
 
 // ShowInFiles turns the window's sidebar to Files, its panel open, and
 // selects path there (Reveal in Files).
-func (h *Host) ShowInFiles(path string) {
-	_, _ = h.eng.Run(h.ctx,
-		engine.Cmd{"set-option", "-w", "-t", h.pane, optView, viewFiles},
-		engine.Cmd{"set-option", "-w", "-u", "-t", h.pane, optClosed})
-	h.Reveal(path)
+func (h *Host) ShowInFiles(path string) { ShowInFiles(h.ctx, h.eng, h.pane, path) }
+
+// ShowInFiles turns the sidebar of pane's window to Files, its panel open,
+// and selects path there (Reveal in Files: the editor's and OPEN FILES'
+// menus, D142).
+func ShowInFiles(ctx context.Context, eng *engine.Client, pane, path string) {
+	_, _ = eng.Run(ctx,
+		engine.Cmd{"set-option", "-w", "-t", pane, optView, viewFiles},
+		engine.Cmd{"set-option", "-w", "-u", "-t", pane, optClosed})
+	reveal(ctx, eng, path)
 }
 
 // IsEditor reports whether pane is an editor pane.

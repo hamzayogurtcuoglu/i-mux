@@ -107,6 +107,7 @@ func TestRequests(t *testing.T) {
 		{"17 " + string(data), true},
 		{"x " + string(data), false},
 		{"17 {}", false},
+		{`17 {"op":"close-all"}`, true}, // an operation needs no file (D142)
 		{"", false},
 	} {
 		if _, _, ok := parse(c.v); ok != c.ok {
@@ -183,5 +184,31 @@ func TestTabsThere(t *testing.T) {
 	}
 	if rs := got.Requests(); len(rs) != 2 || rs[0].Path != a || rs[0].Line != 4 {
 		t.Errorf("requests %+v", rs)
+	}
+}
+
+// TestSend (D142): a request goes to the pane, whose editor is woken; with
+// focus, the pane's window and the pane are selected too, in one call.
+func TestSend(t *testing.T) {
+	r := &fakeRunner{}
+	req := Request{Op: OpClose, Path: "/home/test/p/a.go"}
+	if err := Send(context.Background(), client(r), "%7", req, true); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.calls) != 1 {
+		t.Fatalf("%d engine calls, want one: %q", len(r.calls), r.calls)
+	}
+	got := r.calls[0]
+	for _, want := range []string{"set-option -p -t %7 " + OptOpen + " ", `"op":"close"`, "display-message -p -t %7", "select-window -t %7", "select-pane -t %7"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q lacks %q", got, want)
+		}
+	}
+	r.calls = nil
+	if err := Send(context.Background(), client(r), "%7", Request{Op: OpSaveAll}, false); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.Join(r.calls, "\n"), "select-") {
+		t.Errorf("an operation without focus selected the pane: %q", r.calls)
 	}
 }

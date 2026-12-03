@@ -67,6 +67,12 @@ const (
 	ActSearchFold             // ... fold or unfold file Path's matches
 	ActSearchDo               // ... a button: Section (refresh, clear, case, replace-all, dismiss …)
 	ActSearchBox              // ... the cursor into a box, where clicked (Section "box:first rune:column")
+	ActEditorShow             // OPEN FILES: show file Path in editor pane Pane (Status "preview": a preview tab) (D142)
+	ActEditorClose            // ... close it there (the editor asks when it has edits)
+	ActEditorMenu             // ... the menu of file Path of editor pane Pane, at the pointer
+	ActEditorAll              // ... the title's buttons: operation Section in every editor pane
+	ActEditorMore             // ... "+N more…": a menu of the files the section has no room for
+	ActEditorFocus            // ... a group's row: focus editor pane Pane
 )
 
 // Action is a row's action.
@@ -82,10 +88,11 @@ type Action struct {
 
 // ANSI attributes; the colors are the theme's (colors.go, D68).
 const (
-	reset = "\x1b[0m"
-	bold  = "\x1b[1m"
-	dim   = "\x1b[2m"
-	rev   = "\x1b[7m"
+	reset  = "\x1b[0m"
+	bold   = "\x1b[1m"
+	dim    = "\x1b[2m"
+	italic = "\x1b[3m"
+	rev    = "\x1b[7m"
 )
 
 // Line is one rendered row: its text with escapes, and its action. A row of
@@ -378,7 +385,7 @@ const (
 
 // foldable are the sections a click on their title folds, in every view
 // (@imux_fold keeps the folded ones).
-var foldable = []string{SecProjects, SecAgents, SecChanges, SecMerge, SecStaged, SecUnstaged, SecHistory, SecAutoScheduled, SecAutoAgents, SecAutoSkills}
+var foldable = []string{SecProjects, SecAgents, SecOpenFiles, SecChanges, SecMerge, SecStaged, SecUnstaged, SecHistory, SecAutoScheduled, SecAutoAgents, SecAutoSkills}
 
 // header is a section title that folds the section on click, with an
 // optional count and a "+" button on the right.
@@ -868,16 +875,30 @@ func Render(m Model, w, h int, sel Item) Screen {
 	return sc
 }
 
-// renderAgents is the Agents view: PROJECTS and AGENTS at the top, "Continue
-// this chat in" and the toolbar at the bottom. When the rows do not fit,
-// blank rows go first, then the other projects' agents fold into one row
-// each, then the top is cut.
+// renderAgents is the Agents view: PROJECTS, AGENTS and OPEN FILES (D142)
+// at the top, "Continue this chat in" and the toolbar at the bottom. When
+// the rows do not fit, blank rows go first, then the other projects' agents
+// fold into one row each, then OPEN FILES keeps openFilesMin rows and
+// "+N more…", then the top is cut.
 func renderAgents(m Model, w, h int) []Line {
-	up, down := top(m, w, true, false, -1, false), bottom(m, w)
+	upper := func(blanks, collapse bool, limit int) []Line {
+		up := top(m, w, blanks, collapse, -1, false)
+		open := openFilesRows(m, w, limit)
+		if blanks && len(open) > 0 {
+			up = append(up, Line{Text: strings.Repeat(" ", w)})
+		}
+		return append(up, open...)
+	}
+	up, down := upper(true, false, -1), bottom(m, w)
 	if h > 0 && len(up)+len(down) > h {
-		up = top(m, w, false, false, -1, false)
+		up = upper(false, false, -1)
 		if len(up)+len(down) > h {
-			up = top(m, w, false, true, -1, false)
+			up = upper(false, true, -1)
+		}
+		if over := len(up) + len(down) - h; over > 0 {
+			if body := len(openFilesRows(m, w, -1)) - 1; body > openFilesMin+1 {
+				up = upper(false, true, max(body-over, openFilesMin+1))
+			}
 		}
 		if len(up)+len(down) > h {
 			up = up[:max(h-len(down), 0)]

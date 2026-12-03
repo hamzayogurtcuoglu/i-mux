@@ -37,6 +37,12 @@ type Host interface {
 	// SetTabs records the tabs on the pane, for a restart to bring them
 	// back.
 	SetTabs(t editpane.Tabs)
+	// Publish records the tabs on the pane and wakes the project's
+	// sidebars, whose OPEN FILES show them (D142).
+	Publish(t editpane.Tabs)
+	// Raise brings the pane into sight with the focus (a question about an
+	// operation from OPEN FILES, D142).
+	Raise()
 }
 
 // Clipboard is the computer's clipboard.
@@ -88,6 +94,7 @@ type Editor struct {
 	gitMu   sync.Mutex
 	gitDone []gitBase
 	tabs    string // the tabs as last recorded on the pane (SetTabs)
+	view    string // what OPEN FILES was last shown of them (Publish, D142)
 
 	lastKinds lineKinds // the colors of the line drawn last
 
@@ -193,6 +200,94 @@ func (e *Editor) Open(req editpane.Request) {
 	e.cur = at
 	e.goTo(d, req.Line, req.Col, req.Len)
 	e.shown()
+}
+
+// Do does what req asks: an operation on the tabs (OPEN FILES, D142), else
+// shows its file as Open does. An operation that has to ask brings the pane
+// into sight; one that comes while the editor asks waits for the answer.
+func (e *Editor) Do(req editpane.Request) {
+	if req.Op == "" {
+		e.Open(req)
+		return
+	}
+	if e.ask != nil {
+		e.raise()
+		return
+	}
+	at := -1
+	if req.Path != "" {
+		path := req.Path
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(e.Root, path)
+		}
+		at = e.tabOf(filepath.Clean(path))
+	}
+	var keep func(o *Doc) bool // the tabs an operation that closes keeps
+	switch req.Op {
+	case editpane.OpClose:
+		e.Close(at)
+	case editpane.OpCloseOthers:
+		if at < 0 {
+			return
+		}
+		d := e.docs[at]
+		e.Show(at)
+		keep = func(o *Doc) bool { return o == d }
+	case editpane.OpCloseSaved:
+		keep = func(o *Doc) bool { return o.Dirty() }
+	case editpane.OpCloseAll:
+		keep = func(*Doc) bool { return false }
+	case editpane.OpSaveAll:
+		e.saveAll()
+	}
+	if keep != nil {
+		var ds []*Doc
+		for _, o := range e.docs {
+			if !keep(o) {
+				ds = append(ds, o)
+			}
+		}
+		e.closeTabs(ds)
+	}
+	if e.ask != nil {
+		e.raise()
+	}
+}
+
+// raise brings the pane into sight with the focus.
+func (e *Editor) raise() {
+	if e.host != nil {
+		e.host.Raise()
+	}
+}
+
+// saveAll saves every tab with edits (Save All, D142). The first file
+// changed on disk since its tab read it is shown and asks, as Ctrl+S does;
+// any other keeps its edits.
+func (e *Editor) saveAll() {
+	var conflict *Doc
+	n := 0
+	for _, d := range e.docs {
+		if !d.Dirty() {
+			continue
+		}
+		if d.overDisk() {
+			if conflict == nil {
+				conflict = d
+			}
+			continue
+		}
+		if e.saveNow(d) {
+			n++
+		}
+	}
+	if n > 1 {
+		e.say(msgOK, i18n.T("editor.saved_n", n))
+	}
+	if conflict != nil {
+		e.Show(e.indexOf(conflict))
+		e.askConflict(conflict, false)
+	}
 }
 
 // tabOf is the tab of path (-1: none).
@@ -805,7 +900,7 @@ func (e *Editor) Tabs() editpane.Tabs {
 	t := editpane.Tabs{Active: e.cur}
 	for _, d := range e.docs {
 		c := d.Buf.Cursor()
-		t.Files = append(t.Files, editpane.TabFile{Path: d.Path, Line: c.Line + 1, Col: c.Col + 1, Preview: d.Preview})
+		t.Files = append(t.Files, editpane.TabFile{Path: d.Path, Line: c.Line + 1, Col: c.Col + 1, Preview: d.Preview, Dirty: d.Dirty()})
 	}
 	return t
 }
@@ -821,6 +916,22 @@ func (e *Editor) recordTabs() {
 		e.tabs = v
 		e.host.SetTabs(t)
 	}
+}
+
+// publish records the tabs on the pane at once when what OPEN FILES shows
+// of them changed (a file opened, closed or moved, another one shown, edits
+// made or saved), which wakes the project's sidebars (D142).
+func (e *Editor) publish() {
+	if e.host == nil || len(e.docs) == 0 {
+		return
+	}
+	t := e.Tabs()
+	v := t.View()
+	if v == e.view {
+		return
+	}
+	e.view, e.tabs = v, t.String()
+	e.host.Publish(t)
 }
 
 // Expire clears an old message; it reports whether one went.

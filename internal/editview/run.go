@@ -92,6 +92,7 @@ func Run(o Options) error {
 	dirty := true
 	for !e.Done() {
 		if dirty {
+			e.publish()
 			scr.draw(e)
 			dirty = false
 		}
@@ -153,7 +154,7 @@ func (e *Editor) handOver() bool {
 	}
 	rs := e.host.Requests()
 	for _, r := range rs {
-		e.Open(r)
+		e.Do(r)
 	}
 	return len(rs) > 0
 }

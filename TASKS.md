@@ -1019,7 +1019,7 @@ the sidebar should list the open files under PROJECTS and AGENTS, and files shou
 VS Code. Each task gets its decision in ARCHITECTURE.md when it starts (extends D138, D141).
 Order: T135.1, T135.2, T135.3, T135.4, then T135.5.
 
-- [ ] **T135.1 OPEN FILES in the sidebar** · M · D142
+- [x] **T135.1 OPEN FILES in the sidebar** · M · D142
   - AC: a section OPEN FILES under AGENTS, as VS Code's Open Editors: every file open in the
     editor panes of the project, its name and folder, ● when unsaved; a click shows it (the
     editor pane opens if it was closed), × closes it (asking when unsaved), a right-click offers
@@ -1034,6 +1034,17 @@ Order: T135.1, T135.2, T135.3, T135.4, then T135.5.
     (with `dirty`) at once when they change and wakes the sidebars; requests carry an `op`
     (`close`, `close-others`, `close-saved`, `close-all`, `save-all`); an editor that asks
     shows itself. A row whose editor is gone opens the file in a new editor pane.
+  - Status: done (`internal/sidebar/openfiles.go`: the section, its rows, the hovered row's ×,
+    "+N more…", the menu; `Gather` reads `@imux_editor_files`, the tab's name and the window's
+    `@imux_editor` with the panes; `editpane.Send`, `Request.Op`, `Tabs.View`, `Host.Publish`
+    and `Host.Raise`; `Editor.Do` and `publish`; `imux __editor-op`; a click that shows an
+    editor in another tab marks the client, D53). `TestOpenFilesSection`, `TestOpenFilesRoom`,
+    `TestOpenFilesActions`, `TestOpenFilesMarkTheClient`, `TestGatherOpenFiles` (on the
+    engine), `TestPublishForOpenFiles`, `TestOperationsFromOpenFiles`, `TestSend`; e2e
+    `TestOpenFiles` (files opened from Files listed, ● on the edited one, a click shows it and
+    focuses the editor, × closes a saved file, the menu's Close Saved, × on an edited file makes
+    the editor ask in sight, the section goes with the last file), three times in a row. Not
+    tried on Windows here: the wake is the editor's and sidebars' existing one.
 - [ ] **T135.2 Where files open: beside the agent or in their own tab** · S · deps: T135.1
   - AC: Settings → Editor → "Open files": beside the agent (today's editor pane, the default) or
     in a tab of their own ("📝 Editor" in the tab bar, the editor at full width, one per

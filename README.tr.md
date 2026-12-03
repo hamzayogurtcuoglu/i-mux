@@ -74,7 +74,7 @@ işin kaldığı yer. Yeniden anlatmak yok, kopyala-yapıştır yok.
   <tr>
     <td valign="top">
       <img src="docs/images/icons/files.svg" width="16" alt=""> <b>Gezgin, düzenleyici ve arama</b><br>
-      Simgeli dosya ağacı, ajanın yanında VS Code benzeri sekmeli bir düzenleyici (renkler, Değiştir, kenar boşluğunda git değişiklikleri), Hızlı Aç (<code>Ctrl+P</code>) ve yan panelde VS Code gibi arama ve değiştirme.
+      Simgeli dosya ağacı, ajanın yanında VS Code benzeri sekmeli bir düzenleyici (renkler, Değiştir, kenar boşluğunda git değişiklikleri), yan panelde açık dosyaları, Hızlı Aç (<code>Ctrl+P</code>) ve yan panelde VS Code gibi arama ve değiştirme.
     </td>
     <td valign="top">
       <img src="docs/images/icons/git.svg" width="16" alt=""> <b>Kaynak denetimi</b><br>
