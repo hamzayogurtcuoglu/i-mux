@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.91.1] - 2026-12-03
+
 ### Fixed
 
 - **The tabs are back beside the left panel**, above the agents, as before v0.91 (which had moved
