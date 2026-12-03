@@ -333,7 +333,8 @@ func TestDragOutAndSplitAt(t *testing.T) {
 		t.Fatal("the drag not followed")
 	}
 	got := strings.Join(r.calls, "\n")
-	for _, want := range []string{"set-option -p -t %5 " + OptDrag + " /home/test/p/a.go", "drag-item -t %5 run-shell -b", "__drop --from=#{pane_id} --pane=#{drop_pane} --side=#{drop_side}"} {
+	// Each word on its own: a sh line, or Windows' argv form (§9.2a).
+	for _, want := range []string{"set-option -p -t %5 " + OptDrag + " /home/test/p/a.go", "drag-item -t %5 run-shell -b", "__drop", "--from=#{pane_id}", "--pane=#{drop_pane}", "--side=#{drop_side}"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q lacks %q", got, want)
 		}
