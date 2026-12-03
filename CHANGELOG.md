@@ -6,6 +6,31 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.94.0] - 2026-12-04
+
+### Added
+
+- **Terminals come back with their project.** Quitting i-mux and choosing Restore last session
+  now brings back the terminals that were open too, not only the agents and editors: each one is
+  a new shell in the folder it was in, in its tab and place, with its name. What ran in it (a dev
+  server, ssh) is not started again.
+- **Vim is one of the editors** in Settings → Editor (`imux editor use vim`), beside micro, nano
+  and Neovim.
+
+### Changed
+
+- **i-mux's own editor is shown first, as the default**, in Settings → Editor. A config written
+  before i-mux had its own editor said above `editor` that an empty value means micro; that
+  comment now says what it means: i-mux's editor.
+
+### Fixed
+
+- **Two agents of one project no longer end up with the same name.** A name already used in the
+  project becomes the next free one (`backend 2`), whether it comes from a rename, History, the
+  phone or a restore. Two agents of the same CLI in the same folder could take each other's
+  conversation, and with it each other's name, in the sidebar and in History; a conversation is
+  now named only when i-mux knows which agent it belongs to.
+
 ## [0.93.0] - 2026-12-03
 
 ### Changed
