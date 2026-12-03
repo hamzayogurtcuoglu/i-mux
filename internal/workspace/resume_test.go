@@ -104,3 +104,27 @@ func TestSwitchResumesWithDelta(t *testing.T) {
 		}
 	}
 }
+
+// TestSwitchKeepsAnEditor (D143): an agent asked for in an editor pane (the
+// Editor tab's sidebar's target: an agent's key, History's Continue in)
+// opens beside it; the editor is never respawned.
+func TestSwitchKeepsAnEditor(t *testing.T) {
+	testutil.SkipOnWindows(t, "POSIX agent paths (/opt/bin); Windows spawns agents in the e2e suite")
+	w, f, h := testWS(t)
+	row := strings.Join([]string{"%5", "", "1762300000000", h.Project, h.Project, "Editor", "0", "proj", "@1", "imux", "", "", "", "editor"}, "\t") + "\n"
+	f.replies["display-message"] = row
+	f.replies["list-panes"] = row
+	f.replies["split-window"] = "%8\n"
+	if _, err := w.Switch(context.Background(), sources.New(config.Default()), SwitchReq{Pane: "%5", To: "claude"}); err != nil {
+		t.Fatal(err)
+	}
+	respawned, split := false, false
+	for _, c := range f.calls {
+		line := strings.Join(c, " ")
+		respawned = respawned || strings.Contains(line, "respawn-pane")
+		split = split || strings.Contains(line, "split-window")
+	}
+	if respawned || !split {
+		t.Errorf("respawned %v, split %v: %q", respawned, split, f.calls)
+	}
+}

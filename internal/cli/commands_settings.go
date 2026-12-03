@@ -53,6 +53,7 @@ var settingKeys = map[string]settingKey{
 	"on_arrival":    {"handoff", "on_arrival", []string{"wait", "continue"}, true},
 	"on_limit":      {"", "on_limit", []string{"ask", "auto", "off"}, true},
 	"on_permission": {"", "on_permission", []string{"wait", "approve"}, true}, // Auto-approve (D112)
+	"editor_open":   {"", "editor_open", []string{"beside", "tab"}, true},     // where files open (D143)
 	"completion":    {"completion", "enabled", []string{"on", "off"}, false},
 	"notify":        {"notify", "enabled", []string{"on", "off"}, false},
 	"notify_sound":  {"notify", "sound", []string{"on", "off"}, false},

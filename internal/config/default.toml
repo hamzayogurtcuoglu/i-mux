@@ -44,6 +44,11 @@ locale        = ""
 # ("micro", "nano", "nvim", "vim" ...) opens in a popup instead.
 editor        = ""
 
+# Where i-mux's editor opens files: "beside" the agent (a pane in the tab the
+# file was opened from), or "tab": an Editor tab of the project's own, the
+# editor at full width beside the sidebar.
+editor_open   = "beside"
+
 [handoff]
 # Size of the handoff document in characters (runes).
 budget_chars        = 30000

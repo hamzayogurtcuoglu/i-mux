@@ -1393,10 +1393,24 @@ func (s *sidebar) edit(ctx context.Context, client, path string, req editpane.Re
 	if pane == "" {
 		pane = s.o.Pane
 	}
-	t := editpane.Target{Pane: pane, Root: s.model.CWD, Client: client}
+	t := s.editorTarget(pane, client)
 	if err := editpane.Open(ctx, s.t, s.o.Self, t, req); err != nil && !req.Pin {
 		s.popup(client, "90%", "90%", "__edit", path)
 	}
+}
+
+// editorTarget is where this sidebar opens a file from pane: beside the
+// agent, or in the project's Editor tab with a sidebar as wide as this one
+// (D143).
+func (s *sidebar) editorTarget(pane, client string) editpane.Target {
+	t := editpane.Target{Pane: pane, Root: s.model.CWD, Client: client}
+	if s.o.Source != nil && s.o.Source.Cfg != nil && s.o.Source.Cfg.EditorInTab() {
+		t.Tab, t.Sidebar = true, s.width(false)
+		if t.Sidebar <= 0 {
+			t.Sidebar = 30 // as workspace.AddSidebar
+		}
+	}
+	return t
 }
 
 // DiffArgv is the command that shows a changed file's diff: the whole file

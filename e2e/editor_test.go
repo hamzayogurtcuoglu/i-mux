@@ -239,3 +239,101 @@ func TestOpenFiles(t *testing.T) {
 		t.Errorf("Don't Save wrote notes.txt: %q", got)
 	}
 }
+
+// TestEditorTab (T135.2, D143): with editor_open = "tab", a file opened
+// from Files goes to an Editor tab of the project's own: the editor at full
+// width beside its sidebar (on Files, as the opener's), the tab shown and
+// named, and no "No agents" pane; a file opened from the agent's tab goes
+// to the same editor and shows its tab again; the editor moved into the
+// agent's tab (D141) stays the project's editor, and its tab closes.
+func TestEditorTab(t *testing.T) {
+	h := newH(t, "editor_open = \"tab\"\n"+sidebarConfig)
+	t.Setenv("EDITOR", "vi")
+	t.Setenv("VISUAL", "")
+	for name, text := range map[string]string{"notes.txt": "hello\n", "main.go": "package main\n"} {
+		testutil.WriteFile(t, filepath.Join(h.Homes.Project, name), []byte(text))
+	}
+	agent, bar := h.startWithSidebar()
+	h.run("claude", 1)
+	c, _ := h.attach(160, 40)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+	h.openView(c, bar, "📁", "explorer")
+	time.Sleep(500 * time.Millisecond)
+
+	x, y := h.rowOf(bar, "notes.txt")
+	c.Click(0, x, y)
+	editors := func() []string {
+		var out []string
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
+			if f := strings.Fields(l); len(f) == 2 && f[1] == "editor" {
+				out = append(out, f[0])
+			}
+		}
+		return out
+	}
+	ed := ""
+	h.waitFor("the editor pane", 10*time.Second, func() bool {
+		if e := editors(); len(e) == 1 {
+			ed = e[0]
+		}
+		return ed != "" && strings.Contains(h.screen(ed), "hello")
+	})
+	edWin, agentWin := h.paneOpt(ed, "#{window_id}"), h.paneOpt(agent, "#{window_id}")
+	if edWin == agentWin || h.paneOpt(ed, "#{@imux_editor_tab}") != "1" {
+		t.Fatalf("not in a tab of its own: %s, %s", edWin, agentWin)
+	}
+	roles := func() string {
+		return strings.TrimSpace(h.mustEngine("list-panes", "-t", edWin, "-F", "#{@imux_role}"))
+	}
+	h.waitFor("the Editor tab shown, named, with its sidebar on Files", 10*time.Second, func() bool {
+		return roles() == "sidebar\neditor" && h.paneOpt(ed, "#{window_active}") == "1" &&
+			h.paneOpt(ed, "#{@imux_tab_auto}") == "📝 Editor" && h.paneOpt(ed, "#{@imux_view}") == "explorer"
+	})
+	num := func(pane, f string) int {
+		n, _ := strconv.Atoi(h.paneOpt(pane, f))
+		return n
+	}
+	sideW := 0
+	for _, l := range strings.Split(h.mustEngine("list-panes", "-t", edWin, "-F", "#{@imux_role} #{pane_width}"), "\n") {
+		if f := strings.Fields(l); len(f) == 2 && f[0] == "sidebar" {
+			sideW, _ = strconv.Atoi(f[1])
+		}
+	}
+	if num(ed, "#{pane_width}")+sideW+1 != num(ed, "#{window_width}") {
+		t.Errorf("the editor is not at full width: %d + %d of %d", num(ed, "#{pane_width}"), sideW, num(ed, "#{window_width}"))
+	}
+
+	// From the agent's tab: the same editor, its tab shown again.
+	h.mustEngine("select-window", "-t", agentWin)
+	time.Sleep(500 * time.Millisecond)
+	x, y = h.rowOf(bar, "main.go")
+	c.Click(0, x, y)
+	h.waitFor("main.go in the Editor tab", 10*time.Second, func() bool {
+		return strings.Contains(h.paneOpt(ed, "#{@imux_editor_files}"), "main.go") && h.paneOpt(ed, "#{window_active}") == "1"
+	})
+	if e := editors(); len(e) != 1 {
+		t.Errorf("editors %v, want the one", e)
+	}
+	time.Sleep(time.Second) // a sidebar's refresh: still no "No agents" pane
+	if r := roles(); r != "sidebar\neditor" {
+		t.Errorf("the Editor tab's panes: %q", r)
+	}
+
+	// Moved into the agent's tab, the editor stays the project's; its tab
+	// closes.
+	h.mustEngine("join-pane", "-h", "-s", ed, "-t", agent)
+	h.waitFor("the Editor tab closed", 10*time.Second, func() bool {
+		return !strings.Contains(h.mustEngine("list-windows", "-a", "-F", "#{window_id}"), edWin)
+	})
+	time.Sleep(500 * time.Millisecond)
+	x, y = h.rowOf(bar, "notes.txt")
+	c.Click(0, x, y)
+	h.waitFor("notes.txt shown in the moved editor", 10*time.Second, func() bool {
+		v := h.paneOpt(ed, "#{@imux_editor_files}")
+		t, _ := editpane.ParseTabs(v)
+		return len(t.Files) > 0 && strings.HasSuffix(t.Files[t.Active].Path, "notes.txt")
+	})
+	if n := len(strings.Fields(h.mustEngine("list-windows", "-a", "-F", "#{window_id}"))); n != 1 || len(editors()) != 1 {
+		t.Errorf("%d tabs and editors %v after the move, want one tab and the editor", n, editors())
+	}
+}

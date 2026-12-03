@@ -344,6 +344,21 @@ func (w *WS) EditorMenu(pane, client string) *Menu {
 		copilot.Cmd = w.popupCmd("90%", "80%", append([]string{"__completion", "setup"}, tgt...)...)
 	}
 	m.Items = append(m.Items, micro, nano, nvim, Separator(), copilot)
+	if cur == "imux" {
+		// Where i-mux's editor opens files (D143).
+		in := "beside"
+		if w.Cfg.EditorInTab() {
+			in = "tab"
+		}
+		open := func(v, label, key string) MenuItem {
+			name := "  " + i18n.T(label)
+			if v == in {
+				name = "● " + i18n.T(label)
+			}
+			return MenuItem{Name: name, Key: key, Cmd: w.ui(append([]string{"__settings", "set", "editor_open", v}, tgt...)...)}
+		}
+		m.Items = append(m.Items, Separator(), open("beside", "settings.editor_open_beside", "b"), open("tab", "settings.editor_open_tab", "t"))
+	}
 	if cur == "copilot" {
 		// Signing in again, while Copilot is the editor (D93).
 		m.Items = append(m.Items, MenuItem{Name: "  " + i18n.T("settings.signin"), Key: "s", Cmd: w.popupCmd("90%", "90%", "__completion", "signin")})

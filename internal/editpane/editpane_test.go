@@ -212,3 +212,101 @@ func TestSend(t *testing.T) {
 		t.Errorf("an operation without focus selected the pane: %q", r.calls)
 	}
 }
+
+// tabRunner is the engine for the Editor tab's mode (D143): the opener's
+// window and the project's editor used last ("me"), the session's panes,
+// the opener's view; a new window and a split print their panes. It
+// records every call.
+type tabRunner struct {
+	me, panes string
+	calls     []string
+}
+
+func (r *tabRunner) Run(_ context.Context, _ string, args []string) ([]byte, []byte, error) {
+	line := strings.Join(args, " ")
+	r.calls = append(r.calls, line)
+	switch {
+	case strings.Contains(line, "list-panes -s"):
+		return []byte(engine.Delim + "me\n" + r.me + "\n" + engine.Delim + "panes\n" + r.panes), nil, nil
+	case strings.Contains(line, "#{@imux_view}"):
+		return []byte("explorer\t\n"), nil, nil
+	case strings.Contains(line, "new-window"):
+		return []byte("%9\n"), nil, nil
+	case strings.Contains(line, "split-window"):
+		return []byte("%10\n"), nil, nil
+	}
+	return nil, nil, nil
+}
+
+func tabClient(r *tabRunner) *engine.Client {
+	return &engine.Client{Bin: "imux-core", Runner: r}
+}
+
+// TestOpenInTab (D143): with editor_open = "tab", a file goes to the
+// project's editor used last, in another tab, which is shown (the client
+// marked first, D53); with no editor the Editor tab is made after the
+// opener's tab, its options in the same call as the window, then its
+// sidebar; Open to the Side splits the project's editor.
+func TestOpenInTab(t *testing.T) {
+	ctx := context.Background()
+	tg := Target{Pane: "%2", Root: "/home/test/p", Client: "/dev/pts/3", Tab: true, Sidebar: 43}
+	req := Request{Path: "/home/test/p/a.go", Preview: true}
+	panes := "%1\tsidebar\t\t0\t@1\t\n%5\teditor\t0\t0\t@1\t\n%7\teditor\t999999999\t0\t@3\t1\n%2\t\t\t0\t@1\t\n"
+	for _, c := range []struct{ name, me, want string }{
+		{"the one used last", "@1\t%5", "set-option -p -t %5 " + OptOpen},
+		{"the Editor tab's", "@1\t%gone", "set-option -p -t %7 " + OptOpen},
+	} {
+		r := &tabRunner{me: c.me, panes: panes}
+		if err := Open(ctx, tabClient(r), "/opt/imux", tg, req); err != nil {
+			t.Fatal(err)
+		}
+		got := strings.Join(r.calls, "\n")
+		if !strings.Contains(got, c.want) || strings.Contains(got, "new-window") {
+			t.Errorf("%s: %q", c.name, got)
+		}
+		marked := strings.Contains(got, "@imux_moved")
+		if other := c.name != "the one used last"; marked != other {
+			t.Errorf("%s: marked %v: %q", c.name, marked, got)
+		}
+	}
+	r := &tabRunner{me: "@1\t%7", panes: panes}
+	if err := Open(ctx, tabClient(r), "/opt/imux", tg, req); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(r.calls, "\n"); !strings.Contains(got, "select-window -t %7 ; select-pane -t %7") {
+		t.Errorf("the tab not shown: %q", got)
+	}
+
+	r = &tabRunner{me: "@1\t", panes: "%1\tsidebar\t\t0\t@1\t\n%2\t\t\t0\t@1\t\n"}
+	if err := Open(ctx, tabClient(r), "/opt/imux", tg, req); err != nil {
+		t.Fatal(err)
+	}
+	var made, bar string
+	for _, c := range r.calls {
+		if strings.Contains(c, "new-window") {
+			made = c
+		}
+		if strings.Contains(c, "__sidebar") {
+			bar = c
+		}
+	}
+	for _, want := range []string{
+		"@imux_moved /dev/pts/3", "new-window -a -t @1 -P -F #{pane_id} -c /home/test/p", "__editor --root /home/test/p --preview -- /home/test/p/a.go",
+		"set-option -p " + OptRole + " " + RoleEditor, "set-option -w " + OptEditorTab + " 1", "set-option -w @imux_tab_auto 📝 Editor", "set-option -w @imux_view explorer",
+	} {
+		if !strings.Contains(made, want) {
+			t.Errorf("the Editor tab's call lacks %q:\n%s", want, made)
+		}
+	}
+	if !strings.Contains(bar, "split-window -h -b -f -d -l 43 -t %9") {
+		t.Errorf("its sidebar: %q", bar)
+	}
+
+	r = &tabRunner{me: "@1\t%7", panes: panes}
+	if err := OpenSide(ctx, tabClient(r), "/opt/imux", tg, req); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(r.calls, "\n"); !strings.Contains(got, "split-window -h -l 50% -t %7") || !strings.Contains(got, "select-window") {
+		t.Errorf("Open to the Side: %q", got)
+	}
+}

@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -159,5 +160,77 @@ func TestRestoreWithoutAgents(t *testing.T) {
 	}
 	if !started {
 		t.Error("the default agent did not start")
+	}
+}
+
+// TestCaptureEditorTab (D143): the project's Editor tab is recorded with
+// its editor's files and its sidebar, though it has no agent.
+func TestCaptureEditorTab(t *testing.T) {
+	w, f, h := testWS(t)
+	dir := h.Project
+	tabs := editpane.Tabs{Files: []editpane.TabFile{{Path: dir + "/a.go"}}}
+	row := func(win, active, role, agent, files, tab string) string {
+		return strings.Join([]string{dir, win, "", "L", active, role, agent, "", "0", "", "", files, tab}, "\t")
+	}
+	f.replies = map[string]string{"list-panes": strings.Join([]string{
+		row("0", "1", "", "claude", "", ""),
+		row("1", "0", "sidebar", "", "", "1"),
+		row("1", "0", "editor", "", tabs.String(), "1"),
+	}, "\n") + "\n"}
+	got, err := w.Capture(context.Background())
+	if err != nil || len(got) != 1 || len(got[0].Tabs) != 2 {
+		t.Fatalf("capture %+v %v", got, err)
+	}
+	t0, t1 := got[0].Tabs[0], got[0].Tabs[1]
+	if t0.EditorTab || !t1.EditorTab || !t1.Sidebar || len(t1.Panes) != 0 || t1.Editor == nil || t1.Editor.String() != tabs.String() {
+		t.Errorf("tabs %+v, %+v", t0, t1)
+	}
+}
+
+// TestRestoreEditorTab (D143): a restored project's Editor tab comes back
+// after its session is made, though it was the first tab: the editor with
+// the files still there in the same call as its window, the window marked,
+// its sidebar; it is the tab shown when it was.
+func TestRestoreEditorTab(t *testing.T) {
+	testutil.SkipOnWindows(t, "POSIX agent paths (/opt/bin); Windows spawns agents in the e2e suite")
+	w, f, h := testWS(t)
+	ctx := context.Background()
+	a := filepath.Join(h.Project, "a.go")
+	testutil.WriteFile(t, a, []byte("package a\n"))
+	f.errs["has-session"] = "can't find session: x"
+	f.replies["new-session"] = "%7\n"
+	f.replies["new-window"] = "%9\n"
+	f.replies["split-window"] = "%10\n"
+	snap := &ProjectSnap{Dir: h.Project, Tabs: []TabSnap{
+		{Sidebar: true, EditorTab: true, Active: true, Editor: &editpane.Tabs{Files: []editpane.TabFile{{Path: a}, {Path: filepath.Join(h.Project, "gone.go")}}}},
+		{Sidebar: true, Panes: []PaneSnap{{Agent: "claude"}}},
+	}}
+	if _, err := w.Restore(ctx, nil, snap); err != nil {
+		t.Fatal(err)
+	}
+	session, editor, bar, shown := -1, -1, "", ""
+	for i, c := range f.calls {
+		line := strings.Join(c, " ")
+		switch {
+		case strings.Contains(line, "new-session"):
+			session = i
+		case strings.Contains(line, "new-window") && strings.Contains(line, "__editor"):
+			editor = i
+			for _, want := range []string{"--restore", "set-option -p " + editpane.OptFiles, "a.go", "set-option -w " + editpane.OptEditorTab + " 1"} {
+				if !strings.Contains(line, want) {
+					t.Errorf("the Editor tab's call lacks %q:\n%s", want, line)
+				}
+			}
+			if strings.Contains(line, "gone.go") {
+				t.Errorf("a file gone came back:\n%s", line)
+			}
+		case strings.Contains(line, "-t %9") && strings.HasSuffix(line, "__sidebar"):
+			bar = line
+		case strings.Contains(line, "select-window -t %9"):
+			shown = line
+		}
+	}
+	if session < 0 || editor < session || bar == "" || shown == "" {
+		t.Errorf("session at %d, editor at %d, sidebar %q, shown %q", session, editor, bar, shown)
 	}
 }

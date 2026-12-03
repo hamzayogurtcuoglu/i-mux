@@ -19,6 +19,7 @@ line number.
 | `update_check` | `true` | Ask GitHub once a day whether a newer i-mux is out (Settings then offers it). |
 | `locale` | `""` | UI language: "" = from IMUX_LANG / LANG; "en" or "tr". |
 | `editor` | `""` | Editor files open in from the sidebar and search. "" = i-mux's own, in a pane beside the agent with a tab per file, like VS Code's; a terminal editor ("micro", "nano", "nvim", "vim" ...) opens in a popup instead. |
+| `editor_open` | `"beside"` | Where i-mux's editor opens files: "beside" the agent (a pane in the tab the file was opened from), or "tab": an Editor tab of the project's own, the editor at full width beside the sidebar. |
 | `handoff.budget_chars` | `30000` | Size of the handoff document in characters (runes). |
 | `handoff.max_arg_bytes` | `102400` | Upper bound for the handoff when passed as a command-line argument. |
 | `handoff.inject` | `"argv"` | "argv" passes the handoff as the agent's initial prompt; "paste" pastes it into the agent after it started (hides it from `ps`). |
@@ -153,6 +154,11 @@ locale        = ""
 # beside the agent with a tab per file, like VS Code's; a terminal editor
 # ("micro", "nano", "nvim", "vim" ...) opens in a popup instead.
 editor        = ""
+
+# Where i-mux's editor opens files: "beside" the agent (a pane in the tab the
+# file was opened from), or "tab": an Editor tab of the project's own, the
+# editor at full width beside the sidebar.
+editor_open   = "beside"
 
 [handoff]
 # Size of the handoff document in characters (runes).

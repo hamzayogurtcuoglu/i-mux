@@ -112,6 +112,11 @@ func (w *WS) Switch(ctx context.Context, f *sources.Finder, req SwitchReq) (*Swi
 	if err != nil {
 		return nil, err
 	}
+	if p.IsEditor() {
+		// An editor pane is never replaced (its files, its unsaved edits):
+		// the agent opens beside it (the Editor tab's target, D143).
+		req.NewPane = true
+	}
 	if !req.NewPane {
 		lock, err := w.lockPane(ctx, p)
 		if err != nil {

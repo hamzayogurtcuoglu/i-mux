@@ -1045,7 +1045,7 @@ Order: T135.1, T135.2, T135.3, T135.4, then T135.5.
     focuses the editor, × closes a saved file, the menu's Close Saved, × on an edited file makes
     the editor ask in sight, the section goes with the last file), three times in a row. Not
     tried on Windows here: the wake is the editor's and sidebars' existing one.
-- [ ] **T135.2 Where files open: beside the agent or in their own tab** · S · deps: T135.1 · D143
+- [x] **T135.2 Where files open: beside the agent or in their own tab** · S · deps: T135.1 · D143
   - AC: Settings → Editor → "Open files": beside the agent (today's editor pane, the default) or
     in a tab of their own ("📝 Editor" in the tab bar, the editor at full width, one per
     project); a file opened from anywhere goes there and that tab is shown. The editor pane
@@ -1055,6 +1055,21 @@ Order: T135.1, T135.2, T135.3, T135.4, then T135.5.
     shown; the first makes the tab (`@imux_editor_tab`, the opener's view) with its sidebar;
     the tab's sidebar targets its editor and never opens "No agents"; snapshots record the tab
     and a restore makes it again in its place.
+  - Status: done (`config.EditorOpen`, Settings → Editor's two rows, `__settings set
+    editor_open`; `editpane.Target.Tab`/`Sidebar`, `openInTab`, `projectEditor`, `makeTab` (the
+    editor's options and files in the window's own engine call, then its sidebar with its role
+    set at once), `ReopenTab`, `@imux_editor_last` set on focus and cleared on close, the client
+    marked when the file's tab is another (D53); `WS.EditorTarget` for the CLI's openers;
+    `Window.EditorTab` and the Editor tab's target and name in `Gather`; `TabSnap.EditorTab`
+    and its restore after the session is made). `TestOpenInTab`, `TestGatherEditorTab` (on the
+    engine), `TestCaptureEditorTab`, `TestRestoreEditorTab`, `TestEditorMenu`; e2e
+    `TestEditorTab` (the tab made, shown, named, its sidebar on Files, the editor at full
+    width, no "No agents" pane; a file from the agent's tab goes there; the editor joined into
+    the agent's tab stays the project's and its tab closes) three times and with the argv
+    forms; the beside mode stays `TestEditorPane`'s. From the review: an editor pane is never
+    replaced by an agent (an agent's key or History in the Editor tab opens it beside the
+    editor: `Switch` splits, `TestSwitchKeepsAnEditor`; environments leave editors alone), and a
+    project left with only its Editor tab stays in PROJECTS (`TestGatherEditorTab`).
 - [ ] **T135.3 File tabs reordered by dragging** · S
   - AC: in the editor's tab strip a file's tab dragged left or right takes that place, as in
     VS Code; the order is kept with the open files (and OPEN FILES follows it). Unit tests in

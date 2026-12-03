@@ -50,7 +50,7 @@ func shellName(s string) string {
 // EnvKindOf says what applying an environment to pane p does.
 func (w *WS) EnvKindOf(ctx context.Context, p *Pane) EnvKind {
 	switch {
-	case p.Role == sidebar.RoleSidebar || p.Dead:
+	case p.Role == sidebar.RoleSidebar || p.IsEditor() || p.Dead:
 		return EnvBusy
 	case p.IsEmpty():
 		return EnvEmpty

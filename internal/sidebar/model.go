@@ -228,11 +228,14 @@ type Window struct {
 	Session string
 	Alone   bool   // no other pane is left in the window (an editor's aside)
 	Editor  string // the window's editor pane (D138), when Alone
-	Windows int    // the session's windows (tabs)
-	Panes   string // the window's panes (ids), to tell a drag from a closed pane
-	Last    string
-	Reveal  string // OptReveal: a path to reveal in the explorer
-	Visible bool   // the active window of a session a client shows
+	// EditorTab is the project's Editor tab (D143): its editor is the
+	// target, and it is never alone while the editor is there.
+	EditorTab bool
+	Windows   int    // the session's windows (tabs)
+	Panes     string // the window's panes (ids), to tell a drag from a closed pane
+	Last      string
+	Reveal    string // OptReveal: a path to reveal in the explorer
+	Visible   bool   // the active window of a session a client shows
 	// CommitAsk is OptCommitAsk: a menu's commit that asks its message in
 	// the commit box (D65).
 	CommitAsk string
@@ -424,7 +427,7 @@ func CleanTitle(title, host string, agentID session.AgentID) string {
 // (@imux_seen), which turns its "Done" into idle.
 func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error) {
 	out, err := s.T.Run(ctx,
-		engine.DelimCmd("me"), engine.Cmd{"display-message", "-p", "-t", self, "#{window_id}\t#{@imux_last}\t#{pane_width}\t#{pane_height}\t#{session_name}\t#{window_width}\t#{@imux_tab_auto}\t#{@imux_tab_state}\t#{@imux_fold}\t#{@imux_view}\t#{@imux_collapsed}\t#{@imux_terminal}\t#{@imux_reveal}\t" + PanesFormat + "\t#{session_windows}\t#{window_active}\t#{session_attached}\t#{" + OptSCMView + "}\t#{" + OptSCMSort + "}\t#{" + OptCommitAsk + "}\t#{" + engine.OptAppearance + "}\t#{" + OptSearchIn + "}\t#{" + OptSearch + "}"},
+		engine.DelimCmd("me"), engine.Cmd{"display-message", "-p", "-t", self, "#{window_id}\t#{@imux_last}\t#{pane_width}\t#{pane_height}\t#{session_name}\t#{window_width}\t#{@imux_tab_auto}\t#{@imux_tab_state}\t#{@imux_fold}\t#{@imux_view}\t#{@imux_collapsed}\t#{@imux_terminal}\t#{@imux_reveal}\t" + PanesFormat + "\t#{session_windows}\t#{window_active}\t#{session_attached}\t#{" + OptSCMView + "}\t#{" + OptSCMSort + "}\t#{" + OptCommitAsk + "}\t#{" + engine.OptAppearance + "}\t#{" + OptSearchIn + "}\t#{" + OptSearch + "}\t#{" + editpane.OptEditorTab + "}"},
 		engine.DelimCmd("clients"), engine.Cmd{"list-clients", "-F", "#{client_name}\t#{client_session}\t#{client_activity}\t#{client_control_mode}\t#{client_termname}"},
 		engine.DelimCmd("panes"), engine.Cmd{"list-panes", "-a", "-F", paneFormat})
 	if err != nil {
@@ -437,7 +440,8 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	view := ViewAgents
 	closed, program := false, ""
 	scmView, scmSort := "", ""
-	if rows := engine.Rows(sec["me"], 23); len(rows) > 0 {
+	if rows := engine.Rows(sec["me"], 24); len(rows) > 0 {
+		win.EditorTab = strings.TrimSpace(rows[0][23]) == "1"
 		scmView, scmSort, win.CommitAsk = rows[0][17], rows[0][18], rows[0][19]
 		win.Appearance = strings.TrimSpace(rows[0][20])
 		win.SearchIn, win.SearchSaved = strings.TrimSpace(rows[0][21]), strings.TrimSpace(rows[0][22])
@@ -489,7 +493,8 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	var all []raw
 	var seen []engine.Cmd
 	var open []OpenGroup // the project's editor panes (OPEN FILES, D142)
-	usedEditor := ""
+	usedEditor, editorCwd := "", ""
+	var editorOnly []raw // a session's editor panes: its project stays listed with them alone (D143)
 	for _, r := range engine.Rows(sec["panes"], paneFields) {
 		if r[1] == RoleSidebar {
 			continue
@@ -499,6 +504,16 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 			if r[11] == win.ID && r[6] != "1" {
 				win.Editor = r[0]
 				usedEditor = strings.TrimSpace(r[25])
+				if editorCwd = r[7]; editorCwd == "" {
+					editorCwd = r[8]
+				}
+			}
+			if r[6] != "1" {
+				e := raw{session: r[9], cwd: r[7], window: r[11]}
+				if e.cwd == "" {
+					e.cwd = r[8]
+				}
+				editorOnly = append(editorOnly, e)
 			}
 			if r[9] == win.Session && r[6] != "1" {
 				if g, ok := openGroup(r[0], r[23]); ok {
@@ -563,37 +578,51 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 			panes = append(panes, p)
 		}
 	}
-	if len(panes) == 0 {
+	editorTab := len(panes) == 0 && win.EditorTab && win.Editor != ""
+	if len(panes) == 0 && !editorTab {
 		win.Alone = true
 		return Model{}, win, nil
 	}
-	// The target: the active pane, else the one focused last, else the
-	// first; an agent or terminal before the "No agents" pane.
-	target := -1
-	for i, p := range panes {
-		if p.active && !p.empty {
-			target = i
-		}
+	m := Model{
+		Now: now, Fold: fold, View: view, Closed: closed, Icons: s.iconTheme(term, program),
+		SCMView: scmView, SCMSort: scmSort, SCMClosed: s.SCMClosed,
 	}
-	if target < 0 {
+	var cur session.AgentID // the target's agent ("" for none)
+	cwd := editorCwd
+	if editorTab {
+		// The project's Editor tab (D143): its editor is the target (+
+		// starts an agent beside it, files open there); no chat to go on.
+		m.Target, m.NoAgents = win.Editor, true
+	} else {
+		// The target: the active pane, else the one focused last, else the
+		// first; an agent or terminal before the "No agents" pane.
+		target := -1
 		for i, p := range panes {
-			if p.row.ID == win.Last && !p.empty {
+			if p.active && !p.empty {
 				target = i
 			}
 		}
-	}
-	for i, p := range panes {
-		if target < 0 && !p.empty {
-			target = i
+		if target < 0 {
+			for i, p := range panes {
+				if p.row.ID == win.Last && !p.empty {
+					target = i
+				}
+			}
 		}
-	}
-	if target < 0 {
-		target = 0
-	}
-	panes[target].row.Target = true
-	m := Model{
-		Target: panes[target].row.ID, NoAgents: panes[target].empty, TargetEnv: panes[target].env, Now: now, Fold: fold, View: view, Closed: closed, Icons: s.iconTheme(term, program),
-		SCMView: scmView, SCMSort: scmSort, SCMClosed: s.SCMClosed,
+		for i, p := range panes {
+			if target < 0 && !p.empty {
+				target = i
+			}
+		}
+		if target < 0 {
+			target = 0
+		}
+		panes[target].row.Target = true
+		m.Target, m.NoAgents, m.TargetEnv = panes[target].row.ID, panes[target].empty, panes[target].env
+		cwd = panes[target].cwd
+		if panes[target].row.State != StateExited && !m.NoAgents {
+			cur = panes[target].row.Agent
+		}
 	}
 	m.OpenCur, m.OpenFiles = openGroups(open, usedEditor)
 	if m.Target != win.Last && win.ID != "" {
@@ -637,7 +666,10 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	if win.ID != "" {
 		var set []engine.Cmd
 		name := TabName(m.Panes)
-		if m.NoAgents {
+		switch {
+		case editorTab:
+			name = i18n.T("editor.tab")
+		case m.NoAgents:
 			name = i18n.T("sidebar.no_agents")
 		}
 		if name != tabAuto {
@@ -669,6 +701,15 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		row.Target = p.row.ID == m.Target
 		pr.Panes = append(pr.Panes, row)
 	}
+	for _, e := range editorOnly {
+		// A project whose agents are all gone but its Editor tab's editor
+		// stays listed, as with the "No agents" pane (D143).
+		if bySession[e.session] == nil {
+			bySession[e.session] = &ProjectRow{Session: e.session, Name: filepath.Base(e.cwd), Current: e.session == win.Session}
+			cwdOf[e.session] = e.cwd
+			order = append(order, e.session)
+		}
+	}
 	sort.SliceStable(order, func(i, j int) bool {
 		a, b := bySession[order[i]], bySession[order[j]]
 		if a.Current != b.Current {
@@ -697,10 +738,6 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		resolve = agent.ResolveAll
 	}
 	bins := resolve(s.Cfg, st)
-	cur := panes[target].row.Agent
-	if panes[target].row.State == StateExited || m.NoAgents {
-		cur = ""
-	}
 	for _, a := range agent.Ordered(s.Cfg) {
 		m.Agents = append(m.Agents, AgentRow{
 			ID: a.ID, Name: a.Short, Vendor: a.Vendor, Key: a.Key, Installed: bins[a.ID].Installed,
@@ -708,7 +745,6 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		})
 	}
 
-	cwd := panes[target].cwd
 	m.Project, m.CWD = filepath.Base(cwd), cwd
 	ttl := gitTTL
 	if win.Visible {

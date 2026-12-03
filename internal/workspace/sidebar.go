@@ -78,6 +78,22 @@ func (w *WS) sidebarCmd(pane string) engine.Cmd {
 	}
 }
 
+// EditorTarget is where a file opened from pane goes (D138, D143): beside
+// the agent, or with editor_open = "tab" in the project's Editor tab, which
+// gets a sidebar when the config wants them.
+func (w *WS) EditorTarget(pane, root, client string) editpane.Target {
+	t := editpane.Target{Pane: pane, Root: root, Client: client}
+	if w.Cfg.EditorInTab() {
+		t.Tab = true
+		if w.Cfg.Workspace.Sidebar {
+			if t.Sidebar = w.Cfg.Workspace.SidebarWidth; t.Sidebar <= 0 {
+				t.Sidebar = 30
+			}
+		}
+	}
+	return t
+}
+
 // AddSidebar opens a sidebar in pane's window (when the config wants one).
 func (w *WS) AddSidebar(ctx context.Context, pane string) (string, error) {
 	out, err := w.T.Run(ctx, w.sidebarCmd(pane))

@@ -354,7 +354,7 @@ func (f *fileCtx) builtin() bool { return f.pane != "" && builtinEditor(f.w.Cfg)
 
 // target is where the editor pane is: the tab of the sidebar's target.
 func (f *fileCtx) target() editpane.Target {
-	return editpane.Target{Pane: f.pane, Root: f.root, Client: f.client}
+	return f.w.EditorTarget(f.pane, f.root, f.client)
 }
 
 // findIn shows the Search view of the target's tab with the folder to

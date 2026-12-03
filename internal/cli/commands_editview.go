@@ -115,7 +115,7 @@ func editBuiltin(e *Env, cfg *config.Config, path string, req editpane.Request, 
 			if root == "" {
 				root = cwd
 			}
-			err = editpane.Open(ctx, w.T, w.Self, editpane.Target{Pane: pane, Root: root, Client: client}, req)
+			err = editpane.Open(ctx, w.T, w.Self, w.EditorTarget(pane, root, client), req)
 			if err == nil {
 				return nil
 			}

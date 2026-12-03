@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -318,5 +320,75 @@ func TestGatherOpenFiles(t *testing.T) {
 	}
 	if m.OpenCur != ed2 {
 		t.Errorf("current editor %q, want the one used last, %s", m.OpenCur, ed2)
+	}
+}
+
+// TestGatherEditorTab (D143): the project's Editor tab, a sidebar and an
+// editor, is not alone: its editor is the target, there is no chat to go
+// on, the tab is named for the editor and the model has the project's
+// folder; without the mark, such a window is alone (D138).
+func TestGatherEditorTab(t *testing.T) {
+	h := testutil.Isolate(t)
+	i18n.SetLocale("en")
+	c := realEngine(t)
+	ctx := context.Background()
+	pane := func(out string, err error) string {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(out)
+	}
+	agentPane := pane(c.Run(ctx, engine.Cmd{"new-session", "-d", "-x", "160", "-y", "40", "-c", h.Project, "-P", "-F", "#{pane_id}", "sh"}))
+	ed := pane(c.Run(ctx, engine.Cmd{"new-window", "-d", "-c", h.Project, "-P", "-F", "#{pane_id}", "sh"}))
+	bar := pane(c.Run(ctx, engine.Cmd{"split-window", "-h", "-b", "-f", "-d", "-l", "30", "-t", ed, "-P", "-F", "#{pane_id}", "sh"}))
+	if _, err := c.Run(ctx,
+		engine.Cmd{"set-option", "-p", "-t", agentPane, "@imux_agent", "claude"},
+		engine.Cmd{"set-option", "-p", "-t", bar, OptRole, RoleSidebar},
+		engine.Cmd{"set-option", "-p", "-t", ed, OptRole, editpane.RoleEditor},
+		engine.Cmd{"set-option", "-p", "-t", ed, "@imux_cwd", h.Project},
+		engine.Cmd{"set-option", "-p", "-t", ed, editpane.OptFiles, editpane.Tabs{Files: []editpane.TabFile{{Path: filepath.Join(h.Project, "a.go")}}}.String()}); err != nil {
+		t.Fatal(err)
+	}
+	src := &Source{
+		T: c, Cfg: config.Default(), Now: func() time.Time { return testutil.FrozenTime },
+		Resolve: func(*config.Config, *state.State) map[session.AgentID]agent.Resolved { return nil },
+		Git:     func(context.Context, string) gitinfo.Info { return gitinfo.Info{} },
+	}
+	if _, win, err := src.Gather(ctx, bar); err != nil || !win.Alone || win.Editor != ed {
+		t.Fatalf("an editor's window without the mark: %+v %v", win, err)
+	}
+	if _, err := c.Run(ctx, engine.Cmd{"set-option", "-w", "-t", ed, editpane.OptEditorTab, "1"}); err != nil {
+		t.Fatal(err)
+	}
+	m, win, err := src.Gather(ctx, bar)
+	if err != nil || win.Alone || !win.EditorTab {
+		t.Fatalf("the Editor tab: %+v %v", win, err)
+	}
+	if m.Target != ed || !m.NoAgents || m.CWD != h.Project || len(m.OpenFiles) != 1 || m.OpenCur != ed {
+		t.Errorf("model: target %q, no agents %v, cwd %q, open %+v", m.Target, m.NoAgents, m.CWD, m.OpenFiles)
+	}
+	if got := pane(c.Run(ctx, engine.Cmd{"show-options", "-wqv", "-t", ed, OptTabAuto})); got != "📝 Editor" {
+		t.Errorf("the tab's name %q", got)
+	}
+	if strings.Contains(screenText(Render(m, 43, 0, NoItem)), "Continue this chat in") {
+		t.Error("a chat to go on in the Editor tab")
+	}
+	// A project left with only its Editor tab stays listed.
+	notes := filepath.Join(h.Home, "notes")
+	if err := os.MkdirAll(notes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ed2 := pane(c.Run(ctx, engine.Cmd{"new-session", "-d", "-s", "notes", "-c", notes, "-P", "-F", "#{pane_id}", "sh"}))
+	if _, err := c.Run(ctx, engine.Cmd{"set-option", "-p", "-t", ed2, OptRole, editpane.RoleEditor}, engine.Cmd{"set-option", "-p", "-t", ed2, "@imux_cwd", notes}); err != nil {
+		t.Fatal(err)
+	}
+	m, _, _ = src.Gather(ctx, bar)
+	var names []string
+	for _, p := range m.Projects {
+		names = append(names, p.Name)
+	}
+	if !slices.Contains(names, "notes") {
+		t.Errorf("projects %v lack the one with only an editor", names)
 	}
 }

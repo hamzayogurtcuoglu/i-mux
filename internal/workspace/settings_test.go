@@ -180,10 +180,12 @@ func TestEditorMenu(t *testing.T) {
 		return strings.Join(r, "|")
 	}
 	m := w.EditorMenu("%1", "c1")
-	if m.Title != "Editor" || names(m) != "i ● i-mux: tabs, like VS Code|m   micro · download (5 MB)|n   nano|v   Neovim| |c   Neovim + Copilot (AI)" {
+	if m.Title != "Editor" || names(m) != "i ● i-mux: tabs, like VS Code|m   micro · download (5 MB)|n   nano|v   Neovim| |c   Neovim + Copilot (AI)| |b ● Open files beside the agent|t   Open files in their own tab" {
 		t.Fatalf("menu %q", names(m))
 	}
 	for key, want := range map[string]string{
+		"b": "__settings set editor_open beside --pane %1 --client c1", // where files open (D143)
+		"t": "__settings set editor_open tab --pane %1 --client c1",
 		"i": "__settings set editor imux --pane %1 --client c1",
 		"m": "editor use micro --popup", // missing: got in a popup
 		"n": "__settings set editor nano",

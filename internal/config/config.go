@@ -250,24 +250,31 @@ type Config struct {
 	// approval to take (D113): with Auto-approve on, the first choice whose
 	// text holds one of them, case-insensitive, is answered. Empty uses the
 	// defaults, yes and allow.
-	ApproveWords []string          `toml:"approve_words"`
-	UpdateCheck  bool              `toml:"update_check"`
-	Locale       string            `toml:"locale"`
-	Editor       string            `toml:"editor"` // "" = i-mux's own (D138); else a terminal editor's command
-	Handoff      Handoff           `toml:"handoff"`
-	Limits       Limits            `toml:"limits"`
-	Bus          Bus               `toml:"bus"`
-	Completion   Completion        `toml:"completion"`
-	Notify       Notify            `toml:"notify"`
-	Paste        Paste             `toml:"paste"`
-	Explorer     Explorer          `toml:"explorer"`
-	Web          Web               `toml:"web"`
-	Engine       Engine            `toml:"engine"`
-	Workspace    Workspace         `toml:"workspace"`
-	Theme        theme.Config      `toml:"theme"`
-	Hooks        Hooks             `toml:"hooks"`
-	Agents       map[string]*Agent `toml:"agents"`
+	ApproveWords []string `toml:"approve_words"`
+	UpdateCheck  bool     `toml:"update_check"`
+	Locale       string   `toml:"locale"`
+	Editor       string   `toml:"editor"` // "" = i-mux's own (D138); else a terminal editor's command
+	// EditorOpen is where i-mux's editor opens files (D143): "beside" the
+	// agent, or "tab": an Editor tab of the project's own.
+	EditorOpen string            `toml:"editor_open"`
+	Handoff    Handoff           `toml:"handoff"`
+	Limits     Limits            `toml:"limits"`
+	Bus        Bus               `toml:"bus"`
+	Completion Completion        `toml:"completion"`
+	Notify     Notify            `toml:"notify"`
+	Paste      Paste             `toml:"paste"`
+	Explorer   Explorer          `toml:"explorer"`
+	Web        Web               `toml:"web"`
+	Engine     Engine            `toml:"engine"`
+	Workspace  Workspace         `toml:"workspace"`
+	Theme      theme.Config      `toml:"theme"`
+	Hooks      Hooks             `toml:"hooks"`
+	Agents     map[string]*Agent `toml:"agents"`
 }
+
+// EditorInTab reports whether i-mux's editor opens files in an Editor tab
+// of the project's own rather than beside the agent (D143).
+func (c *Config) EditorInTab() bool { return c.EditorOpen == "tab" }
 
 // Agent returns the configuration of agent id (never nil).
 func (c *Config) Agent(id string) *Agent {
@@ -322,6 +329,7 @@ func Default() *Config {
 		OnLimit:      "ask",
 		OnExit:       "shell",
 		OnPermission: "wait",
+		EditorOpen:   "beside",
 		ApproveWords: slices.Clone(DefaultApproveWords),
 		UpdateCheck:  true,
 		Handoff: Handoff{
@@ -548,6 +556,7 @@ func (c *Config) validate(src []byte) error {
 	}{
 		{"on_limit", c.OnLimit, []string{"ask", "auto", "off"}},
 		{"on_permission", c.OnPermission, []string{"wait", "approve"}},
+		{"editor_open", c.EditorOpen, []string{"beside", "tab"}},
 		{"on_arrival", c.Handoff.OnArrival, []string{"wait", "continue"}},
 		{"deliver", c.Handoff.Deliver, []string{"file", "inline"}},
 		{"icons", c.Workspace.Icons, []string{"auto", "nerd", "emoji"}},
