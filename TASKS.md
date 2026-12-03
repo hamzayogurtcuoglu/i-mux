@@ -1045,11 +1045,16 @@ Order: T135.1, T135.2, T135.3, T135.4, then T135.5.
     focuses the editor, × closes a saved file, the menu's Close Saved, × on an edited file makes
     the editor ask in sight, the section goes with the last file), three times in a row. Not
     tried on Windows here: the wake is the editor's and sidebars' existing one.
-- [ ] **T135.2 Where files open: beside the agent or in their own tab** · S · deps: T135.1
+- [ ] **T135.2 Where files open: beside the agent or in their own tab** · S · deps: T135.1 · D143
   - AC: Settings → Editor → "Open files": beside the agent (today's editor pane, the default) or
     in a tab of their own ("📝 Editor" in the tab bar, the editor at full width, one per
     project); a file opened from anywhere goes there and that tab is shown. The editor pane
     dragged into another tab (D141) stays the project's editor. e2e for both.
+  - Design (D143, §9.3 "Where files open"): `editor_open = "beside" | "tab"`; files go to the
+    project's editor used last (`@imux_editor_last`), else the Editor tab's, else any, its tab
+    shown; the first makes the tab (`@imux_editor_tab`, the opener's view) with its sidebar;
+    the tab's sidebar targets its editor and never opens "No agents"; snapshots record the tab
+    and a restore makes it again in its place.
 - [ ] **T135.3 File tabs reordered by dragging** · S
   - AC: in the editor's tab strip a file's tab dragged left or right takes that place, as in
     VS Code; the order is kept with the open files (and OPEN FILES follows it). Unit tests in
