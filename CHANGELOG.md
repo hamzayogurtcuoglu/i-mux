@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.91.0] - 2026-12-03
+
 ### Added
 
 - **The tab bar scrolls, as VS Code's tabs.** With more tabs than fit, only the tabs are cut:
