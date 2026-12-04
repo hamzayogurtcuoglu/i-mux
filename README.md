@@ -285,7 +285,7 @@ See [Configuration](docs/CONFIG.md) for every option.
 
 ## <img src="docs/images/icons/zap.svg" width="22" alt=""> Your phone
 
-Turn on **Phone** on the sidebar, scan the QR code, and your phone shows your agents and their
+Open **Remote** on the sidebar, choose **Connect a device…** and scan the QR code (or open its link on another computer): your phone shows your agents and their
 screens live, readable on a small screen: answer them, send a message or a photo, see what they
 changed, use a terminal, browse the project's files, commit and push, open a new agent, continue
 one in another CLI, check your limits. It notifies you when an
@@ -294,7 +294,7 @@ agent needs you and locks with Face ID or a fingerprint. At home on the same Wi-
 you run on your own server. Every message is encrypted with a key only your computer and your
 phone hold; through a relay the app comes from GitHub Pages and the relay carries only the
 encrypted messages. See the
-[user guide](docs/GUIDE.md#your-phone).
+[user guide](docs/GUIDE.md#your-phone-or-another-computer).
 
 ### Phone on WSL2
 
@@ -308,7 +308,7 @@ networking in
 networkingMode=mirrored
 ```
 
-Save the file, run `wsl --shutdown` in PowerShell, then reopen WSL. In WSL, run `imux phone`
+Save the file, run `wsl --shutdown` in PowerShell, then reopen WSL. In WSL, run `imux remote`
 and note the port in the address it prints. In **Administrator PowerShell**, allow that port
 through the WSL firewall (replace `8765` with your port):
 
@@ -316,7 +316,7 @@ through the WSL firewall (replace `8765` with your port):
 New-NetFirewallHyperVRule -Name imux-phone -DisplayName "i-mux Phone" -Direction Inbound -VMCreatorId '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -Protocol TCP -LocalPorts 8765 -Action Allow
 ```
 
-Finally, run `imux phone pair` in WSL and scan the new QR code.
+Finally, run `imux remote connect` in WSL and scan the new QR code.
 
 ## How the handoff works
 

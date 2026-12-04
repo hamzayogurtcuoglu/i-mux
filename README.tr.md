@@ -285,7 +285,7 @@ Tüm seçenekler için [Configuration](docs/CONFIG.md) belgesine bakın.
 
 ## <img src="docs/images/icons/zap.svg" width="22" alt=""> Telefonunuz
 
-Kenar panelde **Phone**'u açın, QR kodu okutun; telefonunuz agent'larınızı ve ekranlarını canlı
+Kenar panelde **Remote**'u açıp **Cihaz bağla…**'yı seçin, QR kodu okutun (ya da linkini başka bir bilgisayarda açın); telefonunuz agent'larınızı ve ekranlarını canlı
 ve küçük ekranda okunur gösterir: cevap verin, mesaj ya da fotoğraf gönderin, neyi değiştirdiklerine
 bakın, terminal kullanın, projenin dosyalarına bakın, commit ve push yapın, yeni agent açın, birini
 başka bir CLI'da devam ettirin, limitlerinize bakın. Bir agent sizi
@@ -294,7 +294,7 @@ beklediğinde bildirim gönderir ve Face ID ya da parmak iziyle kilitlenir. Evde
 [relay](https://github.com/hamzayogurtcuoglu/i-mux-relay) üzerinden. Her mesaj sadece
 bilgisayarınızın ve telefonunuzun bildiği bir anahtarla şifrelenir; relay üzerinden uygulama
 GitHub Pages'ten gelir, relay yalnızca şifreli mesajları taşır. Ayrıntılar
-[kullanım rehberinde](docs/GUIDE.md#your-phone) (İngilizce).
+[kullanım rehberinde](docs/GUIDE.md#your-phone-or-another-computer) (İngilizce).
 
 ### WSL2'de telefon bağlantısı
 
@@ -308,14 +308,14 @@ networkingMode=mirrored
 ```
 
 Dosyayı kaydedin, PowerShell'de `wsl --shutdown` çalıştırın ve WSL'yi yeniden açın. WSL'de
-`imux phone` çalıştırıp gösterilen adresteki port numarasını not edin. **Yönetici PowerShell**'de
+`imux remote` çalıştırıp gösterilen adresteki port numarasını not edin. **Yönetici PowerShell**'de
 WSL güvenlik duvarında bu porta izin verin (`8765` yerine kendi portunuzu yazın):
 
 ```powershell
 New-NetFirewallHyperVRule -Name imux-phone -DisplayName "i-mux Phone" -Direction Inbound -VMCreatorId '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -Protocol TCP -LocalPorts 8765 -Action Allow
 ```
 
-Son olarak WSL'de `imux phone pair` çalıştırıp yeni QR kodunu okutun.
+Son olarak WSL'de `imux remote connect` çalıştırıp yeni QR kodunu okutun.
 
 ## Devir nasıl çalışır
 

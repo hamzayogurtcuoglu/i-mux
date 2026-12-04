@@ -1030,13 +1030,17 @@ take the rail's other Remote (SSH machines) into it; make the popup look profess
     (`internal/workspace/remote.go`), `imux remote` in `commands_phone.go`. `TestRemoteView`,
     `TestRemoteThisComputer`, `TestDeviceMenu`. Connect / Connection open the old popup until
     T142.2.
-- [ ] **T142.2 The Connect dialog** · M · D156
+- [x] **T142.2 The Connect dialog** · M · D156
   - AC: `internal/remotedialog`: Connect and Connection pages, tabs, buttons, keys and mouse;
     QR, link (cut in the middle), via, countdown, Copy link, New code, Close; "✓ Connected"
     closes it; expired offers New code; Connection: On/Off, relay connect (a field) and
     disconnect, Tailscale https in the background, devices' Read only and Remove (confirmed).
   - AC: unit tests with a fake backend: render at several sizes, clicks and keys on each
     button, pairing seen, expiry, the relay field.
+  - Status: `internal/remotedialog` (Model, Render, Run); its Backend is
+    `internal/cli/commands_remote.go`; `newPairing` split out of `phonePair`, which prints the
+    link too; the old letter popup is gone. `TestConnectPage`, `TestConnectionPage`;
+    docs/GUIDE.md and the READMEs say Remote.
 - [ ] **T142.3 The app on a computer** · M · D157
   - AC: at ≥ 900 px the list and the screen side by side, the watched agent marked; a click on
     the screen takes the keyboard (keys and text sent, 25 ms batches), Esc Esc gives it back;

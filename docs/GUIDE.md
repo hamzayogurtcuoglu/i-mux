@@ -14,7 +14,7 @@ Everything i-mux does, view by view. For installation and a short tour, see the
 - [The editor](#the-editor)
 - [Web pages, live](#web-pages-live)
 - [Notifications](#notifications)
-- [Your phone](#your-phone)
+- [Your phone, or another computer](#your-phone-or-another-computer)
 - [Pasting images](#pasting-images)
 - [OpenCode](#opencode)
 - [The engine](#the-engine)
@@ -51,6 +51,7 @@ them) switches its view.
 | ⏰ | **Jobs:** the project's own agents (Claude Code's `.claude/agents/`, Copilot's `.github/agents/`, OpenCode's, `.agents/agents/` for any CLI, and your personal ones) and its skills, run now or on a schedule while i-mux is open, with nothing to fill in: what to do is in the agent or skill already written. **🚀** opens one Run panel where everything is chosen already: the installed CLI (Claude, Antigravity, Copilot, Codex, OpenCode; the agent's own first), the model (the CLI's list, or a name you type), when (now, every 5 or 15 minutes, every hour, every day at 09:00, or one such as `10m`, `2h`, `09:00 18:30`) and the access; **Enter** runs it. Its output opens and follows the run: each tool it calls with its result, then its answer; **s** stops it, **Esc** leaves it running. It runs headless in the project; the sidebar shows each one's time, CLI and model, its last report's first line (✓, or ✗ when it failed) and its next run, with a spinner and a badge on ⏰ while one runs; a click shows its output. A report notifies you; "nothing new" does not. **⋯** on every row (or a right-click): Run / Stop, Output, History, Continue in a pane, Schedule (or Change schedule), Pause, Open definition, Remove; for a skill also Add to Agent, Improve with Agent, Share with all agents and Delete skill. **✨** in the title writes a new skill (an agent you pick, or a blank `SKILL.md`); a skill whose front matter has a problem shows ⚠ and what is wrong |
 | 🔑 | **Env:** environments: sets of variables for any program in a pane, such as an API key or a token, a proxy, or another endpoint for an agent, each a `KEY=VALUE` file in `~/.imux/env/` (values are never shown). **+** opens a popup that asks the new one's name, then the editor in that popup, with examples (a token, a proxy; Claude Code on Z.ai's GLM Coding Plan or on OpenRouter, beside your own Claude subscription in other panes). Click one to apply it to the pane you are in: an agent asks first, then restarts with it and continues the same conversation; a shell at its prompt gets it at once. Everything i-mux starts in that pane later (a switch, the shell an agent exits to, a restored session) keeps it, and its border shows `🔑 name`. Click the pane's own (● this pane), or right-click any, for its menu: Remove from this pane, **New agent with it…**, Edit, Delete. A new agent can also start with one from the start: Agents' **+** → the agent → **🔑 With name…** → where (no restart). Also `imux env ls`, `imux env apply <name>`, `imux env clear`, `imux split <agent> --env <name>` |
 | 🔌 | **MCP:** every CLI's MCP servers in one table: a row per server, a column per installed CLI (✓ on, ○ off, – not there); the project's own (`.mcp.json`, `opencode.json`) are marked and only shown. A click opens a row's menu: **Copy to** the CLIs without it (one or all) or **Remove from** one; **+** adds a server (a command or a URL, its variables or headers) to the CLIs you pick. Each CLI's own `mcp` command writes its settings, so nothing else in them changes (OpenCode has no remove: i-mux takes the entry out of `opencode.json`, keeping a `.bak`). The first row, **i-mux agents**, is i-mux's own server: turn it on and your agents can ask each other (below) |
+| 📡 | **Remote** (above Limits): this computer from a phone or another computer (its access, its devices, Connect a device…), and your other computers over SSH (below) |
 | 📊 · ❓ | usage limits · every key |
 
 ## Keys
@@ -60,7 +61,7 @@ them) switches its view.
 | click a project · **+** next to **Projects** (or `o`) | switch to it (click the current one, or right-click any, to **close** it) · open another project: type a few letters of its name, Enter |
 | right-click an agent (or click the selected one) | its menu: **Rename…** (the name stays when the chat moves to another CLI, and History lists the conversation by it), **⑂ Fork…** or **Close agent…**. **Fork** asks where (right, left, down, up or a new tab) and opens a second conversation that starts with this one's whole history, the original left as it was: Claude Code and Codex fork it themselves, Copilot with its `/fork`; OpenCode and Antigravity have no fork of their own, so theirs starts with i-mux's summary of the conversation (**Fork (summary)…**). The fork is named `<name> ⑂`, and History marks it ⑂ (a conversation there has ⑂ Fork… too). Also `imux fork --place right\|left\|down\|up\|tab` |
 | click an agent · **+** next to **Agents** | go to it (in any project) · open a new agent, or a plain **Terminal**, then pick where: right, left, down, up or a new tab (`prefix v` / `prefix -` for right / down); **🔑 With name…** first starts it with one of your environments (see 🔑 Env); or **🌿 In a new worktree…**: a git worktree of its own (`<project>.worktrees/<branch>`), so two agents never edit the same files; it is listed under its project, whose menu then shows its diff, merges it into your branch or removes it (`imux worktree`); or **🌐 Web page…** |
-| **💻 Remote** on the rail (after Git) · its **+** (or `imux machine add user@host`) | your other computers, as VS Code's Remote Explorer: each machine with its state (● connected, ✕ offline), its projects under it and their agents under them; click a project or an agent to open it in a tab here (it connects again when the connection drops), click a machine to fold it, right-click it for its menu (open a folder there, a terminal there, reconnect, remove) · add a computer you reach with `ssh` (your keys, `~/.ssh/config` and known hosts; nothing is forwarded to it). Its agents' questions and finished work are notified here. The machine needs i-mux 0.61 or later (adding it offers to install it there) |
+| **📡 Remote** on the rail → **OTHER COMPUTERS** · its **+** (or `imux machine add user@host`) | your other computers, as VS Code's Remote Explorer: each machine with its state (● connected, ✕ offline), its projects under it and their agents under them; click a project or an agent to open it in a tab here (it connects again when the connection drops), click a machine to fold it, right-click it for its menu (open a folder there, a terminal there, reconnect, remove) · add a computer you reach with `ssh` (your keys, `~/.ssh/config` and known hosts; nothing is forwarded to it). Its agents' questions and finished work are notified here. The machine needs i-mux 0.61 or later (adding it offers to install it there) |
 | click an agent under **Continue this chat in** | the active pane continues in that agent, with the conversation (one that is not installed opens a small window with the command that installs it, and **Install now**) |
 | a section title (PROJECTS, AGENTS) · the wheel, or the scroll bar, when they do not fit | fold or unfold it · scroll them ("Continue this chat in" and the toolbar stay at the bottom) |
 | **⧉ History** (or `prefix S`) · **◔** on the rail | earlier conversations, named ones by their name (a conversation's **Rename…** names it; continuing it gives the agent its name back) (📌 Pin or unpin…, `p`, keeps one at the top; **🔍 Search their text…**, `/`, finds a conversation by anything said in it) · plan usage per window (Claude and Codex: 5-hour and weekly %; Copilot: monthly) |
@@ -288,14 +289,22 @@ of its project. A request to **another project** waits for you: a menu on that p
 **Deliver** or **Discard** (`[bus] cross_project`: `ask` by default, `allow`, `off`). A task's
 target may hand on a task once more, no further. Details: [the agent bus](AGENT-BUS.md).
 
-## Your phone
+## Your phone, or another computer
 
-**Phone** on the rail (above Limits), or `imux phone`, lets a phone see and answer your agents
-(D104). It is off until you turn it on.
+**Remote** on the rail (above Limits), or `imux remote`, lets a phone or another computer see and
+answer your agents (D104, D155). It is off until you turn it on. Its view has two parts: **THIS
+COMPUTER** — the **On / Off** pill turns access on and off, the line under it says how devices
+reach it, and each paired device is listed (a click: read only, or remove) — and **OTHER
+COMPUTERS**, the computers you reach over SSH ([Keys](#keys)).
 
-1. **Phone → Pair a phone…** (or `imux phone pair`) turns it on and shows a QR code. Scan it with
-   the phone's camera within two minutes; the page that opens is i-mux. Add it to the home screen
-   to open it like an app.
+1. **Remote → Connect a device…** (or `imux remote connect`) turns access on and opens the Connect
+   dialog: a QR code, its link, how it reaches this computer and the time left. Scan the code
+   with a phone's camera within two minutes, or press **Copy link** and open the link in a browser
+   on another computer; the page that opens is i-mux, and the dialog says **✓ Connected** and
+   closes. A code works once; **New code** makes another. On a phone, add the page to the home
+   screen to open it like an app. On a computer's wide window the agents are listed on the left
+   and the agent's screen beside them; click the screen to type straight into it (Esc twice
+   gives the keyboard back).
 2. The phone lists your projects and agents with their state (working, needs you, idle); one
    that needs you is at the top. Tap one to see its screen live, its lines wrapped to the phone at
    a readable size (A− / A+ change it; a double tap shows the whole screen instead, and back).
@@ -318,28 +327,29 @@ target may hand on a task once more, no further. Details: [the agent bus](AGENT-
 5. **⋯ at the top of the list** is the app's menu: **Limits** (each CLI's state and usage, as
    `imux limits`), **Auto-approve** on or off (the setting in Settings; turning it on asks first),
    **Notify me when an agent needs me** and **Lock with Face ID / fingerprint**. The last two need
-   an `https://` address: a relay's (the app then opens from GitHub Pages), or Tailscale's with **Phone → h** (`imux phone https on`, then
+   an `https://` address: a relay's (the app then opens from GitHub Pages), or Tailscale's with **Remote → Connection settings… → Tailscale HTTPS** (`imux remote https on`, then
    pair the phone again; your tailnet needs HTTPS certificates turned on once, which i-mux points
    you to). On an iPhone, open the app from the home screen too.
    Notifications come straight from your computer through your phone's push service, encrypted so
    that only your phone can read them; a locked app shows nothing until Face ID, a fingerprint or
    the phone's PIN unlocks it, and locks again after 10 minutes unused. A lost lock: forget the
-   phone on the computer (`f 1` in the Phone popup) and pair it again.
+   phone on the computer (its **Remove** in Remote) and connect it again.
 6. **At home** the phone reaches i-mux on the same Wi-Fi. **Anywhere**: with
    [Tailscale](https://tailscale.com) on the computer and the phone, the QR code carries its
    address and the phone reaches i-mux wherever it is, while the computer is on; or through a
    relay you run on a server of your own
-   ([i-mux-relay](https://github.com/hamzayogurtcuoglu/i-mux-relay), **Phone → c**). Through a
+   ([i-mux-relay](https://github.com/hamzayogurtcuoglu/i-mux-relay), **Remote → Connection
+   settings… → Connect a relay…**). Through a
    relay the QR code opens i-mux's app from GitHub Pages
    (`hamzayogurtcuoglu.github.io/i-mux/app/…`), the same for every computer you pair, and only
    the encrypted messages go through the relay; **▾** next to the title switches computers.
 
 Every message between the two is encrypted with a key that only they hold (it is in the QR code
 and never crosses the network); on an `https://` address the phone keeps it where not even the
-app's own code can read it out. In the Phone popup, `r 1` makes phone 1 only watch, `f 1` forgets
-it, `o` turns phone access off. On the phone, **⏻** at the top of the list turns it off from
-wherever you are (it asks first; only the computer turns it on again, with `o` or
-`imux phone on`, over a remote session too). While a relay or Tailscale's https is set up, i-mux serves the
+app's own code can read it out. In Remote, a device's menu (or **Connection settings…**) makes it
+only watch or removes it, and the **On / Off** pill turns access off. On the phone, **⏻** at the
+top of the list turns it off from wherever you are (it asks first; only the computer turns it on
+again, with the pill or `imux remote on`, over a remote session too). While a relay or Tailscale's https is set up, i-mux serves the
 phone only to this computer (they reach it from here), so the Wi-Fi's address no longer opens
 it; with neither, it listens on the Wi-Fi, and the first time Windows and macOS ask whether imux
 may accept incoming connections: allow it on private networks.
@@ -349,7 +359,7 @@ this repository with each release, not from the relay: the relay passes encrypte
 cannot read and never hands your phone a program, so neither its link nor its server reaches your
 phone's keys. Keep the link as you would a password all the same: a computer that has it can use
 the relay. A phone paired through a relay before i-mux 0.85.0 pairs again once (its old page says
-so); then forget its old entry in the Phone popup (`f`).
+so); then remove its old entry in Remote.
 
 ## Pasting images
 

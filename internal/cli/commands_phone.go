@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,6 +18,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/qr"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/remotedialog"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/version"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
@@ -66,7 +66,13 @@ func runPhone(e *Env, args []string) error {
 		return err
 	}
 	if *popup {
-		return phonePopup(e, st, self)
+		// The Connect dialog (D156): Remote's Connect a device… and
+		// Connection settings….
+		page := remotedialog.PageConnect
+		if len(pos) > 0 && pos[0] == "settings" {
+			page = remotedialog.PageConnection
+		}
+		return remoteDialog(e, st, self, page)
 	}
 	usage := &UsageError{Msg: i18n.T("cli.usage", phoneUsage)}
 	if len(pos) == 0 {
@@ -460,41 +466,56 @@ func findDevice(st *phone.Store, which string) (*phone.Device, error) {
 	return nil, fmt.Errorf("%s", i18n.T("phone.no_such", which))
 }
 
-// phonePair turns the server on, makes a pairing and shows its QR code,
-// then waits for the phone (or for the code to expire).
-func phonePair(e *Env, st *phone.Store, self string, quiet bool) error {
+// newPairing turns the server on and makes a pairing (D104, D156): its
+// link, the way it goes ("relay", "https", "lan", "tailscale") and when it
+// expires.
+func newPairing(st *phone.Store, self string) (remotedialog.Pairing, error) {
 	if err := st.SetOn(true); err != nil {
-		return err
+		return remotedialog.Pairing{}, err
 	}
 	info, err := st.Ensure(self)
 	if err != nil {
-		return err
+		return remotedialog.Pairing{}, err
 	}
 	// Through the relay when one is set up (D115), else the LAN's address
-	// (Tailscale's first: it reaches the phone anywhere).
+	// (Tailscale's first: it reaches the device anywhere).
 	relay := st.Relay()
 	addrs := phone.Addresses()
 	https := st.TailscaleHTTPS(context.Background()) // D120
 	if relay == nil && len(addrs) == 0 && https == "" {
-		return fmt.Errorf("%s", i18n.T("phone.no_network"))
+		return remotedialog.Pairing{}, fmt.Errorf("%s", i18n.T("phone.no_network"))
 	}
-	before, _ := st.Devices()
 	p, err := st.NewPairing(time.Now())
 	if err != nil {
-		return err
+		return remotedialog.Pairing{}, err
 	}
-	var u, note string
+	out := remotedialog.Pairing{Expires: time.Unix(p.Expires, 0)}
 	switch {
 	case relay != nil:
 		ver, _, _ := version.Info()
-		u, note = phone.RelayPairURL(relay, p, ver), i18n.T("phone.relay_pair")
+		out.URL, out.Via = phone.RelayPairURL(relay, p, ver), "relay"
 	case https != "": // D120
-		u, note = https+"/#p="+p.Token+"."+p.Key, i18n.T("phone.https_pair")
+		out.URL, out.Via = https+"/#p="+p.Token+"."+p.Key, "https"
 	case addrs[0].Kind == "lan":
-		u, note = phone.PairURL(addrs[0].IP, info.Port, p), i18n.T("phone.lan_only")
+		out.URL, out.Via = phone.PairURL(addrs[0].IP, info.Port, p), "lan"
 	default:
-		u, note = phone.PairURL(addrs[0].IP, info.Port, p), i18n.T("phone.tailscale")
+		out.URL, out.Via = phone.PairURL(addrs[0].IP, info.Port, p), "tailscale"
 	}
+	return out, nil
+}
+
+// pairNotes say how a pairing reaches this computer.
+var pairNotes = map[string]string{"relay": "phone.relay_pair", "https": "phone.https_pair", "lan": "phone.lan_only", "tailscale": "phone.tailscale"}
+
+// phonePair turns the server on, makes a pairing and shows its QR code and
+// link, then waits for the device (or for the code to expire).
+func phonePair(e *Env, st *phone.Store, self string, quiet bool) error {
+	before, _ := st.Devices()
+	pr, err := newPairing(st, self)
+	if err != nil {
+		return err
+	}
+	u, note := pr.URL, i18n.T(pairNotes[pr.Via])
 	code, err := qr.Encode(u)
 	if err != nil {
 		return err
@@ -502,6 +523,7 @@ func phonePair(e *Env, st *phone.Store, self string, quiet bool) error {
 	fmt.Fprint(e.Stdout, code.Terminal())
 	fmt.Fprintln(e.Stdout)
 	fmt.Fprintln(e.Stdout, i18n.T("phone.scan", int(phone.PairFor/time.Minute)))
+	fmt.Fprintln(e.Stdout, "  "+u) // the link, for a browser on another computer (D157)
 	fmt.Fprintln(e.Stdout, note)
 	if quiet {
 		return nil
@@ -517,119 +539,6 @@ func phonePair(e *Env, st *phone.Store, self string, quiet bool) error {
 	st.CancelPairing()
 	fmt.Fprintln(e.Stdout, "\n"+i18n.T("phone.expired"))
 	return nil
-}
-
-// phonePopup is the rail's Phone: the server's state, the phones, and a
-// letter for each thing to do.
-func phonePopup(e *Env, st *phone.Store, self string) error {
-	in := bufio.NewReader(os.Stdin)
-	for {
-		fmt.Fprint(e.Stdout, "\x1b[H\x1b[2J")
-		fmt.Fprintln(e.Stdout, i18n.T("phone.title")+"\n")
-		phoneStatus(e, st)
-		fmt.Fprintln(e.Stdout)
-		on := st.Running() != nil
-		toggle := i18n.T("phone.do_on")
-		if on {
-			toggle = i18n.T("phone.do_off")
-		}
-		fmt.Fprintln(e.Stdout, "  o  "+toggle)
-		fmt.Fprintln(e.Stdout, "  p  "+i18n.T("phone.do_pair"))
-		fmt.Fprintln(e.Stdout, "  c  "+i18n.T("phone.do_relay"))
-		if st.Relay() != nil {
-			fmt.Fprintln(e.Stdout, "  x  "+i18n.T("phone.do_relay_off"))
-		}
-		if st.Settings().HTTPS {
-			fmt.Fprintln(e.Stdout, "  h  "+i18n.T("phone.do_https_off"))
-		} else {
-			fmt.Fprintln(e.Stdout, "  h  "+i18n.T("phone.do_https"))
-		}
-		if ds, _ := st.Devices(); len(ds) > 0 {
-			fmt.Fprintln(e.Stdout, "  r  "+i18n.T("phone.do_readonly"))
-			fmt.Fprintln(e.Stdout, "  f  "+i18n.T("phone.do_forget"))
-		}
-		fmt.Fprint(e.Stdout, "\n"+i18n.T("phone.prompt"))
-		line, err := in.ReadString('\n')
-		f := strings.Fields(line)
-		if err != nil || len(f) == 0 {
-			return nil
-		}
-		var msg string
-		switch f[0] {
-		case "o":
-			if on {
-				phoneOff(st)
-			} else if err := phoneOn(&Env{Stdout: discard{}, Stderr: e.Stderr}, st, self); err != nil {
-				msg = err.Error()
-			}
-		case "p":
-			fmt.Fprint(e.Stdout, "\x1b[H\x1b[2J")
-			if err := phonePair(e, st, self, false); err != nil {
-				msg = err.Error()
-			} else {
-				fmt.Fprint(e.Stdout, "\n"+i18n.T("phone.press_enter"))
-				_, _ = in.ReadString('\n')
-			}
-		case "c":
-			// The link imux-relay printed, pasted here (D115).
-			fmt.Fprint(e.Stdout, "\n"+i18n.T("phone.paste_link"))
-			link, _ := in.ReadString('\n')
-			u, sec, err := phone.ParseRelayLink(link)
-			if err != nil {
-				msg = i18n.T("phone.relay_needs_secret")
-				break
-			}
-			fmt.Fprintln(e.Stdout)
-			if err := phoneSetRelay(e, st, self, u, sec); err != nil {
-				msg = err.Error()
-				break
-			}
-			fmt.Fprint(e.Stdout, "\n"+i18n.T("phone.press_enter"))
-			_, _ = in.ReadString('\n')
-		case "x":
-			if err := st.ClearRelay(); err != nil {
-				msg = err.Error()
-			}
-		case "h":
-			fmt.Fprintln(e.Stdout)
-			var err error
-			if st.Settings().HTTPS {
-				err = phoneHTTPSOff(e, st)
-			} else {
-				err = phoneHTTPSOn(e, st, self)
-			}
-			if err != nil {
-				msg = err.Error()
-				break
-			}
-			fmt.Fprint(e.Stdout, "\n"+i18n.T("phone.press_enter"))
-			_, _ = in.ReadString('\n')
-		case "r", "f":
-			if len(f) < 2 {
-				msg = i18n.T("phone.which")
-				break
-			}
-			d, err := findDevice(st, f[1])
-			if err != nil {
-				msg = err.Error()
-				break
-			}
-			if f[0] == "r" {
-				err = st.SetReadOnly(d.ID, !d.ReadOnly)
-			} else {
-				err = st.Forget(d.ID)
-			}
-			if err != nil {
-				msg = err.Error()
-			}
-		default:
-			msg = i18n.T("phone.unknown", f[0])
-		}
-		if msg != "" {
-			fmt.Fprint(e.Stdout, "\n"+msg+"\n"+i18n.T("phone.press_enter"))
-			_, _ = in.ReadString('\n')
-		}
-	}
 }
 
 type discard struct{}
