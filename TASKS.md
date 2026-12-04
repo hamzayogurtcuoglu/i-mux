@@ -1012,6 +1012,33 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M142: Remote: other devices and other computers in one place, and a real Connect dialog (added 2026-12-04)
+
+User request: open the pairing link on another PC as well as on a phone; rename Phone to Remote,
+take the rail's other Remote (SSH machines) into it; make the popup look professional.
+
+- [ ] **T142.1 The Remote view** · M · D155
+  - AC: the rail has one Remote item, above Limits, that opens `ViewRemote`; the Phone item and
+    the top Remote item are gone; the view shows THIS COMPUTER (On/Off pill that toggles, how it
+    is reached, the devices with their menu, Connect a device…, Connection settings…) and OTHER
+    COMPUTERS (the machines, + to add); both fold; the badges stay on the icon.
+  - AC: `imux remote` with every `imux phone` subcommand; `imux phone` still works, hidden;
+    user-facing words say device / Remote.
+  - AC: unit tests: the rail's items; the view with access off, on through a relay, with devices
+    and with machines; the clicks' actions.
+- [ ] **T142.2 The Connect dialog** · M · D156
+  - AC: `internal/remotedialog`: Connect and Connection pages, tabs, buttons, keys and mouse;
+    QR, link (cut in the middle), via, countdown, Copy link, New code, Close; "✓ Connected"
+    closes it; expired offers New code; Connection: On/Off, relay connect (a field) and
+    disconnect, Tailscale https in the background, devices' Read only and Remove (confirmed).
+  - AC: unit tests with a fake backend: render at several sizes, clicks and keys on each
+    button, pairing seen, expiry, the relay field.
+- [ ] **T142.3 The app on a computer** · M · D157
+  - AC: at ≥ 900 px the list and the screen side by side, the watched agent marked; a click on
+    the screen takes the keyboard (keys and text sent, 25 ms batches), Esc Esc gives it back;
+    narrower nothing changes.
+  - AC: the server allows Home, End, PPage, NPage, DC and C-a … C-z; a read-only device is still
+    refused; a test for the new keys and for an unknown one.
 ## M141: Fork a conversation (added 2026-12-04)
 
 User request: a right-click on an agent in the left panel offers Fork, as the CLIs have: a
