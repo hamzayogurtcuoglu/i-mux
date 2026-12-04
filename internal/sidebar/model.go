@@ -26,6 +26,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/oldnames"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/skills"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
@@ -198,6 +199,7 @@ type Model struct {
 	SCMClosed map[string]bool // folded folders of the tree ("side:path"), per sidebar
 	Auto      []AutoItem      // the project's agents and skills with their schedules (Scheduler view)
 	Machines  []MachineView   // other computers and their projects (D73)
+	Access    AccessView      // this computer's remote access (Remote view, D155)
 	Envs      []EnvRow        // the environments (Env view, D84)
 	MCP       []MCPRow        // every CLI's MCP servers (MCP view, D123)
 	MCPCLIs   []string        // the installed CLIs, the MCP view's columns
@@ -793,6 +795,9 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		}
 	}
 	gatherAuto(&m, cwd, skills.Root)
+	if m.View == ViewRemote {
+		m.Access = readAccess(phone.DefaultStore())
+	}
 	if m.View == ViewEnv {
 		m.Envs = gatherEnvs()
 	}

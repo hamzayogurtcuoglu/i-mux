@@ -14,65 +14,68 @@ type ActionKind int
 
 // Actions.
 const (
-	ActNone        ActionKind = iota
-	ActFocus                  // focus pane Pane (switching project if needed)
-	ActSwitch                 // continue the target pane in Agent (with context)
-	ActSplitH                 // split the target pane side by side (agent chooser)
-	ActSplitV                 // split it one above the other
-	ActSessions               // session picker
-	ActLimits                 // limits popup
-	ActPhone                  // the Phone popup (D104)
-	ActKeys                   // keys help
-	ActProject                // switch the client to project Session
-	ActOpen                   // ask for a folder and open it as a project
-	ActRename                 // ask for a name for the target pane
-	ActNewAgent               // split the target pane (direction by its shape) with an agent chooser
-	ActChanges                // menu of the changed files, each opening its diff
-	ActProjectMenu            // menu of project Session (go to it, close it)
-	ActAgentMenu              // menu of agent Pane (go to it, rename it, close it)
-	ActFold                   // fold or unfold section Section
-	ActDiff                   // show the diff of Path
-	ActView                   // show view Section on the activity rail
-	ActToggleDir              // open or close folder Path in the explorer
-	ActOpenFile               // show file Path
-	ActSearch                 // the Search view, the cursor in its query box (D140)
-	ActGit                    // run git action Section on Path (Status "?" = untracked)
-	ActGitConfirm             // ask, then run git action Section (discards)
-	ActCommit                 // commit the commit box's message, or ask for one in the box (D65)
-	ActGitPopup               // run git action Section in a popup (push, pull, sync, show Path)
-	ActFileMenu               // the menu of file Path (edit, view, VS Code)
-	ActRefresh                // redraw
-	ActCommitBox              // the commit box: the cursor goes in, at Section's row ("from:to" of its text) where clicked (D65)
-	ActSettings               // the Settings menu
-	ActGoto                   // Go to File (the editor's Ctrl+P)
-	ActSkillNew               // the New skill dialog: an agent writes a skill, or a blank SKILL.md (D32)
-	ActSkillMenu              // the menu of skill Path (open, view, add, improve, share, delete)
-	ActScroll                 // scroll the list to row Section (a click on its scroll bar)
-	ActSCM                    // Source Control: `imux __scm Section Path` (a menu, a Quick Pick, a prompt; D58)
-	ActSCMDir                 // fold or unfold a folder of Source Control's tree ("side:path" in Path)
-	ActSCMMenuAt              // Source Control's menu of file Path (side Section, Status) or commit Path (Section "commit") at the pointer
-	ActAuto                   // the Scheduler: `imux __auto Section Path` (run, log, stop; D61)
-	ActAutoMenu               // the Scheduler's menu of definition Path at the pointer
-	ActFileOp                 // the explorer title's `imux __file Section` (new-file, new-folder) in the selected folder (D63)
-	ActCollapse               // close every folder of the explorer (D63)
-	ActMachineMenu            // the menu of machine Path (D73)
-	ActMachineOpen            // open machine Path's project Session (its pane Pane) here (D73)
-	ActMachineAdd             // add a machine: a popup asks its destination (D74)
-	ActEnvApply               // apply environment Path to the target pane (D84)
-	ActEnvMenu                // the menu of environment Path (D84)
-	ActEnvNew                 // a new environment: the New environment dialog asks its name (D84, T89.7)
-	ActMCPMenu                // the menu of MCP server Path (Section: its scope) (D123)
-	ActMCPAdd                 // add an MCP server: the dialog in a popup (D123)
-	ActSearchOpen             // the Search view: open match Section ("line:col:len") of file Path (D140)
-	ActSearchFold             // ... fold or unfold file Path's matches
-	ActSearchDo               // ... a button: Section (refresh, clear, case, replace-all, dismiss …)
-	ActSearchBox              // ... the cursor into a box, where clicked (Section "box:first rune:column")
-	ActEditorShow             // OPEN FILES: show file Path in editor pane Pane (Status "preview": a preview tab) (D142)
-	ActEditorClose            // ... close it there (the editor asks when it has edits)
-	ActEditorMenu             // ... the menu of file Path of editor pane Pane, at the pointer
-	ActEditorAll              // ... the title's buttons: operation Section in every editor pane
-	ActEditorMore             // ... "+N more…": a menu of the files the section has no room for
-	ActEditorFocus            // ... a group's row: focus editor pane Pane
+	ActNone           ActionKind = iota
+	ActFocus                     // focus pane Pane (switching project if needed)
+	ActSwitch                    // continue the target pane in Agent (with context)
+	ActSplitH                    // split the target pane side by side (agent chooser)
+	ActSplitV                    // split it one above the other
+	ActSessions                  // session picker
+	ActLimits                    // limits popup
+	ActRemoteConnect             // the Connect dialog: pair a device (D156)
+	ActRemoteSettings            // the Connect dialog's Connection page (D156)
+	ActRemoteToggle              // remote access on or off (D155)
+	ActDeviceMenu                // the menu of paired device Path (D155)
+	ActKeys                      // keys help
+	ActProject                   // switch the client to project Session
+	ActOpen                      // ask for a folder and open it as a project
+	ActRename                    // ask for a name for the target pane
+	ActNewAgent                  // split the target pane (direction by its shape) with an agent chooser
+	ActChanges                   // menu of the changed files, each opening its diff
+	ActProjectMenu               // menu of project Session (go to it, close it)
+	ActAgentMenu                 // menu of agent Pane (go to it, rename it, close it)
+	ActFold                      // fold or unfold section Section
+	ActDiff                      // show the diff of Path
+	ActView                      // show view Section on the activity rail
+	ActToggleDir                 // open or close folder Path in the explorer
+	ActOpenFile                  // show file Path
+	ActSearch                    // the Search view, the cursor in its query box (D140)
+	ActGit                       // run git action Section on Path (Status "?" = untracked)
+	ActGitConfirm                // ask, then run git action Section (discards)
+	ActCommit                    // commit the commit box's message, or ask for one in the box (D65)
+	ActGitPopup                  // run git action Section in a popup (push, pull, sync, show Path)
+	ActFileMenu                  // the menu of file Path (edit, view, VS Code)
+	ActRefresh                   // redraw
+	ActCommitBox                 // the commit box: the cursor goes in, at Section's row ("from:to" of its text) where clicked (D65)
+	ActSettings                  // the Settings menu
+	ActGoto                      // Go to File (the editor's Ctrl+P)
+	ActSkillNew                  // the New skill dialog: an agent writes a skill, or a blank SKILL.md (D32)
+	ActSkillMenu                 // the menu of skill Path (open, view, add, improve, share, delete)
+	ActScroll                    // scroll the list to row Section (a click on its scroll bar)
+	ActSCM                       // Source Control: `imux __scm Section Path` (a menu, a Quick Pick, a prompt; D58)
+	ActSCMDir                    // fold or unfold a folder of Source Control's tree ("side:path" in Path)
+	ActSCMMenuAt                 // Source Control's menu of file Path (side Section, Status) or commit Path (Section "commit") at the pointer
+	ActAuto                      // the Scheduler: `imux __auto Section Path` (run, log, stop; D61)
+	ActAutoMenu                  // the Scheduler's menu of definition Path at the pointer
+	ActFileOp                    // the explorer title's `imux __file Section` (new-file, new-folder) in the selected folder (D63)
+	ActCollapse                  // close every folder of the explorer (D63)
+	ActMachineMenu               // the menu of machine Path (D73)
+	ActMachineOpen               // open machine Path's project Session (its pane Pane) here (D73)
+	ActMachineAdd                // add a machine: a popup asks its destination (D74)
+	ActEnvApply                  // apply environment Path to the target pane (D84)
+	ActEnvMenu                   // the menu of environment Path (D84)
+	ActEnvNew                    // a new environment: the New environment dialog asks its name (D84, T89.7)
+	ActMCPMenu                   // the menu of MCP server Path (Section: its scope) (D123)
+	ActMCPAdd                    // add an MCP server: the dialog in a popup (D123)
+	ActSearchOpen                // the Search view: open match Section ("line:col:len") of file Path (D140)
+	ActSearchFold                // ... fold or unfold file Path's matches
+	ActSearchDo                  // ... a button: Section (refresh, clear, case, replace-all, dismiss …)
+	ActSearchBox                 // ... the cursor into a box, where clicked (Section "box:first rune:column")
+	ActEditorShow                // OPEN FILES: show file Path in editor pane Pane (Status "preview": a preview tab) (D142)
+	ActEditorClose               // ... close it there (the editor asks when it has edits)
+	ActEditorMenu                // ... the menu of file Path of editor pane Pane, at the pointer
+	ActEditorAll                 // ... the title's buttons: operation Section in every editor pane
+	ActEditorMore                // ... "+N more…": a menu of the files the section has no room for
+	ActEditorFocus               // ... a group's row: focus editor pane Pane
 )
 
 // Action is a row's action.

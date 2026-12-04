@@ -444,7 +444,7 @@ func (s *sidebar) draw() {
 func isMenu(k ActionKind) bool {
 	switch k {
 	case ActFileMenu, ActSkillMenu, ActProjectMenu, ActAgentMenu, ActSettings, ActSCMMenuAt, ActAutoMenu, ActMachineMenu, ActEnvMenu, ActMCPMenu,
-		ActEditorMenu, ActEditorMore:
+		ActEditorMenu, ActEditorMore, ActDeviceMenu:
 		return true
 	}
 	return false
@@ -622,7 +622,7 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 			menu = Action{Kind: ActMachineMenu, Path: a.Path}
 		case ActEnvApply, ActEnvMenu:
 			menu = Action{Kind: ActEnvMenu, Path: a.Path}
-		case ActMCPMenu:
+		case ActMCPMenu, ActDeviceMenu:
 			menu = a
 		case ActToggleDir:
 			menu = Action{Kind: ActFileMenu, Path: a.Path, Section: MenuFolder}
@@ -1232,8 +1232,15 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 		s.spawn(append([]string{"__menu", "--sessions"}, tgt...))
 	case ActLimits:
 		s.spawn(append([]string{"__menu", "--limits"}, tgt...))
-	case ActPhone:
-		s.spawn(append([]string{"__menu", "--phone"}, tgt...))
+	case ActRemoteConnect:
+		// Pair a device: the Connect dialog (D156).
+		s.popup(client, "74", "90%", "remote", "connect", "--popup")
+	case ActRemoteSettings:
+		s.popup(client, "74", "90%", "remote", "settings", "--popup")
+	case ActRemoteToggle:
+		s.spawn([]string{"remote", "toggle"})
+	case ActDeviceMenu:
+		s.spawn(append([]string{"remote", "device-menu", a.Path, "--pane", target}, clientArgs(client)...))
 	case ActKeys:
 		s.spawn(append([]string{"__menu", "--keys"}, tgt...))
 	case ActRename:

@@ -28,37 +28,6 @@ func machineStatus(st machine.State) (string, string) {
 	return "○ " + i18n.T("machine.connecting"), muted
 }
 
-// renderRemote is the Remote view (D74), a tree as VS Code's Remote
-// Explorer: REMOTE and + (add a machine); each machine with its state, its
-// projects under it and their agents under them.
-func renderRemote(m Model, w, h int) ([]Line, ListView) {
-	ic := m.icons()
-	add := button(ic.Add, muted, Action{Kind: ActMachineAdd})
-	add.Tip = i18n.T("machine.add_tip")
-	head, style := " "+i18n.T("sidebar.remote"), title
-	if m.Tip != "" {
-		head, style = " "+m.Tip, tipStyle
-	}
-	out := []Line{buttons(w, Cell{Text: style + fit(head, w-add.W) + reset}, add)}
-	var rows []Line
-	if len(m.Machines) == 0 {
-		rows = []Line{{Text: strings.Repeat(" ", w)}}
-		for _, l := range wrapWords(i18n.T("machine.empty"), w-3) {
-			rows = append(rows, Line{Text: muted + fit("  "+l, w) + reset})
-		}
-		rows = append(rows, Line{Text: strings.Repeat(" ", w)},
-			Line{Text: cyan + fit("  "+ic.Add+" "+i18n.T("machine.add_row"), w) + reset, Action: Action{Kind: ActMachineAdd}})
-	}
-	for _, mv := range m.Machines {
-		rows = append(rows, machineTree(mv, m.Fold[foldMachine+mv.Name], w, m.Now, m.Tick, ic)...)
-	}
-	n := 0
-	if h > 0 {
-		n = h - len(out)
-	}
-	return withList(out, rows, m.Scroll, n, w)
-}
-
 // machineTree is a machine's row and, unless it is folded, its projects
 // and their agents; a machine that is not connected is dimmed as it was
 // last.

@@ -228,7 +228,7 @@ func TestRailSchedule(t *testing.T) {
 			schedRow = i
 		}
 	}
-	if schedRow != 15 { // after Remote (D74)
+	if schedRow != 12 { // after Git: Remote is at the bottom since D155
 		t.Fatalf("Jobs icon at row %d", schedRow)
 	}
 	if p := Plain(sc.Lines[schedRow].Text); !strings.Contains(p, "⏰") || !strings.Contains(p, "2") {
@@ -249,12 +249,13 @@ func TestRailSchedule(t *testing.T) {
 			}
 		}
 		// Search is a view (D140); Env (D84) and MCP (D123) are the
-		// seventh and eighth: under 14 rows they are below the pane.
+		// sixth and seventh: under 14 rows they are below the pane, and
+		// Remote, at the bottom with Limits since D155, too.
 		want := 8
 		if h < 14 {
 			want = 6
 		}
-		if len(views) != want || !views[ViewAuto] || !views[ViewRemote] {
+		if len(views) != want || !views[ViewAuto] || views[ViewRemote] != (h >= 14) {
 			t.Errorf("h=%d: views %v", h, views)
 		}
 	}

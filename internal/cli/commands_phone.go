@@ -25,10 +25,16 @@ import (
 
 func init() {
 	register(&command{
-		Name:    "phone",
-		Summary: "cmd.phone",
-		Args:    "[on | off | pair | devices [--json] | readonly <phone> on|off | forget <phone> | relay [<link> | <url> --secret S | off] | https [on|off]] [--popup]",
+		Name:    "remote",
+		Summary: "cmd.remote",
+		Args:    "[on | off | toggle | connect | settings | devices [--json] | readonly <device> on|off | forget <device> | relay [<link> | <url> --secret S | off] | https [on|off]] [--popup]",
 		Run:     runPhone,
+	})
+	// Its name before D155, for scripts.
+	register(&command{
+		Name:   "phone",
+		Hidden: true,
+		Run:    runPhone,
 	})
 	register(&command{
 		Name:   "__phone-serve",
@@ -37,15 +43,19 @@ func init() {
 	})
 }
 
-const phoneUsage = "phone [on | off | pair | devices [--json] | readonly <phone> on|off | forget <phone> | relay [<link> | <url> --secret S | off] | https [on|off]] [--popup]"
+const phoneUsage = "remote [on | off | toggle | connect | settings | devices [--json] | readonly <device> on|off | forget <device> | relay [<link> | <url> --secret S | off] | https [on|off]] [--popup]"
 
-// runPhone is the workspace from a phone (D104): its server on and off,
-// pairing a phone with a QR code, and the paired phones.
+// runPhone is `imux remote` (D155; `imux phone` before it, D104): the
+// server on and off, pairing a device with a QR code or its link, and the
+// paired devices.
 func runPhone(e *Env, args []string) error {
-	fs := newFlags(e, "phone")
-	popup := fs.Bool("popup", false, "the Phone popup (the rail's Phone)")
+	fs := newFlags(e, "remote")
+	popup := fs.Bool("popup", false, "the Connect dialog (Remote's Connect a device…)")
 	asJSON := fs.Bool("json", false, "devices: print JSON")
 	secret := fs.String("secret", "", "relay: the relay's secret (imux-relay prints it)")
+	paneF := fs.String("pane", "", "device-menu: the sidebar's pane")
+	clientF := fs.String("client", "", "device-menu: the client")
+	confirm := fs.Bool("confirm", false, "device-menu: ask before removing it")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -63,6 +73,13 @@ func runPhone(e *Env, args []string) error {
 		phoneStatus(e, st)
 		return nil
 	}
+	// What changes access or a device shows in the Remote views at once.
+	defer func() {
+		switch pos[0] {
+		case "on", "off", "toggle", "readonly", "forget", "relay", "https":
+			refreshRemote(e)
+		}
+	}()
 	switch pos[0] {
 	case "on":
 		return phoneOn(e, st, self)
@@ -70,8 +87,31 @@ func runPhone(e *Env, args []string) error {
 		phoneOff(st)
 		fmt.Fprintln(e.Stdout, i18n.T("phone.turned_off"))
 		return nil
-	case "pair":
+	case "toggle":
+		// The Remote view's On / Off pill (D155).
+		if st.Settings().On {
+			phoneOff(st)
+			return nil
+		}
+		return phoneOn(&Env{Stdout: discard{}, Stderr: e.Stderr}, st, self)
+	case "device-menu":
+		if len(pos) != 2 {
+			return usage
+		}
+		w, _, err := newWorkspace(e, false)
+		if err != nil {
+			return err
+		}
+		m := w.DeviceMenu(st, pos[1], *paneF, *clientF)
+		if *confirm {
+			m = w.DeviceRemoveMenu(st, pos[1], *paneF, *clientF)
+		}
+		return w.Show(context.Background(), m, *clientF, *paneF)
+	case "pair", "connect":
 		return phonePair(e, st, self, false)
+	case "settings":
+		phoneStatus(e, st)
+		return nil
 	case "devices":
 		ds, err := st.Devices()
 		if err != nil {
@@ -596,12 +636,22 @@ type discard struct{}
 
 func (discard) Write(p []byte) (int, error) { return len(p), nil }
 
-// showPhone opens the Phone popup on client (the rail's Phone).
+// showPhone opens the Connect dialog on client (`__menu --phone`: the
+// rail's Phone before D155, which a sidebar started before an update may
+// still ask for).
 func showPhone(w *workspace.WS, client string) error {
 	c := engine.Cmd{"display-popup"}
 	if client != "" {
 		c = append(c, "-c", client)
 	}
 	c = append(c, "-E", "-w", "72", "-h", "90%")
-	return w.T.Spawn(append(c, engine.Program(w.Self, "phone", "--popup")...))
+	return w.T.Spawn(append(c, engine.Program(w.Self, "remote", "connect", "--popup")...))
+}
+
+// refreshRemote redraws the sidebars, whose Remote view reads access and
+// the devices when it gathers (D155).
+func refreshRemote(e *Env) {
+	if w, _, err := newWorkspace(e, false); err == nil {
+		w.RefreshSidebars(context.Background())
+	}
 }

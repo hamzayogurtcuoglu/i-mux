@@ -19,7 +19,7 @@ const (
 	ViewSearch   = "search" // VS Code's Search view (D140)
 	ViewChanges  = "changes"
 	ViewAuto     = "schedule" // the Scheduler: the project's agents and skills on a schedule (D61)
-	ViewRemote   = "remote"   // other computers over SSH (D74)
+	ViewRemote   = "remote"   // this computer from elsewhere, and other computers over SSH (D155, D74)
 	ViewEnv      = "env"      // the environments a pane runs with (D84)
 	ViewMCP      = "mcp"      // every CLI's MCP servers (D123)
 	OptView      = "@imux_view"
@@ -327,13 +327,13 @@ const (
 )
 
 // railIcons are the rail's icons per theme: agents, files, search, git,
-// limits, help, settings, jobs, remote, env, phone, MCP. Nerd Font
+// limits, help, settings, jobs, remote (D155), env, MCP. Nerd Font
 // codicons (v3): hubot, files, search, source_control, dashboard, question,
-// settings-gear, watch, remote-explorer, key; Font Awesome's mobile; and
-// codicon plug (every Nerd Font v3 has it; codicon mcp is newer).
-var railIcons = map[string][12]string{
-	IconsNerd:  {"\ueb08", "\ueaf0", "\uea6d", "\uea68", "\ueacd", "\ueb32", "\ueb51", "\ueb7c", "\ueb39", "\ueb11", "\uf10b", "\ueb2d"},
-	IconsEmoji: {"🤖", "📁", "🔍", "🔀", "📊", "❓", "🔧", "⏰", "💻", "🔑", "📱", "🔌"},
+// settings-gear, watch, remote-explorer, key and plug (every Nerd Font v3
+// has it; codicon mcp is newer).
+var railIcons = map[string][11]string{
+	IconsNerd:  {"\ueb08", "\ueaf0", "\uea6d", "\uea68", "\ueacd", "\ueb32", "\ueb51", "\ueb7c", "\ueb39", "\ueb11", "\ueb2d"},
+	IconsEmoji: {"🤖", "📁", "🔍", "🔀", "📊", "❓", "🔧", "⏰", "📡", "🔑", "🔌"},
 }
 
 // railItems are the rail's icons: the views at the top, then the bottom
@@ -348,12 +348,12 @@ func railItems(theme string) (top, bottom []railItem) {
 		{icon: ic[1], label: "rail.files", view: ViewExplorer},
 		{icon: ic[2], label: "rail.search", view: ViewSearch},
 		{icon: ic[3], label: "rail.git", view: ViewChanges},
-		{icon: ic[8], label: "rail.remote", view: ViewRemote},
 		{icon: ic[7], label: "rail.schedule", view: ViewAuto},
 		{icon: ic[9], label: "rail.env", view: ViewEnv},
-		{icon: ic[11], label: "rail.mcp", view: ViewMCP},
+		{icon: ic[10], label: "rail.mcp", view: ViewMCP},
 	}, []railItem{
-		{icon: ic[10], label: "rail.phone", action: Action{Kind: ActPhone}},
+		{icon: ic[8], label: "rail.remote", view: ViewRemote}, // D155: what was Phone
+
 		{icon: ic[4], label: "rail.limits", action: Action{Kind: ActLimits}},
 		{icon: ic[6], label: "rail.settings", action: Action{Kind: ActSettings}},
 		{icon: ic[5], label: "rail.help", action: Action{Kind: ActKeys}},

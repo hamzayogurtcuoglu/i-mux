@@ -1017,7 +1017,7 @@ slow (about a second).
 User request: open the pairing link on another PC as well as on a phone; rename Phone to Remote,
 take the rail's other Remote (SSH machines) into it; make the popup look professional.
 
-- [ ] **T142.1 The Remote view** · M · D155
+- [x] **T142.1 The Remote view** · M · D155
   - AC: the rail has one Remote item, above Limits, that opens `ViewRemote`; the Phone item and
     the top Remote item are gone; the view shows THIS COMPUTER (On/Off pill that toggles, how it
     is reached, the devices with their menu, Connect a device…, Connection settings…) and OTHER
@@ -1026,6 +1026,10 @@ take the rail's other Remote (SSH machines) into it; make the popup look profess
     user-facing words say device / Remote.
   - AC: unit tests: the rail's items; the view with access off, on through a relay, with devices
     and with machines; the clicks' actions.
+  - Status: `internal/sidebar/remote.go` (`readAccess`, `renderRemote`), `WS.DeviceMenu`
+    (`internal/workspace/remote.go`), `imux remote` in `commands_phone.go`. `TestRemoteView`,
+    `TestRemoteThisComputer`, `TestDeviceMenu`. Connect / Connection open the old popup until
+    T142.2.
 - [ ] **T142.2 The Connect dialog** · M · D156
   - AC: `internal/remotedialog`: Connect and Connection pages, tabs, buttons, keys and mouse;
     QR, link (cut in the middle), via, countdown, Copy link, New code, Close; "✓ Connected"
