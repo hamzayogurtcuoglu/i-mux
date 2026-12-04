@@ -1012,6 +1012,21 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M143: Remote, clearer, and its code fits (added 2026-12-04)
+
+User report on v0.96.0 (screenshot): the line "Off: no device can reach it" opens the same page as
+Connection settings…; Connect a device and Connection settings read alike; the QR code did not
+show, only its link.
+
+- [ ] **T143.1 One thing per row, Access settings** · S · D158
+  - AC: the reach line has no action; the title's button connects a device; the row and the
+    dialog's tab say Access settings (Erişim ayarları); the page says what it is for.
+- [ ] **T143.2 The code first, and it fits** · S · D158
+  - AC: `qr.EncodeCompact` (level L first) and `Code.TerminalQuiet(2)`; the Connect page: the
+    code under the tabs, the link under it, compacted in steps when short; the popup 95% high.
+  - AC: tests: the relay's code is drawn in a 74×40 popup, the link under it; at 74×30 the
+    window-too-small sentence; a QR at level L decodes the same text (the qr package's test).
+
 ## M142: Remote: other devices and other computers in one place, and a real Connect dialog (added 2026-12-04)
 
 User request: open the pairing link on another PC as well as on a phone; rename Phone to Remote,
