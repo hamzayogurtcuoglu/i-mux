@@ -634,6 +634,8 @@ func (m *Model) connectPage(f *frame, h int) {
 func (m *Model) connectionPage(f *frame) {
 	w, st := f.w, m.st
 	f.add("")
+	f.text(i18n.T("rd.settings_intro"), muted, 1)
+	f.add("")
 	// Access.
 	state, color, note := "○ "+i18n.T("rd.off"), muted, i18n.T("rd.access_off_note")
 	toggle := spec{"on", i18n.T("rd.turn_on")}

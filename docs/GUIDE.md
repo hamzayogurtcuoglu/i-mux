@@ -327,7 +327,7 @@ COMPUTERS**, the computers you reach over SSH ([Keys](#keys)).
 5. **⋯ at the top of the list** is the app's menu: **Limits** (each CLI's state and usage, as
    `imux limits`), **Auto-approve** on or off (the setting in Settings; turning it on asks first),
    **Notify me when an agent needs me** and **Lock with Face ID / fingerprint**. The last two need
-   an `https://` address: a relay's (the app then opens from GitHub Pages), or Tailscale's with **Remote → Connection settings… → Tailscale HTTPS** (`imux remote https on`, then
+   an `https://` address: a relay's (the app then opens from GitHub Pages), or Tailscale's with **Remote → Access settings… → Tailscale HTTPS** (`imux remote https on`, then
    pair the phone again; your tailnet needs HTTPS certificates turned on once, which i-mux points
    you to). On an iPhone, open the app from the home screen too.
    Notifications come straight from your computer through your phone's push service, encrypted so
@@ -338,7 +338,7 @@ COMPUTERS**, the computers you reach over SSH ([Keys](#keys)).
    [Tailscale](https://tailscale.com) on the computer and the phone, the QR code carries its
    address and the phone reaches i-mux wherever it is, while the computer is on; or through a
    relay you run on a server of your own
-   ([i-mux-relay](https://github.com/hamzayogurtcuoglu/i-mux-relay), **Remote → Connection
+   ([i-mux-relay](https://github.com/hamzayogurtcuoglu/i-mux-relay), **Remote → Access
    settings… → Connect a relay…**). Through a
    relay the QR code opens i-mux's app from GitHub Pages
    (`hamzayogurtcuoglu.github.io/i-mux/app/…`), the same for every computer you pair, and only
@@ -346,7 +346,7 @@ COMPUTERS**, the computers you reach over SSH ([Keys](#keys)).
 
 Every message between the two is encrypted with a key that only they hold (it is in the QR code
 and never crosses the network); on an `https://` address the phone keeps it where not even the
-app's own code can read it out. In Remote, a device's menu (or **Connection settings…**) makes it
+app's own code can read it out. In Remote, a device's menu (or **Access settings…**) makes it
 only watch or removes it, and the **On / Off** pill turns access off. On the phone, **⏻** at the
 top of the list turns it off from wherever you are (it asks first; only the computer turns it on
 again, with the pill or `imux remote on`, over a remote session too). While a relay or Tailscale's https is set up, i-mux serves the

@@ -111,7 +111,7 @@ func TestConnectPage(t *testing.T) {
 	run(m, m.StartPairing())
 	text := screen(m, 74, 40)
 	for _, want := range []string{
-		"📡 Remote", "Connect a device", "Connection", "Scan the code with a phone, or open the link", "https://relay.example.net/r/", "…", "-cut",
+		"📡 Remote", "Connect a device", "Access settings", "Scan the code with a phone, or open the link", "https://relay.example.net/r/", "…", "-cut",
 		"● Through your relay, from anywhere · 2:00 left · works once", "Copy link", "New code", "Close", "Tab moves",
 	} {
 		if !strings.Contains(text, want) {
