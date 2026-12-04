@@ -85,6 +85,7 @@ func TestOpenMakesThePane(t *testing.T) {
 		for _, want := range []string{
 			c.want, "-c /home/test/p", "__editor --root /home/test/p --line 4 --col 2 --preview -- /home/test/p/x.go",
 			"set-option -p " + OptRole + " " + RoleEditor, "set-option -p @imux_cwd /home/test/p", "set-option -p remain-on-exit off",
+			"set-option -p @imux_label x.go", // named after its file (D153)
 		} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s: %q lacks %q", c.name, got, want)
@@ -146,6 +147,7 @@ func TestReopen(t *testing.T) {
 	for _, want := range []string{
 		"split-window -h -b -l 55% -t %2", "__editor --root /home/test/p --restore",
 		"set-option -p " + OptFiles + " " + tabs.String(), "set-option -p " + OptRole + " " + RoleEditor, "select-pane -t %2",
+		"set-option -p @imux_label b.go", // the file shown (D153)
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q lacks %q", got, want)
@@ -169,6 +171,18 @@ func TestReopen(t *testing.T) {
 		if !strings.Contains(got, want) || len(r.calls) != 1 {
 			t.Errorf("beside: %q lacks %q", got, want)
 		}
+	}
+}
+
+// TestPublishNamesTheEditor (D153): as the editor records its tabs, its
+// pane's label becomes the file it shows, in the same engine call; a # is
+// doubled, as the engine's formats read ## as one.
+func TestPublishNamesTheEditor(t *testing.T) {
+	r := &fakeRunner{}
+	h := &Host{eng: client(r), pane: "%7", ctx: context.Background()}
+	h.Publish(Tabs{Active: 1, Files: []TabFile{{Path: "/home/test/p/a.go"}, {Path: "/home/test/p/issue#2.md"}}})
+	if got := strings.Join(r.calls, "\n"); !strings.Contains(got, "set-option -p -t %7 @imux_label issue##2.md") || len(r.calls) != 1 {
+		t.Errorf("calls %q", got)
 	}
 }
 
@@ -238,7 +252,7 @@ func (r *tabRunner) Run(_ context.Context, _ string, args []string) ([]byte, []b
 	line := strings.Join(args, " ")
 	r.calls = append(r.calls, line)
 	switch {
-	case strings.Contains(line, "list-panes -s"):
+	case strings.Contains(line, "list-panes -s"), strings.Contains(line, "#{session_id}"):
 		return []byte(engine.Delim + "me\n" + r.me + "\n" + engine.Delim + "panes\n" + r.panes), nil, nil
 	case strings.Contains(line, "#{@imux_view}"):
 		return []byte("explorer\t\n"), nil, nil
@@ -304,7 +318,7 @@ func TestOpenInTab(t *testing.T) {
 	}
 	for _, want := range []string{
 		"@imux_moved /dev/pts/3", "new-window -a -t @1 -P -F #{pane_id} -c /home/test/p", "__editor --root /home/test/p --preview -- /home/test/p/a.go",
-		"set-option -p " + OptRole + " " + RoleEditor, "set-option -w " + OptEditorTab + " 1", "set-option -w @imux_tab_auto 📝 Editor", "set-option -w @imux_view explorer",
+		"set-option -p " + OptRole + " " + RoleEditor, "set-option -w " + OptEditorTab + " 1", "set-option -w @imux_tab_auto a.go", "set-option -p @imux_label a.go", "set-option -w @imux_view explorer",
 	} {
 		if !strings.Contains(made, want) {
 			t.Errorf("the Editor tab's call lacks %q:\n%s", want, made)
@@ -334,7 +348,10 @@ func TestDragOutAndSplitAt(t *testing.T) {
 	}
 	got := strings.Join(r.calls, "\n")
 	// Each word on its own: a sh line, or Windows' argv form (§9.2a).
-	for _, want := range []string{"set-option -p -t %5 " + OptDrag + " /home/test/p/a.go", "drag-item -t %5 run-shell -b", "__drop", "--from=#{pane_id}", "--pane=#{drop_pane}", "--side=#{drop_side}"} {
+	for _, want := range []string{
+		"set-option -p -t %5 " + OptDrag + " /home/test/p/a.go", "drag-item -t %5 run-shell -b", "__drop", "--from=#{pane_id}", "--pane=#{drop_pane}", "--side=#{drop_side}",
+		"--x=#{drop_x}", "--y=#{drop_y}", "--window=#{drop_window}",
+	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q lacks %q", got, want)
 		}
@@ -353,5 +370,59 @@ func TestDragOutAndSplitAt(t *testing.T) {
 	}
 	if err := SplitAt(ctx, client(&fakeRunner{}), "/opt/imux", Target{}, "%7", "centre", Request{Path: "/x"}); err == nil {
 		t.Error("a split on the centre")
+	}
+}
+
+// TestNewTab (D152): a file dropped on the tab bar outside its tabs gets a
+// tab of its own at the end of the bar: the editor, its options and the
+// window's (an Editor tab named after the file) in one call, then a sidebar
+// as wide as the one of the tab the drag began in, none when it has none.
+func TestNewTab(t *testing.T) {
+	ctx := context.Background()
+	r := &tabRunner{me: "$3\t", panes: "sidebar\t43\neditor\t80\n"}
+	if err := NewTab(ctx, tabClient(r), "/opt/imux", Target{Pane: "%5", Root: "/home/test/p"}, Request{Path: "/home/test/p/a.go", Moved: true}); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(r.calls, "\n")
+	for _, want := range []string{
+		"new-window -a -t $3:{end} -P -F #{pane_id} -c /home/test/p", "__editor --root /home/test/p -- /home/test/p/a.go",
+		"set-option -w " + OptEditorTab + " 1", "set-option -w @imux_tab_auto a.go", "split-window -h -b -f -d -l 43 -t %9",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q lacks %q", got, want)
+		}
+	}
+	if strings.Contains(got, "set-option -w -t %9 "+optSidebarOff) {
+		t.Errorf("a sidebar marked hidden: %q", got)
+	}
+	// From a tab whose sidebar the user hid: none, and marked so, or the
+	// watcher would bring one.
+	r = &tabRunner{me: "$3\t1", panes: "editor\t80\n"}
+	if err := NewTab(ctx, tabClient(r), "/opt/imux", Target{Pane: "%5", Root: "/home/test/p"}, Request{Path: "/home/test/p/a.go"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(r.calls, "\n"); strings.Contains(got, "__sidebar") || !strings.Contains(got, "new-window") ||
+		!strings.Contains(got, "set-option -w -t %9 "+optSidebarOff+" 1") {
+		t.Errorf("from a tab with its sidebar hidden: %q", got)
+	}
+}
+
+// TestOpenIn (D152): a file dropped on a tab goes to that tab's editor, or
+// a new one beside its agent, and the tab comes up in the same call.
+func TestOpenIn(t *testing.T) {
+	ctx := context.Background()
+	r := &fakeRunner{win: "@2\t\t%2", panes: "%1\tsidebar\t\t0\t43\n%2\t\t\t0\t150\n"}
+	if err := OpenIn(ctx, client(r), "/opt/imux", Target{Pane: "%1", Root: "/home/test/p"}, Request{Path: "/home/test/p/a.go"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(r.calls, "\n"); len(r.calls) != 1 || !strings.Contains(got, "split-window -h -b -l 55% -t %2") || !strings.HasSuffix(got, "select-window") {
+		t.Errorf("a new editor beside the tab's agent: %q", got)
+	}
+	r = &fakeRunner{win: "@2\t%7\t%2", panes: "%7\teditor\t0\t0\t60\n%2\t\t\t0\t80\n"}
+	if err := OpenIn(ctx, client(r), "/opt/imux", Target{Pane: "%2", Root: "/home/test/p"}, Request{Path: "/home/test/p/a.go"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(r.calls, "\n"); strings.Contains(got, "split-window") || !strings.Contains(got, "select-window -t %7") {
+		t.Errorf("the tab's editor: %q", got)
 	}
 }

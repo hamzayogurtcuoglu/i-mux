@@ -17,6 +17,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/folders"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -58,7 +59,7 @@ func init() {
 	})
 	register(&command{
 		Name:    "__pane-moved",
-		Args:    "<old window>",
+		Args:    "<old window> [<pane>]",
 		Summary: "cmd.internal",
 		Hidden:  true,
 		Run:     runPaneMoved,
@@ -67,17 +68,47 @@ func init() {
 
 // runPaneMoved is the engine's pane-moved hook (D141): a pane was dragged out
 // of the window @N; a tab left with only its sidebar closes, as when its
-// last agent closes, and the sidebars redraw.
+// last agent closes; the pane, moved into a new tab of its own (dropped on
+// the tab bar, D152), gives that tab its sidebar; and the sidebars redraw.
 func runPaneMoved(e *Env, args []string) error {
 	ctx := context.Background()
 	t := engine.New(paths.EngineConf())
-	if len(args) == 1 && strings.HasPrefix(args[0], "@") {
-		if out, err := t.Run(ctx, engine.Cmd{"list-panes", "-t", args[0], "-F", "#{@imux_role}"}); err == nil && OnlySidebars(out) {
-			_, _ = t.Run(ctx, engine.Cmd{"kill-window", "-t", args[0]})
+	old := ""
+	if len(args) > 0 && strings.HasPrefix(args[0], "@") {
+		old = args[0]
+		if out, err := t.Run(ctx, engine.Cmd{"list-panes", "-t", old, "-F", "#{@imux_role}"}); err == nil && OnlySidebars(out) {
+			_, _ = t.Run(ctx, engine.Cmd{"kill-window", "-t", old})
 		}
+	}
+	if len(args) > 1 && strings.HasPrefix(args[1], "%") && old != "" {
+		movedToNewTab(ctx, e, t, old, args[1])
 	}
 	sidebar.RefreshAll(ctx, t)
 	return nil
+}
+
+// movedToNewTab gives pane, moved out of window old, its tab's sidebar when
+// it is alone in a window of its own: a tab the engine made for it, as it
+// was dropped on the tab bar outside the tabs (D152). An editor alone there
+// makes it an Editor tab first (D143), so its sidebar does not take it for
+// a tab whose agents are gone. A pane moved within its window, or into a
+// tab with other panes, gets nothing: a hidden sidebar stays hidden.
+func movedToNewTab(ctx context.Context, e *Env, t *engine.Client, old, pane string) {
+	out, err := t.Run(ctx, engine.Cmd{"list-panes", "-t", pane, "-F", "#{pane_id}\t#{@imux_role}\t#{window_id}"})
+	rows := engine.Rows(out, 3)
+	if err != nil || len(rows) != 1 || rows[0][0] != pane || rows[0][2] == old || rows[0][1] == sidebar.RoleSidebar {
+		return
+	}
+	if rows[0][1] == editpane.RoleEditor {
+		_, _ = t.Run(ctx,
+			engine.Cmd{"set-option", "-w", "-t", pane, editpane.OptEditorTab, "1"},
+			engine.Cmd{"set-option", "-w", "-t", pane, editpane.OptEditor, pane})
+	}
+	w, _, err := newWorkspace(e, false)
+	if err != nil || !w.Cfg.Workspace.Sidebar {
+		return
+	}
+	_, _ = w.AddSidebar(ctx, pane)
 }
 
 // OnlySidebars reports whether the roles of a window's panes, one a line,

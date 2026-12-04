@@ -1019,12 +1019,16 @@ editor's tabs it makes a third editor. A file dragged up onto the tab bar, or an
 there by its label, should open in a new tab. The big "Editor" on the editor's tab and border says
 nothing; the file's name would.
 
-- [ ] **T140.1 The editor named after its file** · S · D153
+- [x] **T140.1 The editor named after its file** · S · D153
   - AC: an editor pane's label is the name of the file it shows and follows it; an Editor tab's
     name in the tab bar is the file its editor used last shows; a `#` in a name shows as `#`.
   - AC: unit tests: the label set with the tabs (the host's commands), the Editor tab's name from
     the sidebar's model, a name with `#`.
-- [ ] **T140.2 A file dropped on another editor's tabs moves into it** · S · D152 · needs
+  - Status: `editpane.Title` / `Tabs.Title`; `Host.Publish` sets `@imux_label`, `makeTab` and
+    `run` name a new editor and its tab; the sidebar's `Gather` names an Editor tab from the
+    window's `@imux_editor`. `TestPublishNamesTheEditor`, `TestGatherEditorTab`; e2e
+    `TestEditorTab`. The `editor.label` / `editor.tab` strings went.
+- [x] **T140.2 A file dropped on another editor's tabs moves into it** · S · D152 · needs
   i-mux-core C12.9
   - AC: editors set `pane-drop-header 1`; `__drop` reads `drop_x`/`drop_y`; a file dropped on an
     editor's first line goes into that editor at that place (moved from an editor, opened from
@@ -1032,17 +1036,26 @@ nothing; the file's name would.
   - AC: unit tests: the place from the column (before, after, last; an open file's tab moved);
     e2e: two editors, a tab dropped on the other's strip leaves one editor with both files in
     order.
-- [ ] **T140.3 Files dropped on the tab bar** · M · D152 · needs i-mux-core C12.10
+  - Status: `NewHost` sets `pane-drop-header 1`; `__drop --x --y` gives `Request.At`;
+    `Editor.dropPlace` and `Open`. `TestDropOnTheStrip`; e2e `TestMergeEditors` (fails on an
+    engine without E23).
+- [x] **T140.3 Files dropped on the tab bar** · M · D152 · needs i-mux-core C12.10
   - AC: on a tab: opened in that tab's editor, else in a new editor beside its agent, the tab
     shown; outside the tabs: a new Editor tab at the end of the bar with the file and a sidebar;
     from an editor the file moves with its edits, from the sidebar it only opens.
   - AC: unit tests: the editor's move for `window` and `new`; e2e: an editor's tab dropped on the
     bar's blank part makes a tab, a file of Files dropped on another tab opens there.
-- [ ] **T140.4 A pane dropped on the tab bar makes a tab** · S · D152 · needs i-mux-core C12.11
+  - Status: `editpane.OpenIn`, `editpane.NewTab` (`new-window -a -t <session>:{end}`, the
+    sidebar as wide as the drag's tab's), `Host.MoveTo`'s `window` and `new`, `__drop`'s sides.
+    `TestDropOnTheTabBar`, `TestNewTab`, `TestOpenIn`; e2e `TestDropFilesOnTabBar`.
+- [x] **T140.4 A pane dropped on the tab bar makes a tab** · S · D152 · needs i-mux-core C12.11
   - AC: an agent dragged by its label onto the bar outside the tabs gets a tab of its own, with a
     sidebar; the tab it left closes when only its sidebar is left; an editor moved so makes an
     Editor tab; a pane moved within a window whose sidebar is hidden gets none.
   - AC: e2e: one of two agents of a tab dragged onto the bar's blank part.
+  - Status: the `pane-moved` hook passes `#{hook_pane}`; `__pane-moved`'s `movedToNewTab` adds
+    the sidebar (an editor's window marked first). e2e `TestDragPaneToNewTab` (an agent, then an
+    editor).
 
 ## M139: Names that stay apart, terminals that come back, i-mux's editor first (added 2026-12-04)
 

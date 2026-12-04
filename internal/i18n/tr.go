@@ -1088,8 +1088,6 @@ var tr = map[string]string{
 	"search.bad_regex":           "Geçersiz normal ifade",
 	"search.bad_glob":            "Geçersiz desen: %s",
 	// i-mux's own editor (D138)
-	"editor.label":                "Düzenleyici",
-	"editor.tab":                  "📝 Düzenleyici",
 	"editor.builtin":              "Dosyalar i-mux'un düzenleyicisinde, ajanın yanındaki bir bölmede açılır.",
 	"editor.binary":               "Bu dosya gösterilmiyor: ikili bir dosya ya da UTF-8 metin değil.",
 	"editor.too_big":              "Bu dosya gösterilmiyor: %d MB'tan büyük.",

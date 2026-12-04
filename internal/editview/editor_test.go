@@ -32,6 +32,7 @@ type fakeHost struct {
 	dragged   []string // DragOut's files
 	noDrag    bool     // DragOut fails: the engine does not follow
 	moved     []string // MoveTo's "path pane side"
+	movedAt   []int    // MoveTo's at
 	moveErr   error
 }
 
@@ -56,8 +57,9 @@ func (h *fakeHost) DragOut(p string) bool {
 	return !h.noDrag
 }
 
-func (h *fakeHost) MoveTo(p, _, pane, side string) error {
+func (h *fakeHost) MoveTo(p, _, pane, side string, at int) error {
 	h.moved = append(h.moved, p+" "+pane+" "+side)
+	h.movedAt = append(h.movedAt, at)
 	return h.moveErr
 }
 
@@ -1264,7 +1266,7 @@ func TestDragTabOut(t *testing.T) {
 	e.Open(editpane.Request{Path: "b.go"})
 	typeText(e, "again ")
 	h.moveErr = errors.New("gone")
-	e.moveOut(e.doc(), "%9", "left")
+	e.moveOut(e.doc(), "%9", "left", 0)
 	if d := e.doc(); filepath.Base(d.Path) != "b.go" || !d.Dirty() || e.msg == "" {
 		t.Errorf("a failed move: %s dirty %v, %q", d.Path, d.Dirty(), e.msg)
 	}
@@ -1273,7 +1275,7 @@ func TestDragTabOut(t *testing.T) {
 	moves := len(h.moved)
 	e.backups.dir = filepath.Join(root, "a.go", "no") // under a file: nothing can be written
 	e.msg = ""
-	e.moveOut(e.doc(), "%9", "left")
+	e.moveOut(e.doc(), "%9", "left", 0)
 	if d := e.doc(); len(h.moved) != moves || filepath.Base(d.Path) != "b.go" || !d.Dirty() || e.msg == "" {
 		t.Errorf("a hand-over that failed moved: %v, dirty %v, %q", h.moved[moves:], d.Dirty(), e.msg)
 	}
@@ -1330,5 +1332,58 @@ func TestMovedIntoAnOpenTab(t *testing.T) {
 	e.Open(editpane.Request{Path: filepath.Join(root, "m.go"), Moved: true})
 	if got := e.doc().Buf.Text(); got != "mine moved m\n" {
 		t.Errorf("an open tab with its own edits: %q", got)
+	}
+}
+
+// TestDropOnTheStrip (D152): a file dropped on the tab strip goes where it
+// was dropped: before the tab under the pointer, after it on its right half,
+// last past the tabs; a tab the editor has of the file moves there.
+func TestDropOnTheStrip(t *testing.T) {
+	e, root, _ := testEditor(t, map[string]string{"a.go": "a\n", "b.go": "b\n", "c.go": "c\n", "d.go": "d\n", "e.go": "e\n"})
+	names := func() string {
+		var n []string
+		for _, d := range e.docs {
+			n = append(n, filepath.Base(d.Path))
+		}
+		return strings.Join(n, " ")
+	}
+	for _, f := range []string{"a.go", "b.go", "c.go"} {
+		e.Open(editpane.Request{Path: f})
+	}
+	e.Show(0)
+	e.Frame()
+	b := e.tabHits[1]
+	e.Open(editpane.Request{Path: filepath.Join(root, "d.go"), Moved: true, At: b.x0 + 1})
+	if got := names(); got != "a.go d.go b.go c.go" || filepath.Base(e.doc().Path) != "d.go" {
+		t.Errorf("on b's left half: %s, shown %s", got, e.doc().Path)
+	}
+	e.Frame()
+	b = e.tabHits[2]
+	e.Open(editpane.Request{Path: filepath.Join(root, "e.go"), At: b.x1})
+	if got := names(); got != "a.go d.go b.go e.go c.go" {
+		t.Errorf("on b's right half: %s", got)
+	}
+	e.Frame()
+	e.Open(editpane.Request{Path: filepath.Join(root, "a.go"), Moved: true, At: e.tabHits[len(e.tabHits)-1].x1 + 5})
+	if got := names(); got != "d.go b.go e.go c.go a.go" || filepath.Base(e.doc().Path) != "a.go" {
+		t.Errorf("an open tab dropped past the tabs: %s, shown %s", got, e.doc().Path)
+	}
+}
+
+// TestDropOnTheTabBar (D152): the engine's drop of a dragged tab on the tab
+// bar moves the file there, on a tab or outside them (no pane), and the
+// column dropped on in another editor's strip goes with a move to its
+// centre.
+func TestDropOnTheTabBar(t *testing.T) {
+	e, root, h := testEditor(t, map[string]string{"a.go": "a\n", "b.go": "b\n", "c.go": "c\n"})
+	for _, f := range []string{"a.go", "b.go", "c.go"} {
+		e.Open(editpane.Request{Path: f})
+	}
+	e.Do(editpane.Request{Op: editpane.OpDrop, Path: filepath.Join(root, "a.go"), Target: "%4", Side: editpane.SideWindow})
+	e.Do(editpane.Request{Op: editpane.OpDrop, Path: filepath.Join(root, "b.go"), Side: editpane.SideNew})
+	e.Do(editpane.Request{Op: editpane.OpDrop, Path: filepath.Join(root, "c.go"), Target: "%9", Side: "centre", At: 12})
+	want := []string{filepath.Join(root, "a.go") + " %4 window", filepath.Join(root, "b.go") + "  new", filepath.Join(root, "c.go") + " %9 centre"}
+	if strings.Join(h.moved, "|") != strings.Join(want, "|") || len(h.movedAt) != 3 || h.movedAt[2] != 12 || !e.Done() {
+		t.Errorf("moved %q at %v, done %v", h.moved, h.movedAt, e.Done())
 	}
 }

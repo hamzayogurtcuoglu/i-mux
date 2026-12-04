@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
@@ -17,7 +18,7 @@ import (
 func init() {
 	register(&command{
 		Name:   "__drop",
-		Args:   "--from=P [--pane=P] [--side=S] [--client=C]",
+		Args:   "--from=P [--pane=P] [--side=S] [--x=N --y=N] [--window=W] [--client=C]",
 		Hidden: true,
 		Run:    runDrop,
 	})
@@ -28,14 +29,19 @@ func init() {
 // (editpane.OptDrag) goes where it was dropped. On the centre of an agent
 // or a terminal its path is typed there. From an editor, that editor is
 // told the drag is over and moves the file itself when it was dropped on
-// another editor or a pane's side (its unsaved edits with it); from the
-// sidebar, the file opens in the editor dropped on, or in a new editor on
-// the side dropped on.
+// another editor, a pane's side or the tab bar (its unsaved edits with it);
+// from the sidebar, the file opens in the editor dropped on, in a new
+// editor on the side dropped on, in the tab of the tab bar dropped on, or
+// in a new tab dropped outside the tabs (D152). Dropped on an editor's tab
+// strip (its first line), it goes there at the column dropped on.
 func runDrop(e *Env, args []string) error {
 	fs := newFlags(e, "__drop")
 	from := fs.String("from", "", "the pane the drag left")
-	pane := fs.String("pane", "", "the pane dropped on (empty: none)")
-	side := fs.String("side", "", "left, right, top, bottom or centre (empty: none)")
+	pane := fs.String("pane", "", "the pane dropped on (empty: none); on a tab of the tab bar, its active pane")
+	side := fs.String("side", "", "left, right, top, bottom, centre, window (a tab) or new (the tab bar outside the tabs); empty: none")
+	x := fs.String("x", "", "the column dropped on in the pane (from 0)")
+	y := fs.String("y", "", "the line dropped on in the pane (from 0)")
+	fs.String("window", "", "the tab dropped on (side window)")
 	client := fs.String("client", "", "the client")
 	if _, err := parseFlags(fs, args); err != nil {
 		return err
@@ -62,12 +68,31 @@ func runDrop(e *Env, args []string) error {
 	if root == "" {
 		root = r[0][3]
 	}
+	// at is the column of an editor's tab strip dropped on, plus one
+	// (D152): its first line is its strip, which the engine's
+	// pane-drop-header makes a drop on its centre.
+	at := 0
+	if n, err := strconv.Atoi(*x); err == nil && n >= 0 && *y == "0" && *side == "centre" {
+		at = n + 1
+	}
 	// done tells an editor the drag is over, and where its file goes.
 	done := func(target, s string) error {
 		if !editor {
 			return nil
 		}
-		return editpane.Send(ctx, w.T, *from, editpane.Request{Op: editpane.OpDrop, Path: path, Target: target, Side: s}, false)
+		return editpane.Send(ctx, w.T, *from, editpane.Request{Op: editpane.OpDrop, Path: path, Target: target, Side: s, At: at}, false)
+	}
+	switch {
+	case *side == editpane.SideNew && editor:
+		return done("", *side)
+	case *side == editpane.SideNew:
+		return editpane.NewTab(ctx, w.T, w.Self, editpane.Target{Pane: *from, Root: root, Client: *client}, editpane.Request{Path: path})
+	case *side == editpane.SideWindow && (*pane == "" || *pane == *from):
+		return done("", "")
+	case *side == editpane.SideWindow && editor:
+		return done(*pane, *side)
+	case *side == editpane.SideWindow:
+		return editpane.OpenIn(ctx, w.T, w.Self, editpane.Target{Pane: *pane, Root: root, Client: *client}, editpane.Request{Path: path})
 	}
 	if *pane == "" || *side == "" || *pane == *from {
 		return done("", "")
@@ -101,7 +126,7 @@ func runDrop(e *Env, args []string) error {
 	case editor:
 		return done(*pane, *side) // the editor moves it, with its edits
 	case *side == "centre":
-		return editpane.Send(ctx, w.T, *pane, editpane.Request{Path: path}, true)
+		return editpane.Send(ctx, w.T, *pane, editpane.Request{Path: path, At: at}, true)
 	}
 	return editpane.SplitAt(ctx, w.T, w.Self, w.EditorTarget(*pane, root, *client), *pane, *side, editpane.Request{Path: path})
 }

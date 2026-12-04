@@ -369,8 +369,23 @@ func TestGatherEditorTab(t *testing.T) {
 	if m.Target != ed || !m.NoAgents || m.CWD != h.Project || len(m.OpenFiles) != 1 || m.OpenCur != ed {
 		t.Errorf("model: target %q, no agents %v, cwd %q, open %+v", m.Target, m.NoAgents, m.CWD, m.OpenFiles)
 	}
-	if got := pane(c.Run(ctx, engine.Cmd{"show-options", "-wqv", "-t", ed, OptTabAuto})); got != "📝 Editor" {
-		t.Errorf("the tab's name %q", got)
+	if got := pane(c.Run(ctx, engine.Cmd{"show-options", "-wqv", "-t", ed, OptTabAuto})); got != "a.go" {
+		t.Errorf("the tab's name %q, want its file's (D153)", got)
+	}
+	// Split, the tab follows the editor used last; a # is doubled for the
+	// engine's formats.
+	ed3 := pane(c.Run(ctx, engine.Cmd{"split-window", "-h", "-d", "-t", ed, "-P", "-F", "#{pane_id}", "sh"}))
+	if _, err := c.Run(ctx,
+		engine.Cmd{"set-option", "-p", "-t", ed3, OptRole, editpane.RoleEditor},
+		engine.Cmd{"set-option", "-p", "-t", ed3, editpane.OptFiles, editpane.Tabs{Files: []editpane.TabFile{{Path: filepath.Join(h.Project, "notes#1.md")}}}.String()},
+		engine.Cmd{"set-option", "-w", "-t", ed, editpane.OptEditor, ed3}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := src.Gather(ctx, bar); err != nil {
+		t.Fatal(err)
+	}
+	if got := pane(c.Run(ctx, engine.Cmd{"show-options", "-wqv", "-t", ed, OptTabAuto})); got != "notes##1.md" {
+		t.Errorf("the tab's name %q, want the file of the editor used last", got)
 	}
 	if strings.Contains(screenText(Render(m, 43, 0, NoItem)), "Continue this chat in") {
 		t.Error("a chat to go on in the Editor tab")

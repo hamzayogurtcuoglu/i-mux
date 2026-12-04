@@ -168,7 +168,7 @@ set -g  @imux_keys 'root C-\,root C-p,prefix a,prefix S,imux-resize h,imux-resiz
 set-hook -g pane-died "run-shell -b '{\"argv\":[\"C:\\\\Users\\\\test\\\\AppData\\\\Local\\\\Programs\\\\i-mux\\\\imux.exe\",\"__pane-died\",\"#{pane_id}\",\"#{pane_dead_status}\",\"--ui\"],\"quiet\":true}'"
 set-hook -g client-attached "run-shell -b '{\"argv\":[\"C:\\\\Users\\\\test\\\\AppData\\\\Local\\\\Programs\\\\i-mux\\\\imux.exe\",\"__watch\",\"ensure\",\"--ui\"],\"quiet\":true}'"
 set-hook -g pane-set-clipboard "run-shell -b '{\"argv\":[\"C:\\\\Users\\\\test\\\\AppData\\\\Local\\\\Programs\\\\i-mux\\\\imux.exe\",\"__clip\",\"--ui\"],\"quiet\":true}'"
-set-hook -g pane-moved "run-shell -b '{\"argv\":[\"C:\\\\Users\\\\test\\\\AppData\\\\Local\\\\Programs\\\\i-mux\\\\imux.exe\",\"__pane-moved\",\"#{hook_old_window}\",\"--ui\"],\"quiet\":true}'"
+set-hook -g pane-moved "run-shell -b '{\"argv\":[\"C:\\\\Users\\\\test\\\\AppData\\\\Local\\\\Programs\\\\i-mux\\\\imux.exe\",\"__pane-moved\",\"#{hook_old_window}\",\"#{hook_pane}\",\"--ui\"],\"quiet\":true}'"
 # The terminal turned light or dark (DEC mode 2031): the theme may follow it (D68).
 set-hook -g client-light-theme "run-shell -b '{\"argv\":[\"C:\\\\Users\\\\test\\\\AppData\\\\Local\\\\Programs\\\\i-mux\\\\imux.exe\",\"__theme\",\"appearance\",\"light\",\"--ui\"],\"quiet\":true}'"
 set-hook -g client-dark-theme "run-shell -b '{\"argv\":[\"C:\\\\Users\\\\test\\\\AppData\\\\Local\\\\Programs\\\\i-mux\\\\imux.exe\",\"__theme\",\"appearance\",\"dark\",\"--ui\"],\"quiet\":true}'"

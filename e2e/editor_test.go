@@ -244,7 +244,8 @@ func TestOpenFiles(t *testing.T) {
 // TestEditorTab (T135.2, D143): with editor_open = "tab", a file opened
 // from Files goes to an Editor tab of the project's own: the editor at full
 // width beside its sidebar (on Files, as the opener's), the tab shown and
-// named, and no "No agents" pane; a file opened from the agent's tab goes
+// named after the file, as the editor's label is (D153), and no "No agents"
+// pane; a file opened from the agent's tab goes
 // to the same editor and shows its tab again; the editor moved into the
 // agent's tab (D141) stays the project's editor, and its tab closes.
 func TestEditorTab(t *testing.T) {
@@ -288,7 +289,8 @@ func TestEditorTab(t *testing.T) {
 	}
 	h.waitFor("the Editor tab shown, named, with its sidebar on Files", 10*time.Second, func() bool {
 		return roles() == "sidebar\neditor" && h.paneOpt(ed, "#{window_active}") == "1" &&
-			h.paneOpt(ed, "#{@imux_tab_auto}") == "📝 Editor" && h.paneOpt(ed, "#{@imux_view}") == "explorer"
+			h.paneOpt(ed, "#{@imux_tab_auto}") == "notes.txt" && h.paneOpt(ed, "#{@imux_label}") == "notes.txt" &&
+			h.paneOpt(ed, "#{@imux_view}") == "explorer"
 	})
 	num := func(pane, f string) int {
 		n, _ := strconv.Atoi(h.paneOpt(pane, f))
@@ -319,6 +321,9 @@ func TestEditorTab(t *testing.T) {
 	if r := roles(); r != "sidebar\neditor" {
 		t.Errorf("the Editor tab's panes: %q", r)
 	}
+	h.waitFor("the tab and the label named after main.go", 10*time.Second, func() bool {
+		return h.paneOpt(ed, "#{@imux_tab_auto}") == "main.go" && h.paneOpt(ed, "#{@imux_label}") == "main.go"
+	})
 
 	// Moved into the agent's tab, the editor stays the project's; its tab
 	// closes.
@@ -477,5 +482,171 @@ func TestDropFiles(t *testing.T) {
 	c.Click(0, x, y)
 	h.waitFor("notes.txt in the editor used last", 10*time.Second, func() bool {
 		return strings.Contains(h.paneOpt(second, "#{@imux_editor_files}"), "notes.txt")
+	})
+}
+
+// editors are the editor panes, in the engine's order.
+func (h *H) editors() []string {
+	h.t.Helper()
+	var out []string
+	for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
+		if f := strings.Fields(l); len(f) == 2 && f[1] == "editor" {
+			out = append(out, f[0])
+		}
+	}
+	return out
+}
+
+// stripAt is the 1-based client cell of the tab named name on the tab strip
+// of editor pane ed, its first line: plus off columns into the tab.
+func (h *H) stripAt(ed, name string, off int) (x, y int) {
+	h.t.Helper()
+	strip := ""
+	h.waitFor(name+" on the strip of "+ed, 10*time.Second, func() bool {
+		strip = strings.SplitN(h.screen(ed), "\n", 2)[0]
+		return strings.Contains(strip, name)
+	})
+	left, _ := strconv.Atoi(h.paneOpt(ed, "#{pane_left}"))
+	top, _ := strconv.Atoi(h.paneOpt(ed, "#{pane_top}"))
+	return left + 1 + sidebar.DisplayWidth(strip[:strings.Index(strip, name)]) + off, top + 2
+}
+
+// dragFile presses at x0, y0 (a file's tab or row), moves a few rows down,
+// where the editor or the sidebar asks the engine to follow the drag, then
+// to x1, y1, and lets go there.
+func (c *Client) dragFile(x0, y0, x1, y1 int) {
+	c.Write(sgrMouse(0, x0, y0, 'M'))
+	time.Sleep(50 * time.Millisecond)
+	c.Write(sgrMouse(32, x0+1, y0+4, 'M'))
+	time.Sleep(300 * time.Millisecond)
+	c.Write(sgrMouse(32, x1, y1, 'M'))
+	time.Sleep(100 * time.Millisecond)
+	c.Write(sgrMouse(32, x1+1, y1, 'M'))
+	time.Sleep(100 * time.Millisecond)
+	c.Write(sgrMouse(0, x1+1, y1, 'm'))
+}
+
+// TestMergeEditors (T140.2, D152): a tab split off into a second editor and
+// dropped back on the first editor's tab strip, on the left half of a tab,
+// joins that editor before that tab: one editor again, the second closed
+// with its last file.
+func TestMergeEditors(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	t.Setenv("EDITOR", "vi")
+	t.Setenv("VISUAL", "")
+	for name, text := range map[string]string{"notes.txt": "hello\n", "main.go": "package main\n"} {
+		testutil.WriteFile(t, filepath.Join(h.Homes.Project, name), []byte(text))
+	}
+	agent, _ := h.startWithSidebar()
+	h.run("claude", 1)
+	c, _ := h.attach(160, 40)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+	h.mustImux("__edit", "--pane", agent, filepath.Join(h.Homes.Project, "notes.txt"))
+	h.mustImux("__edit", "--pane", agent, filepath.Join(h.Homes.Project, "main.go"))
+	ed := ""
+	h.waitFor("an editor with both files", 10*time.Second, func() bool {
+		if e := h.editors(); len(e) == 1 {
+			ed = e[0]
+		}
+		return ed != "" && strings.Contains(h.paneOpt(ed, "#{@imux_editor_files}"), "main.go")
+	})
+	if h.paneOpt(ed, "#{pane-drop-header}") != "1" {
+		t.Errorf("the editor's strip is no drop header: %q", h.paneOpt(ed, "#{pane-drop-header}"))
+	}
+	num := func(pane, f string) int {
+		n, _ := strconv.Atoi(h.paneOpt(pane, f))
+		return n
+	}
+	// main.go split off to the right of its editor.
+	time.Sleep(600 * time.Millisecond) // past the editor's first clicks (sidebar.PopupGuard)
+	x0, y0 := h.stripAt(ed, "main.go", 0)
+	c.dragFile(x0, y0, num(ed, "#{pane_left}")+num(ed, "#{pane_width}")-4, num(ed, "#{pane_top}")+2+num(ed, "#{pane_height}")/2)
+	second := ""
+	h.waitFor("a second editor with main.go", 10*time.Second, func() bool {
+		for _, e := range h.editors() {
+			if e != ed {
+				second = e
+			}
+		}
+		return second != "" && strings.Contains(h.paneOpt(second, "#{@imux_editor_files}"), "main.go") &&
+			!strings.Contains(h.paneOpt(ed, "#{@imux_editor_files}"), "main.go")
+	})
+	// Back onto the first one's strip, on notes.txt's left half.
+	time.Sleep(600 * time.Millisecond)
+	x0, y0 = h.stripAt(second, "main.go", 0)
+	x1, y1 := h.stripAt(ed, "notes.txt", 0)
+	c.dragFile(x0, y0, x1-1, y1)
+	h.waitFor("one editor, main.go before notes.txt", 10*time.Second, func() bool {
+		tabs, ok := editpane.ParseTabs(h.paneOpt(ed, "#{@imux_editor_files}"))
+		e := h.editors()
+		return ok && len(e) == 1 && e[0] == ed && len(tabs.Files) == 2 &&
+			filepath.Base(tabs.Files[0].Path) == "main.go" && filepath.Base(tabs.Files[1].Path) == "notes.txt"
+	})
+}
+
+// TestDropFilesOnTabBar (T140.3, D152): an editor's tab dropped on the tab
+// bar outside the tabs opens in a new tab at the end of the bar, an Editor
+// tab with its sidebar, and leaves the editor it came from; a file of Files
+// dropped on another tab opens in an editor beside that tab's agent, and
+// that tab comes up.
+func TestDropFilesOnTabBar(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	t.Setenv("EDITOR", "vi")
+	t.Setenv("VISUAL", "")
+	for name, text := range map[string]string{"notes.txt": "hello\n", "other.txt": "other\n"} {
+		testutil.WriteFile(t, filepath.Join(h.Homes.Project, name), []byte(text))
+	}
+	claude, _ := h.startWithSidebar()
+	h.run("claude", 1)
+	codex := strings.TrimSpace(h.mustImux("tab", "codex", "--pane", claude))
+	h.run("codex", 1)
+	c, client := h.attach(160, 40)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+	h.mustEngine("switch-client", "-c", client, "-t", ":0")
+	h.mustImux("__edit", "--pane", claude, filepath.Join(h.Homes.Project, "notes.txt"))
+	ed := ""
+	h.waitFor("the editor beside claude", 10*time.Second, func() bool {
+		if e := h.editors(); len(e) == 1 {
+			ed = e[0]
+		}
+		return ed != "" && h.paneOpt(ed, "#{window_index}") == "0" && strings.Contains(h.screen(ed), "hello")
+	})
+	h.tabCol(claude, "1 Codex")
+
+	// The editor's tab onto the bar's blank part: a new tab.
+	time.Sleep(600 * time.Millisecond)
+	x0, y0 := h.stripAt(ed, "notes.txt", 0)
+	c.dragFile(x0, y0, 130, 1)
+	moved := ""
+	h.waitFor("notes.txt in a new Editor tab at the end, its first editor gone", 10*time.Second, func() bool {
+		e := h.editors()
+		if len(e) != 1 || e[0] == ed {
+			return false
+		}
+		moved = e[0]
+		return h.paneOpt(moved, "#{window_index}") == "2" && h.paneOpt(moved, "#{@imux_editor_tab}") == "1" &&
+			strings.Contains(h.paneOpt(moved, "#{@imux_editor_files}"), "notes.txt") &&
+			strings.TrimSpace(h.mustEngine("list-panes", "-t", moved, "-F", "#{@imux_role}")) == "sidebar\neditor"
+	})
+
+	// A file of Files onto codex's tab: an editor there, that tab shown.
+	bar := ""
+	for _, l := range strings.Split(h.mustEngine("list-panes", "-t", moved, "-F", "#{pane_id} #{@imux_role}"), "\n") {
+		if f := strings.Fields(l); len(f) == 2 && f[1] == "sidebar" {
+			bar = f[0]
+		}
+	}
+	h.openView(c, bar, "📁", "explorer")
+	time.Sleep(500 * time.Millisecond)
+	x0, y0 = h.rowOf(bar, "other.txt")
+	x1 := h.tabCol(moved, "1 Codex") + 1
+	c.dragFile(x0, y0, x1, 1)
+	h.waitFor("other.txt in an editor beside codex, codex's tab shown", 10*time.Second, func() bool {
+		for _, e := range h.editors() {
+			if h.paneOpt(e, "#{window_id}") == h.paneOpt(codex, "#{window_id}") && strings.Contains(h.paneOpt(e, "#{@imux_editor_files}"), "other.txt") {
+				return h.paneOpt(codex, "#{window_active}") == "1"
+			}
+		}
+		return false
 	})
 }

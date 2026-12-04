@@ -1087,8 +1087,6 @@ var en = map[string]string{
 	"search.bad_regex":           "Invalid regular expression",
 	"search.bad_glob":            "Invalid pattern: %s",
 	// i-mux's own editor (D138)
-	"editor.label":                "Editor",
-	"editor.tab":                  "📝 Editor",
 	"editor.builtin":              "Files open in i-mux's editor, in a pane beside the agent.",
 	"editor.binary":               "This file is not shown: it is binary or not UTF-8 text.",
 	"editor.too_big":              "This file is not shown: it is over %d MB.",

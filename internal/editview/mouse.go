@@ -45,7 +45,7 @@ func (e *Editor) Mouse(m mouse) {
 	if m.release {
 		if d, side := e.dragDoc, e.dropZone.side; e.drag == dragTab && d != nil && side != "" && side != "centre" {
 			e.endDrag()
-			e.moveOut(d, "", side) // its own editor split (D144)
+			e.moveOut(d, "", side, 0) // its own editor split (D144)
 			return
 		}
 		e.endDrag()
@@ -418,6 +418,34 @@ func (e *Editor) moveTab(i, j int) {
 	e.docs = append(e.docs[:i], e.docs[i+1:]...)
 	e.docs = append(e.docs[:j], append([]*Doc{d}, e.docs[j:]...)...)
 	e.cur = e.indexOf(shown)
+}
+
+// dropPlace is where in the tabs a file dropped on column at-1 of the strip
+// goes (D152), as the strip was last drawn: before the tab under it, after
+// it on its right half, after the last one past them, before the first one
+// left of them; -1 for no column (at 0) or no tab drawn.
+func (e *Editor) dropPlace(at int) int {
+	if at <= 0 || len(e.tabHits) == 0 {
+		return -1
+	}
+	x := at - 1
+	first, last := e.tabHits[0], e.tabHits[len(e.tabHits)-1]
+	p := -1
+	switch {
+	case x < first.x0:
+		p = first.i
+	case x >= last.x1:
+		p = last.i + 1
+	}
+	for _, h := range e.tabHits {
+		if x >= h.x0 && x < h.x1 {
+			p = h.i
+			if 2*(x-h.x0) >= h.x1-h.x0 {
+				p++
+			}
+		}
+	}
+	return min(p, len(e.docs)) // drawn before a tab closed
 }
 
 // zone is where a tab dragged off the strip would go over its own editor

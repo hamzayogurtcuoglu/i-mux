@@ -2136,8 +2136,9 @@ Agents│ S sil-simulator      ├─ Claude · opus ─────────
   go with it); from the sidebar it only opens. The tab the drag began in is no place.
 - **Onto the tab bar outside the tabs** (its blank part, the +, Exit): the file opens in a new tab
   at the end of the bar, an editor at full width beside a sidebar (as wide as the one of the tab
-  the drag began in; none when that tab has none), the drag's view and panel kept (Files stays
-  Files). The tab is an Editor tab (`@imux_editor_tab`, D143) from then on: named after its file
+  the drag began in; none when that tab has none, and hidden when it was hidden there,
+  `@imux_sidebar_off`, so the watcher does not bring one), the drag's view and panel kept (Files
+  stays Files). The tab is an Editor tab (`@imux_editor_tab`, D143) from then on: named after its file
   (D153), restored with its files, closed with its last file. From an editor the file moves.
 - **A pane onto the tab bar:** a pane dragged by its label (D141) onto a tab still joins that tab;
   dropped outside the tabs, the engine moves it into a new window at the end of the bar, current

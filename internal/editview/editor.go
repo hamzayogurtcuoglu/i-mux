@@ -47,9 +47,10 @@ type Host interface {
 	// (D144); false: it does not, the drag is over.
 	DragOut(path string) bool
 	// MoveTo shows path, a file leaving this editor, in pane ("" this one):
-	// on side "centre" in that editor, on a side in a new editor there
-	// (D144).
-	MoveTo(path, root, pane, side string) error
+	// on side "centre" in that editor (its tab at column at-1 of its strip
+	// when at > 0), on a side in a new editor there (D144); on a tab of the
+	// tab bar in that tab, outside them in a new tab (D152).
+	MoveTo(path, root, pane, side string, at int) error
 }
 
 // Clipboard is the computer's clipboard.
@@ -172,7 +173,16 @@ func (e *Editor) Open(req editpane.Request) {
 		path = filepath.Join(e.Root, path)
 	}
 	path = filepath.Clean(path)
+	place := e.dropPlace(req.At)
 	if i := e.tabOf(path); i >= 0 {
+		if place >= 0 && place != i && place != i+1 {
+			// Dropped on the strip (D152): its tab goes there.
+			if place > i {
+				place--
+			}
+			e.moveTab(i, place)
+			i = place
+		}
 		e.cur = i
 		d := e.docs[i]
 		switch {
@@ -202,7 +212,10 @@ func (e *Editor) Open(req editpane.Request) {
 	e.restore(d)
 	e.loadBase(d)
 	at := len(e.docs)
-	if e.cur >= 0 && e.cur < len(e.docs) {
+	switch {
+	case place >= 0:
+		at = place
+	case e.cur >= 0 && e.cur < len(e.docs):
 		at = e.cur + 1
 	}
 	if req.Preview {
@@ -237,8 +250,8 @@ func (e *Editor) Do(req editpane.Request) {
 		if e.dragDoc == nil || sysx.PathKey(e.dragDoc.Path) == sysx.PathKey(filepath.Clean(req.Path)) {
 			e.endDrag()
 		}
-		if i := e.tabOf(filepath.Clean(req.Path)); i >= 0 && req.Target != "" && req.Side != "" && e.ask == nil {
-			e.moveOut(e.docs[i], req.Target, req.Side)
+		if i := e.tabOf(filepath.Clean(req.Path)); i >= 0 && req.Side != "" && (req.Target != "" || req.Side == editpane.SideNew) && e.ask == nil {
+			e.moveOut(e.docs[i], req.Target, req.Side, req.At)
 		}
 		return
 	}
@@ -292,10 +305,12 @@ func (e *Editor) endDrag() {
 }
 
 // moveOut moves d's file to pane ("" this one, D144): on its centre into
-// that editor, on a side into a new editor there. Its unsaved edits go with
-// it (written for the other editor to give back, as a hot exit's), and its
-// tab here closes without asking.
-func (e *Editor) moveOut(d *Doc, pane, side string) {
+// that editor (at column at-1 of its strip when at > 0, D152), on a side
+// into a new editor there; on a tab of the tab bar into that tab, outside
+// them into a new tab (D152). Its unsaved edits go with it (written for the
+// other editor to give back, as a hot exit's), and its tab here closes
+// without asking.
+func (e *Editor) moveOut(d *Doc, pane, side string, at int) {
 	if e.host == nil || pane == "" && side == "centre" {
 		return
 	}
@@ -307,7 +322,7 @@ func (e *Editor) moveOut(d *Doc, pane, side string) {
 			return
 		}
 	}
-	if err := e.host.MoveTo(d.Path, e.Root, pane, side); err != nil {
+	if err := e.host.MoveTo(d.Path, e.Root, pane, side, at); err != nil {
 		if moved {
 			e.backups.takeBack(d)
 		}

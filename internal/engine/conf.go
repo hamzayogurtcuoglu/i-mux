@@ -473,8 +473,9 @@ func GenerateConf(in *ConfInput) string {
 	// ignore OSC 52 (D121).
 	w("set-hook -g pane-set-clipboard %s", QuoteDouble(runShell(in.Self, "__clip")))
 	// A pane moved (dragged by its label, D141): a tab left with only its
-	// sidebar closes, and the sidebars redraw.
-	w("set-hook -g pane-moved %s", QuoteDouble(runShell(in.Self, "__pane-moved", "#{hook_old_window}")))
+	// sidebar closes, a pane moved into a new tab gets the tab's sidebar
+	// (D152), and the sidebars redraw.
+	w("set-hook -g pane-moved %s", QuoteDouble(runShell(in.Self, "__pane-moved", "#{hook_old_window}", "#{hook_pane}")))
 	w("# The terminal turned light or dark (DEC mode 2031): the theme may follow it (D68).")
 	w("set-hook -g client-light-theme %s", QuoteDouble(runShell(in.Self, "__theme", "appearance", "light")))
 	w("set-hook -g client-dark-theme %s", QuoteDouble(runShell(in.Self, "__theme", "appearance", "dark")))
@@ -507,6 +508,13 @@ const OptDragDrop = "drag-drop"
 // sidebar sets it, so the panel starts on the screen's first row, beside the
 // tab bar (D147). An engine without it ignores `set -pq`.
 const OptOverStatus = "pane-over-status"
+
+// OptDropHeader is the engine's pane option that makes a pane's first lines
+// its header (i-mux-core's E23): a drop there goes to the pane's centre and
+// the zone shown is those lines. Editors set it to their tab strip's line, so
+// a file dropped on another editor's tabs joins them (D152). An engine without
+// it ignores `set -pq`.
+const OptDropHeader = "pane-drop-header"
 
 // OptDropStyle is the engine's style of a drop zone (E20).
 const OptDropStyle = "pane-drop-style"

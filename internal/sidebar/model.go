@@ -494,6 +494,9 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	var seen []engine.Cmd
 	var open []OpenGroup // the project's editor panes (OPEN FILES, D142)
 	usedEditor, editorCwd := "", ""
+	// This window's editor panes' tabs (OptFiles): the Editor tab is named
+	// after its file (D153).
+	editorFiles := map[string]string{}
 	var editorOnly []raw // a session's editor panes: its project stays listed with them alone (D143)
 	for _, r := range engine.Rows(sec["panes"], paneFields) {
 		if r[1] == RoleSidebar {
@@ -503,6 +506,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 			// Not an agent, never the target (D138).
 			if r[11] == win.ID && r[6] != "1" {
 				win.Editor = r[0]
+				editorFiles[r[0]] = r[23]
 				usedEditor = strings.TrimSpace(r[25])
 				if editorCwd = r[7]; editorCwd == "" {
 					editorCwd = r[8]
@@ -668,7 +672,16 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		name := TabName(m.Panes)
 		switch {
 		case editorTab:
-			name = i18n.T("editor.tab")
+			// Named after the file its editor used last shows (D153); kept
+			// until that editor has recorded its tabs.
+			ed := usedEditor
+			if _, ok := editorFiles[ed]; !ok {
+				ed = win.Editor
+			}
+			name = tabAuto
+			if t, ok := editpane.ParseTabs(editorFiles[ed]); ok && t.Title() != "" {
+				name = t.Title()
+			}
 		case m.NoAgents:
 			name = i18n.T("sidebar.no_agents")
 		}

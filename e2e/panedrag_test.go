@@ -3,10 +3,13 @@
 package e2e
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
 // labelAt is where to press pane's border label, 1-based for an SGR report: the label row is
@@ -93,4 +96,52 @@ func TestDragPaneToTab(t *testing.T) {
 	if !strings.Contains(agents, "claude") || !strings.Contains(agents, "codex") {
 		t.Fatalf("panes of the tab: %q", agents)
 	}
+}
+
+// TestDragPaneToNewTab (T140.4, D152): one of a tab's two agents dragged by
+// its label onto the tab bar outside the tabs gets a tab of its own at the
+// end of the bar, with a sidebar; the tab it left keeps the other agent. An
+// editor dragged so makes an Editor tab, named after its file.
+func TestDragPaneToNewTab(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	claude, _ := h.startWithSidebar()
+	h.run("claude", 1)
+	codex := strings.TrimSpace(h.mustImux("split", "codex", "-h", "--pane", claude))
+	h.run("codex", 1)
+	c, client := h.attach(140, 40)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+	h.tabCol(claude, " + ")
+	x0, y0 := h.labelAt(codex)
+	c.dragTo(x0, y0, 110, 1)
+	h.waitFor("codex in a tab of its own, with a sidebar", 10*time.Second, func() bool {
+		panes := strings.Fields(h.mustEngine("list-panes", "-t", codex, "-F", "#{pane_id}:#{@imux_role}"))
+		return h.paneOpt(codex, "#{window_index}") == "1" && h.paneOpt(codex, "#{window_active}") == "1" &&
+			len(panes) == 2 && strings.HasSuffix(panes[0], ":sidebar") && panes[1] == codex+":"
+	})
+	if roles := h.mustEngine("list-panes", "-t", claude, "-F", "#{@imux_role}:#{@imux_agent}"); !strings.Contains(roles, "sidebar:") || !strings.Contains(roles, ":claude") {
+		t.Errorf("the first tab's panes: %q", roles)
+	}
+
+	testutil.WriteFile(t, filepath.Join(h.Homes.Project, "notes.txt"), []byte("hello\n"))
+	h.mustImux("__edit", "--pane", claude, filepath.Join(h.Homes.Project, "notes.txt"))
+	ed := ""
+	h.waitFor("the editor beside claude", 10*time.Second, func() bool {
+		if e := h.editors(); len(e) == 1 {
+			ed = e[0]
+		}
+		return ed != "" && h.paneOpt(ed, "#{@imux_label}") == "notes.txt"
+	})
+	time.Sleep(300 * time.Millisecond)
+	h.mustEngine("switch-client", "-c", client, "-t", ":0")
+	h.waitFor("the client on the first tab", 5*time.Second, func() bool {
+		return strings.TrimSpace(h.mustEngine("display-message", "-p", "-c", client, "#{window_index}")) == "0"
+	})
+	time.Sleep(300 * time.Millisecond)
+	x0, y0 = h.labelAt(ed)
+	c.dragTo(x0, y0, 110, 1)
+	h.waitFor("the editor in an Editor tab of its own, named after its file", 10*time.Second, func() bool {
+		return h.paneOpt(ed, "#{window_index}") == "2" && h.paneOpt(ed, "#{@imux_editor_tab}") == "1" &&
+			strings.TrimSpace(h.mustEngine("list-panes", "-t", ed, "-F", "#{@imux_role}")) == "sidebar\neditor" &&
+			h.paneOpt(ed, "#{@imux_tab_auto}") == "notes.txt"
+	})
 }
