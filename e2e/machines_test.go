@@ -136,7 +136,7 @@ func TestMachines(t *testing.T) {
 	if s := h.screen(bar); strings.Contains(s, "💻 box") || strings.Contains(s, "srv-web") {
 		t.Fatalf("the machine in the Agents view:\n%s", s)
 	}
-	h.openView(c, bar, "💻", "remote")
+	h.openView(c, bar, "📡", "remote") // Remote, above Limits (D155)
 	h.waitFor("the machine in the Remote view", 20*time.Second, func() bool {
 		s := h.screen(bar)
 		return strings.Contains(s, "REMOTE") && strings.Contains(s, "💻 box") && strings.Contains(s, "● connected") &&

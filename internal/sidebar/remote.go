@@ -62,11 +62,13 @@ func readAccess(st *phone.Store) AccessView {
 // machines over SSH, D74, a tree as VS Code's Remote Explorer).
 func renderRemote(m Model, w, h int) ([]Line, ListView) {
 	ic := m.icons()
+	more := button(ic.More, muted, Action{Kind: ActRemoteSettings})
+	more.Tip = i18n.T("remote.settings_row")
 	head, style := " "+i18n.T("sidebar.remote"), title
 	if m.Tip != "" {
 		head, style = " "+m.Tip, tipStyle
 	}
-	out := []Line{{Text: style + fit(head, w) + reset}}
+	out := []Line{buttons(w, Cell{Text: style + fit(head, w-more.W) + reset}, more)}
 	rows := thisComputer(m, w, ic)
 	rows = append(rows, Line{Text: strings.Repeat(" ", w)})
 	rows = append(rows, otherComputers(m, w, ic)...)

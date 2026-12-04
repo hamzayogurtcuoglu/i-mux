@@ -162,6 +162,9 @@ func TestRemoteThisComputer(t *testing.T) {
 			t.Errorf("no action %d", k)
 		}
 	}
+	if rows[0].ActionAt(46).Kind != ActRemoteSettings {
+		t.Errorf("title's ⋯: %+v", rows[0].Cells)
+	}
 	if rows[1].ActionAt(46).Kind != ActRemoteToggle || rows[1].ActionAt(2).Kind != ActFold {
 		t.Errorf("title row: %+v", rows[1].Cells)
 	}
