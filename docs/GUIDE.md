@@ -67,7 +67,7 @@ them) switches its view.
 | the **tab bar** at the top, beside the panel · its **+** (or `prefix c`) · **×** · **⏻ Exit** · with more tabs than fit: the mouse wheel over it, **‹** **›** at its ends | one tab per task, with its agents and state; click to switch · a new tab with the agent you pick (`prefix ,` names a tab) · close the tab · back to the terminal, or quit i-mux · scroll the tabs, a tab per notch · a page; **+** and **⏻ Exit** always stay in sight, and the tab you switch to by keys comes into sight |
 | close a project's last agent | the project stays open and says **No agents**: press an agent's key (or click it) there, or **+** next to AGENTS, to start one |
 | `prefix b` | hide or show the sidebar |
-| drag a pane's **label** (its title, "Claude · opus", on its top border) | move the pane, as an editor group in VS Code: a colored zone shows where it goes as you drag. Drop it on another pane's left, right, top or bottom part and it goes there; on its middle and the two swap places; on a tab of the tab bar and it moves into that tab (a tab it leaves empty closes). `Esc`, or letting go on the pane itself, moves nothing. A click on the label focuses the pane; a right-click opens its menu. The sidebar stays where it is |
+| drag a pane's **label** (its title, "Claude · opus", on its top border) | move the pane, as an editor group in VS Code: a colored zone shows where it goes as you drag. Drop it on another pane's left, right, top or bottom part and it goes there; on its middle and the two swap places; on a tab of the tab bar and it moves into that tab (a tab it leaves empty closes); on the bar past the tabs and it gets a new tab of its own. `Esc`, or letting go on the pane itself, moves nothing. A click on the label focuses the pane; a right-click opens its menu. The sidebar stays where it is |
 | `prefix H` `J` `K` `L` | swap the active pane with the one on that side (left, down, up, right) |
 | `prefix r`, then `h` `j` `k` `l` or the arrows (Shift: faster), `Esc` | resize the active pane |
 | `prefix ?` (or `?` in the sidebar) | every key: type to find one, Enter runs it |
@@ -205,6 +205,9 @@ merge conflict open there too.
   agent to give it the file (its path is typed in, as a pasted image's; nothing is sent until you
   press Enter), on another editor to move it there, or on a side of any pane, the editor's own
   included, to open a second editor there (the file leaves the first, unsaved changes and all).
+  Drop it on the other editor's tabs and it joins them where you let go: two editors become one
+  again. Drop it on a tab of i-mux's tab bar to open it in that tab, or on the bar past the tabs
+  to open it in a new tab of its own.
   While you drag, a colored zone shows where it will go. Files and OPEN FILES rows drag the same
   way (they stay where they are); Esc or letting go elsewhere does nothing.
 - **VS Code's keys:** Ctrl+S saves, Ctrl+Z / Ctrl+Y undo and redo, Ctrl+C / Ctrl+X / Ctrl+V copy,
@@ -240,8 +243,8 @@ merge conflict open there too.
   as the file has them) and the language.
 
 Settings → **Editor** also chooses where files open: **beside the agent** (the default) or **in
-their own tab**: one "📝 Editor" tab per project, the editor at full width beside the sidebar, as
-VS Code's editor area; every file you open goes there and that tab comes up
+their own tab**: one tab per project, named after the file you are editing, the editor at full
+width beside the sidebar, as VS Code's editor area; every file you open goes there and that tab comes up
 (`editor_open = "tab"` in the config). Drag the editor into another tab and it stays the one files
 go to; the Editor tab comes back after a restart.
 

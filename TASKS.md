@@ -1012,6 +1012,38 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M140: Editors merge back, the tab bar takes drops, the editor named after its file (added 2026-12-04)
+
+User report: a file split off into a second editor cannot be put back: dropped on the other
+editor's tabs it makes a third editor. A file dragged up onto the tab bar, or an agent dragged
+there by its label, should open in a new tab. The big "Editor" on the editor's tab and border says
+nothing; the file's name would.
+
+- [ ] **T140.1 The editor named after its file** · S · D153
+  - AC: an editor pane's label is the name of the file it shows and follows it; an Editor tab's
+    name in the tab bar is the file its editor used last shows; a `#` in a name shows as `#`.
+  - AC: unit tests: the label set with the tabs (the host's commands), the Editor tab's name from
+    the sidebar's model, a name with `#`.
+- [ ] **T140.2 A file dropped on another editor's tabs moves into it** · S · D152 · needs
+  i-mux-core C12.9
+  - AC: editors set `pane-drop-header 1`; `__drop` reads `drop_x`/`drop_y`; a file dropped on an
+    editor's first line goes into that editor at that place (moved from an editor, opened from
+    the sidebar); the editor left without files closes.
+  - AC: unit tests: the place from the column (before, after, last; an open file's tab moved);
+    e2e: two editors, a tab dropped on the other's strip leaves one editor with both files in
+    order.
+- [ ] **T140.3 Files dropped on the tab bar** · M · D152 · needs i-mux-core C12.10
+  - AC: on a tab: opened in that tab's editor, else in a new editor beside its agent, the tab
+    shown; outside the tabs: a new Editor tab at the end of the bar with the file and a sidebar;
+    from an editor the file moves with its edits, from the sidebar it only opens.
+  - AC: unit tests: the editor's move for `window` and `new`; e2e: an editor's tab dropped on the
+    bar's blank part makes a tab, a file of Files dropped on another tab opens there.
+- [ ] **T140.4 A pane dropped on the tab bar makes a tab** · S · D152 · needs i-mux-core C12.11
+  - AC: an agent dragged by its label onto the bar outside the tabs gets a tab of its own, with a
+    sidebar; the tab it left closes when only its sidebar is left; an editor moved so makes an
+    Editor tab; a pane moved within a window whose sidebar is hidden gets none.
+  - AC: e2e: one of two agents of a tab dragged onto the bar's blank part.
+
 ## M139: Names that stay apart, terminals that come back, i-mux's editor first (added 2026-12-04)
 
 User report: on a friend's computer two agents of one project, named differently, both ended up

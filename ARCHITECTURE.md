@@ -231,6 +231,8 @@ done by the engine, i-mux-core, on a dedicated socket. i-mux only:
 | D149 | **An agent's name is its own in its project** (added 2026-12-04, at the owner's request; M139, T139.1; refines §9.3 "Names" and "Named conversations"): two agents (or terminals) of one project never show the same name. Every place that names a pane goes through one step, `WS.SetName`, that compares the name with the project's other panes (its engine session, every tab; case and surrounding spaces ignored) and, when it is taken, gives the next free one: `backend` → `backend 2`, `backend 3`. That covers a rename (the sidebar's Rename…, `n`, `imux rename`, the phone), a name given in History or by `imux name`, a conversation picked in History that brings its name back, a new agent started with a name (the bus, `imux start`) and a restored snapshot; a rename that had to take another name says so in its message. Other projects may use the same names. A conversation is named only when i-mux knows it is that pane's: the pane's current run is found as Discover finds it (runs of the same agent in the same folder matched by start time, files and ids other runs claim left out), an earlier run only by the file or id its trail recorded, never by "the newest file in the folder"; a conversation two named panes both claim gets neither name. Every system: engine options and `state.json` only, as before. | The owner's friend named two Claude agents of one project differently, and suddenly both had the same name; History also showed the same name on many conversations. Naming the conversation of a run whose file was not yet known took the newest file of that agent in the folder, often the other agent's, so its name went to the other conversation, and the next time that conversation came back (History, a switch, `NameConversation`) the other pane took it. Nothing compared a new name with the project's others. |
 | D150 | **Terminals come back with the project** (added 2026-12-04, at the owner's request; M139, T139.2; refines D75, which did not recreate them): a snapshot records every live pane that runs no agent and is not the sidebar, an editor or the "No agents" pane, with its name and the folder its shell is in (`pane_current_path`), and Restore last session (and opening a project with a snapshot) makes it again: a new shell in that folder (the folder of the project when it is gone), in its tab, at its place in the layout, with its name. A tab with only terminals comes back too. What ran in it (a dev server, ssh, a program's screen) is not started again, and its scrollback is not kept: the engine cannot tell a program the user wants back from one that must not run twice. A project whose tabs had terminals but no agent comes back with them instead of the "No agents" pane. Snapshots written before this have no terminals and restore as before. Every system: the engine's `split-window`, `new-window` and `new-session` with no command start its default shell, on macOS and Linux the user's login shell, on Windows i-mux-core's default shell, so nothing system-specific is added. | The owner quit i-mux and found the terminals open in their projects gone, while the agents and editors came back: D75 had left terminals out. A shell in the folder it was in, in the same place, is most of what a terminal was. |
 | D151 | **Files open in i-mux's editor unless another is chosen; Vim is one of the choices** (added 2026-12-04, at the owner's request; M139, T139.3; refines D50 and D138): the default stays i-mux's own editor (`editor = ""`); Settings → Editor shows it first as **i-mux (default)**, without comparing it to another product, then micro, nano, **Vim** (new: `vim`, key `V`, `imux editor use vim`, installed with apt-get or Homebrew when missing as nano and Neovim are), Neovim and Neovim + Copilot. A config written before D138 still says above `editor` that "" means micro; that comment is rewritten once, when i-mux loads the config, to say what "" means now (the value and every other line kept). Every system: Vim is looked for on the PATH, as the other terminal editors are; without apt-get or Homebrew (Windows, other Linux) the row says how to get it, as for nano and Neovim. | The owner wants i-mux's editor to be what files open in, with Vim still there for those who want it; the menu called it "like VS Code", which the owner does not want written. Configs from before v0.87 told the user that an empty editor meant micro. |
+| D152 | **Editors merge back, and the tab bar takes drops** (added 2026-12-04, at the owner's request; M140, T140.2–T140.4; refines D141, D143 and D144; needs i-mux-core's E23, C12.9–C12.11): **an editor's tab strip is a drop place:** a file's tab dragged from one editor onto another editor's strip moves into that editor at the place it is dropped (before the tab under the pointer, after it on its right half, last past the tabs), its unsaved edits with it; the editor it left closes with its last file, so two editors become one again. The engine draws the strip itself as the zone: editors set its `pane-drop-header 1` (a drop on a pane's first line goes to its centre) and `#{drop_x}` says where; the rest of an editor keeps D144's zones. **The tab bar takes files:** a file (an editor's tab, a file of Files, a row of OPEN FILES) dropped on a tab opens in that tab (in its editor, else in a new editor beside its agent) and the tab comes up; dropped on the bar outside the tabs (its blank part, the +), it opens in a new tab at the end of the bar: an editor at full width beside a sidebar as wide as the one it came from, an Editor tab (D143) from then on. From an editor the file moves (its tab there closes, its edits go with it); from the sidebar it only opens. **The tab bar takes panes:** a pane dragged by its label (D141) onto the bar outside the tabs becomes a tab of its own at the end of the bar, the engine moving it into a new window; `pane-moved` gives that tab its sidebar (an editor alone there makes it an Editor tab) and closes the tab it left when only its sidebar is left. On a tab it still joins that tab. The engine reports a drop on the status line to `__drop` as `#{drop_side}` `window` (`#{drop_pane}` that window's active pane, `#{drop_window}` the window) or `new`. Every system: the drags, zones and moves are the engine's, alike on macOS, Linux, WSL and Windows; a drop starts imux once (20–50 ms on Windows), nothing starts while dragging. | The owner: a file split off into a second editor "cannot be merged back": dropped on the other editor's tabs it made a third editor, since the strip is in that editor's top third, where the engine splits; in VS Code a tab dropped on another group's tabs joins it. And "if I take an agent and put it on the tab bar, it should open there as a new tab": the bar took only panes, and only on its tabs. The zones are the engine's to draw, over panes and the status line alike; i-mux decides what a dropped file does. |
+| D153 | **An editor is named after its file** (added 2026-12-04, at the owner's request; M140, T140.1; refines D138 and D143): an editor pane's border label is the name of the file it shows (`main.go`), not "Editor", and an Editor tab is named in the tab bar after the file its editor used last shows, not "📝 Editor". Both follow the file shown: the editor sets its label as it records its tabs (D142), and the sidebar names its Editor tab as it names every tab, from the panes it reads anyway. Without sidebars (`sidebar = false`) a tab keeps the name of the file it was made with, as agent tabs keep theirs. A `#` in a file's name shows as `#`. Every system: engine options only. | The owner: the big "Editor" on the tab and above the editor says nothing that the editor does not show; the file's name, as VS Code's title bar shows it, says which file is there. |
 
 ## 4. Components
 
@@ -1832,7 +1834,8 @@ Agents│ S sil-simulator      ├─ Claude · opus ─────────
   -l 55%` of the target pane (the agent the sidebar follows), so the editor sits between the
   sidebar and the agent, as VS Code's editor sits between its explorer and its chat. In the same
   engine call the new pane gets `@imux_role` `editor`, `@imux_cwd` (the project) and
-  `@imux_label` (the border's "Editor"). Later files go to that pane as tabs: one editor pane per
+  `@imux_label` (the border's label: the name of the file it shows, which the editor keeps up to
+  date as it records its tabs, D153). Later files go to that pane as tabs: one editor pane per
   i-mux tab, the one used last (the window option `@imux_editor`) when Open to the Side made
   another beside it. The pane gets the focus. Closing its last tab closes the pane, and the agent
   gets its room back.
@@ -2038,8 +2041,9 @@ Agents│ S sil-simulator      ├─ Claude · opus ─────────
 - **Settings → Editor**, under the editors while i-mux's is chosen: ● **Open files beside the agent**
   (the default) or **Open files in their own tab** (`editor_open = "beside" | "tab"`).
 - **Beside the agent:** as D138: an editor pane in the tab the file was opened from.
-- **In their own tab:** one tab per project, "📝 Editor" in the tab bar (`@imux_editor_tab` on
-  its window), the sidebar and the editor at full width. A file opened from anywhere goes to
+- **In their own tab:** one tab per project (more when files are dropped on the tab bar, D152),
+  named after its file (D153; `@imux_editor_tab` on its window), the sidebar and the editor at
+  full width. A file opened from anywhere goes to
   the project's editor, the one used last (the session's `@imux_editor_last`, set when an
   editor gets the focus), else the Editor tab's, else any editor pane of the project, and its
   tab of i-mux is shown (`select-window`, then the pane focused). With no editor pane in the
@@ -2049,7 +2053,9 @@ Agents│ S sil-simulator      ├─ Claude · opus ─────────
   set at once so the watcher adds no second). Open to the Side splits the project's editor.
 - **Its sidebar:** the tab has no agent: its target is the editor pane (so + starts an agent
   beside it, New File and Files open there), "Continue this chat in" is not shown, and the tab
-  is named "📝 Editor" (`@imux_tab_auto`). It never gets the "No agents" pane; when its editor
+  is named after the file its editor used last shows (`@imux_tab_auto`, D153: the window's
+  `@imux_editor` and that pane's `@imux_editor_files`, which the sidebar reads with the panes;
+  `#` doubled). It never gets the "No agents" pane; when its editor
   closes with its last file, the tab closes, or as the project's only tab shows "No agents"
   (D138).
 - **Moves:** the editor dragged into another tab (D141) stays the project's editor; the tab it
@@ -2090,7 +2096,8 @@ Agents│ S sil-simulator      ├─ Claude · opus ─────────
     says so;
   - **a side of a pane:** a new editor pane opens on that side with the file, which leaves the
     editor it came from;
-  - nothing else (no zone: the sidebar, the status line, outside; Esc).
+  - **another editor's tab strip, a tab of the tab bar or the tab bar outside the tabs:** D152;
+  - nothing else (no zone: the sidebar, outside; Esc).
 - **From the sidebar:** a file of Files, or a row of OPEN FILES, dragged out of the sidebar is
   carried the same way (the sidebar records it and asks the engine at the first motion away
   from the press); it opens in an editor or is given to an agent as above, and stays where it
@@ -2113,6 +2120,56 @@ Agents│ S sil-simulator      ├─ Claude · opus ─────────
   and Windows (ConPTY reports drags); a drop starts imux once; the moves are engine commands and
   options. A terminal that reports no drags keeps the keys and the menus (Open to the Side, Add
   to Agent).
+
+#### Editors merge back; the tab bar takes drops (D152)
+
+- **Onto another editor's tabs:** a file's tab dragged from one editor and dropped on another
+  editor's tab strip moves into that editor, at the place it is dropped: before the tab under the
+  pointer, after it when the pointer is on its right half, after the last tab past them; a tab
+  that editor had of the file moves there. Its unsaved edits go with it as D144's do, and the
+  editor it left closes with its last file: two editors become one again. A file of Files or a
+  row of OPEN FILES dropped there opens at that place. Dropped on the rest of the other editor,
+  D144 holds: its centre moves the file in (after the tab shown), a side splits.
+- **Onto a tab of the tab bar:** the file opens in that tab: in its editor (the one used last), or
+  in a new editor beside its agent as the first file of a tab makes one (D138); that tab comes up
+  with the editor focused. From an editor the file moves there (the tab it had closes, its edits
+  go with it); from the sidebar it only opens. The tab the drag began in is no place.
+- **Onto the tab bar outside the tabs** (its blank part, the +, Exit): the file opens in a new tab
+  at the end of the bar, an editor at full width beside a sidebar (as wide as the one of the tab
+  the drag began in; none when that tab has none), the drag's view and panel kept (Files stays
+  Files). The tab is an Editor tab (`@imux_editor_tab`, D143) from then on: named after its file
+  (D153), restored with its files, closed with its last file. From an editor the file moves.
+- **A pane onto the tab bar:** a pane dragged by its label (D141) onto a tab still joins that tab;
+  dropped outside the tabs, the engine moves it into a new window at the end of the bar, current
+  and focused, and fires `pane-moved`. `imux __pane-moved <old window> <pane>` then gives the new
+  tab its sidebar when it has none (a pane that came from another window and is alone in its
+  own: a pane moved within a window whose sidebar was hidden gets none), makes it an Editor tab
+  when the pane is an editor, and closes the tab left with only its sidebar (as before). The
+  sidebars redraw; the tab is named after its pane as every tab is. A pane alone in its tab
+  shows no zone there: it is a tab already.
+- **The engine's part** (i-mux-core's E23, C12.9–C12.11):
+  - editors set the engine's pane option `pane-drop-header 1` as they start (`set -pq`: an older
+    engine ignores it): a drop (a file's, or a pane's, which swaps) on a pane's first `N` lines
+    goes to its centre, and the zone drawn is those lines, so the strip lights up rather than the
+    editor's top half;
+  - drag-item's command gets `#{drop_x}` and `#{drop_y}` (the cell of the release in the pane
+    dropped on, from 0; empty with none), and on the status line `#{drop_side}` `window` (with
+    `#{drop_pane}` the window's active pane and `#{drop_window}` the window) or `new` (no pane):
+    `imux __drop --from --pane --side --x --y --window --client`;
+  - the zones over the status line: the tab, or the blank cells between the tabs and the bar's
+    ends, never under the sidebar (D147); a pane on the bar outside the tabs is moved by the
+    engine itself (no `break-pane` command needed).
+- **How a moved file goes:** `__drop` tells the editor the drag ended (`OpDrop` with the target,
+  the side, and the column on the target's strip, `at`); the editor writes the file's edits for
+  the next editor (D144) and then: `centre` sends the file to the target editor with `at`
+  (`@imux_editor_open`); `window` opens it in the target tab (`editpane.Open` from that tab's
+  pane, then `select-window`); `new` makes the tab (`new-window -a -t =<session>:{end}`, the
+  editor's pane options, the window's `@imux_editor_tab`, then the sidebar), as `__drop` does
+  itself for a file of the sidebar. The editor then closes the file's tab.
+- **Systems:** the zones, the follow and the moves are the engine's, alike on macOS, Linux, WSL
+  and Windows (ConPTY reports drags); a drop starts imux once (20–50 ms on Windows), a pane
+  moved into a new tab once more for its sidebar; nothing starts while dragging. An engine
+  without E23 keeps D144's behaviour: the strip is the editor's top part, the bar no place.
 
 #### Closing the side panel (v0.21)
 
@@ -3306,7 +3363,8 @@ the binding (§9.2) passes `#{mouse_status_range}` to `imux __click`.
   edge the pointer is nearest, and the pane splits there with the dragged pane on that side
   (`join-pane -h` / `-v`, `-b` for left and top); its centre, and the two panes swap
   (`swap-pane`). Over a tab of the tab bar, the tab is marked and the pane moves into that tab,
-  to the right of its active pane (`join-pane -h`). A sidebar is no target (the engine's pane
+  to the right of its active pane (`join-pane -h`); over the bar outside the tabs, the pane gets
+  a new tab of its own at the end of the bar (D152). A sidebar is no target (the engine's pane
   option, set on sidebars). The zone covers what the drop gives: the half of the pane by that
   edge, or the whole pane for a swap.
 - **Ending:** the release moves the pane and gives it the focus, wherever it went; Esc, a
@@ -3314,9 +3372,10 @@ the binding (§9.2) passes `#{mouse_status_range}` to `imux __click`.
   agent pane can go into another tab; the tab it leaves keeps its sidebar and behaves as when
   its last pane exits.
 - **After a move:** the engine fires `pane-moved` (tmux 3.8's hook), which runs `imux
-  __pane-moved <old window>`: a tab left with only its sidebar closes, as when its last agent
+  __pane-moved <old window> <pane>`: a tab left with only its sidebar closes, as when its last agent
   closes (a move into another tab never empties the project, so the "No agents" pane is not
-  needed), and the sidebars redraw. The tab names and border labels follow the panes, as they
+  needed), a pane moved into a new tab gives that tab its sidebar (D152), and the sidebars
+  redraw. The tab names and border labels follow the panes, as they
   are the panes' options; the sidebars keep their width (the drop splits an agent's cell, never
   the sidebar's); snapshots record the new layout. The editor pane moves like any pane; a tab
   that ends up with two editors opens files in the first.
