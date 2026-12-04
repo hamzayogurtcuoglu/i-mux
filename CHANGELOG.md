@@ -6,6 +6,29 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.96.0] - 2026-12-04
+
+### Added
+
+- **Open i-mux on another computer too, not only on a phone.** The Connect dialog shows the QR
+  code and its link; **Copy link** puts it on the clipboard, and opening it in any browser pairs
+  that computer as a phone would (once, within two minutes). On a window at least 900 px wide
+  the agents are listed on the left with the agent's screen beside them; click the screen and
+  type straight into the pane (Enter, Backspace, Tab, Esc, the arrows, Home/End, Page Up/Down,
+  Ctrl with a letter), Esc twice to stop.
+
+### Changed
+
+- **Phone is now Remote, and the rail's other Remote is part of it.** Remote (above Limits)
+  opens a view: THIS COMPUTER, with an On / Off switch, how devices reach it and the paired
+  devices (each with Read only and Remove), and OTHER COMPUTERS, your machines over SSH as
+  before. `imux remote` takes every `imux phone` command, which still works; paired devices keep
+  working.
+- **A real Connect dialog instead of a list of letters.** It has a Connect page (the code, the
+  link, how it goes and the time left; it says when a device connected and closes) and a
+  Connection page (access on or off, a relay, Tailscale's HTTPS, the devices), all with buttons,
+  the mouse and the keyboard, in the theme's colors.
+
 ## [0.95.0] - 2026-12-04
 
 ### Added
