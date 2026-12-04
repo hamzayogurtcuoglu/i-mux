@@ -110,8 +110,10 @@ func TestConnectPage(t *testing.T) {
 	}
 	run(m, m.StartPairing())
 	text := screen(m, 74, 40)
-	for _, want := range []string{"📡 Remote", "Connect a device", "Connection", "Scan the code with a phone, or open the link", "https://relay.example.net/r/", "…", "-cut",
-		"● Through your relay, from anywhere · 2:00 left · works once", "Copy link", "New code", "Close", "Tab moves"} {
+	for _, want := range []string{
+		"📡 Remote", "Connect a device", "Connection", "Scan the code with a phone, or open the link", "https://relay.example.net/r/", "…", "-cut",
+		"● Through your relay, from anywhere · 2:00 left · works once", "Copy link", "New code", "Close", "Tab moves",
+	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q in\n%s", want, text)
 		}
@@ -184,12 +186,16 @@ func TestConnectPage(t *testing.T) {
 func TestConnectionPage(t *testing.T) {
 	i18n.SetLocale("en")
 	now := clockNow
-	f := &fake{st: Status{On: true, Running: true, Via: "relay", Relay: "relay.example.net", RelayState: "connected",
-		Devices: []Device{{ID: "d1", Name: "iPhone", Seen: now.Add(-5 * time.Minute)}, {ID: "d2", Name: "Windows · Edge", ReadOnly: true}}}}
+	f := &fake{st: Status{
+		On: true, Running: true, Via: "relay", Relay: "relay.example.net", RelayState: "connected",
+		Devices: []Device{{ID: "d1", Name: "iPhone", Seen: now.Add(-5 * time.Minute)}, {ID: "d2", Name: "Windows · Edge", ReadOnly: true}},
+	}}
 	m := New(f, PageConnection, func() time.Time { return now })
 	text := screen(m, 74, 40)
-	for _, want := range []string{"Access  ● On", "Turn off", "Relay", "relay.example.net ● connected", "Disconnect", "Tailscale HTTPS  ○ Off", "Turn on",
-		"Devices  2", "📱 iPhone  5 min ago", "Read only", "💻 Windows · Edge  never · read only", "Allow control", "Remove"} {
+	for _, want := range []string{
+		"Access  ● On", "Turn off", "Relay", "relay.example.net ● connected", "Disconnect", "Tailscale HTTPS  ○ Off", "Turn on",
+		"Devices  2", "📱 iPhone  5 min ago", "Read only", "💻 Windows · Edge  never · read only", "Allow control", "Remove",
+	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q in\n%s", want, text)
 		}

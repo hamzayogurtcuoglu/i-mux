@@ -208,7 +208,7 @@ var tr = map[string]string{
 	"phone.no_such":                    "%q adında eşli cihaz yok.",
 	"phone.forgotten":                  "%s artık eşli değil.",
 	"phone.scan":                       "Bu kodu telefonun kamerasıyla okutun ya da linki başka bir bilgisayarın tarayıcısında açın. Bir kez ve %d dakika geçerli.",
-	"phone.lan_only":                   "Bu adres sadece bu ağda çalışır. İkisinde de Tailscale olursa cihaz her yerden ulaşır.",
+	"phone.lan_only":                   "Bu bağlantı sadece bu ağda çalışır. İkisinde de Tailscale olursa cihaz her yerden ulaşır.",
 	"phone.tailscale":                  "Tailscale üzerinden: Tailscale açık olduğu sürece cihaz her yerden ulaşır.",
 	"phone.paired":                     "Bağlandı: %s.",
 	"phone.expired":                    "Kodun süresi doldu: yenisini oluşturun.",

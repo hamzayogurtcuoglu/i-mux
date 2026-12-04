@@ -91,8 +91,10 @@ func thisComputer(m Model, w int, ic Icons) []Line {
 	toggle.Tip = i18n.T("remote.toggle_tip")
 	arrow := ic.fold(folded)
 	tw := w - pw
-	fold := Cell{X: 0, W: tw, Text: " " + muted + arrow + reset + " " + title + fit(i18n.T("remote.this"), max(tw-3, 1)) + reset,
-		Action: Action{Kind: ActFold, Section: foldThis}}
+	fold := Cell{
+		X: 0, W: tw, Text: " " + muted + arrow + reset + " " + title + fit(i18n.T("remote.this"), max(tw-3, 1)) + reset,
+		Action: Action{Kind: ActFold, Section: foldThis},
+	}
 	cells := []Cell{fold, toggle}
 	out := []Line{{Text: compose(cells, w), Cells: cells}}
 	if folded {
