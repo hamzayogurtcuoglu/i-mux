@@ -1038,15 +1038,19 @@ take the rail's other Remote (SSH machines) into it; make the popup look profess
   - AC: unit tests with a fake backend: render at several sizes, clicks and keys on each
     button, pairing seen, expiry, the relay field.
   - Status: `internal/remotedialog` (Model, Render, Run); its Backend is
-    `internal/cli/commands_remote.go`; `newPairing` split out of `phonePair`, which prints the
+    `internal/cli/commands_remotedialog.go`; `newPairing` split out of `phonePair`, which prints the
     link too; the old letter popup is gone. `TestConnectPage`, `TestConnectionPage`;
     docs/GUIDE.md and the READMEs say Remote.
-- [ ] **T142.3 The app on a computer** · M · D157
+- [x] **T142.3 The app on a computer** · M · D157
   - AC: at ≥ 900 px the list and the screen side by side, the watched agent marked; a click on
     the screen takes the keyboard (keys and text sent, 25 ms batches), Esc Esc gives it back;
     narrower nothing changes.
   - AC: the server allows Home, End, PPage, NPage, DC and C-a … C-z; a read-only device is still
     refused; a test for the new keys and for an unknown one.
+  - Status: `phone.Keys` grows in `server.go`; `wide()`, `setTyping` and `flushKeys` in
+    `web/app.js`, `body.wide` in `app.css`; `TestServer` sends the new keys and refuses `M-x` and
+    a key with a command. Tried in Chrome against a fake engine at 1470 px: the list beside the
+    screen, "ls -la" sent as one text, then Enter and Ctrl+C as keys.
 ## M141: Fork a conversation (added 2026-12-04)
 
 User request: a right-click on an agent in the left panel offers Fork, as the CLIs have: a

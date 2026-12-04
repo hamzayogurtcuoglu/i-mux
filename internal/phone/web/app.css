@@ -384,3 +384,20 @@ form { display: flex; align-items: flex-end; gap: 8px; margin: 0; }
 .sheet-item.toggle.on .switch { background: var(--accent); }
 .sheet-item.toggle.on .switch::after { transform: translateX(18px); background: var(--on-accent); }
 .sheet-item.toggle.on { border-color: var(--line); }
+
+/* --- a computer's wide window (D157): the list beside the screen -------- */
+body.wide main { flex-direction: row; }
+body.wide #list { flex: none; width: 340px; border-right: 1px solid var(--line); }
+body.wide #pane { flex: 1; min-width: 0; }
+body.wide #pane.idle #screen-wrap, body.wide #pane.idle #bottom { display: none; }
+body.wide #pane.idle::after { content: attr(data-empty); position: absolute; inset: 0; display: flex;
+  align-items: center; justify-content: center; color: var(--faint); font-size: 15px; }
+body.wide #back { display: none !important; }
+body.wide footer { margin-left: 340px; border-left: 1px solid var(--line); }
+body.wide .agent.current { background: var(--row); box-shadow: inset 3px 0 0 var(--accent); }
+body.wide #screen-wrap { cursor: text; }
+#screen-wrap.typing { box-shadow: inset 0 0 0 2px var(--accent); }
+.typing-note { position: absolute; right: 12px; bottom: 10px; z-index: 2; padding: 5px 10px;
+  border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 12.5px;
+  font-weight: 600; pointer-events: none; }
+body.wide #hint { display: none !important; } /* swipes and taps: a phone's */

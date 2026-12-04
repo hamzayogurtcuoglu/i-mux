@@ -326,8 +326,24 @@ func TestServer(t *testing.T) {
 
 	// Refused: a key not on the list, a pane that is no agent's, a message
 	// sealed again (a replay), another device's id.
-	if c := p.cmd(map[string]any{"op": "send", "pane": "%2", "keys": []string{"C-d"}}); c != 400 {
+	if c := p.cmd(map[string]any{"op": "send", "pane": "%2", "keys": []string{"M-x"}}); c != 400 {
 		t.Errorf("unknown key: %d", c)
+	}
+	if c := p.cmd(map[string]any{"op": "send", "pane": "%2", "keys": []string{"F1; kill-server"}}); c != 400 {
+		t.Errorf("a key with a command: %d", c)
+	}
+	// A computer's keyboard (D157): Ctrl with a letter, Home … Delete.
+	eng.mu.Lock()
+	eng.sent = nil
+	eng.mu.Unlock()
+	if c := p.cmd(map[string]any{"op": "send", "pane": "%2", "keys": []string{"C-d", "C-z", "Home", "End", "PPage", "NPage", "DC"}}); c != 204 {
+		t.Fatalf("computer keys: %d", c)
+	}
+	eng.mu.Lock()
+	sent = strings.Join(eng.sent, " / ")
+	eng.mu.Unlock()
+	if sent != "%2||C-d,C-z,Home,End,PPage,NPage,DC" {
+		t.Errorf("computer keys sent %q", sent)
 	}
 	if c := p.cmd(map[string]any{"op": "send", "pane": "%9", "text": "x"}); c != 404 {
 		t.Errorf("not an agent: %d", c)

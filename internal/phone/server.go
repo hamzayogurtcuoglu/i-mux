@@ -144,6 +144,16 @@ var Keys = map[string]string{
 	"Up": "Up", "Down": "Down", "Left": "Left", "Right": "Right", "C-c": "C-c",
 	"1": "1", "2": "2", "3": "3", "4": "4", "5": "5", "6": "6", "7": "7", "8": "8", "9": "9",
 	"y": "y", "n": "n", "BTab": "BTab",
+	// A computer's keyboard typing into the pane (D157).
+	"Home": "Home", "End": "End", "PPage": "PPage", "NPage": "NPage", "DC": "DC",
+}
+
+func init() {
+	// Ctrl with a letter, as a computer's keyboard sends it (D157).
+	for c := 'a'; c <= 'z'; c++ {
+		k := "C-" + string(c)
+		Keys[k] = k
+	}
 }
 
 // MaxLines is the most scrollback the phone may ask for (D110).
