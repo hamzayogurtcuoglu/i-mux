@@ -59,6 +59,8 @@ type TrailEntry struct {
 	File      string          `json:"f,omitempty"`
 	Handoff   string          `json:"h,omitempty"` // handoff file that seeded this run
 	Resumed   bool            `json:"r,omitempty"`
+	// ForkOf is the conversation ("agent:id") this run is a fork of (D154).
+	ForkOf string `json:"fo,omitempty"`
 }
 
 // StartTime returns Start as a time.
@@ -268,6 +270,12 @@ type Launch struct {
 	// Env is the environment the run gets (D84): the pane's, "" for none.
 	// respawn takes the pane's own.
 	Env string
+	// ForkOf is the conversation ("agent:id") this run forks (D154). With
+	// Fork the CLI starts with its fork_args on ResumeID; without it, a
+	// ResumeID resumes the source for its fork_command, else the run is a
+	// summary's (Prompt).
+	ForkOf string
+	Fork   bool
 }
 
 // Spec builds the launch spec and the trail entry of a run.
@@ -285,6 +293,9 @@ func (w *WS) Spec(l Launch) (*launch.Spec, TrailEntry, error) {
 	if l.ResumeID != "" {
 		tpl, vars.ID = ac.ResumeArgs, l.ResumeID
 	}
+	if l.Fork {
+		tpl, vars.ID = ac.ForkArgs, l.ResumeID
+	}
 	var argv []string
 	if l.Handoff != "" && w.Cfg.Handoff.Deliver != "inline" {
 		argv = agent.ReadDirArgs(l.Agent, filepath.Dir(l.Handoff)) // the agent reads the file itself
@@ -300,8 +311,21 @@ func (w *WS) Spec(l Launch) (*launch.Spec, TrailEntry, error) {
 		argv = append(argv, agenthook.CodexArgs(w.Self)...)
 	}
 	argv = append(append(argv, ac.Args...), agent.Expand(tpl, vars)...)
-	te := TrailEntry{Agent: l.Agent, Start: w.Now().UnixMilli(), Handoff: l.Handoff, Resumed: l.ResumeID != ""}
+	te := TrailEntry{Agent: l.Agent, Start: w.Now().UnixMilli(), Handoff: l.Handoff, Resumed: l.ResumeID != "", ForkOf: l.ForkOf}
 	switch {
+	case l.ForkOf != "" && hasPlaceholder(tpl, "{uuid}"):
+		// A fork whose new id i-mux gives (claude --fork-session
+		// --session-id): known at once, never discovered.
+		for _, a := range tpl {
+			if strings.Contains(a, "{uuid}") {
+				te.SessionID = strings.ReplaceAll(a, "{uuid}", vars.UUID)
+				break
+			}
+		}
+		te.Resumed = false
+	case l.ForkOf != "":
+		// The fork's id is the CLI's: found as a resumed run's fork
+		// (forkOf), never taken for the source's.
 	case l.ResumeID != "":
 		te.SessionID = l.ResumeID
 	case hasPlaceholder(tpl, "{uuid}"):

@@ -1018,7 +1018,7 @@ User request: a right-click on an agent in the left panel offers Fork, as the CL
 second conversation that keeps the first one's context, opened where the user says, with its
 history there. Order: T141.1, then T141.2.
 
-- [ ] **T141.1 Fork from the sidebar, the pane menu and History** · M · D154
+- [x] **T141.1 Fork from the sidebar, the pane menu and History** · M · D154
   - AC: ⑂ Fork… in the agent's menu (sidebar row), the pane menu and History's conversation
     menu opens the places (right, left, below, above, new tab); `imux fork` does the same. Claude
     starts with `--resume <id> --fork-session --session-id <uuid>`, Codex with `fork <id>`,
@@ -1027,11 +1027,18 @@ history there. Order: T141.1, then T141.2.
     fork has the source pane's folder and environment and the name `<name> ⑂`; nothing to fork
     says so; the source pane is not touched. Unit tests: launch arguments and trail entry per
     kind, the places, the menus, a summary fork's handoff, Copilot's keys.
-- [ ] **T141.2 Forks found and marked in History** · S · D154 · deps: T141.1
+  - Status: `WS.Fork` and `ForkMenu` (`internal/workspace/fork.go`), `imux fork`
+    (`internal/cli/commands_fork.go`); `TestForkSpec`, `TestForkClaudePane`, `TestForkPlaces`,
+    `TestForkNothing`, `TestForkSummary`, `TestForkCommandCopilot`, `TestForkMenus`. Not run with
+    the real CLIs (tests never start them); Codex is not installed here.
+- [x] **T141.2 Forks found and marked in History** · S · D154 · deps: T141.1
   - AC: a fork's trail entry (`fo`) is discovered as its own conversation, never the source's
     (by id for Claude, as a resumed run's fork for Codex and Copilot); the state's `forks`
     remembers its origin; History and its search show ⑂ on forks. Unit tests: discovery with
     the source and the fork both written, History rows.
+  - Status: `Discover` returns no conversation for a fork not written yet, `forkOf` leaves the
+    source out and takes one written since the run began; `RememberNames` fills `forks`.
+    `TestDiscoverFork` (fails without the change) and `TestHistoryMarksForks`.
 
 ## M140: Editors merge back, the tab bar takes drops, the editor named after its file (added 2026-12-04)
 

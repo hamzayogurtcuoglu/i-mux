@@ -85,6 +85,8 @@ line number.
 | `agents.claude.args` | `[]` | Arguments inserted before the template, e.g. ["--model", "opus"]. |
 | `agents.claude.new_args` | `["--session-id", "{uuid}", "{prompt}"]` | Template for a new session; the handoff goes in {prompt}. |
 | `agents.claude.resume_args` | `["--resume", "{id}", "{prompt}"]` | Template for resuming a native session ({id}) with a delta handoff. |
+| `agents.claude.fork_args` | `["--resume", "{id}", "--fork-session", "--session-id", "{uuid}"]` | Template for a fork from the command line (⑂ Fork…): {id} is the conversation, {uuid} its fork's new id. [] = none. |
+| `agents.claude.fork_command` | `""` | Typed into the CLI once it resumed the conversation, for a CLI that forks only from inside (Copilot's /fork). With neither, a fork is a summary. |
 | `agents.claude.home` | `""` | Where the agent keeps its sessions. "" = $CLAUDE_CONFIG_DIR or ~/.claude |
 | `agents.claude.resume` | `true` | Resume the agent's earlier session when switching back to it. |
 | `agents.claude.patterns` | `[]` | Extra limit patterns: [{ re = 'my limit text', severity = "limit" }] (limit, warn or ignore; case-insensitive). |
@@ -371,12 +373,18 @@ dark_name   = ""
 # patterns adds limit patterns: [{ re = 'my limit text', severity = "limit" }]
 #   (severity: limit | warn | ignore; matching is case-insensitive).
 # resume = false disables native resume when switching back to this agent.
+# Fork (⑂ in an agent's menu): fork_args starts a fork of conversation {id} from the
+#   command line ({uuid} = its new id); fork_command is typed into the CLI once it
+#   resumed the conversation, for a CLI that forks only from inside; with neither,
+#   a fork is a new conversation started with i-mux's summary of the first.
 
 [agents.claude]
 bin                      = ""
 args                     = []
 new_args                 = ["--session-id", "{uuid}", "{prompt}"]
 resume_args              = ["--resume", "{id}", "{prompt}"]
+fork_args                = ["--resume", "{id}", "--fork-session", "--session-id", "{uuid}"]
+fork_command             = ""
 home                     = ""   # "" = $CLAUDE_CONFIG_DIR or ~/.claude
 resume                   = true
 patterns                 = []
@@ -390,6 +398,8 @@ bin                      = ""   # "" = agy on PATH
 args                     = []
 new_args                 = ["-i", "{prompt}"]
 resume_args              = ["--conversation", "{id}", "-i", "{prompt}"]
+fork_args                = []   # no fork of its own: a summary
+fork_command             = ""
 home                     = ""   # "" = ~/.gemini/antigravity-cli
 resume                   = true
 patterns                 = []
@@ -401,6 +411,8 @@ bin                      = ""
 args                     = []
 new_args                 = ["-i", "{prompt}"]
 resume_args              = ["--resume", "{id}"]
+fork_args                = []
+fork_command             = "/fork"   # Copilot forks only from inside
 home                     = ""   # "" = $COPILOT_HOME or ~/.copilot
 resume                   = true
 patterns                 = []
@@ -412,6 +424,8 @@ bin                      = ""
 args                     = []
 new_args                 = ["{prompt}"]
 resume_args              = ["resume", "{id}", "{prompt}"]
+fork_args                = ["fork", "{id}"]
+fork_command             = ""
 home                     = ""   # "" = $CODEX_HOME or ~/.codex
 resume                   = true
 patterns                 = []
@@ -425,6 +439,8 @@ bin                      = ""
 args                     = []
 new_args                 = ["--session", "ses_imux{uuid}", "--prompt", "{prompt}"]
 resume_args              = ["--session", "{id}", "--prompt", "{prompt}"]
+fork_args                = []   # its fork is only in mini, run and its server: a summary
+fork_command             = ""
 home                     = ""   # "" = $XDG_DATA_HOME/opencode or ~/.local/share/opencode
 resume                   = true
 patterns                 = []

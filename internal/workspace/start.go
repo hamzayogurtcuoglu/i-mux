@@ -29,13 +29,19 @@ import (
 // pane would set them on that pane, so a new session's are given its
 // target (sessionTarget).
 func (w *WS) launchNew(ctx context.Context, l Launch, target string, create func(cmd []string) engine.Cmd) (string, error) {
+	pane, _, err := w.launchNewEntry(ctx, l, target, create)
+	return pane, err
+}
+
+// launchNewEntry is launchNew that also gives the run's trail entry.
+func (w *WS) launchNewEntry(ctx context.Context, l Launch, target string, create func(cmd []string) engine.Cmd) (string, TrailEntry, error) {
 	spec, te, err := w.Spec(l)
 	if err != nil {
-		return "", err
+		return "", te, err
 	}
 	p, err := writeSpec(spec)
 	if err != nil {
-		return "", err
+		return "", te, err
 	}
 	opts := func(target string) []engine.Cmd {
 		cmds := optCmds(target, te, append(append(Trail{}, l.Before...), te), l.CWD, w.Label(l.Agent))
@@ -52,21 +58,22 @@ func (w *WS) launchNew(ctx context.Context, l Launch, target string, create func
 		out, err := w.T.Run(ctx, create(w.execCmd(p)))
 		if err != nil {
 			os.Remove(p)
-			return "", err
+			return "", te, err
 		}
 		pane, err := newPaneID(out)
 		if err != nil {
-			return "", err
+			return "", te, err
 		}
 		_, err = w.T.Run(ctx, opts(pane)...)
-		return pane, err
+		return pane, te, err
 	}
 	out, err := w.T.Run(ctx, append([]engine.Cmd{create(w.execCmd(p))}, opts(target)...)...)
 	if err != nil {
 		os.Remove(p)
-		return "", err
+		return "", te, err
 	}
-	return newPaneID(out)
+	pane, err := newPaneID(out)
+	return pane, te, err
 }
 
 // afterCreate, as launchNew's target, sets the new pane's options by its id

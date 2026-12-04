@@ -130,8 +130,11 @@ func (w *WS) PaneMenu(p *Pane, client string) *Menu {
 		m.Items = append(m.Items, it)
 	}
 	m.Items = append(m.Items,
-		MenuItem{Name: i18n.T("menu.sessions"), Key: "s", Cmd: w.ui(append([]string{"__menu", "--sessions"}, tgt...)...)},
-		Separator())
+		MenuItem{Name: i18n.T("menu.sessions"), Key: "s", Cmd: w.ui(append([]string{"__menu", "--sessions"}, tgt...)...)})
+	if it, ok := w.forkItem(p, client); ok {
+		m.Items = append(m.Items, it) // D154
+	}
+	m.Items = append(m.Items, Separator())
 	for _, a := range agent.Ordered(w.Cfg) {
 		if !w.Installed(a.ID) {
 			continue

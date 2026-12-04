@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
@@ -41,6 +42,10 @@ func (w *WS) Discover(ctx context.Context, f *sources.Finder, p *Pane, all []*Pa
 		// this run, and that no other trail claims, is the fork.
 		if ref, ok := w.forkOf(ctx, prov, p, cur, all); ok {
 			return ref, nil
+		}
+		if cur.ForkOf != "" && cur.SessionID == "" {
+			// A fork not written yet is not the conversation it forked (D154).
+			return session.Ref{}, sources.ErrNotFound
 		}
 	}
 	if cur.File != "" {
@@ -158,6 +163,9 @@ func (w *WS) forkOf(ctx context.Context, prov session.Provider, p *Pane, cur *Tr
 		return session.Ref{}, false
 	}
 	claimed := map[string]bool{cur.SessionID: true}
+	if _, id, ok := strings.Cut(cur.ForkOf, ":"); ok {
+		claimed[id] = true // the conversation it forked (D154)
+	}
 	for _, q := range all {
 		for _, e := range q.Trail {
 			if e.Agent == cur.Agent && e.SessionID != "" {
@@ -175,6 +183,15 @@ func (w *WS) forkOf(ctx context.Context, prov session.Provider, p *Pane, cur *Tr
 		}
 		if !t.Before(start) {
 			return r, true
+		}
+	}
+	if cur.ForkOf != "" {
+		// A fork the CLI made may keep its source's start time: one
+		// written since the run began, the newest, is it.
+		for _, r := range refs {
+			if !claimed[r.ID] && !r.UpdatedAt.Before(start) {
+				return r, true
+			}
 		}
 	}
 	return session.Ref{}, false

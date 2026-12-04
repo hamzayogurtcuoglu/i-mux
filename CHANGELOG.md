@@ -6,6 +6,18 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Fork a conversation.** Right-click an agent in the left panel (or open the pane menu, or a
+  conversation in History) and choose **⑂ Fork…**: i-mux asks where to open it (right, left,
+  down, up or a new tab) and starts the same CLI there on a copy of the conversation, with its
+  whole history; the original keeps going in its own pane. Claude Code and Codex fork it
+  themselves, Copilot with its own `/fork`; OpenCode and Antigravity have no fork of their own,
+  so theirs starts with i-mux's summary of the conversation (**⑂ Fork (summary)…**). The fork
+  is named after its source (`backend ⑂`) and starts in the same folder and environment, and
+  History marks forks with ⑂. Also `imux fork --place right|left|down|up|tab`; `fork_args` and
+  `fork_command` under `[agents.<name>]` set how each CLI forks.
+
 ## [0.94.0] - 2026-12-04
 
 ### Added

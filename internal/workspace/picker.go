@@ -69,7 +69,7 @@ func (w *WS) PinMenu(ctx context.Context, f *sources.Finder, p *Pane, client str
 func (w *WS) picker(ctx context.Context, f *sources.Finder, p *Pane, client string, page int, pinMode bool) *Menu {
 	// Agents named in the sidebar name their conversations (names.go).
 	w.RememberNames(ctx, f, nil)
-	names := w.State().Names
+	names, forks := w.State().Names, w.State().Forks
 	pinned := w.pinnedRefs(ctx, f, p.CWD)
 	isPinned := map[string]bool{}
 	for _, r := range pinned {
@@ -109,6 +109,10 @@ func (w *WS) picker(ctx context.Context, f *sources.Finder, p *Pane, client stri
 			// The name first; the preview shortened to keep the width.
 			n = clean.OneLine(n, namedRunes)
 			preview = n + " · " + clean.OneLine(preview, max(previewRunes-utf8.RuneCountInString(n)+namedRunes/2, 12))
+		}
+		if forks[r.Key()] != "" {
+			// A fork starts as its source does: ⑂ tells them apart (D154).
+			preview = ForkMark + " " + preview
 		}
 		name := pad(session.ShortName(r.Agent), agentCol) + " " + pad(textfmt.Ago(now, r.UpdatedAt), 12) + " " + preview
 		if len(pinned) > 0 || pinMode {
@@ -170,7 +174,7 @@ const HistoryLimit = 300
 // (§9.3 "Search in History"): the pinned ones, then the newest first.
 func (w *WS) History(ctx context.Context, f *sources.Finder, cwd string) []HistoryConv {
 	w.RememberNames(ctx, f, nil)
-	names := w.State().Names
+	names, forks := w.State().Names, w.State().Forks
 	var out []HistoryConv
 	seen := map[string]bool{}
 	add := func(r session.Ref, pinned bool) {
@@ -184,6 +188,9 @@ func (w *WS) History(ctx context.Context, f *sources.Finder, cwd string) []Histo
 		}
 		if strings.TrimSpace(title) == "" {
 			title = i18n.T("picker.no_preview")
+		}
+		if forks[r.Key()] != "" {
+			title = ForkMark + " " + title // D154
 		}
 		out = append(out, HistoryConv{Ref: r, Title: title, Pinned: pinned})
 	}
@@ -227,6 +234,9 @@ func (w *WS) SessionMenu(ref session.Ref, p *Pane, client string) *Menu {
 	if name != "" {
 		m.Title = name + " · " + m.Title
 	}
+	if w.ForkOf(key) != "" {
+		m.Title = ForkMark + " " + m.Title
+	}
 	own := w.Installed(ref.Agent) && w.Cfg.Agent(string(ref.Agent)).Resume && len(w.Cfg.Agent(string(ref.Agent)).ResumeArgs) > 0
 	var others []agent.Info
 	for _, a := range agent.Ordered(w.Cfg) {
@@ -261,6 +271,13 @@ func (w *WS) SessionMenu(ref session.Ref, p *Pane, client string) *Menu {
 		m.Items = append(m.Items, MenuItem{
 			Name: i18n.T("picker.continue_new_pane", a.Short), Key: strings.ToUpper(a.Key),
 			Cmd: w.ui(append([]string{"split", string(a.ID), "-h", "--from-session", key}, tgt...)...),
+		})
+	}
+	if w.Installed(ref.Agent) {
+		// A second conversation from this one, where the user says (D154).
+		m.Items = append(m.Items, Separator(), MenuItem{
+			Name: w.ForkItemName(ref.Agent), Key: "f",
+			Cmd: w.ui(append([]string{"__menu", "--fork", "--from-session", key}, tgt...)...),
 		})
 	}
 	pin, args := i18n.T("picker.pin"), []string{"__pin", key}

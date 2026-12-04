@@ -24,7 +24,7 @@ func init() {
 	})
 	register(&command{
 		Name:    "__menu",
-		Args:    "--pane %N [--client C] [--sessions [--page N] | --session <agent>:<id> | --split h|v [--before] [--env E] | --new [--env E] | --place <agent> [--env E] | --keys | --limits | --changes | --tab [--env E] | --project S | --close-project S | --close-tab | --agent | --close-agent]",
+		Args:    "--pane %N [--client C] [--sessions [--page N] | --session <agent>:<id> | --split h|v [--before] [--env E] | --new [--env E] | --place <agent> [--env E] | --keys | --limits | --changes | --tab [--env E] | --project S | --close-project S | --close-tab | --agent | --close-agent | --fork [--from-session <agent>:<id>]]",
 		Summary: "cmd.internal",
 		Hidden:  true,
 		Run:     runMenu,
@@ -77,6 +77,8 @@ func runMenu(e *Env, args []string) error {
 	closeTabF := fs.Bool("close-tab", false, "ask before closing the pane's tab")
 	agentF := fs.Bool("agent", false, "menu of the pane's agent (go, rename, close)")
 	closeAgentF := fs.Bool("close-agent", false, "ask before closing the pane's agent")
+	forkF := fs.Bool("fork", false, "ask where the fork of the pane's conversation opens (D154)")
+	fromF := fs.String("from-session", "", "with --fork: fork this conversation (<agent>:<id>) instead")
 	if _, err := parseFlags(fs, args); err != nil {
 		return err
 	}
@@ -125,6 +127,8 @@ func runMenu(e *Env, args []string) error {
 			w.Message(ctx, client, pane, err.Error())
 			return err
 		}
+	case *forkF:
+		m = w.ForkMenu(p, client, *fromF)
 	case *closeAgentF:
 		if m, err = w.CloseAgentMenu(ctx, p, client); err != nil {
 			w.Message(ctx, client, pane, err.Error())

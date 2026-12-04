@@ -62,6 +62,9 @@ type State struct {
 	// Names holds the user's names of conversations ("agent:id" → name):
 	// an agent's name in the sidebar is its conversation's in History.
 	Names map[string]string `json:"names,omitempty"`
+	// Forks holds where forked conversations came from ("agent:id" → the
+	// "agent:id" it was forked from, D154): History marks them.
+	Forks map[string]string `json:"forks,omitempty"`
 	// Latest is the newest i-mux release the watcher saw ("0.27.0") and
 	// LatestChecked when it asked (unix seconds).
 	Latest        string `json:"latest,omitempty"`
@@ -71,7 +74,7 @@ type State struct {
 }
 
 // known lists the JSON keys of typed fields.
-var known = []string{"version", "limits", "bins", "notices", "bus_sends", "recent", "pinned", "names", "latest", "latest_checked"}
+var known = []string{"version", "limits", "bins", "notices", "bus_sends", "recent", "pinned", "names", "forks", "latest", "latest_checked"}
 
 type plain State // no methods: avoids recursion
 
@@ -272,6 +275,30 @@ func (s *State) SetName(key, name string) {
 		}
 	}
 	s.Names[key] = name
+}
+
+// MaxForks bounds the forks' origins kept (any one goes past it).
+const MaxForks = 500
+
+// SetFork records that conversation key was forked from src ("" forgets it).
+func (s *State) SetFork(key, src string) {
+	if src == "" {
+		delete(s.Forks, key)
+		if len(s.Forks) == 0 {
+			s.Forks = nil
+		}
+		return
+	}
+	if s.Forks == nil {
+		s.Forks = map[string]string{}
+	}
+	if _, ok := s.Forks[key]; !ok && len(s.Forks) >= MaxForks {
+		for k := range s.Forks {
+			delete(s.Forks, k)
+			break
+		}
+	}
+	s.Forks[key] = src
 }
 
 // Recent is a project folder and when it was last started.

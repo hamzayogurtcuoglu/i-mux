@@ -22,7 +22,8 @@ import (
 // CLI. only, when not nil, limits it to some panes. A conversation is named
 // only when i-mux knows it is the pane's (D149, runRef); one that two named
 // panes claim gets neither name. A conversation that has no file yet is
-// named the next time (History calls it when it opens).
+// named the next time (History calls it when it opens). It also records
+// where each fork's conversation came from, once i-mux knows it (D154).
 func (w *WS) RememberNames(ctx context.Context, f *sources.Finder, only func(*Pane) bool) {
 	panes, err := w.Panes(ctx)
 	if err != nil {
@@ -31,8 +32,20 @@ func (w *WS) RememberNames(ctx context.Context, f *sources.Finder, only func(*Pa
 	names := map[string]string{}
 	owner := map[string]string{} // conversation key → the pane that named it
 	clash := map[string]bool{}
+	forks := map[string]string{} // a fork's conversation → its source (D154)
 	for _, p := range panes {
-		if p.Name == "" || p.IsSidebar() || p.IsEmpty() || only != nil && !only(p) {
+		if p.IsSidebar() || p.IsEmpty() || only != nil && !only(p) {
+			continue
+		}
+		for i, e := range p.Trail {
+			if e.ForkOf == "" {
+				continue
+			}
+			if r, ok := w.runRef(ctx, f, p, panes, i); ok && r.Key() != e.ForkOf {
+				forks[r.Key()] = e.ForkOf
+			}
+		}
+		if p.Name == "" {
 			continue
 		}
 		for i := range p.Trail {
@@ -51,13 +64,18 @@ func (w *WS) RememberNames(ctx context.Context, f *sources.Finder, only func(*Pa
 	for k := range clash {
 		delete(names, k)
 	}
-	if len(names) == 0 {
+	if len(names) == 0 && len(forks) == 0 {
 		return
 	}
-	cur := w.State().Names
+	st := w.State()
 	changed := false
 	for k, n := range names {
-		if cur[k] != n {
+		if st.Names[k] != n {
+			changed = true
+		}
+	}
+	for k, src := range forks {
+		if st.Forks[k] != src {
 			changed = true
 		}
 	}
@@ -67,6 +85,9 @@ func (w *WS) RememberNames(ctx context.Context, f *sources.Finder, only func(*Pa
 	_ = state.Update(func(s *state.State) error {
 		for k, n := range names {
 			s.SetName(k, n)
+		}
+		for k, src := range forks {
+			s.SetFork(k, src)
 		}
 		return nil
 	})

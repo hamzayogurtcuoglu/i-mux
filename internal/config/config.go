@@ -91,10 +91,18 @@ type Pattern struct {
 
 // Agent is the per-agent configuration ([agents.<id>]).
 type Agent struct {
-	Bin                    string    `toml:"bin"`
-	Args                   []string  `toml:"args"`
-	NewArgs                []string  `toml:"new_args"`
-	ResumeArgs             []string  `toml:"resume_args"`
+	Bin        string   `toml:"bin"`
+	Args       []string `toml:"args"`
+	NewArgs    []string `toml:"new_args"`
+	ResumeArgs []string `toml:"resume_args"`
+	// ForkArgs starts a fork of conversation {id} from the command line,
+	// {uuid} its new id when the CLI takes one (D154); empty when the CLI
+	// has no such fork.
+	ForkArgs []string `toml:"fork_args"`
+	// ForkCommand is typed into the CLI once it has resumed the
+	// conversation with ResumeArgs, for a CLI that forks only from inside
+	// (D154); "" for none. Without either, a fork is a summary.
+	ForkCommand            string    `toml:"fork_command"`
 	Home                   string    `toml:"home"`
 	Resume                 bool      `toml:"resume"`
 	Patterns               []Pattern `toml:"patterns"`
@@ -109,6 +117,9 @@ func (a *Agent) normalize() {
 	}
 	if len(a.Patterns) == 0 {
 		a.Patterns = nil
+	}
+	if len(a.ForkArgs) == 0 {
+		a.ForkArgs = nil // fork_args = [] is no fork from the command line
 	}
 }
 
@@ -296,6 +307,7 @@ func defaultAgents() map[string]*Agent {
 		"claude": {
 			NewArgs:    []string{"--session-id", "{uuid}", "{prompt}"},
 			ResumeArgs: []string{"--resume", "{id}", "{prompt}"},
+			ForkArgs:   []string{"--resume", "{id}", "--fork-session", "--session-id", "{uuid}"},
 			Resume:     true,
 		},
 		// Antigravity CLI: -i runs an initial prompt and stays interactive,
@@ -307,13 +319,15 @@ func defaultAgents() map[string]*Agent {
 			Resume:     true,
 		},
 		"copilot": {
-			NewArgs:    []string{"-i", "{prompt}"},
-			ResumeArgs: []string{"--resume", "{id}"},
-			Resume:     true,
+			NewArgs:     []string{"-i", "{prompt}"},
+			ResumeArgs:  []string{"--resume", "{id}"},
+			ForkCommand: "/fork", // Copilot forks only from inside (D154)
+			Resume:      true,
 		},
 		"codex": {
 			NewArgs:    []string{"{prompt}"},
 			ResumeArgs: []string{"resume", "{id}", "{prompt}"},
+			ForkArgs:   []string{"fork", "{id}"},
 			Resume:     true,
 		},
 		// OpenCode: --session creates a session with the id imux chooses

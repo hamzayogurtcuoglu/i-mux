@@ -99,7 +99,7 @@ func TestSessionMenu(t *testing.T) {
 		names = append(names, it.Name)
 	}
 	got := strings.Join(names, "|")
-	want := "Continue in Antigravity (resume)|Continue in Claude (with context)||Preview handoff||New pane: Antigravity (resume)|New pane: Claude (with context)||Rename…|Pin to the top"
+	want := "Continue in Antigravity (resume)|Continue in Claude (with context)||Preview handoff||New pane: Antigravity (resume)|New pane: Claude (with context)||⑂ Fork (summary)…||Rename…|Pin to the top"
 	if got != want {
 		t.Fatalf("items\n got %s\nwant %s", got, want)
 	}

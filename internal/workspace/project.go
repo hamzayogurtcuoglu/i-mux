@@ -227,7 +227,7 @@ func (w *WS) agentInfo(ctx context.Context, pane string) (name string, tabPanes,
 }
 
 // AgentMenu is the menu of an agent pane in the sidebar: go to it, rename
-// it, close it.
+// it, fork its conversation (D154), close it.
 func (w *WS) AgentMenu(ctx context.Context, p *Pane, client string) (*Menu, error) {
 	name, _, _, err := w.agentInfo(ctx, p.ID)
 	if err != nil {
@@ -242,14 +242,15 @@ func (w *WS) AgentMenu(ctx context.Context, p *Pane, client string) (*Menu, erro
 	if client != "" {
 		goTo = "switch-client -c " + engine.Quote(client) + " -t " + p.ID + " ; select-window -t " + p.ID + " ; " + goTo
 	}
-	return &Menu{
-		Title: name,
-		Items: []MenuItem{
-			{Name: i18n.T("agent.go"), Key: "g", Cmd: goTo},
-			{Name: i18n.T("agent.rename"), Key: "r", Cmd: rename},
-			{Name: i18n.T("agent.close"), Key: "x", Cmd: w.ui(append([]string{"__menu", "--close-agent"}, uiTarget(p.ID, client)...)...)},
-		},
-	}, nil
+	items := []MenuItem{
+		{Name: i18n.T("agent.go"), Key: "g", Cmd: goTo},
+		{Name: i18n.T("agent.rename"), Key: "r", Cmd: rename},
+	}
+	if it, ok := w.forkItem(p, client); ok {
+		items = append(items, it) // D154
+	}
+	items = append(items, MenuItem{Name: i18n.T("agent.close"), Key: "x", Cmd: w.ui(append([]string{"__menu", "--close-agent"}, uiTarget(p.ID, client)...)...)})
+	return &Menu{Title: name, Items: items}, nil
 }
 
 // CloseAgentMenu asks before closing agent pane p.

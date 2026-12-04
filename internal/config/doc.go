@@ -80,6 +80,8 @@ var agentKeyDocs = map[string]string{
 	"args":                     `Arguments inserted before the template, e.g. ["--model", "opus"].`,
 	"new_args":                 "Template for a new session; the handoff goes in {prompt}.",
 	"resume_args":              "Template for resuming a native session ({id}) with a delta handoff.",
+	"fork_args":                "Template for a fork from the command line (⑂ Fork…): {id} is the conversation, {uuid} its fork's new id. [] = none.",
+	"fork_command":             "Typed into the CLI once it resumed the conversation, for a CLI that forks only from inside (Copilot's /fork). With neither, a fork is a summary.",
 	"home":                     "Where the agent keeps its sessions.",
 	"resume":                   "Resume the agent's earlier session when switching back to it.",
 	"patterns":                 `Extra limit patterns: [{ re = 'my limit text', severity = "limit" }] (limit, warn or ignore; case-insensitive).`,

@@ -68,7 +68,7 @@ işin kaldığı yer. Yeniden anlatmak yok, kopyala-yapıştır yok.
     </td>
     <td valign="top">
       <img src="docs/images/icons/history.svg" width="16" alt=""> <b>Sohbet geçmişi</b><br>
-      Eski sohbetleri arayın, sabitleyin ve herhangi bir agent'ta sürdürün.
+      Eski sohbetleri arayın, sabitleyin ve herhangi bir agent'ta sürdürün; ya da birini ikinci bir sohbete fork'layın (⑂).
     </td>
   </tr>
   <tr>

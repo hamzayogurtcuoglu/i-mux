@@ -68,7 +68,7 @@ and where the work stopped. No re-explaining, no copy-paste.
     </td>
     <td valign="top">
       <img src="docs/images/icons/history.svg" width="16" alt=""> <b>Session history</b><br>
-      Search, pin and resume past conversations in any agent.
+      Search, pin and resume past conversations in any agent, or fork one (⑂) into a second conversation.
     </td>
   </tr>
   <tr>
