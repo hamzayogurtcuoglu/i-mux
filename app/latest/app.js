@@ -11,11 +11,14 @@ if (window.top !== window.self) throw new Error("i-mux does not run in a frame")
 
 const TR = (navigator.language || "").toLowerCase().startsWith("tr");
 const T = {
-  pair_title: TR ? "Bu telefonu eşleştir" : "Pair this phone",
-  step1: TR ? "Bilgisayarda i-mux'un kenar panelindeki <b>Telefon</b>'a tıklayın." : "On your computer, click <b>Phone</b> on i-mux's sidebar.",
-  step2: TR ? "<b>Telefon eşleştir</b>'i seçin: bir QR kod çıkar." : "Choose <b>Pair a phone</b>: a QR code shows.",
-  step3: TR ? "QR kodu bu telefonun kamerasıyla okutun." : "Scan it with this phone's camera.",
-  read_only: TR ? "Bu telefon sadece izliyor." : "This phone only watches.",
+  pair_title: TR ? "Bu cihazı bağla" : "Connect this device",
+  step1: TR ? "Bilgisayarda i-mux'un kenar panelindeki <b>Remote</b>'a tıklayın." : "On your computer, click <b>Remote</b> on i-mux's sidebar.",
+  step2: TR ? "<b>Cihaz bağla</b>'yı seçin: bir QR kod ve linki çıkar." : "Choose <b>Connect a device</b>: a QR code and its link show.",
+  step3: TR ? "QR kodu telefonun kamerasıyla okutun ya da linki bu tarayıcıda açın." : "Scan it with a phone's camera, or open its link in this browser.",
+  read_only: TR ? "Bu cihaz sadece izliyor." : "This device only watches.",
+  choose_agent: TR ? "Soldan bir agent seçin." : "Choose an agent on the left.",
+  typing: TR ? "Klavye bu pane'de · bırakmak için iki kez Esc" : "Typing into the pane · Esc twice to stop",
+  type_here: TR ? "Yazmak için ekrana tıklayın" : "Click the screen to type into it",
   no_agents: TR ? "Açık agent yok." : "No agents are running.",
   no_agents_hint: TR ? "Bilgisayarda bir agent başlatınca burada görünür." : "Start an agent on your computer and it shows here.",
   working: TR ? "çalışıyor" : "working",
@@ -517,7 +520,7 @@ function handle(m) {
     if (locked) return;
     if (pendingOpen && openPending()) return;
     if (views.length) return;
-    if (watching) updatePaneTitle(); else renderList();
+    if (watching) { updatePaneTitle(); if (wide()) renderList(true); } else renderList();
   } else if (m.t === "screen" && watching && m.pane === watching.pane) {
     renderScreen(m.screen);
   }
@@ -694,7 +697,10 @@ $("#banner").onclick = () => {
 
 // --- views --------------------------------------------------------------
 function only(id) {
-  for (const s of ["#pair", "#list", "#pane", "#locked", "#changes"]) $(s).hidden = s !== id;
+  // A computer's wide window shows the list beside the screen (D157).
+  const both = wide() && (id === "#list" || id === "#pane");
+  for (const s of ["#pair", "#list", "#pane", "#locked", "#changes"]) $(s).hidden = !(s === id || both && (s === "#list" || s === "#pane"));
+  if (id !== "#pane") setTyping(false);
   $("#more").hidden = $("#power").hidden = true;
   $("#controls").hidden = $("#watching").hidden = true;
 }
@@ -715,7 +721,7 @@ function canManage() { return manage && !readOnly; }
 function agentRow(p, a, withProject) {
   const st = stateOf(a);
   const line = el("div", "agent-line");
-  const row = el("button", "agent st-" + st);
+  const row = el("button", "agent st-" + st + (watching && watching.pane === a.pane ? " current" : ""));
   const mark = el("span", "mark " + a.cli, MARK[a.cli] || (a.cli || "?").slice(0, 2));
   const body = el("span", "body");
   const name = el("span", "name", label(a));
@@ -733,13 +739,17 @@ function agentRow(p, a, withProject) {
   } else line.append(el("span", "chev", "›"));
   return line;
 }
-function renderList() {
+function renderList(side) {
   const list = $("#list");
-  only("#list");
-  $("#back").hidden = true;
-  $("#more").hidden = false; // the app's menu (D118)
-  $("#power").hidden = readOnly || switchedOff; // phone access off (D133)
-  listTitle();
+  if (!side) {
+    only("#list");
+    $("#back").hidden = true;
+    $("#more").hidden = false; // the app's menu (D118)
+    $("#power").hidden = readOnly || switchedOff; // phone access off (D133)
+    listTitle();
+    $("#pane").dataset.empty = T.choose_agent;
+    $("#pane").classList.toggle("idle", !watching);
+  }
   const scroll = list.scrollTop;
   list.replaceChildren();
   const everyone = agents();
@@ -834,6 +844,8 @@ function openAgent(p, a) {
 }
 function showPane() {
   only("#pane");
+  $("#pane").classList.remove("idle");
+  if (wide()) renderList(true); // the list beside it, this agent marked (D157)
   $("#back").hidden = false;
   $("#more").hidden = !(canManage() || canChanges || canFolders);
   const x = watching && find(watching.pane);
@@ -887,7 +899,7 @@ addEventListener("popstate", () => {
 });
 setInterval(() => {
   if (document.hidden || !projects.length || locked || views.length) return;
-  if (watching) updatePaneTitle(); else renderList();
+  if (watching) { updatePaneTitle(); if (wide()) renderList(true); } else renderList();
 }, 30000);
 
 // --- the screen: SGR colours into spans (no inline styles in HTML; the
@@ -2031,6 +2043,87 @@ async function scaled(file) {
   return url.slice(url.indexOf(",") + 1);
 }
 
+// --- a computer's wide window and its keyboard (D157) ---------------------
+const wideMQ = matchMedia("(min-width: 900px)");
+function wide() { return wideMQ.matches; }
+function applyWide() {
+  document.body.classList.toggle("wide", wide());
+  if (!wide()) setTyping(false);
+  if (!projects.length || locked || views.length) return;
+  if (watching) showPane(); else renderList();
+}
+wideMQ.addEventListener("change", applyWide);
+
+// Typing into the pane: a click on the screen gives it the keyboard; what is
+// typed goes to the pane as it is typed, gathered for 25 ms; Esc twice or a
+// click elsewhere gives the keyboard back to the page.
+let typing = false;
+let keyQueue = [];
+let keyTimer = null;
+let lastEsc = 0;
+const KEYMAP = { Enter: "Enter", Backspace: "BSpace", Delete: "DC", Tab: "Tab", ArrowUp: "Up", ArrowDown: "Down",
+  ArrowLeft: "Left", ArrowRight: "Right", Home: "Home", End: "End", PageUp: "PPage", PageDown: "NPage" };
+function setTyping(on) {
+  typing = !!(on && wide() && watching && !readOnly);
+  $("#screen-wrap").classList.toggle("typing", typing);
+  $("#typing").hidden = !typing;
+  if (typing && document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+}
+$("#screen-wrap").addEventListener("click", () => { if (wide() && !typing) setTyping(true); });
+document.addEventListener("mousedown", (e) => {
+  if (typing && !$("#screen-wrap").contains(e.target)) setTyping(false);
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (!typing || e.metaKey || e.isComposing) return; // the browser's own (Cmd+C, Cmd+V…)
+  let item = null;
+  if (e.key === "Escape") {
+    const now = Date.now();
+    if (now - lastEsc < 600) { e.preventDefault(); setTyping(false); return; }
+    lastEsc = now;
+    item = { key: "Escape" };
+  } else if (e.ctrlKey && !e.altKey && /^[a-z]$/i.test(e.key)) {
+    if (e.key.toLowerCase() === "v") return; // the paste event takes it
+    item = { key: "C-" + e.key.toLowerCase() };
+  } else if (e.key === "Tab") {
+    item = { key: e.shiftKey ? "BTab" : "Tab" };
+  } else if (KEYMAP[e.key]) {
+    item = { key: KEYMAP[e.key] };
+  } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey) {
+    item = { text: e.key };
+  }
+  if (!item) return;
+  e.preventDefault();
+  queueKey(item);
+});
+document.addEventListener("paste", (e) => {
+  if (!typing) return;
+  const t = e.clipboardData && e.clipboardData.getData("text");
+  if (!t) return;
+  e.preventDefault();
+  queueKey({ text: t.slice(0, 4000) });
+});
+function queueKey(item) {
+  keyQueue.push(item);
+  if (!keyTimer) keyTimer = setTimeout(flushKeys, 25);
+}
+let flushing = Promise.resolve();
+function flushKeys() {
+  keyTimer = null;
+  const items = keyQueue;
+  keyQueue = [];
+  // In order: a run of text as one message, a run of keys as another.
+  const runs = [];
+  for (const it of items) {
+    const last = runs[runs.length - 1];
+    if (it.text !== undefined) {
+      if (last && last.text !== undefined) last.text += it.text;
+      else runs.push({ text: it.text });
+    } else if (last && last.keys) last.keys.push(it.key);
+    else runs.push({ keys: [it.key] });
+  }
+  flushing = flushing.then(async () => { for (const r of runs) await send(r); });
+}
+
 // --- start ----------------------------------------------------------------
 for (const e of document.querySelectorAll("[data-t]")) {
   const k = e.dataset.t;
@@ -2038,6 +2131,7 @@ for (const e of document.querySelectorAll("[data-t]")) {
   else e.textContent = T[k];
 }
 text.placeholder = T.message;
+document.body.classList.toggle("wide", wide());
 renderPrompts();
 await pairFromFragment();
 if (me && me.id && !key && (me.key || me.k)) await useDevice(me);
