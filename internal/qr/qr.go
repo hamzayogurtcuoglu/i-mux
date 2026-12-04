@@ -78,9 +78,17 @@ func dataCodewords(v int, l level) int {
 
 // Encode makes the smallest QR code (version 1..10, byte mode) that holds
 // text at level M, else at level L.
-func Encode(text string) (*Code, error) {
+func Encode(text string) (*Code, error) { return encodeAt(text, levelM, levelL) }
+
+// EncodeCompact makes the smallest code that holds text at level L: for a
+// screen, which nothing smudges (D158), it is a few modules smaller.
+func EncodeCompact(text string) (*Code, error) { return encodeAt(text, levelL) }
+
+// encodeAt makes the smallest code that holds text, trying the levels in
+// turn.
+func encodeAt(text string, levels ...level) (*Code, error) {
 	data := []byte(text)
-	for _, l := range []level{levelM, levelL} {
+	for _, l := range levels {
 		for ver := 1; ver <= 10; ver++ {
 			countBits := 8
 			if ver >= 10 {
@@ -448,10 +456,14 @@ const Quiet = 4
 // Terminal draws c for a terminal: two modules per character with upper
 // half blocks, black on white (with 256-color escapes, so a dark or light
 // terminal theme does not invert it), Quiet modules of white around it.
-func (c *Code) Terminal() string {
-	n := c.Size + 2*Quiet
+func (c *Code) Terminal() string { return c.TerminalQuiet(Quiet) }
+
+// TerminalQuiet is Terminal with q modules of white around the code (D158:
+// 2 in a dialog, where rows are few).
+func (c *Code) TerminalQuiet(q int) string {
+	n := c.Size + 2*q
 	at := func(x, y int) bool {
-		x, y = x-Quiet, y-Quiet
+		x, y = x-q, y-q
 		return x >= 0 && y >= 0 && x < c.Size && y < c.Size && c.dark[y][x]
 	}
 	col := func(dark bool) string {

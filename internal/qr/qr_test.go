@@ -156,3 +156,21 @@ func TestTerminal(t *testing.T) {
 		t.Fatalf("quiet zone: %q", lines[0][:30])
 	}
 }
+
+// TestEncodeCompact (D158): level L first, so a long link takes a smaller
+// version than Encode's level M; the quiet zone as asked.
+func TestEncodeCompact(t *testing.T) {
+	text := strings.Repeat("a", 173) // a relay's pairing link
+	m, _ := Encode(text)
+	l, err := EncodeCompact(text)
+	if err != nil || l.Level != 'L' || l.Version >= m.Version {
+		t.Fatalf("compact %d%c, Encode %d%c: %v", l.Version, l.Level, m.Version, m.Level, err)
+	}
+	lines := strings.Split(strings.TrimSuffix(l.TerminalQuiet(2), "\n"), "\n")
+	if want := (l.Size + 4 + 1) / 2; len(lines) != want || strings.Count(lines[0], "▀") != l.Size+4 {
+		t.Fatalf("%d lines of %d, want %d of %d", len(lines), strings.Count(lines[0], "▀"), want, l.Size+4)
+	}
+	if l.TerminalQuiet(Quiet) != l.Terminal() {
+		t.Error("Terminal is TerminalQuiet(Quiet)")
+	}
+}

@@ -553,7 +553,7 @@ func showPhone(w *workspace.WS, client string) error {
 	if client != "" {
 		c = append(c, "-c", client)
 	}
-	c = append(c, "-E", "-w", "72", "-h", "90%")
+	c = append(c, "-E", "-w", "74", "-h", "95%")
 	return w.T.Spawn(append(c, engine.Program(w.Self, "remote", "connect", "--popup")...))
 }
 

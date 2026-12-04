@@ -402,6 +402,7 @@ type frame struct {
 	rows    []string
 	buttons []button
 	focus   string
+	tight   bool // no room for the keys' hint at the bottom (D158)
 }
 
 func (f *frame) add(s string) { f.rows = append(f.rows, s) }
@@ -484,19 +485,10 @@ func (m *Model) Render(w, h int) []string {
 	case m.note != "":
 		foot = append(foot, " "+green+"✓ "+sidebar.Fit(m.note, w-4)+reset)
 	}
-	foot = append(foot, " "+sep+strings.Repeat("─", w-2)+reset, " "+faint+sidebar.Fit(i18n.T("rd.hint"), w-2)+reset)
-	rows := f.rows
-	if free := h - len(foot) - len(rows); m.page == PageConnect && free > 1 {
-		// The code and its link in the middle of the space under the tabs.
-		const head = 3
-		pad := make([]string, free/2)
-		rows = append(append(append([]string{}, rows[:head]...), pad...), rows[head:]...)
-		for i := range f.buttons {
-			if f.buttons[i].y >= head {
-				f.buttons[i].y += len(pad)
-			}
-		}
+	if !f.tight {
+		foot = append(foot, " "+sep+strings.Repeat("─", w-2)+reset, " "+faint+sidebar.Fit(i18n.T("rd.hint"), w-2)+reset)
 	}
+	rows := f.rows
 	if len(rows) > h-len(foot) {
 		rows = rows[:max(h-len(foot), 0)]
 		var bs []button
@@ -515,6 +507,19 @@ func (m *Model) Render(w, h int) []string {
 		m.focus = m.defaultFocus()
 	}
 	return append(rows, foot...)
+}
+
+// noteRows is how many rows the note under the page takes.
+func (m *Model) noteRows() int {
+	switch {
+	case m.busy != "" && m.page == PageConnection:
+		return 1
+	case m.note != "" && m.noteBad:
+		return 2
+	case m.note != "":
+		return 1
+	}
+	return 0
 }
 
 // defaultFocus is the button the focus goes to on a page with none.
@@ -573,23 +578,7 @@ func (m *Model) connectPage(f *frame, h int) {
 		f.add(center(muted+"⋯ "+i18n.T("rd.making")+reset, 2+sidebar.DisplayWidth(i18n.T("rd.making")), w))
 		return
 	}
-	expired := m.expired()
-	// The code, when it fits with the rest (about 11 rows) under it.
-	qw := 0
-	if len(m.qr) > 0 {
-		qw = sidebar.DisplayWidth(sidebar.Plain(m.qr[0]))
-	}
-	fits := !expired && len(m.qr) > 0 && qw <= w-2 && len(f.rows)+len(m.qr)+12 <= h
-	if fits {
-		for _, l := range m.qr {
-			f.add(strings.Repeat(" ", max((w-qw)/2, 0)) + l)
-		}
-		f.add("")
-	} else if !expired {
-		f.text(i18n.T("rd.too_small"), faint, 3)
-		f.add("")
-	}
-	if expired {
+	if m.expired() {
 		f.add("")
 		f.add(center(yellow+"◷ "+i18n.T("rd.expired")+reset, 2+sidebar.DisplayWidth(i18n.T("rd.expired")), w))
 		f.add("")
@@ -601,12 +590,50 @@ func (m *Model) connectPage(f *frame, h int) {
 		f.buttonRow("", 0, true, spec{"new", i18n.T("rd.new")}, spec{"close", i18n.T("rd.close")})
 		return
 	}
-	f.text(i18n.T("rd.scan"), "", 3)
-	// The link in a box, cut in the middle; Copy takes it whole.
-	bw := w - 8
-	f.add("   " + sep + "╭" + strings.Repeat("─", bw+2) + "╮" + reset)
-	f.add("   " + sep + "│" + reset + " " + accent + fitMiddle(m.pair.URL, bw) + reset + " " + sep + "│" + reset)
-	f.add("   " + sep + "╰" + strings.Repeat("─", bw+2) + "╯" + reset)
+	// The code first, the link under it (D158). When the popup is short the
+	// page drops, in turn, the blank rows and the sentence about scanning,
+	// the link's box, then the keys' hint; only then the code.
+	qw := 0
+	if len(m.qr) > 0 {
+		qw = sidebar.DisplayWidth(sidebar.Plain(m.qr[0]))
+	}
+	scan := len(sidebar.WrapWords(i18n.T("rd.scan"), w-5))
+	// Rows under the tabs' blank, by step: code, blank, scan, box (3), way,
+	// blank, buttons; then without the blanks and the sentence; then the
+	// link on one line; then without the hint's 2 rows (Render's foot).
+	need := []int{len(m.qr) + 1 + scan + 3 + 1 + 1 + 1, len(m.qr) + 3 + 1 + 1, len(m.qr) + 1 + 1 + 1, len(m.qr) + 1 + 1 + 1 - 2}
+	room := h - len(f.rows) - 2 - m.noteRows()
+	step := -1
+	if len(m.qr) > 0 && qw <= w-2 {
+		for i, n := range need {
+			if n <= room {
+				step = i
+				break
+			}
+		}
+	}
+	f.tight = step == 3
+	if step >= 0 {
+		for _, l := range m.qr {
+			f.add(strings.Repeat(" ", max((w-qw)/2, 0)) + l)
+		}
+	} else {
+		f.add("")
+		f.text(i18n.T("rd.too_small"), yellow, 3)
+	}
+	if step == 0 || step < 0 {
+		f.add("")
+		f.text(i18n.T("rd.scan"), "", 3)
+	}
+	if step <= 1 {
+		// The link in a box, cut in the middle; Copy takes it whole.
+		bw := w - 8
+		f.add("   " + sep + "╭" + strings.Repeat("─", bw+2) + "╮" + reset)
+		f.add("   " + sep + "│" + reset + " " + accent + fitMiddle(m.pair.URL, bw) + reset + " " + sep + "│" + reset)
+		f.add("   " + sep + "╰" + strings.Repeat("─", bw+2) + "╯" + reset)
+	} else {
+		f.add("   " + accent + fitMiddle(m.pair.URL, w-5) + reset)
+	}
 	left := m.pair.Expires.Sub(m.now())
 	via := "● " + viaText(m.pair.Via)
 	when := i18n.T("rd.left", clock(left))
@@ -622,7 +649,9 @@ func (m *Model) connectPage(f *frame, h int) {
 		via = sidebar.Fit(via, max(w-4-sidebar.DisplayWidth(tail), 4))
 	}
 	f.add("   " + color + via + reset + muted + tail + reset)
-	f.add("")
+	if step == 0 || step < 0 {
+		f.add("")
+	}
 	copyLabel := i18n.T("rd.copy")
 	if !m.copiedAt.IsZero() && m.now().Sub(m.copiedAt) < 2*time.Second {
 		copyLabel = "✓ " + i18n.T("rd.copied")

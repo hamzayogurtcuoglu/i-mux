@@ -133,7 +133,7 @@ func TestConnectPage(t *testing.T) {
 		t.Errorf("copy: %q", f.copied)
 	}
 	// Too short for the code: the link alone.
-	if text := screen(m, 74, 20); !strings.Contains(text, "too small for the code") || strings.Contains(text, "▀▀▀") {
+	if text := screen(m, 74, 12); !strings.Contains(text, "too small for the code") || strings.Contains(text, "▀▀▀") {
 		t.Errorf("short:\n%s", text)
 	}
 	// Time passes; under 30 s the way turns yellow.
@@ -267,5 +267,41 @@ func TestConnectionPage(t *testing.T) {
 	run(m, m.Key("1"))
 	if m.Page() != PageConnect || !m.NeedsPairing() {
 		t.Error("1: not the Connect page")
+	}
+}
+
+// TestCodeFits (D158): a relay's code (27 rows at level L with a 2-module
+// border) is drawn first, right under the tabs, with the link under it,
+// in a 74×40 popup, the page compacted as it gets shorter; at 74×30 it
+// says the window is too small and keeps the link.
+func TestCodeFits(t *testing.T) {
+	i18n.SetLocale("en")
+	f := &fake{qrLines: 27}
+	m := New(f, PageConnect, func() time.Time { return clockNow })
+	run(m, m.StartPairing())
+	for _, h := range []int{48, 40, 36, 34} {
+		rows := m.Render(74, h)
+		if len(rows) != h {
+			t.Fatalf("h=%d: %d rows", h, len(rows))
+		}
+		first, link := -1, -1
+		for i, l := range rows {
+			p := sidebar.Plain(l)
+			if first < 0 && strings.Contains(p, "▀▀▀") {
+				first = i
+			}
+			if strings.Contains(p, "https://relay.example.net") {
+				link = i
+			}
+		}
+		if first < 0 || first > 4 || link < first+27 || link > first+32 {
+			t.Errorf("h=%d: code at %d, link at %d:\n%s", h, first, link, screen(m, 74, h))
+		}
+		if !strings.Contains(screen(m, 74, h), "Copy link") {
+			t.Errorf("h=%d: no buttons:\n%s", h, screen(m, 74, h))
+		}
+	}
+	if text := screen(m, 74, 30); !strings.Contains(text, "too small for the code") || strings.Contains(text, "▀▀▀") || !strings.Contains(text, "https://relay") {
+		t.Errorf("30 rows:\n%s", text)
 	}
 }

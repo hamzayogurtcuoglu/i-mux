@@ -1023,11 +1023,14 @@ show, only its link.
     dialog's tab say Access settings (Erişim ayarları); the page says what it is for.
   - Status: `thisComputer` / `renderRemote` (`internal/sidebar/remote.go`), `rd.settings_intro`;
     `TestRemoteView`, `TestRemoteThisComputer`.
-- [ ] **T143.2 The code first, and it fits** · S · D158
+- [x] **T143.2 The code first, and it fits** · S · D158
   - AC: `qr.EncodeCompact` (level L first) and `Code.TerminalQuiet(2)`; the Connect page: the
     code under the tabs, the link under it, compacted in steps when short; the popup 95% high.
   - AC: tests: the relay's code is drawn in a 74×40 popup, the link under it; at 74×30 the
     window-too-small sentence; a QR at level L decodes the same text (the qr package's test).
+  - Status: `qr.EncodeCompact`, `Code.TerminalQuiet`; the steps in `connectPage`
+    (`internal/remotedialog`); `TestEncodeCompact` (level L's format is checked by
+    `TestVersions`), `TestCodeFits`. A relay's code: 53 columns, 27 rows.
 
 ## M142: Remote: other devices and other computers in one place, and a real Connect dialog (added 2026-12-04)
 

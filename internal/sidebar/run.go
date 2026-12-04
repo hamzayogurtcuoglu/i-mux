@@ -1234,9 +1234,9 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 		s.spawn(append([]string{"__menu", "--limits"}, tgt...))
 	case ActRemoteConnect:
 		// Pair a device: the Connect dialog (D156).
-		s.popup(client, "74", "90%", "remote", "connect", "--popup")
+		s.popup(client, "74", "95%", "remote", "connect", "--popup")
 	case ActRemoteSettings:
-		s.popup(client, "74", "90%", "remote", "settings", "--popup")
+		s.popup(client, "74", "95%", "remote", "settings", "--popup")
 	case ActRemoteToggle:
 		s.spawn([]string{"remote", "toggle"})
 	case ActDeviceMenu:
