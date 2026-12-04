@@ -6,6 +6,18 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.96.1] - 2026-12-04
+
+### Fixed
+
+- **The QR code shows in the Connect dialog.** Through a relay the code was too tall for the
+  popup, so only its link showed. It is smaller now (made for a screen, with a thinner white
+  border), drawn first with the link under it, and the dialog makes room for it on a short
+  window.
+- **Remote says one thing per row.** The line under THIS COMPUTER only says how devices reach
+  it (a click on it opened the same page as the settings); the title's **+** connects a device;
+  Connection settings is now **Access settings**, so it is not read as connecting a device.
+
 ## [0.96.0] - 2026-12-04
 
 ### Added
