@@ -6,8 +6,18 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.95.0] - 2026-12-04
+
 ### Added
 
+- **Two editors merge back into one**, as in VS Code: drag a file's tab onto the other editor's
+  tabs and it joins them where you let go, unsaved changes and all; the editor it left closes
+  with its last file. Before, the drop made a third editor above the other one.
+- **The tab bar takes drops.** Drop a file's tab, a file of Files or a row of OPEN FILES on a tab
+  to open it in that tab, or on the bar past the tabs to open it in a new tab of its own. Drag an
+  agent, a terminal or an editor by its label onto the bar past the tabs and it gets a tab of
+  its own, with its sidebar. Restart i-mux once after updating: the engine server that is
+  already running does not know these drops.
 - **Fork a conversation.** Right-click an agent in the left panel (or open the pane menu, or a
   conversation in History) and choose **⑂ Fork…**: i-mux asks where to open it (right, left,
   down, up or a new tab) and starts the same CLI there on a copy of the conversation, with its
@@ -17,6 +27,11 @@ All notable changes to i-mux are listed here. The format follows
   is named after its source (`backend ⑂`) and starts in the same folder and environment, and
   History marks forks with ⑂. Also `imux fork --place right|left|down|up|tab`; `fork_args` and
   `fork_command` under `[agents.<name>]` set how each CLI forks.
+
+### Changed
+
+- **The editor is named after its file:** its border and its tab in the tab bar show the file's
+  name (`main.go`) instead of "Editor".
 
 ## [0.94.0] - 2026-12-04
 
