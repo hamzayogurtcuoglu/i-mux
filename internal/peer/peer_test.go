@@ -146,7 +146,9 @@ func TestPairAndFollow(t *testing.T) {
 			t.Fatalf("relay %v: poll %+v %v", relay, ms, err)
 		}
 		ps := Projects(ms[1].Projects)
-		if len(ps) != 1 || ps[0].Name != "api]52;c;aGk=" || len(ps[0].Panes) != 1 || ps[0].Panes[0].ID != "%1" || ps[0].Panes[0].State != "blocked" {
+		// The agent, then the terminal (D165), and the pane a terminal splits.
+		if len(ps) != 1 || ps[0].Name != "api]52;c;aGk=" || len(ps[0].Panes) != 2 || ps[0].Panes[0].ID != "%1" || ps[0].Panes[0].State != "blocked" ||
+			!ps[0].Panes[1].Shell || ps[0].Panes[1].ID != "%5" || ps[0].NewIn != "%9" {
 			t.Errorf("relay %v: projects %+v", relay, ps)
 		}
 		if err := c.Watch(ctx, "%1", ""); err != nil {

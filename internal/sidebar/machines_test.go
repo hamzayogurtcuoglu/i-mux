@@ -199,38 +199,72 @@ func TestRemoteThisComputer(t *testing.T) {
 	}
 }
 
-// TestLinkedComputers (D161): a linked computer shows under OTHER COMPUTERS
-// with 🔗, its state (refused, disconnected), its agents; its rows' actions
-// carry the peer mark, so its menu and its agents are `imux peer`'s.
+// TestLinkedComputers (D161, D165): a linked computer is in the Agents
+// view: its title with 🔗 and its state, its projects, its agents and
+// terminals, whose actions carry the peer mark (its agents open in a tab,
+// its project and items have menus); a disconnected one is its title alone;
+// in Remote it is one row whose click is its menu, with no projects.
 func TestLinkedComputers(t *testing.T) {
 	i18n.SetLocale("en")
 	m := remoteModel()
+	m.View = ViewAgents
 	m.Machines = append(m.Machines, MachineView{Name: "ahmet-pc", Peer: true, State: machine.State{Status: machine.StatusOK, Projects: []machine.Project{
-		{Session: "api-1", Name: "api", Panes: []machine.Pane{{ID: "%1", Agent: "claude", State: "blocked"}}},
+		{Session: "shop-1", Name: "shop", NewIn: "%9", Panes: []machine.Pane{{ID: "%1", Agent: "claude", State: "blocked"}, {ID: "%5", Name: "zsh", State: "shell", Shell: true}}},
 	}}})
 	text := screenText(Render(m, 50, 0, NoItem))
-	for _, want := range []string{"▾ 💻 box", "▾ 🔗 ahmet-pc", "● connected", "📁 api"} {
+	for _, want := range []string{"▾ 🔗 ahmet-pc", "● connected", "📁 shop", "Claude", "zsh"} {
 		if !strings.Contains(text, want) {
-			t.Errorf("no %q in\n%s", want, text)
+			t.Errorf("Agents: no %q in\n%s", want, text)
 		}
 	}
+	if strings.Contains(text, "💻 box") {
+		t.Errorf("an SSH machine in Agents:\n%s", text)
+	}
+	var head, project, agent, shell Action
+	for _, l := range Render(m, 50, 0, NoItem).Lines {
+		a := l.ActionAt(30)
+		p := Plain(l.Text)
+		switch {
+		case strings.Contains(p, "🔗 ahmet-pc"):
+			head = a
+		case strings.Contains(p, "📁 shop"):
+			project = a
+		case a.Kind == ActMachineOpen && a.Pane == "%1":
+			agent = a
+		case a.Kind == ActMachineOpen && a.Pane == "%5":
+			shell = a
+		}
+	}
+	if head.Kind != ActFold || head.Status != peerMark || project.Kind != ActMachineMenu || project.Session != "shop-1" ||
+		agent.Status != peerMark || shell.Status != peerMark {
+		t.Errorf("actions head %+v project %+v agent %+v shell %+v", head, project, agent, shell)
+	}
+	// Disconnected: its title alone, dimmed.
+	m.Machines[1].State.Status = peer.StatusOff
+	if text := screenText(Render(m, 50, 0, NoItem)); !strings.Contains(text, "🔗 ahmet-pc") || !strings.Contains(text, "○ disconnected") || strings.Contains(text, "📁 shop") {
+		t.Errorf("off:\n%s", text)
+	}
+	m.Machines[1].State.Status = peer.StatusRefused
+	if text := screenText(Render(m, 50, 0, NoItem)); !strings.Contains(text, "✕ refused") {
+		t.Errorf("refused:\n%s", text)
+	}
+	// Remote: one row, its menu; no projects; the SSH machine's tree stays.
+	m.View = ViewRemote
+	m.Machines[1].State.Status = machine.StatusOK
 	rows, _ := renderRemote(m, 50, 0)
-	var head, agent Action
+	var row Action
 	for _, l := range rows {
 		if strings.Contains(Plain(l.Text), "🔗 ahmet-pc") {
-			head = l.Action
+			row = l.Action
 		}
-		if l.Action.Kind == ActMachineOpen && l.Action.Path == "ahmet-pc" {
-			agent = l.Action
+		if strings.Contains(Plain(l.Text), "📁 shop") {
+			t.Errorf("a linked computer's project in Remote: %q", Plain(l.Text))
 		}
 	}
-	if head.Kind != ActFold || head.Status != peerMark || agent.Pane != "%1" || agent.Status != peerMark {
-		t.Errorf("actions %+v %+v", head, agent)
+	if row.Kind != ActMachineMenu || row.Status != peerMark || row.Path != "ahmet-pc" {
+		t.Errorf("Remote row %+v", row)
 	}
-	for st, want := range map[string]string{peer.StatusRefused: "✕ refused", peer.StatusOff: "○ disconnected"} {
-		m.Machines[1].State.Status = st
-		if text := screenText(Render(m, 50, 0, NoItem)); !strings.Contains(text, want) {
-			t.Errorf("%s: no %q in\n%s", st, want, text)
-		}
+	if text := screenText(Render(m, 50, 0, NoItem)); !strings.Contains(text, "📁 web") {
+		t.Errorf("the SSH machine's tree in Remote:\n%s", text)
 	}
 }

@@ -43,10 +43,19 @@ func TestLinkedComputer(t *testing.T) {
 
 	c, _ := h.attach(140, 40)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
-	h.openView(c, bar, "📡", "remote")
-	h.waitFor("the linked computer in Remote", 20*time.Second, func() bool {
+	// In the Agents view (D165): its title, its project and its agent under
+	// this computer's.
+	h.waitFor("the linked computer in Agents", 20*time.Second, func() bool {
 		s := h.screen(bar)
-		return strings.Contains(s, "🔗 other-box") && strings.Contains(s, "Claude")
+		i := strings.Index(s, "🔗 other-box")
+		return i > 0 && strings.Contains(s[i:], "● connected") && strings.Contains(s[i:], "Claude")
+	})
+	// In Remote: one row, no agents.
+	h.openView(c, bar, "📡", "remote")
+	h.waitFor("the linked computer's row in Remote", 10*time.Second, func() bool {
+		s := h.screen(bar)
+		i := strings.Index(s, "🔗 other-box")
+		return i > 0 && !strings.Contains(s[i:], "Claude")
 	})
 
 	h.mustImux("peer", "open", "other-box", agent)
@@ -62,6 +71,11 @@ func TestLinkedComputer(t *testing.T) {
 	h.waitFor("the agent's screen in the tab", 15*time.Second, func() bool {
 		s := h.capture(view)
 		return strings.Contains(s, "🔗 other-box") && strings.Contains(s, strings.TrimSpace(lastLine(h.capture(agent))))
+	})
+	// The tab keeps the left panel (D165).
+	win := h.paneOpt(view, "#{window_id}")
+	h.waitFor("the tab's left panel", 15*time.Second, func() bool {
+		return strings.Contains(h.mustEngine("list-panes", "-t", win, "-F", "#{@imux_role}"), "sidebar")
 	})
 
 	// Watching only: typing is refused and said.

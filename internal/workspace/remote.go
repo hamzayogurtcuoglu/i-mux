@@ -71,3 +71,43 @@ func (w *WS) PeerRemoveMenu(name, pane, client string) *Menu {
 		{Name: i18n.T("click.cancel"), Key: "n"},
 	}}
 }
+
+// PeerItemMenu is a linked computer's agent's or terminal's menu (D165):
+// open it in a tab; close it there when the pairing may act (asked again).
+func (w *WS) PeerItemMenu(name, item, label string, canAct bool, pane, client string) *Menu {
+	tgt := uiTarget(pane, client)
+	m := &Menu{Title: "🔗 " + name + " · " + label, Items: []MenuItem{
+		{Name: i18n.T("peer.open_tab"), Key: "o", Cmd: w.ui(append([]string{"peer", "open", name, item}, tgt...)...)},
+	}}
+	if canAct {
+		m.Items = append(m.Items, Separator(),
+			MenuItem{Name: i18n.T("peer.close_item"), Key: "x", Cmd: w.ui(append([]string{"peer", "act", name, "close", item, "--confirm"}, tgt...)...)})
+	} else {
+		m.Items = append(m.Items, Separator(), MenuItem{Name: i18n.T("peer.watch_only_note"), Disabled: true})
+	}
+	return m
+}
+
+// PeerProjectMenu is a linked computer's project's menu (D165): a new
+// terminal there when the pairing may act.
+func (w *WS) PeerProjectMenu(name, project, newIn string, canAct bool, pane, client string) *Menu {
+	m := &Menu{Title: "🔗 " + name + " · " + project}
+	if canAct && newIn != "" {
+		m.Items = append(m.Items, MenuItem{
+			Name: i18n.T("peer.new_terminal"), Key: "t",
+			Cmd: w.ui(append([]string{"peer", "act", name, "new", newIn}, uiTarget(pane, client)...)...),
+		})
+	} else {
+		m.Items = append(m.Items, MenuItem{Name: i18n.T("peer.watch_only_note"), Disabled: true})
+	}
+	return m
+}
+
+// PeerCloseMenu asks before an agent or a terminal is closed on the other
+// computer.
+func (w *WS) PeerCloseMenu(name, item, label, pane, client string) *Menu {
+	return &Menu{Title: i18n.T("peer.close_title", label, name), Items: []MenuItem{
+		{Name: i18n.T("peer.close_yes"), Key: "y", Cmd: w.ui(append([]string{"peer", "act", name, "close", item}, uiTarget(pane, client)...)...)},
+		{Name: i18n.T("click.cancel"), Key: "n"},
+	}}
+}

@@ -238,6 +238,10 @@ func otherComputers(m Model, w int, ic Icons) []Line {
 		out = append(out, Line{Text: cyan + fit("   "+ic.Add+" "+i18n.T("machine.add_row"), w) + reset, Action: Action{Kind: ActMachineAdd}})
 	}
 	for _, mv := range m.Machines {
+		if mv.Peer {
+			out = append(out, peerRow(mv, w)) // its projects are in Agents (D165)
+			continue
+		}
 		out = append(out, machineTree(mv, m.Fold[foldMachine+mv.Name], w, m.Now, m.Tick, ic)...)
 	}
 	return out

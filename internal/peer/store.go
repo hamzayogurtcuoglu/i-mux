@@ -244,6 +244,9 @@ func Projects(ps []phone.Project) []machine.Project {
 			break
 		}
 		mp := machine.Project{Session: machine.Clean(p.Session), Name: machine.Clean(p.Name), Branch: machine.Clean(p.Branch), Panes: []machine.Pane{}}
+		if machine.ValidPane(p.Pane) {
+			mp.NewIn = p.Pane
+		}
 		for _, a := range p.Agents {
 			if len(mp.Panes) == machine.MaxPanes {
 				break
@@ -252,6 +255,20 @@ func Projects(ps []phone.Project) []machine.Project {
 				continue
 			}
 			mp.Panes = append(mp.Panes, machine.Pane{ID: a.Pane, Agent: machine.Clean(a.CLI), Name: machine.Clean(a.Name), State: machine.Clean(a.State), Since: a.Since})
+		}
+		// Its terminals, when the pairing may see them (D160, D165).
+		for _, sh := range p.Shells {
+			if len(mp.Panes) == machine.MaxPanes {
+				break
+			}
+			if !machine.ValidPane(sh.Pane) {
+				continue
+			}
+			name := machine.Clean(sh.Name)
+			if name == "" {
+				name = machine.Clean(sh.Cmd)
+			}
+			mp.Panes = append(mp.Panes, machine.Pane{ID: sh.Pane, Name: name, State: "shell", Shell: true})
 		}
 		out = append(out, mp)
 	}

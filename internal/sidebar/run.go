@@ -620,6 +620,11 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 			menu = Action{Kind: ActMachineMenu, Path: name, Status: a.Status}
 		case ActMachineOpen:
 			menu = Action{Kind: ActMachineMenu, Path: a.Path, Status: a.Status}
+			if a.Status == peerMark {
+				menu.Pane = a.Pane // a linked computer's agent or terminal (D165)
+			}
+		case ActMachineMenu:
+			menu = a
 		case ActEnvApply, ActEnvMenu:
 			menu = Action{Kind: ActEnvMenu, Path: a.Path}
 		case ActMCPMenu, ActDeviceMenu:
@@ -1192,11 +1197,16 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 		return
 	case ActMachineMenu, ActMachineOpen:
 		if a.Status == peerMark {
-			// A linked computer's menu, or one of its agents in a tab (D161,
-			// D162).
+			// A linked computer's menu, its agent's or terminal's, its
+			// project's (D165), or one of them in a tab (D162).
 			args := []string{"peer", "menu", a.Path, "--pane", target}
-			if a.Kind == ActMachineOpen {
+			switch {
+			case a.Kind == ActMachineOpen:
 				args = []string{"peer", "open", a.Path, a.Pane, "--pane", target}
+			case a.Pane != "":
+				args = []string{"peer", "item-menu", a.Path, a.Pane, "--pane", target}
+			case a.Session != "":
+				args = []string{"peer", "project-menu", a.Path, a.Session, "--pane", target}
 			}
 			s.spawn(append(args, clientArgs(client)...))
 			return

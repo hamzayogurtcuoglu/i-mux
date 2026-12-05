@@ -1026,7 +1026,7 @@ of Agents; opening its terminal took the left panel away.
     `Client.Events(ctx, stream, …)`, `Client.Watch(ctx, pane, stream)`; `streamName` in the tab.
     `TestStreamsWatchTheirOwn`. The tab no longer closes the computer's other tabs nor the left
     panel.
-- [ ] **T148.2 Agents and terminals in the Agents view** · M · D165
+- [x] **T148.2 Agents and terminals in the Agents view** · M · D165
   - AC: the linked computers' sections in the Agents view (title, state, fold; projects, agents,
     terminals); Remote's row per linked computer opens its menu; menus for an agent or terminal
     (Open, Close…), a project (New terminal), the title (Connect / Disconnect / Remove…); acting
@@ -1034,6 +1034,11 @@ of Agents; opening its terminal took the left panel away.
   - AC: tests: the view with a connected, an offline and a disconnected computer; a guest's
     menus have no actions; the actions' commands; the e2e opens an agent from the Agents view and
     the window keeps its sidebar.
+  - Status: `linkedSections` / `peerRow` (`internal/sidebar/machines.go`), terminals in
+    `peer.Projects` (`machine.Pane.Shell`, `Project.NewIn`), `PeerItemMenu` / `PeerProjectMenu` /
+    `PeerCloseMenu`, `imux peer item-menu|project-menu|act`, `peerCanAct`; the tab adds the
+    window's sidebar. `TestLinkedComputers`, `TestPeerItemMenus`, `TestPairAndFollow`; e2e
+    `TestLinkedComputer` (Agents, Remote's row, the tab's left panel); docs/GUIDE.md.
 
 ## M147: A removed device sees nothing more (added 2026-12-05)
 

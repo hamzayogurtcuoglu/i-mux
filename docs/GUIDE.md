@@ -373,14 +373,18 @@ terminals, files or git — and only watches until they allow control (the devic
 Access settings). They see your i-mux in their devices and can limit or remove it at any time.
 
 **On yours:** Remote → OTHER COMPUTERS → **+** → **With a link from its i-mux…**, paste the link
-and press **Link** (or `imux peer add <link>`). The computer is listed with 🔗, its projects and
-agents under it with their states, as a machine over SSH is; its agents' questions and finished
-work are notified here. Click an agent to open it in a tab: its screen, live, and what you type
-goes to it once you are allowed (Ctrl+Q closes the tab). Its agents run on their computer, with
-their accounts: closing the tab, disconnecting or quitting i-mux leaves them running.
+and press **Link** (or `imux peer add <link>`). The computer then has a section of its own in the
+**Agents** view, under your projects: "🔗 its name" with its state, its projects, their agents and
+(when its owner paired it as one of their devices, not for someone else) their terminals; its
+agents' questions and finished work are notified here. Click one to open it in a tab beside the
+left panel: its screen, live, and what you type goes to it once you are allowed (Ctrl+Q closes
+the tab); several can be open at once. Right-click an agent or a terminal to close it there, or a
+project for a new terminal there, when you are allowed to act. Its agents run on their computer,
+with their accounts: closing a tab, disconnecting or quitting i-mux leaves them running.
 
-Right-click the computer for **Disconnect** (its tabs close; **Connect** follows it again, without a
-new link) or **Remove…** (a new link is needed to link it again). `imux peer ls`, `imux peer
+In **Remote**, OTHER COMPUTERS lists it as one row: click it, or right-click its title in Agents,
+for **Disconnect** (its tabs close; **Connect** follows it again, without a new link) or
+**Remove…** (it leaves Agents; a new link is needed to link it again). `imux peer ls`, `imux peer
 disconnect|connect|rm <name>`. Only colors come through from its screen: no other escape
 sequence it sends reaches your terminal.
 

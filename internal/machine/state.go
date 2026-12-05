@@ -29,6 +29,8 @@ type Project struct {
 	Path    string `json:"path"`
 	Branch  string `json:"branch,omitempty"`
 	Panes   []Pane `json:"panes"`
+	// NewIn is the pane a new terminal splits, a linked computer's (D165).
+	NewIn string `json:"new_in,omitempty"`
 }
 
 // Pane is one of a project's agent panes.
@@ -38,6 +40,8 @@ type Pane struct {
 	Name  string `json:"name,omitempty"`
 	State string `json:"state"`           // working, idle, blocked, done… (the sidebar's)
 	Since int64  `json:"since,omitempty"` // unix seconds of the state
+	// Shell: a terminal, not an agent (a linked computer's, D165).
+	Shell bool `json:"shell,omitempty"`
 }
 
 // Limits on what a machine sends (D73).

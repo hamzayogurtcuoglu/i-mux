@@ -1075,8 +1075,8 @@ type feed struct {
 	hello                  bool
 	stream                 string // the stream it is (D165): its watched pane is its own
 	locked                 bool   // its hello said locked (D117)
-	readOnly               bool // its hello said read only
-	lastGen                int  // the watch whose screen was sent last
+	readOnly               bool   // its hello said read only
+	lastGen                int    // the watch whose screen was sent last
 	lastAgents, lastScreen [32]byte
 	lastPane               string
 	nextAgents             time.Time

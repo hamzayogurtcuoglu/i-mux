@@ -72,6 +72,59 @@ func runPeer(e *Env, args []string) error {
 		return p, nil
 	}
 	switch pos[0] {
+	case "item-menu", "project-menu":
+		p, err := named()
+		if err != nil {
+			return err
+		}
+		if len(pos) != 3 {
+			return usage
+		}
+		st := peer.ReadState(p.Name)
+		can := peerCanAct(p, st)
+		if pos[0] == "item-menu" {
+			return w.Show(c.ctx, w.PeerItemMenu(p.Name, pos[2], peerItemLabel(st, pos[2]), can, c.pane, c.client), c.client, c.pane)
+		}
+		for _, pr := range st.Projects {
+			if pr.Session == pos[2] {
+				return w.Show(c.ctx, w.PeerProjectMenu(p.Name, pr.Name, pr.NewIn, can, c.pane, c.client), c.client, c.pane)
+			}
+		}
+		return c.fail(errors.New(i18n.T("machine.no_project", pos[2])))
+	case "act":
+		// An agent or a terminal closed, or a new terminal, on the other
+		// computer, by its own commands (D116, D165).
+		p, err := named()
+		if err != nil {
+			return err
+		}
+		if len(pos) != 4 || pos[2] != "close" && pos[2] != "new" || !machine.ValidPane(pos[3]) {
+			return usage
+		}
+		st := peer.ReadState(p.Name)
+		if *confirm {
+			return w.Show(c.ctx, w.PeerCloseMenu(p.Name, pos[3], peerItemLabel(st, pos[3]), c.pane, c.client), c.client, c.pane)
+		}
+		if !peerCanAct(p, st) {
+			return c.fail(errors.New(i18n.T("peer.watch_only_note")))
+		}
+		cl, err := p.Client()
+		if err != nil {
+			return c.fail(err)
+		}
+		v := map[string]any{"op": "act", "act": pos[2], "pane": pos[3]}
+		if pos[2] == "new" {
+			v["cli"] = "shell"
+		}
+		ctx, cancel := context.WithTimeout(c.ctx, 20*time.Second)
+		defer cancel()
+		if err := cl.Cmd(ctx, v); err != nil {
+			return c.fail(err)
+		}
+		if pos[2] == "close" {
+			closeTab(c, p.Name+"/"+pos[3])
+		}
+		return nil
 	case "add-menu":
 		return w.Show(c.ctx, w.AddComputerMenu(c.pane, c.client), c.client, c.pane)
 	case "menu":
@@ -300,14 +353,7 @@ func openPeer(c *machineCmd, p peer.Peer, pane string) error {
 			}
 		}
 	}
-	label := pane
-	for _, pr := range peer.ReadState(p.Name).Projects {
-		for _, a := range pr.Panes {
-			if a.ID == pane {
-				label = pr.Name + " · " + firstNonEmpty(a.Name, a.Agent)
-			}
-		}
-	}
+	label := peerItemLabel(peer.ReadState(p.Name), pane)
 	target, err := c.localSession()
 	if err != nil {
 		return c.fail(err)
@@ -328,6 +374,10 @@ func openPeer(c *machineCmd, p peer.Peer, pane string) error {
 		engine.Cmd{"set-option", "-p", "-t", f[0], OptRemote, "peer:" + key},
 		engine.Cmd{"set-option", "-w", "-t", f[1], "@imux_tab", title},
 		engine.Cmd{"rename-window", "-t", f[1], title})
+	if c.w.Cfg.Workspace.Sidebar {
+		// This window's left panel, as i-mux's other tabs have (D165).
+		_, _ = c.w.AddSidebar(c.ctx, f[0])
+	}
 	return c.show(target, f[1])
 }
 
@@ -353,4 +403,43 @@ func runPeerView(e *Env, args []string) error {
 		i18n.Init(cfg.Locale)
 	}
 	return peerview.Run(context.Background(), &peerview.View{Name: p.Name, Pane: args[1]}, cl, in, out)
+}
+
+// peerCanAct reports whether the pairing may act on the other computer
+// (D160, D165): connected, not a guest's, not read only.
+func peerCanAct(p peer.Peer, st peer.State) bool {
+	return !p.Off && st.Status == machine.StatusOK && !st.Guest && !st.ReadOnly
+}
+
+// peerItemLabel is how an agent or a terminal of a linked computer reads:
+// its project and its name.
+func peerItemLabel(st peer.State, item string) string {
+	for _, pr := range st.Projects {
+		for _, x := range pr.Panes {
+			if x.ID == item {
+				who := x.Name
+				if who == "" && x.Shell {
+					who = i18n.T("sidebar.shell")
+				}
+				if who == "" {
+					who = x.Agent
+				}
+				return pr.Name + " · " + who
+			}
+		}
+	}
+	return item
+}
+
+// closeTab closes the tab here that shows key ("name/pane").
+func closeTab(c *machineCmd, key string) {
+	out, err := c.w.T.Run(c.ctx, engine.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{" + OptPeer + "}"})
+	if err != nil {
+		return
+	}
+	for _, r := range engine.Rows(out, 2) {
+		if r[1] == key {
+			_, _ = c.w.T.Run(c.ctx, engine.Cmd{"kill-pane", "-t", r[0]})
+		}
+	}
 }

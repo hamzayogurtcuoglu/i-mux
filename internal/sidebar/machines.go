@@ -42,8 +42,8 @@ const peerMark = "peer"
 // last.
 func machineTree(mv MachineView, folded bool, w int, now time.Time, tick int, ic Icons) []Line {
 	out := []Line{machineRow(mv, folded, w, ic)}
-	if folded {
-		return out
+	if folded || mv.Peer && mv.State.Status == peer.StatusOff {
+		return out // a disconnected linked computer: its title alone (D165)
 	}
 	ok := mv.State.Status == machine.StatusOK
 	mark := ""
@@ -57,9 +57,8 @@ func machineTree(mv MachineView, folded bool, w int, now time.Time, tick int, ic
 		pr := remoteProjectRow(mv.Name, p, w)
 		pr.Action.Status = mark
 		if mv.Peer {
-			// A linked computer's project opens nothing of its own: its
-			// agents do (D162).
-			pr.Action = Action{Kind: ActFold, Section: foldMachine + mv.Name, Status: mark}
+			// A linked computer's project: its menu, New terminal (D165).
+			pr.Action = Action{Kind: ActMachineMenu, Path: mv.Name, Session: p.Session, Status: mark}
 		}
 		out = append(out, dimmed(pr, ok))
 		for _, r := range remotePanes(p) {
@@ -113,6 +112,9 @@ func remotePanes(p machine.Project) []PaneRow {
 	var out []PaneRow
 	for _, x := range p.Panes {
 		r := PaneRow{ID: x.ID, Agent: session.AgentID(x.Agent), Name: x.Name, State: x.State}
+		if x.Shell {
+			r.Agent, r.State = "", StateShell // a linked computer's terminal (D165)
+		}
 		if r.State == "" {
 			r.State = StateIdle
 		}
@@ -138,7 +140,8 @@ func dimmed(l Line, connected bool) Line {
 // the user (the rail's Remote icon).
 func remoteCounts(m Model) (working int, blocked bool) {
 	for _, mv := range m.Machines {
-		if mv.State.Status != machine.StatusOK {
+		if mv.Peer || mv.State.Status != machine.StatusOK {
+			// A linked computer's agents are in the Agents view (D165).
 			continue
 		}
 		for _, p := range mv.State.Projects {
@@ -174,4 +177,33 @@ func wrapWords(text string, w int) []string {
 		out = append(out, line)
 	}
 	return out
+}
+
+// linkedSections are the linked computers in the Agents view (D165): each
+// one's title with its state, then its projects, agents and terminals.
+func linkedSections(m Model, w int, out []Line) []Line {
+	for _, mv := range m.Machines {
+		if !mv.Peer {
+			continue
+		}
+		if len(out) > 0 {
+			out = append(out, Line{Text: strings.Repeat(" ", w)})
+		}
+		out = append(out, machineTree(mv, m.Fold[foldMachine+mv.Name], w, m.Now, m.Tick, m.icons())...)
+	}
+	return out
+}
+
+// peerRow is a linked computer's one row in Remote's OTHER COMPUTERS
+// (D165): 🔗, its name, its state; a click is its menu.
+func peerRow(mv MachineView, w int) Line {
+	st, color := machineStatus(mv.State)
+	sw := runes(st)
+	if sw > w/2 {
+		st, sw = string([]rune(st)[:1]), 1
+	}
+	const lead = 3 + 2 + 1 // "   🔗 "
+	nw := max(w-sw-1-lead, 1)
+	left := "   🔗 " + bold + fit(mv.Name, nw) + reset
+	return Line{Text: spread(left, lead+nw, color+st+reset+" ", sw+1, w), Action: Action{Kind: ActMachineMenu, Path: mv.Name, Status: peerMark}}
 }

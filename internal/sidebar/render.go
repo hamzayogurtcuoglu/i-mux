@@ -796,6 +796,9 @@ func top(m Model, w int, blanks, collapse bool, maxChanges int, withChanges bool
 		}
 	}
 
+	// The linked computers' projects, agents and terminals (D165).
+	out = linkedSections(m, w, out)
+
 	if m.Git && withChanges {
 		gap()
 		text := i18n.T("sidebar.source_control")
