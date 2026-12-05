@@ -4,9 +4,12 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -300,5 +303,41 @@ func TestStreamsWatchTheirOwn(t *testing.T) {
 	u := p.srv.URL + "/api/events?d=" + url.QueryEscape(p.id) + "&a=" + url.QueryEscape(p.seal(map[string]any{"op": "events"})) + "&s=" + url.QueryEscape("a b/../")
 	if resp, err := http.Get(u); err != nil || resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("bad stream name: %v %v", resp.StatusCode, err)
+	}
+}
+
+// TestUnreadableDevicesKeepTheStream (D164): a devices file that cannot be
+// read for a moment (Windows, while it is replaced) does not end a stream:
+// only a file read whole without the device does.
+func TestUnreadableDevicesKeepTheStream(t *testing.T) {
+	eng := &fakeEngine{screen: "one"}
+	p, st := newPhone(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ch, code := p.events(ctx)
+	if code != 200 {
+		t.Fatalf("events %d", code)
+	}
+	next(t, ch, "hello")
+	if c := p.cmd(map[string]any{"op": "watch", "pane": "%1"}); c != http.StatusNoContent {
+		t.Fatalf("watch %d", c)
+	}
+	next(t, ch, "screen")
+	file := filepath.Join(st.Dir, "devices.json")
+	good, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("{half a fi"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eng.mu.Lock()
+	eng.screen = "two"
+	eng.mu.Unlock()
+	if m := next(t, ch, "screen"); !strings.Contains(fmt.Sprint(m["screen"]), "two") {
+		t.Fatalf("screen %v", m)
+	}
+	if err := os.WriteFile(file, good, 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

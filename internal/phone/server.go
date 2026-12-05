@@ -1093,11 +1093,14 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) (msgs []any, g
 	now := s.now()
 	// The device as it is now: a lock or an unlock since the stream began
 	// counts (D117), and so does its removal (D164).
-	cur := s.Store.Device(d.ID)
-	if cur == nil {
+	switch cur, err := s.Store.Lookup(d.ID); {
+	case err != nil:
+		// Not read this time: the device as it was (D164).
+	case cur == nil:
 		return nil, true
+	default:
+		d = cur
 	}
-	d = cur
 	if s.isLocked(d) {
 		if f.locked && f.hello {
 			return nil, false

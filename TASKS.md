@@ -1018,9 +1018,10 @@ User report: with the computer linked to itself, opening its agent made a tab th
 listed as a terminal, whose click opened another; CI's Windows job failed
 `TestRemovedDeviceSeesNothing` (the stream ended at once).
 
-- [ ] **T150.1 A device is gone only when the file says so** · XS · D164
+- [x] **T150.1 A device is gone only when the file says so** · XS · D164
   - AC: `Store.Lookup` tells a device that is not there from a read that failed; `collect` ends
     a stream only for the first; a test with a devices file that cannot be read keeps the stream.
+  - Status: `Store.Lookup`, `collect`. `TestUnreadableDevicesKeepTheStream`.
 - [ ] **T150.2 Views of other computers left out** · S · D167
   - AC: the phone server's projects leave out panes with `@imux_peer` or `@imux_remote`; the
     sidebar's AGENTS too; tests for both (the e2e: a linked computer's own tab is not among its

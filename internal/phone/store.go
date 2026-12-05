@@ -85,16 +85,25 @@ func (s *Store) Devices() ([]Device, error) {
 
 // Device is the paired device id, or nil.
 func (s *Store) Device(id string) *Device {
+	d, _ := s.Lookup(id)
+	return d
+}
+
+// Lookup is the paired device id: nil and no error when the devices file,
+// read whole, does not have it; an error when it could not be read (on
+// Windows while another process replaces it), which says nothing of the
+// device (D164).
+func (s *Store) Lookup(id string) (*Device, error) {
 	ds, err := s.Devices()
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	for i := range ds {
 		if subtle.ConstantTimeCompare([]byte(ds[i].ID), []byte(id)) == 1 {
-			return &ds[i]
+			return &ds[i], nil
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // locked runs fn holding devices.lock (D163): every change to the devices
