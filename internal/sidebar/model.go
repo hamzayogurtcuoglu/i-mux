@@ -256,9 +256,11 @@ type Window struct {
 const paneFormat = "#{pane_id}\t#{@imux_role}\t#{@imux_agent}\t#{@imux_label}\t#{@imux_state}\t#{pane_active}\t#{pane_dead}\t#{@imux_cwd}\t#{pane_current_path}\t#{session_name}\t#{@imux_name}\t#{window_id}\t#{window_active}\t#{pane_width}\t#{pane_height}\t#{@imux_state_at}\t#{@imux_done_at}\t#{@imux_seen}\t#{@imux_start}\t#{session_attached}\t#{pane_title}\t#{@imux_env}\t#{@imux_approved}" +
 	// An editor pane's tabs, its tab's name as the tab bar shows it, and
 	// its window's editor used last (OPEN FILES, D142).
-	"\t#{" + editpane.OptFiles + "}\t#{?@imux_tab,#{@imux_tab},#{?@imux_tab_auto,#{@imux_tab_auto},#W}}\t#{" + editpane.OptEditor + "}"
+	"\t#{" + editpane.OptFiles + "}\t#{?@imux_tab,#{@imux_tab},#{?@imux_tab_auto,#{@imux_tab_auto},#W}}\t#{" + editpane.OptEditor + "}" +
+	// A view of another computer (D167): kept for its window, not listed.
+	"\t#{@imux_peer}#{@imux_remote}"
 
-const paneFields = 26
+const paneFields = 27
 
 // OptRenamePane and OptRename carry a rename through the command prompt:
 // the pane to name and the answer. A prompt's template turns "%1" into the
@@ -495,6 +497,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		window  string
 		empty   bool   // the "No agents" pane
 		env     string // @imux_env (D84)
+		view    bool   // a view of another computer: not listed (D167)
 	}
 	var all []raw
 	var seen []engine.Cmd
@@ -538,7 +541,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		p := raw{
 			row:    PaneRow{ID: r[0], Agent: session.AgentID(r[2]), Label: r[3], Name: r[10]},
 			active: r[5] == "1" && r[12] == "1", cwd: r[7], session: r[9], window: r[11],
-			empty: r[1] == RoleEmpty, env: r[21],
+			empty: r[1] == RoleEmpty, env: r[21], view: r[26] != "",
 		}
 		p.row.Approved, _ = strconv.Atoi(strings.TrimSpace(r[22]))
 		p.looked = p.active && r[19] != "" && r[19] != "0"
@@ -713,8 +716,8 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 			cwdOf[p.session] = p.cwd
 			order = append(order, p.session)
 		}
-		if p.empty {
-			continue // the project stays listed, without agents
+		if p.empty || p.view {
+			continue // the project stays listed, without agents; a view of another computer is not one of its panes (D167)
 		}
 		row := fill(p.row)
 		row.Target = p.row.ID == m.Target

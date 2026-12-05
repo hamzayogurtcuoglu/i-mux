@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"context"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -24,7 +25,8 @@ func TestLinkedComputer(t *testing.T) {
 	agent, bar := h.startWithSidebar()
 	h.run("claude", 1)
 	st := &phone.Store{Dir: t.TempDir()}
-	srv := &phone.Server{Store: st, Engine: &phone.CoreEngine{T: engine.New(paths.EngineConf()), Self: h.Bin}, Computer: "Other Box"}
+	core := &phone.CoreEngine{T: engine.New(paths.EngineConf()), Self: h.Bin}
+	srv := &phone.Server{Store: st, Engine: core, Computer: "Other Box"}
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(func() { close(srv.Done); ts.Close() })
 	p, err := st.NewPairingFor(time.Now(), true)
@@ -72,6 +74,26 @@ func TestLinkedComputer(t *testing.T) {
 		s := h.capture(view)
 		return strings.Contains(s, "🔗 other-box") && strings.Contains(s, strings.TrimSpace(lastLine(h.capture(agent))))
 	})
+	// The tab is no terminal (D167): neither among the computer's terminals,
+	// where a click opened a view of the view, nor in this one's AGENTS.
+	ps, err := core.Projects(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pr := range ps {
+		for _, sh := range pr.Shells {
+			if sh.Pane == view {
+				t.Fatalf("the tab listed as a terminal: %+v", pr.Shells)
+			}
+		}
+		if pr.Pane == view {
+			t.Fatalf("the tab offered for new agents: %+v", pr)
+		}
+	}
+	time.Sleep(time.Second) // the sidebars redrawn
+	if s := h.screen(bar); strings.Contains(s, "Terminal") {
+		t.Fatalf("the tab in AGENTS:\n%s", s)
+	}
 	// The tab keeps the left panel (D165).
 	win := h.paneOpt(view, "#{window_id}")
 	h.waitFor("the tab's left panel", 15*time.Second, func() bool {

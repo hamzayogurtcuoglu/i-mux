@@ -54,7 +54,7 @@ type branch struct {
 func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 	out, err := e.T.Run(ctx, engine.Cmd{
 		"list-panes", "-a", "-F",
-		"#{session_name}\t#{session_path}\t#{pane_id}\t#{@imux_agent}\t#{@imux_name}\t#{@imux_state}\t#{@imux_state_at}\t#{@imux_role}\t#{pane_dead}\t#{pane_current_command}",
+		"#{session_name}\t#{session_path}\t#{pane_id}\t#{@imux_agent}\t#{@imux_name}\t#{@imux_state}\t#{@imux_state_at}\t#{@imux_role}\t#{pane_dead}\t#{pane_current_command}\t#{@imux_peer}#{@imux_remote}",
 	})
 	if err != nil {
 		return nil, err
@@ -62,7 +62,7 @@ func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 	byName := map[string]*Project{}
 	var order []string
 	paths := map[string]string{}
-	for _, f := range engine.Rows(out, 10) {
+	for _, f := range engine.Rows(out, 11) {
 		p := byName[f[0]]
 		if p == nil {
 			p = &Project{Name: filepath.Base(f[1]), Session: f[0], Agents: []Agent{}}
@@ -72,11 +72,12 @@ func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 		}
 		// A new agent starts from this pane (D118): the project's "No agents"
 		// pane, which it takes the place of, else its first.
-		if f[7] == RoleEmpty || p.Pane == "" && f[7] != RoleSidebar && f[7] != RoleEditor && f[8] != "1" {
+		view := f[10] != "" // a view of another computer (D167)
+		if f[7] == RoleEmpty || p.Pane == "" && f[7] != RoleSidebar && f[7] != RoleEditor && f[8] != "1" && !view {
 			p.Pane = f[2]
 		}
-		if f[7] == RoleSidebar || f[7] == RoleEmpty || f[7] == RoleEditor || f[8] == "1" {
-			continue // the UI, "No agents", the editor, or a pane that ended
+		if f[7] == RoleSidebar || f[7] == RoleEmpty || f[7] == RoleEditor || f[8] == "1" || view {
+			continue // the UI, "No agents", the editor, a pane that ended, a view of another computer
 		}
 		if f[3] == "" { // a terminal (D119)
 			p.Shells = append(p.Shells, Shell{Pane: f[2], Name: f[4], Cmd: f[9]})

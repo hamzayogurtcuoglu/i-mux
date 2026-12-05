@@ -1022,10 +1022,13 @@ listed as a terminal, whose click opened another; CI's Windows job failed
   - AC: `Store.Lookup` tells a device that is not there from a read that failed; `collect` ends
     a stream only for the first; a test with a devices file that cannot be read keeps the stream.
   - Status: `Store.Lookup`, `collect`. `TestUnreadableDevicesKeepTheStream`.
-- [ ] **T150.2 Views of other computers left out** · S · D167
+- [x] **T150.2 Views of other computers left out** · S · D167
   - AC: the phone server's projects leave out panes with `@imux_peer` or `@imux_remote`; the
     sidebar's AGENTS too; tests for both (the e2e: a linked computer's own tab is not among its
     terminals).
+  - Status: `CoreEngine.Projects` (`internal/phone/engine.go`) and the sidebar's `raw.view`
+    (kept for its window, so its sidebar does not take the tab for empty). e2e
+    `TestLinkedComputer` checks both (without the change the tab was listed as terminal "imux").
 
 ## M149: The binary's budget at 24 MiB, measured on Linux (added 2026-12-05)
 
