@@ -6,6 +6,19 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.97.1] - 2026-12-05
+
+### Fixed
+
+- **A copied link stays valid after its dialog closes.** Closing Connect a device dropped its
+  code, so a link copied and sent on, or pasted into this computer's own With a link…, was
+  refused. Once Copy link took it, it now stays valid for its two minutes, once. A link that is no
+  longer valid says why instead of "refused".
+- **The phone server follows an update.** A server started before an update kept running the old
+  code; i-mux now restarts it from the new binary when it starts. Phones reconnect by themselves.
+- **A device removed while it is connected stays removed.** The server's record of when a device
+  was last seen could write it back over the removal.
+
 ## [0.97.0] - 2026-12-05
 
 ### Added
