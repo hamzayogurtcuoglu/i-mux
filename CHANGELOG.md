@@ -6,6 +6,27 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.97.0] - 2026-12-05
+
+### Added
+
+- **Link someone else's i-mux with a link.** On their computer, Remote → Connect a device →
+  **Someone else**, then Copy link; on yours, Remote → OTHER COMPUTERS → **+** → **With a link
+  from its i-mux…** (or `imux peer add <link>`). Their computer is listed with 🔗, its projects and
+  agents with their states, and its agents' questions and finished work are notified. Click an
+  agent to open it in a tab: its screen, live, and what you type goes to it once you are allowed
+  (Ctrl+Q closes the tab). Right-click for Disconnect (Connect follows it again without a new
+  link) or Remove. Only colors come through from its screen: nothing else it sends reaches your
+  terminal.
+- **A code for someone else.** The Connect dialog asks who the code is for. Someone else sees
+  your agents only — no terminals, files or git — and watches until you allow control; they show
+  as "guest" in your devices.
+
+### Changed
+
+- A device made read only, or allowed control, while it is connected learns it at once, on the
+  phone too.
+
 ## [0.96.2] - 2026-12-05
 
 ### Changed
