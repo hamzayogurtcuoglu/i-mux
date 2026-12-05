@@ -1027,6 +1027,9 @@ ran the morning's binary.
   - Status: `Model.copied` (`internal/remotedialog`), `peer.ErrCodeGone` and `peer.code_gone`;
     `Info.Version` / `Info.Stale`, `Store.Ensure`, `EnsurePhone`. `TestCopiedCodeOutlivesDialog`,
     `TestServerVersion`, `TestPairAndFollow`, `TestPeerCommands`.
+- [ ] **T146.2 Devices written one at a time** · S · D163
+  - AC: Pair, Forget and every update of a device take `devices.lock`; a test removes a device
+    while another goroutine touches it many times, and it stays removed (fails without the lock).
 
 ## M145: Another i-mux from a link: guests, linked computers, their agents in a tab (added 2026-12-05)
 
