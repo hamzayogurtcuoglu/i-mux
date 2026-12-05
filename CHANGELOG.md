@@ -6,6 +6,28 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.98.0] - 2026-12-05
+
+### Added
+
+- **Linked computers in the Agents view.** A computer linked with its i-mux's link has a section
+  of its own under your projects: its name with its state, its projects, their agents and, when
+  it was paired as one of its owner's devices, their terminals. Click one to open it in a tab;
+  several can be open at once. Right-click an agent or a terminal to close it there, or a project
+  for a new terminal there, when its owner allows control.
+
+### Changed
+
+- **Remote only manages linked computers.** OTHER COMPUTERS lists each as one row whose menu
+  connects, disconnects or removes it; removing it takes it out of Agents too.
+
+### Fixed
+
+- **A removed device sees nothing more.** A browser or a linked i-mux removed while it was
+  connected could no longer send anything, but its open stream still showed the screens; it now
+  ends at once.
+- **A linked computer's tab keeps the left panel.**
+
 ## [0.97.1] - 2026-12-05
 
 ### Fixed
