@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -12,19 +13,27 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/peer"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/peerview"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/remotedialog"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 )
 
-const peerUsage = "peer add <link> | ls | connect <name> | disconnect <name> | rm <name>"
+const peerUsage = "peer add <link> | ls | connect <name> | disconnect <name> | rm <name> | open <name> <pane>"
 
 func init() {
 	register(&command{
 		Name:    "peer",
-		Args:    "add <link> | ls | connect <name> | disconnect <name> | rm <name>",
+		Args:    "add <link> | ls | connect <name> | disconnect <name> | rm <name> | open <name> <pane>",
 		Summary: "cmd.peer",
 		Run:     runPeer,
+	})
+	register(&command{
+		Name:    "__peer-view",
+		Args:    "<name> <pane>",
+		Summary: "cmd.internal",
+		Hidden:  true,
+		Run:     runPeerView,
 	})
 }
 
@@ -94,6 +103,15 @@ func runPeer(e *Env, args []string) error {
 		return nil
 	case "ls":
 		return listPeers(e)
+	case "open":
+		p, err := named()
+		if err != nil {
+			return err
+		}
+		if len(pos) != 3 || !machine.ValidPane(pos[2]) {
+			return usage
+		}
+		return openPeer(c, p, pos[2])
 	case "connect", "disconnect":
 		p, err := named()
 		if err != nil {
@@ -262,4 +280,78 @@ func linkDialog(e *Env, c *machineCmd) error {
 		return peerAdded(name, st), nil
 	}, time.Now)
 	return remotedialog.RunLink(m, in, out)
+}
+
+// openPeer shows the linked computer's agent pane in a tab here (D162): the
+// tab already showing it, else a new one; the computer's other agent's tab
+// closes, as its stream watches one pane at a time.
+func openPeer(c *machineCmd, p peer.Peer, pane string) error {
+	if p.Off {
+		return c.fail(errors.New(i18n.T("peer.is_off", p.Name)))
+	}
+	key := p.Name + "/" + pane
+	if out, err := c.w.T.Run(c.ctx, engine.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{" + OptPeer + "}\t#{window_id}\t#{session_name}"}); err == nil {
+		for _, r := range engine.Rows(out, 4) {
+			switch {
+			case r[1] == key:
+				return c.show(r[3], r[2])
+			case strings.HasPrefix(r[1], p.Name+"/"):
+				_, _ = c.w.T.Run(c.ctx, engine.Cmd{"kill-pane", "-t", r[0]})
+			}
+		}
+	}
+	label := pane
+	for _, pr := range peer.ReadState(p.Name).Projects {
+		for _, a := range pr.Panes {
+			if a.ID == pane {
+				label = pr.Name + " · " + firstNonEmpty(a.Name, a.Agent)
+			}
+		}
+	}
+	target, err := c.localSession()
+	if err != nil {
+		return c.fail(err)
+	}
+	out, err := c.w.T.Run(c.ctx, engine.Cmd{"new-window", "-P", "-F", "#{pane_id}\t#{window_id}", "-t", "=" + target + ":", c.w.Self, "__peer-view", p.Name, pane})
+	if err != nil {
+		return c.fail(err)
+	}
+	f := strings.SplitN(strings.TrimSpace(out), "\t", 2)
+	if len(f) != 2 {
+		return errors.New("new-window: " + out)
+	}
+	title := "🔗 " + p.Name + " · " + label
+	_, _ = c.w.T.Run(c.ctx,
+		engine.Cmd{"set-option", "-p", "-t", f[0], OptPeer, key},
+		// The keys i-mux binds without the prefix go on to the agent there,
+		// as in a machine's tab (D73).
+		engine.Cmd{"set-option", "-p", "-t", f[0], OptRemote, "peer:" + key},
+		engine.Cmd{"set-option", "-w", "-t", f[1], "@imux_sidebar_off", "1"},
+		engine.Cmd{"set-option", "-w", "-t", f[1], "@imux_tab", title},
+		engine.Cmd{"rename-window", "-t", f[1], title})
+	return c.show(target, f[1])
+}
+
+// runPeerView is the tab of a linked computer's agent (D162).
+func runPeerView(e *Env, args []string) error {
+	if len(args) != 2 || !machine.ValidPane(args[1]) {
+		return &UsageError{Msg: i18n.T("cli.usage", "__peer-view <name> <pane>")}
+	}
+	p, err := peer.Get(args[0])
+	if err != nil {
+		return err
+	}
+	cl, err := p.Client()
+	if err != nil {
+		return err
+	}
+	in, ok := e.Stdin.(*os.File)
+	out, ok2 := e.Stdout.(*os.File)
+	if !ok || !ok2 {
+		return errors.New("__peer-view needs a terminal")
+	}
+	if cfg, err := loadConfig(e); err == nil && cfg != nil {
+		i18n.Init(cfg.Locale)
+	}
+	return peerview.Run(context.Background(), &peerview.View{Name: p.Name, Pane: args[1]}, cl, in, out)
 }

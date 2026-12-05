@@ -15,6 +15,7 @@ Everything i-mux does, view by view. For installation and a short tour, see the
 - [Web pages, live](#web-pages-live)
 - [Notifications](#notifications)
 - [Your phone, or another computer](#your-phone-or-another-computer)
+- [Someone else's i-mux, from a link](#someone-elses-i-mux-from-a-link)
 - [Pasting images](#pasting-images)
 - [OpenCode](#opencode)
 - [The engine](#the-engine)
@@ -360,6 +361,28 @@ cannot read and never hands your phone a program, so neither its link nor its se
 phone's keys. Keep the link as you would a password all the same: a computer that has it can use
 the relay. A phone paired through a relay before i-mux 0.85.0 pairs again once (its old page says
 so); then remove its old entry in Remote.
+
+## Someone else's i-mux, from a link
+
+Another person's i-mux (or another of your computers) can be linked to yours with the same kind of
+link a phone uses (D160–D162), through their relay, Tailscale or the same network.
+
+**On their computer:** Remote → **Connect a device…**, choose **Someone else**, then **Copy link**
+and send it to you (it works once, for two minutes). Someone else sees their agents only — no
+terminals, files or git — and only watches until they allow control (the device's menu, or
+Access settings). They see your i-mux in their devices and can limit or remove it at any time.
+
+**On yours:** Remote → OTHER COMPUTERS → **+** → **With a link from its i-mux…**, paste the link
+and press **Link** (or `imux peer add <link>`). The computer is listed with 🔗, its projects and
+agents under it with their states, as a machine over SSH is; its agents' questions and finished
+work are notified here. Click an agent to open it in a tab: its screen, live, and what you type
+goes to it once you are allowed (Ctrl+Q closes the tab). Its agents run on their computer, with
+their accounts: closing the tab, disconnecting or quitting i-mux leaves them running.
+
+Right-click the computer for **Disconnect** (its tabs close; **Connect** follows it again, without a
+new link) or **Remove…** (a new link is needed to link it again). `imux peer ls`, `imux peer
+disconnect|connect|rm <name>`. Only colors come through from its screen: no other escape
+sequence it sends reaches your terminal.
 
 ## Pasting images
 

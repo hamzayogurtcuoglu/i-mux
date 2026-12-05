@@ -1049,10 +1049,16 @@ them, and lets us leave easily.
     (`remotedialog.LinkModel`); `Client.Events` for the tab's stream, apart from the polls.
     `TestWatchPeer`, `TestLinkedComputers`, `TestComputerMenus`, `TestLinkDialog`, `TestEvents`;
     the e2e comes with T145.4.
-- [ ] **T145.4 The agent in a tab** · M · D162
+- [x] **T145.4 The agent in a tab** · M · D162
   - AC: `imux __peer-view`: the status line, the screen fitted, keys sent, read-only said; only
     SGR kept (a test feeds OSC 52, a title, cursor moves and C1 bytes and finds none); a click on
     a peer's agent opens it in a tab.
+  - Status: `internal/peerview` (`Sanitize`, `Fit`, `Input`, `Batches`, `View`, `Run`);
+    `imux peer open`, `__peer-view` (`commands_peer.go`). The server sends a new hello when a
+    device is made read only or allowed control. `TestSanitize`, `TestFit`, `TestInput`,
+    `TestView`, `TestHelloAgainOnReadOnly`; e2e `TestLinkedComputer` (this i-mux linked to its own
+    phone server: listed with 🔗, the agent's screen in a tab, typing refused then allowed,
+    Disconnect closes the tab); docs/GUIDE.md "Someone else's i-mux, from a link".
 
 ## M144: CONNECTION and DEVICES in the Remote view (added 2026-12-05)
 

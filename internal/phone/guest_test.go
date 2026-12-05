@@ -110,3 +110,21 @@ func TestOwnersDeviceIsNoGuest(t *testing.T) {
 		t.Fatalf("%+v %v", d, err)
 	}
 }
+
+// TestHelloAgainOnReadOnly (D160): a device made read only, or allowed
+// control, while it polls gets a new hello that says so.
+func TestHelloAgainOnReadOnly(t *testing.T) {
+	st := &Store{Dir: t.TempDir()}
+	s := &Server{Store: st, Engine: &fakeEngine{screen: "hi"}, Every: 10 * time.Millisecond, AgentsEvery: time.Hour}
+	g := pairGuest(t, s)
+	if _, ms := g.pollOnce(true, ""); len(ms) == 0 || ms[0]["read_only"] != true {
+		t.Fatalf("first %v", ms)
+	}
+	if err := st.SetReadOnly(g.id, false); err != nil {
+		t.Fatal(err)
+	}
+	_, ms := g.pollOnce(false, "")
+	if len(ms) != 1 || ms[0]["t"] != "hello" || ms[0]["read_only"] != false {
+		t.Fatalf("after allowing: %v", ms)
+	}
+}

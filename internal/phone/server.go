@@ -1040,6 +1040,7 @@ func sealJSON(k Key, id string, v any) (string, error) {
 type feed struct {
 	hello                  bool
 	locked                 bool // its hello said locked (D117)
+	readOnly               bool // its hello said read only
 	lastGen                int  // the watch whose screen was sent last
 	lastAgents, lastScreen [32]byte
 	lastPane               string
@@ -1073,8 +1074,13 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) []any {
 	if d.Lock != nil {
 		s.keepUnlocked(d.ID) // its stream is open: it is in use
 	}
+	if f.hello && d.ReadOnly != f.readOnly {
+		// Allowed control, or made read only, while it is connected: a
+		// new hello says so at once (D160).
+		f.hello = false
+	}
 	if !f.hello {
-		f.hello = true
+		f.hello, f.readOnly = true, d.ReadOnly
 		hello := map[string]any{"t": "hello", "read_only": d.ReadOnly, "name": d.Name, "lock": d.Lock != nil}
 		if d.Guest {
 			hello["guest"] = true
