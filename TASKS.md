@@ -1012,6 +1012,25 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M148: Linked computers in the Agents view (added 2026-12-05)
+
+User request: open the other computer's projects in the Agents panel, with terminals and whatever
+else is allowed, safely; Remote only for connected / disconnected / remove; removing takes it out
+of Agents; opening its terminal took the left panel away.
+
+- [ ] **T148.1 A stream per tab** · S · D165
+  - AC: `/api/events?s=<id>` and `watch`'s `stream`: the watched pane is kept per stream; without
+    them, per device as before; `peer.Client` sends both; tabs of one computer no longer close
+    each other; a test watches two panes of one device on two streams.
+- [ ] **T148.2 Agents and terminals in the Agents view** · M · D165
+  - AC: the linked computers' sections in the Agents view (title, state, fold; projects, agents,
+    terminals); Remote's row per linked computer opens its menu; menus for an agent or terminal
+    (Open, Close…), a project (New terminal), the title (Connect / Disconnect / Remove…); acting
+    only when the pairing may (`imux peer act`); the tab keeps the left panel.
+  - AC: tests: the view with a connected, an offline and a disconnected computer; a guest's
+    menus have no actions; the actions' commands; the e2e opens an agent from the Agents view and
+    the window keeps its sidebar.
+
 ## M147: A removed device sees nothing more (added 2026-12-05)
 
 User report on v0.97.1: after the owner removed a friend's browser, its commands were refused but
