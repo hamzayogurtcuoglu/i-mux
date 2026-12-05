@@ -151,3 +151,39 @@ func TestServerVersion(t *testing.T) {
 		t.Fatal("Stale")
 	}
 }
+
+// TestForgetWhileTouched (D163): a device removed while the server writes
+// its last-seen time at each of its messages stays removed.
+func TestForgetWhileTouched(t *testing.T) {
+	for round := range 20 {
+		st := &Store{Dir: t.TempDir()}
+		p, _ := st.NewPairing(time.Now())
+		d, err := st.Pair(p.Token, "phone", false, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		stop := make(chan struct{})
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+					st.Touch(d.ID, time.Now())
+				}
+			}
+		}()
+		time.Sleep(2 * time.Millisecond)
+		if err := st.Forget(d.ID); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(5 * time.Millisecond)
+		close(stop)
+		<-done
+		if st.Device(d.ID) != nil {
+			t.Fatalf("round %d: a removed device came back", round)
+		}
+	}
+}

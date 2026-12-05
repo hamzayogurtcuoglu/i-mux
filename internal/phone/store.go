@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 )
 
 // Device is a paired phone.
@@ -96,18 +97,39 @@ func (s *Store) Device(id string) *Device {
 	return nil
 }
 
-func (s *Store) update(id string, f func(*Device)) error {
-	ds, err := s.Devices()
+// locked runs fn holding devices.lock (D163): every change to the devices
+// (and the pending pairing) reads and writes them one at a time, the
+// server's and imux's alike, so none undoes another (a device removed
+// while it polled came back with its last-seen time).
+func (s *Store) locked(fn func() error) error {
+	if err := paths.EnsureDir(s.Dir); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(s.file("devices.lock"), os.O_RDWR|os.O_CREATE, paths.FileMode)
 	if err != nil {
 		return err
 	}
-	for i := range ds {
-		if ds[i].ID == id {
-			f(&ds[i])
-			return s.write("devices.json", ds)
-		}
+	defer f.Close() // closing lets go of the lock
+	if _, err := sysx.Lock(f, true); err != nil {
+		return err
 	}
-	return ErrNoDevice
+	return fn()
+}
+
+func (s *Store) update(id string, f func(*Device)) error {
+	return s.locked(func() error {
+		ds, err := s.Devices()
+		if err != nil {
+			return err
+		}
+		for i := range ds {
+			if ds[i].ID == id {
+				f(&ds[i])
+				return s.write("devices.json", ds)
+			}
+		}
+		return ErrNoDevice
+	})
 }
 
 // ErrNoDevice means no paired device has that id.
@@ -115,16 +137,18 @@ var ErrNoDevice = errors.New("phone: no such device")
 
 // Forget removes a device: its key opens nothing any more.
 func (s *Store) Forget(id string) error {
-	ds, err := s.Devices()
-	if err != nil {
-		return err
-	}
-	for i := range ds {
-		if ds[i].ID == id {
-			return s.write("devices.json", append(ds[:i], ds[i+1:]...))
+	return s.locked(func() error {
+		ds, err := s.Devices()
+		if err != nil {
+			return err
 		}
-	}
-	return ErrNoDevice
+		for i := range ds {
+			if ds[i].ID == id {
+				return s.write("devices.json", append(ds[:i], ds[i+1:]...))
+			}
+		}
+		return ErrNoDevice
+	})
 }
 
 // SetReadOnly makes a device only watch, or lets it send again.
@@ -157,7 +181,17 @@ var ErrPairing = errors.New("phone: this pairing code is not valid any more")
 
 // Pair makes the device the pending pairing names, once and in time;
 // relay says it paired through a relay (D136).
-func (s *Store) Pair(token, name string, relay bool, now time.Time) (Device, error) {
+func (s *Store) Pair(token, name string, relay bool, now time.Time) (d Device, err error) {
+	// The pending pairing is taken once, and the device added, under the
+	// lock (D163).
+	err = s.locked(func() error {
+		d, err = s.pair(token, name, relay, now)
+		return err
+	})
+	return d, err
+}
+
+func (s *Store) pair(token, name string, relay bool, now time.Time) (Device, error) {
 	var p Pending
 	if err := s.read("pending.json", &p); err != nil || p.Token == "" {
 		return Device{}, ErrPairing
