@@ -1018,13 +1018,16 @@ User request: someone else runs i-mux with a relay, Tailscale or on the same net
 over a link, safely; it goes into our i-mux, which then shows their projects and agents, opens
 them, and lets us leave easily.
 
-- [ ] **T145.1 Guests** · M · D160
+- [x] **T145.1 Guests** · M · D160
   - AC: the Connect dialog's "This device or one of mine" / "Someone else"; `remote connect
     --guest`; a guest's pairing starts read only; the server filters a guest's projects (no
     shells, no pane) and refuses its terminals, files, git, changes, actions, Approve, off; hello
     says so; THIS COMPUTER and Access settings show "guest".
   - AC: tests in `internal/phone` for every refused op and the filtered projects; the dialog's
     choice.
+  - Status: `Pending.Guest`, `Device.Guest`, `NewPairingFor`; `guestOps` and `forGuest` in
+    `server.go` (and photos refused in `upload.go`); `forRow` in the dialog. `TestGuest`,
+    `TestOwnersDeviceIsNoGuest`, `TestCodeForSomeoneElse`.
 - [ ] **T145.2 The client and `imux peer`** · M · D161
   - AC: `internal/peer`: the three link forms parsed (http only for a LAN or loopback address,
     https otherwise; a relay's `c=` as the app reads it), pair, sealed commands and polls, the

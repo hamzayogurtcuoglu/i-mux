@@ -433,6 +433,11 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 	if d.Lock != nil {
 		s.keepUnlocked(d.ID)
 	}
+	if d.Guest && !guestOps[c.Op] {
+		// Someone else's (D160): the agents only.
+		http.Error(w, "a guest may not", http.StatusForbidden)
+		return
+	}
 	switch c.Op {
 	case "lock-set":
 		p, err := s.register(d.ID, derefCred(c.Cred))
@@ -453,8 +458,9 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	newHere := c.Op == "act" && c.Act == "new" && s.isProjectPane(ctx, c.Pane)
-	// A terminal may be watched, typed into, renamed, closed or split (D119).
-	shellOK := c.Op == "watch" || c.Op == "send" || c.Op == "act" && (c.Act == "close" || c.Act == "rename" || c.Act == "new")
+	// A terminal may be watched, typed into, renamed, closed or split (D119);
+	// not by a guest (D160).
+	shellOK := !d.Guest && (c.Op == "watch" || c.Op == "send" || c.Op == "act" && (c.Act == "close" || c.Act == "rename" || c.Act == "new"))
 	known := newHere || s.isAgent(ctx, c.Pane) || shellOK && s.isShell(ctx, c.Pane)
 	if c.Pane != "" && !known {
 		http.Error(w, "no such agent", http.StatusNotFound)
@@ -638,6 +644,25 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// guestOps are what a guest may ask (D160): watch an agent, read its
+// earlier messages, type to it and answer it once allowed, notifications
+// and its own lock. Everything else is the owner's.
+var guestOps = map[string]bool{
+	"watch": true, "send": true, "answer": true, "conversation": true,
+	"push": true, "lock-set": true, "lock-off": true,
+}
+
+// forGuest is the projects as a guest sees them (D160): their agents, no
+// terminals and no pane to start one in.
+func forGuest(ps []Project) []Project {
+	out := make([]Project, 0, len(ps))
+	for _, p := range ps {
+		p.Shells, p.Pane = nil, ""
+		out = append(out, p)
+	}
+	return out
 }
 
 // act checks and runs an action (D116): an HTTP status and message when it
@@ -1051,22 +1076,28 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) []any {
 	if !f.hello {
 		f.hello = true
 		hello := map[string]any{"t": "hello", "read_only": d.ReadOnly, "name": d.Name, "lock": d.Lock != nil}
+		if d.Guest {
+			hello["guest"] = true
+		}
 		if s.Look != nil {
 			hello["theme"] = s.Look()
 		}
-		if m, ok := s.Engine.(Manager); ok {
+		if m, ok := s.Engine.(Manager); ok && !d.Guest {
 			hello["clis"] = m.Installed()
 		}
 		if s.Vapid != nil {
 			hello["vapid"] = s.Vapid.Public()
 			hello["push"] = d.Push != nil
 		}
-		if a, ok := s.Engine.(ApproveSetter); ok {
+		if a, ok := s.Engine.(ApproveSetter); ok && !d.Guest {
 			hello["approve"] = a.Approving()
 		}
 		_, hello["changes"] = s.Engine.(Changer)
 		_, hello["limits"] = s.Engine.(Limiter)
 		_, hello["folders"] = s.Engine.(Folders)
+		if d.Guest {
+			hello["changes"], hello["limits"], hello["folders"] = false, false, false
+		}
 		_, hello["conversation"] = s.Engine.(Conversationer)
 		if s.Computer != "" {
 			hello["computer"] = s.Computer
@@ -1083,6 +1114,9 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) []any {
 		}
 		f.nextAgents = now.Add(agentsEvery)
 		if ps, err := s.Engine.Projects(ctx); err == nil {
+			if d.Guest {
+				ps = forGuest(ps)
+			}
 			b, _ := json.Marshal(ps)
 			if sum := sha256.Sum256(b); sum != f.lastAgents {
 				f.lastAgents = sum

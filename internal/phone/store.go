@@ -27,6 +27,8 @@ type Device struct {
 	// Relay: it was paired through a relay, with the app from GitHub Pages;
 	// through a relay only such a phone is taken (D136).
 	Relay bool `json:"relay,omitempty"`
+	// Guest: someone else's (D160): the agents only, read only at first.
+	Guest bool `json:"guest,omitempty"`
 }
 
 // Pending is a pairing the QR code offers: its token and key, until
@@ -35,6 +37,7 @@ type Pending struct {
 	Token   string `json:"token"`
 	Key     string `json:"key"`
 	Expires int64  `json:"expires"`
+	Guest   bool   `json:"guest,omitempty"` // for someone else (D160)
 }
 
 // PairFor is how long a QR code can pair.
@@ -135,12 +138,16 @@ func (s *Store) Touch(id string, now time.Time) {
 }
 
 // NewPairing makes the pairing a QR code offers, replacing any other.
-func (s *Store) NewPairing(now time.Time) (Pending, error) {
+func (s *Store) NewPairing(now time.Time) (Pending, error) { return s.NewPairingFor(now, false) }
+
+// NewPairingFor is NewPairing for one of the user's devices, or for a
+// guest (D160).
+func (s *Store) NewPairingFor(now time.Time, guest bool) (Pending, error) {
 	k, err := NewKey()
 	if err != nil {
 		return Pending{}, err
 	}
-	p := Pending{Token: randomID(16), Key: k.String(), Expires: now.Add(PairFor).Unix()}
+	p := Pending{Token: randomID(16), Key: k.String(), Expires: now.Add(PairFor).Unix(), Guest: guest}
 	return p, s.write("pending.json", p)
 }
 
@@ -162,7 +169,8 @@ func (s *Store) Pair(token, name string, relay bool, now time.Time) (Device, err
 	if len(name) > 60 {
 		name = name[:60]
 	}
-	d := Device{ID: randomID(12), Name: name, Key: p.Key, Added: now.Unix(), Relay: relay}
+	// A guest starts read only: its owner allows control (D160).
+	d := Device{ID: randomID(12), Name: name, Key: p.Key, Added: now.Unix(), Relay: relay, Guest: p.Guest, ReadOnly: p.Guest}
 	ds, err := s.Devices()
 	if err != nil {
 		return Device{}, err

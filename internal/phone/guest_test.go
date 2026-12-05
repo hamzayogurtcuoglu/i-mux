@@ -1,0 +1,112 @@
+package phone
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+// guestEngine is fakeEngine with a terminal and a pane to start agents in.
+type guestEngine struct{ fakeEngine }
+
+func (g *guestEngine) Projects(context.Context) ([]Project, error) {
+	return []Project{{Name: "api", Session: "api-1", Pane: "%9", Agents: []Agent{{Pane: "%1", CLI: "claude", State: "blocked"}},
+		Shells: []Shell{{Pane: "%5", Cmd: "zsh"}}}}, nil
+}
+
+// pairGuest pairs a guest with s (D160).
+func pairGuest(t *testing.T, s *Server) *phone {
+	t.Helper()
+	srv := httptest.NewServer(s.Handler())
+	t.Cleanup(func() { close(s.Done); srv.Close() })
+	p, err := s.Store.NewPairingFor(time.Now(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.Post(srv.URL+"/api/pair", "application/json", strings.NewReader(`{"token":"`+p.Token+`","name":"i-mux on a friend's"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var out struct{ ID string }
+	if resp.StatusCode != 200 || json.NewDecoder(resp.Body).Decode(&out) != nil {
+		t.Fatalf("pair: %s", resp.Status)
+	}
+	k, _ := ParseKey(p.Key)
+	return &phone{t: t, srv: srv, id: out.ID, key: k}
+}
+
+// TestGuest (D160): a guest starts read only; it sees the agents only (no
+// terminal, no pane to start one); everything but watching, reading,
+// typing (once allowed), answering, notifications and its lock is refused.
+func TestGuest(t *testing.T) {
+	eng := &guestEngine{fakeEngine{screen: "hi"}}
+	st := &Store{Dir: t.TempDir()}
+	s := &Server{Store: st, Engine: eng, Every: 10 * time.Millisecond, AgentsEvery: 10 * time.Millisecond, Images: t.TempDir()}
+	g := pairGuest(t, s)
+	d := st.Device(g.id)
+	if d == nil || !d.Guest || !d.ReadOnly {
+		t.Fatalf("device %+v", d)
+	}
+	code, ms := g.pollOnce(true, "")
+	if code != 200 || len(ms) < 2 {
+		t.Fatalf("poll %d %v", code, kinds(ms))
+	}
+	hello, agents := ms[0], ms[1]
+	if hello["guest"] != true || hello["clis"] != nil || hello["folders"] != false || hello["changes"] != false || hello["read_only"] != true {
+		t.Errorf("hello %v", hello)
+	}
+	b, _ := json.Marshal(agents["projects"])
+	if strings.Contains(string(b), "%5") || strings.Contains(string(b), "%9") || !strings.Contains(string(b), "%1") {
+		t.Errorf("a guest's projects: %s", b)
+	}
+	for _, c := range []map[string]any{
+		{"op": "files", "project": "api-1"}, {"op": "file", "project": "api-1", "path": "a"}, {"op": "download", "project": "api-1", "path": "a"},
+		{"op": "git", "project": "api-1"}, {"op": "git-do", "project": "api-1"}, {"op": "branches", "project": "api-1"},
+		{"op": "changes", "project": "api-1"}, {"op": "diff", "project": "api-1", "path": "a"},
+		{"op": "act", "act": "close", "pane": "%1"}, {"op": "act", "act": "new", "pane": "%9", "cli": "claude"},
+		{"op": "approve", "on": true}, {"op": "off"}, {"op": "limits"},
+	} {
+		if code := g.cmd(c); code != http.StatusForbidden {
+			t.Errorf("%v: %d, want 403", c, code)
+		}
+	}
+	if code := g.cmd(map[string]any{"op": "watch", "pane": "%5"}); code != http.StatusNotFound {
+		t.Errorf("a terminal watched: %d", code)
+	}
+	if code := g.cmd(map[string]any{"op": "watch", "pane": "%1"}); code != http.StatusNoContent {
+		t.Errorf("watch: %d", code)
+	}
+	if code := g.cmd(map[string]any{"op": "send", "pane": "%1", "text": "hi"}); code != http.StatusForbidden {
+		t.Errorf("send while read only: %d", code)
+	}
+	// The owner allows control: it may type to the agent, still not to a
+	// terminal.
+	if err := st.SetReadOnly(g.id, false); err != nil {
+		t.Fatal(err)
+	}
+	if code := g.cmd(map[string]any{"op": "send", "pane": "%1", "text": "yes", "keys": []string{"Enter"}}); code != http.StatusNoContent {
+		t.Errorf("send: %d", code)
+	}
+	if code := g.cmd(map[string]any{"op": "send", "pane": "%5", "text": "rm -rf ~"}); code != http.StatusNotFound {
+		t.Errorf("send to a terminal: %d", code)
+	}
+	if strings.Contains(strings.Join(eng.sent, " "), "rm -rf") {
+		t.Fatal("a guest typed into a terminal")
+	}
+}
+
+// TestOwnersDeviceIsNoGuest: a pairing for one of the user's devices is not
+// a guest's and starts with control, as before.
+func TestOwnersDeviceIsNoGuest(t *testing.T) {
+	st := &Store{Dir: t.TempDir()}
+	p, _ := st.NewPairing(time.Now())
+	d, err := st.Pair(p.Token, "phone", false, time.Now())
+	if err != nil || d.Guest || d.ReadOnly {
+		t.Fatalf("%+v %v", d, err)
+	}
+}

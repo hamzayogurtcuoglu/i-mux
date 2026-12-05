@@ -57,6 +57,10 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 	case d.ReadOnly:
 		http.Error(w, "this phone only watches", http.StatusForbidden)
 		return
+	case d.Guest:
+		// A photo is a file on this computer: the owner's (D160).
+		http.Error(w, "a guest may not", http.StatusForbidden)
+		return
 	case s.Images == "":
 		http.Error(w, "no photos here", http.StatusNotImplemented)
 		return

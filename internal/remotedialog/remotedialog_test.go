@@ -27,8 +27,12 @@ func (f *fake) do(c string) error {
 	return nil
 }
 func (f *fake) Status() Status { return f.st }
-func (f *fake) Pair() (Pairing, error) {
-	if err := f.do("pair"); err != nil {
+func (f *fake) Pair(guest bool) (Pairing, error) {
+	c := "pair"
+	if guest {
+		c = "pair guest"
+	}
+	if err := f.do(c); err != nil {
 		return Pairing{}, err
 	}
 	f.st.On = true
@@ -294,7 +298,7 @@ func TestCodeFits(t *testing.T) {
 				link = i
 			}
 		}
-		if first < 0 || first > 4 || link < first+27 || link > first+32 {
+		if first < 0 || first > 5 || link < first+27 || link > first+32 {
 			t.Errorf("h=%d: code at %d, link at %d:\n%s", h, first, link, screen(m, 74, h))
 		}
 		if !strings.Contains(screen(m, 74, h), "Copy link") {
@@ -303,5 +307,39 @@ func TestCodeFits(t *testing.T) {
 	}
 	if text := screen(m, 74, 30); !strings.Contains(text, "too small for the code") || strings.Contains(text, "▀▀▀") || !strings.Contains(text, "https://relay") {
 		t.Errorf("30 rows:\n%s", text)
+	}
+}
+
+// TestCodeForSomeoneElse (D160): the code is for one of the user's devices
+// first; Someone else makes a guest's code instead (the old one dropped) and
+// says what a guest may do; back to My device makes a device's again.
+func TestCodeForSomeoneElse(t *testing.T) {
+	i18n.SetLocale("en")
+	f := &fake{}
+	m := New(f, PageConnect, func() time.Time { return clockNow })
+	run(m, m.StartPairing())
+	text := screen(m, 74, 40)
+	if !strings.Contains(text, "For   ● My device    ○ Someone else") || strings.Contains(text, "only watches until") {
+		t.Fatalf("for:\n%s", text)
+	}
+	run(m, clickOn(t, m, 74, 40, "Someone else"))
+	if got := strings.Join(f.calls, ","); got != "pair,cancel,pair guest" {
+		t.Errorf("calls %s", got)
+	}
+	text = screen(m, 74, 40)
+	if !strings.Contains(text, "○ My device    ● Someone else") || !strings.Contains(text, "only watches until you allow") || !strings.Contains(text, "Copy link") {
+		t.Errorf("guest:\n%s", text)
+	}
+	run(m, clickOn(t, m, 74, 40, "Someone else")) // the same choice: nothing new
+	run(m, clickOn(t, m, 74, 40, "My device"))
+	if got := strings.Join(f.calls, ","); got != "pair,cancel,pair guest,cancel,pair" {
+		t.Errorf("calls %s", got)
+	}
+	for _, w := range []int{40, 74} {
+		for i, l := range m.Render(w, 40) {
+			if d := sidebar.DisplayWidth(sidebar.Plain(l)); d > w {
+				t.Errorf("w=%d row %d is %d wide: %q", w, i, d, sidebar.Plain(l))
+			}
+		}
 	}
 }

@@ -32,6 +32,7 @@ type DeviceView struct {
 	ID, Name string
 	Seen     time.Time // zero: never
 	ReadOnly bool
+	Guest    bool // someone else's (D160)
 }
 
 // readAccess reads the access of st (D155): files only, no process.
@@ -49,7 +50,7 @@ func readAccess(st *phone.Store) AccessView {
 	}
 	ds, _ := st.Devices()
 	for _, d := range ds {
-		dv := DeviceView{ID: d.ID, Name: d.Name, ReadOnly: d.ReadOnly}
+		dv := DeviceView{ID: d.ID, Name: d.Name, ReadOnly: d.ReadOnly, Guest: d.Guest}
 		if d.Seen > 0 {
 			dv.Seen = time.Unix(d.Seen, 0)
 		}
@@ -203,6 +204,9 @@ func deviceRow(d DeviceView, theme string, w int, now time.Time) Line {
 	}
 	if d.ReadOnly {
 		right = i18n.T("remote.read_only") + " · " + right
+	}
+	if d.Guest {
+		right = i18n.T("remote.guest") + " · " + right
 	}
 	rw := runes(right)
 	if rw > w/2 {

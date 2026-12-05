@@ -36,7 +36,7 @@ func (b *remoteBackend) Status() remotedialog.Status {
 	}
 	ds, _ := b.st.Devices()
 	for _, d := range ds {
-		dv := remotedialog.Device{ID: d.ID, Name: d.Name, ReadOnly: d.ReadOnly}
+		dv := remotedialog.Device{ID: d.ID, Name: d.Name, ReadOnly: d.ReadOnly, Guest: d.Guest}
 		if d.Seen > 0 {
 			dv.Seen = time.Unix(d.Seen, 0)
 		}
@@ -51,8 +51,8 @@ func relayHost(u string) string {
 	return strings.TrimSuffix(u, "/")
 }
 
-func (b *remoteBackend) Pair() (remotedialog.Pairing, error) {
-	p, err := newPairing(b.st, b.self)
+func (b *remoteBackend) Pair(guest bool) (remotedialog.Pairing, error) {
+	p, err := newPairing(b.st, b.self, guest)
 	b.changed()
 	return p, err
 }
@@ -126,7 +126,7 @@ func remoteDialog(e *Env, st *phone.Store, self string, page int) error {
 	in, ok := e.Stdin.(*os.File)
 	out, ok2 := e.Stdout.(*os.File)
 	if !ok || !ok2 || !isTerminal(in) {
-		return phonePair(e, st, self, false)
+		return phonePair(e, st, self, false, false)
 	}
 	m := remotedialog.New(&remoteBackend{e: e, st: st, self: self}, page, time.Now)
 	return remotedialog.Run(m, in, out)

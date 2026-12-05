@@ -27,7 +27,7 @@ func init() {
 	register(&command{
 		Name:    "remote",
 		Summary: "cmd.remote",
-		Args:    "[on | off | toggle | connect | settings | devices [--json] | readonly <device> on|off | forget <device> | relay [<link> | <url> --secret S | off] | https [on|off]] [--popup]",
+		Args:    "[on | off | toggle | connect [--guest] | settings | devices [--json] | readonly <device> on|off | forget <device> | relay [<link> | <url> --secret S | off] | https [on|off]] [--popup]",
 		Run:     runPhone,
 	})
 	// Its name before D155, for scripts.
@@ -43,7 +43,7 @@ func init() {
 	})
 }
 
-const phoneUsage = "remote [on | off | toggle | connect | settings | devices [--json] | readonly <device> on|off | forget <device> | relay [<link> | <url> --secret S | off] | https [on|off]] [--popup]"
+const phoneUsage = "remote [on | off | toggle | connect [--guest] | settings | devices [--json] | readonly <device> on|off | forget <device> | relay [<link> | <url> --secret S | off] | https [on|off]] [--popup]"
 
 // runPhone is `imux remote` (D155; `imux phone` before it, D104): the
 // server on and off, pairing a device with a QR code or its link, and the
@@ -56,6 +56,7 @@ func runPhone(e *Env, args []string) error {
 	paneF := fs.String("pane", "", "device-menu: the sidebar's pane")
 	clientF := fs.String("client", "", "device-menu: the client")
 	confirm := fs.Bool("confirm", false, "device-menu: ask before removing it")
+	guestF := fs.Bool("guest", false, "connect: the code is for someone else: agents only, watching first (D160)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -114,7 +115,7 @@ func runPhone(e *Env, args []string) error {
 		}
 		return w.Show(context.Background(), m, *clientF, *paneF)
 	case "pair", "connect":
-		return phonePair(e, st, self, false)
+		return phonePair(e, st, self, false, *guestF)
 	case "settings":
 		phoneStatus(e, st)
 		return nil
@@ -469,7 +470,7 @@ func findDevice(st *phone.Store, which string) (*phone.Device, error) {
 // newPairing turns the server on and makes a pairing (D104, D156): its
 // link, the way it goes ("relay", "https", "lan", "tailscale") and when it
 // expires.
-func newPairing(st *phone.Store, self string) (remotedialog.Pairing, error) {
+func newPairing(st *phone.Store, self string, guest bool) (remotedialog.Pairing, error) {
 	if err := st.SetOn(true); err != nil {
 		return remotedialog.Pairing{}, err
 	}
@@ -485,7 +486,7 @@ func newPairing(st *phone.Store, self string) (remotedialog.Pairing, error) {
 	if relay == nil && len(addrs) == 0 && https == "" {
 		return remotedialog.Pairing{}, fmt.Errorf("%s", i18n.T("phone.no_network"))
 	}
-	p, err := st.NewPairing(time.Now())
+	p, err := st.NewPairingFor(time.Now(), guest)
 	if err != nil {
 		return remotedialog.Pairing{}, err
 	}
@@ -509,9 +510,9 @@ var pairNotes = map[string]string{"relay": "phone.relay_pair", "https": "phone.h
 
 // phonePair turns the server on, makes a pairing and shows its QR code and
 // link, then waits for the device (or for the code to expire).
-func phonePair(e *Env, st *phone.Store, self string, quiet bool) error {
+func phonePair(e *Env, st *phone.Store, self string, quiet, guest bool) error {
 	before, _ := st.Devices()
-	pr, err := newPairing(st, self)
+	pr, err := newPairing(st, self, guest)
 	if err != nil {
 		return err
 	}

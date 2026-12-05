@@ -47,6 +47,7 @@ type Device struct {
 	ID, Name string
 	Seen     time.Time // zero: never
 	ReadOnly bool
+	Guest    bool // someone else's (D160)
 }
 
 // Status is how this computer can be reached, as the Backend reads it.
@@ -69,8 +70,9 @@ type Pairing struct {
 // Backend does what the dialog asks: `imux remote`'s functions.
 type Backend interface {
 	Status() Status
-	// Pair turns access on when it is off and makes a pairing.
-	Pair() (Pairing, error)
+	// Pair turns access on when it is off and makes a pairing: for one of
+	// the user's devices, or for a guest (D160).
+	Pair(guest bool) (Pairing, error)
 	CancelPairing()
 	// QR is the code of url as terminal lines (each the same width).
 	QR(url string) ([]string, error)
@@ -97,6 +99,7 @@ type Model struct {
 	st   Status
 
 	pair      *Pairing
+	guest     bool // the code is for someone else (D160)
 	qr        []string
 	pairErr   string
 	known     map[string]bool // the devices paired before this code
@@ -140,13 +143,14 @@ func (m *Model) NeedsPairing() bool {
 // StartPairing is the Op that makes a code (and turns access on).
 func (m *Model) StartPairing() Op {
 	m.busy, m.pairErr, m.connected = i18n.T("rd.making"), "", ""
+	guest := m.guest
 	m.known = map[string]bool{}
 	for _, d := range m.be.Status().Devices {
 		m.known[d.ID] = true
 	}
 	be := m.be
 	return func() func(*Model) {
-		p, err := be.Pair()
+		p, err := be.Pair(guest)
 		var lines []string
 		if err == nil {
 			lines, err = be.QR(p.URL)
@@ -333,6 +337,16 @@ func (m *Model) Press(id string) Op {
 	case id == "new":
 		m.pair = nil
 		return m.StartPairing()
+	case id == "for:me", id == "for:guest":
+		// Who the code is for (D160): another choice, another code.
+		if g := id == "for:guest"; g != m.guest {
+			m.guest = g
+			if m.pair != nil {
+				m.be.CancelPairing()
+			}
+			m.pair, m.qr, m.pairErr = nil, nil, ""
+			return m.StartPairing()
+		}
 	case id == "on", id == "off":
 		on := id == "on"
 		return m.run(func(be Backend) error { return be.SetOn(on) }, map[bool]string{true: "rd.turned_on", false: "rd.turned_off"}[on])
@@ -557,9 +571,12 @@ func (m *Model) tabs(f *frame) {
 // buttons; or what happened instead.
 func (m *Model) connectPage(f *frame, h int) {
 	w := f.w
-	f.add("")
+	if m.connected == "" {
+		m.forRow(f)
+	}
 	switch {
 	case m.connected != "":
+		f.add("")
 		f.add("")
 		f.add(center(green+bold+"✓ "+i18n.T("rd.connected", m.connected)+reset, 2+sidebar.DisplayWidth(i18n.T("rd.connected", m.connected)), w))
 		f.add("")
@@ -568,6 +585,7 @@ func (m *Model) connectPage(f *frame, h int) {
 		f.buttonRow("", 0, true, spec{"close", i18n.T("rd.close")})
 		return
 	case m.pairErr != "":
+		f.add("")
 		f.add(" " + red + "✕ " + reset + bold + sidebar.Fit(i18n.T("rd.no_code"), w-5) + reset)
 		f.text(m.pairErr, muted, 3)
 		f.add("")
@@ -601,7 +619,7 @@ func (m *Model) connectPage(f *frame, h int) {
 	// Rows under the tabs' blank, by step: code, blank, scan, box (3), way,
 	// blank, buttons; then without the blanks and the sentence; then the
 	// link on one line; then without the hint's 2 rows (Render's foot).
-	need := []int{len(m.qr) + 1 + scan + 3 + 1 + 1 + 1, len(m.qr) + 3 + 1 + 1, len(m.qr) + 1 + 1 + 1, len(m.qr) + 1 + 1 + 1 - 2}
+	need := []int{1 + len(m.qr) + 1 + scan + 3 + 1 + 1 + 1, len(m.qr) + 3 + 1 + 1, len(m.qr) + 1 + 1 + 1, len(m.qr) + 1 + 1 + 1 - 2}
 	room := h - len(f.rows) - 2 - m.noteRows()
 	step := -1
 	if len(m.qr) > 0 && qw <= w-2 {
@@ -613,6 +631,9 @@ func (m *Model) connectPage(f *frame, h int) {
 		}
 	}
 	f.tight = step == 3
+	if step == 0 {
+		f.add("")
+	}
 	if step >= 0 {
 		for _, l := range m.qr {
 			f.add(strings.Repeat(" ", max((w-qw)/2, 0)) + l)
@@ -734,6 +755,9 @@ func (m *Model) connectionPage(f *frame) {
 		if d.ReadOnly {
 			seen += " · " + i18n.T("remote.read_only")
 		}
+		if d.Guest {
+			seen = i18n.T("remote.guest") + " · " + seen
+		}
 		if m.confirm == d.ID {
 			q := i18n.T("rd.remove_q", d.Name)
 			f.buttonRow("   "+yellow+q+reset, 3+sidebar.DisplayWidth(q), true, spec{"rm-yes:" + d.ID, i18n.T("rd.remove")}, spec{"rm-no", i18n.T("rd.cancel")})
@@ -747,6 +771,23 @@ func (m *Model) connectionPage(f *frame) {
 		name := sidebar.Fit(d.Name, min(sidebar.DisplayWidth(d.Name), nw))
 		left := "   " + icon + " " + name + "  " + muted + seen + reset
 		f.buttonRow(left, 3+2+1+sidebar.DisplayWidth(name)+2+sidebar.DisplayWidth(seen), true, spec{"ro:" + d.ID, ro}, spec{"rm:" + d.ID, i18n.T("rd.remove")})
+	}
+}
+
+// forRow is who the code is for (D160): one of the user's devices, or
+// someone else, with what that one may do.
+func (m *Model) forRow(f *frame) {
+	mark := func(on bool) string {
+		if on {
+			return "● "
+		}
+		return "○ "
+	}
+	label := i18n.T("rd.for")
+	f.buttonRow("   "+muted+label+reset+"  ", 3+sidebar.DisplayWidth(label)+2, false,
+		spec{"for:me", mark(!m.guest) + i18n.T("rd.for_me")}, spec{"for:guest", mark(m.guest) + i18n.T("rd.for_guest")})
+	if m.guest {
+		f.text(i18n.T("rd.guest_note"), yellow, 3)
 	}
 }
 
