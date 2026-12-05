@@ -1012,6 +1012,16 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M144: CONNECTION and DEVICES in the Remote view (added 2026-12-05)
+
+User report on v0.96.1: the relay's row and the devices sit together with nothing saying which is
+which.
+
+- [ ] **T144.1 Headings in THIS COMPUTER** · XS · D159
+  - AC: CONNECTION over the reach row (state on the right, colored), a blank row, DEVICES with
+    the count over the devices or "No device connected"; headings without actions; every row as
+    wide as the view; `TestRemoteThisComputer` checks them.
+
 ## M143: Remote, clearer, and its code fits (added 2026-12-04)
 
 User report on v0.96.0 (screenshot): the line "Off: no device can reach it" opens the same page as
