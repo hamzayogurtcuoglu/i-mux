@@ -1017,10 +1017,13 @@ slow (about a second).
 User report on v0.97.1: after the owner removed a friend's browser, its commands were refused but
 it still saw the owner's screens.
 
-- [ ] **T147.1 The stream ends with the device** · S · D164
+- [x] **T147.1 The stream ends with the device** · S · D164
   - AC: `collect` reports a device that is gone; `events` ends its stream, `poll` answers 401.
   - AC: tests: a device removed while its stream is open gets no message after it and the
     stream ends; a waiting poll gets 401 (both fail before the change).
+  - Status: `collect` returns `gone`; `events` returns, `poll` answers 401
+    (`internal/phone/server.go`). `TestRemovedDeviceSeesNothing` (without the change the removed
+    device was sent the next screen).
 
 ## M146: A copied link lasts, the phone server follows an update (added 2026-12-05)
 

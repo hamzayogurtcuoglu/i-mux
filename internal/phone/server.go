@@ -979,7 +979,11 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	defer tick.Stop()
 	nextBeat := s.now().Add(15 * time.Second)
 	for {
-		for _, m := range s.collect(ctx, f, d) {
+		msgs, gone := s.collect(ctx, f, d)
+		if gone {
+			return // removed: it sees nothing more (D164)
+		}
+		for _, m := range msgs {
 			if !send(m) {
 				return
 			}
@@ -1051,21 +1055,24 @@ type feed struct {
 
 // collect is what d has not been sent yet: hello first, then the agents
 // when they changed (looked at every AgentsEvery), then the watched screen
-// when it changed.
-func (s *Server) collect(ctx context.Context, f *feed, d *Device) []any {
+// when it changed. gone reports a device removed since its stream or poll
+// began: it is sent nothing more (D164).
+func (s *Server) collect(ctx context.Context, f *feed, d *Device) (msgs []any, gone bool) {
 	var out []any
 	now := s.now()
 	// The device as it is now: a lock or an unlock since the stream began
-	// counts (D117).
-	if cur := s.Store.Device(d.ID); cur != nil {
-		d = cur
+	// counts (D117), and so does its removal (D164).
+	cur := s.Store.Device(d.ID)
+	if cur == nil {
+		return nil, true
 	}
+	d = cur
 	if s.isLocked(d) {
 		if f.locked && f.hello {
-			return nil
+			return nil, false
 		}
 		f.hello, f.locked = true, true
-		return []any{map[string]any{"t": "hello", "locked": true, "lock": true}}
+		return []any{map[string]any{"t": "hello", "locked": true, "lock": true}}, false
 	}
 	if f.locked { // unlocked: everything again
 		f.locked, f.hello = false, false
@@ -1143,7 +1150,7 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) []any {
 			}
 		}
 	}
-	return out
+	return out, false
 }
 
 // PollWait is the longest a poll waits for something new; FeedFor is how
@@ -1207,7 +1214,13 @@ func (s *Server) poll(w http.ResponseWriter, r *http.Request) {
 	defer deadline.Stop()
 	var msgs []any
 	for {
-		msgs = s.collect(ctx, f, d)
+		var gone bool
+		msgs, gone = s.collect(ctx, f, d)
+		if gone {
+			// Removed while it waited (D164).
+			http.Error(w, "not paired", http.StatusUnauthorized)
+			return
+		}
 		if len(msgs) > 0 {
 			break
 		}

@@ -187,3 +187,64 @@ func TestForgetWhileTouched(t *testing.T) {
 		}
 	}
 }
+
+// TestRemovedDeviceSeesNothing (D164): a device removed while its stream is
+// open gets nothing more and its stream ends; a waiting poll is answered
+// 401.
+func TestRemovedDeviceSeesNothing(t *testing.T) {
+	eng := &fakeEngine{screen: "secret"}
+	p, st := newPhone(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ch, code := p.events(ctx)
+	if code != 200 {
+		t.Fatalf("events %d", code)
+	}
+	next(t, ch, "hello")
+	if c := p.cmd(map[string]any{"op": "watch", "pane": "%1"}); c != http.StatusNoContent {
+		t.Fatalf("watch %d", c)
+	}
+	next(t, ch, "screen")
+	if err := st.Forget(p.id); err != nil {
+		t.Fatal(err)
+	}
+	eng.mu.Lock()
+	eng.screen = "more secret"
+	eng.mu.Unlock()
+	for {
+		select {
+		case m, ok := <-ch:
+			if !ok {
+				goto ended
+			}
+			if b, _ := json.Marshal(m); strings.Contains(string(b), "more secret") {
+				t.Fatalf("a removed device was sent %s", b)
+			}
+		case <-ctx.Done():
+			t.Fatal("the stream of a removed device did not end")
+		}
+	}
+ended:
+	// A poll waiting when it is removed.
+	p2, st2 := newPhone(t, &fakeEngine{screen: "x"})
+	if code, _ := p2.pollOnce(true, ""); code != 200 {
+		t.Fatal("first poll")
+	}
+	old := PollWait
+	PollWait = 3 * time.Second
+	t.Cleanup(func() { PollWait = old })
+	done := make(chan int, 1)
+	go func() { c, _ := p2.pollOnce(false, ""); done <- c }()
+	time.Sleep(200 * time.Millisecond)
+	if err := st2.Forget(p2.id); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case c := <-done:
+		if c != http.StatusUnauthorized {
+			t.Errorf("waiting poll: %d, want 401", c)
+		}
+	case <-time.After(2 * time.Second):
+		t.Error("the waiting poll went on after the removal")
+	}
+}
