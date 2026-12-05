@@ -1012,6 +1012,16 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M147: A removed device sees nothing more (added 2026-12-05)
+
+User report on v0.97.1: after the owner removed a friend's browser, its commands were refused but
+it still saw the owner's screens.
+
+- [ ] **T147.1 The stream ends with the device** · S · D164
+  - AC: `collect` reports a device that is gone; `events` ends its stream, `poll` answers 401.
+  - AC: tests: a device removed while its stream is open gets no message after it and the
+    stream ends; a waiting poll gets 401 (both fail before the change).
+
 ## M146: A copied link lasts, the phone server follows an update (added 2026-12-05)
 
 User report on v0.97.0: linking this computer to itself said "refused"; the phone server still
