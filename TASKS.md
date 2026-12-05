@@ -1028,13 +1028,16 @@ them, and lets us leave easily.
   - Status: `Pending.Guest`, `Device.Guest`, `NewPairingFor`; `guestOps` and `forGuest` in
     `server.go` (and photos refused in `upload.go`); `forRow` in the dialog. `TestGuest`,
     `TestOwnersDeviceIsNoGuest`, `TestCodeForSomeoneElse`.
-- [ ] **T145.2 The client and `imux peer`** · M · D161
+- [x] **T145.2 The client and `imux peer`** · M · D161
   - AC: `internal/peer`: the three link forms parsed (http only for a LAN or loopback address,
     https otherwise; a relay's `c=` as the app reads it), pair, sealed commands and polls, the
     store (0600) and state files; `imux peer add|ls|connect|disconnect|rm`.
   - AC: tests against `phone.Server` over httptest: direct and through a relay-like prefix,
     pairing once, a refused token, a removed device seen as refused, the projects turned into a
     machine's state with untrusted text cleaned.
+  - Status: `internal/peer` (`ParseLink`, `Pair`, `Client.Poll` / `Cmd` / `Send`, the store and
+    its state, `NameOf`), `internal/cli/commands_peer.go`. `TestParseLink`, `TestPairAndFollow`
+    (directly and through a relay-like prefix), `TestGuestPeer`, `TestStore`, `TestPeerCommands`.
 - [ ] **T145.3 Following and the view** · M · D161
   - AC: the watcher follows every connected peer (long poll, retry, notifications as
     machines'); OTHER COMPUTERS lists peers with 🔗, folds, menus (Disconnect / Connect,

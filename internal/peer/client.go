@@ -1,0 +1,260 @@
+package peer
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
+)
+
+// Client talks to a paired computer: every message sealed with the
+// pairing's key for its device id (D104).
+type Client struct {
+	Base string // the computer's API, ending in "/"
+	ID   string // the device id it gave
+	Key  phone.Key
+	HTTP *http.Client
+	Now  func() time.Time
+}
+
+// Errors of a computer's answers.
+var (
+	// ErrRefused: the computer no longer takes this pairing (removed there),
+	// or a code that is used or expired.
+	ErrRefused = errors.New("the other computer refused: it removed this pairing, or the code was used or expired")
+	// ErrLocked: the pairing is locked there (D117).
+	ErrLocked = errors.New("locked on the other computer")
+	// ErrAway: the relay has no computer for the room: it is off or asleep.
+	ErrAway = errors.New("the other computer is not connected to its relay")
+	// ErrForbidden: it may not do that (read only, or a guest's limits).
+	ErrForbidden = errors.New("not allowed by the other computer")
+)
+
+// maxBody bounds what is read of an answer.
+const maxBody = 8 << 20
+
+// DefaultHTTP is the client the peers use: the environment's proxy, a
+// timeout over a poll's wait.
+func DefaultHTTP() *http.Client {
+	return &http.Client{Timeout: 45 * time.Second, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment}}
+}
+
+func (c *Client) http() *http.Client {
+	if c.HTTP != nil {
+		return c.HTTP
+	}
+	return DefaultHTTP()
+}
+
+func (c *Client) now() time.Time {
+	if c.Now != nil {
+		return c.Now()
+	}
+	return time.Now()
+}
+
+// Pair takes the link's pairing: the computer makes a device of it and
+// gives its id; name is how this i-mux shows in its devices.
+func Pair(ctx context.Context, hc *http.Client, l Link, name string) (*Client, error) {
+	c := &Client{Base: l.Base, Key: l.Key, HTTP: hc}
+	body, _ := json.Marshal(map[string]string{"token": l.Token, "name": name})
+	req, err := http.NewRequestWithContext(ctx, "POST", l.Base+"api/pair", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "text/plain")
+	resp, err := c.http().Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("could not reach the other computer: %w", err)
+	}
+	defer resp.Body.Close()
+	if err := status(resp.StatusCode); err != nil {
+		if errors.Is(err, ErrForbidden) {
+			return nil, ErrRefused // a used or expired code
+		}
+		return nil, err
+	}
+	var out struct{ ID string }
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&out); err != nil || out.ID == "" {
+		return nil, errors.New("the other computer's answer was not a pairing")
+	}
+	c.ID = out.ID
+	return c, nil
+}
+
+// status is the error of an HTTP status, nil for success.
+func status(code int) error {
+	switch {
+	case code >= 200 && code < 300:
+		return nil
+	case code == http.StatusUnauthorized || code == http.StatusGone:
+		return ErrRefused
+	case code == http.StatusForbidden:
+		// A pairing's 403 is a used or expired code; a command's, a limit.
+		return ErrForbidden
+	case code == http.StatusLocked:
+		return ErrLocked
+	case code == http.StatusServiceUnavailable || code == http.StatusNotFound:
+		return ErrAway
+	}
+	return fmt.Errorf("the other computer answered %d", code)
+}
+
+// seal is v sealed for the computer, with the time it checks.
+func (c *Client) seal(v map[string]any) (string, error) {
+	m := make(map[string]any, len(v)+1)
+	for k, x := range v {
+		m[k] = x
+	}
+	m["ts"] = c.now().UnixMilli()
+	b, err := json.Marshal(m)
+	if err != nil {
+		return "", err
+	}
+	return phone.Seal(c.Key, c.ID, b)
+}
+
+// Cmd sends a command (watch, send, conversation, answer …): nil when it was
+// done, else why not.
+func (c *Client) Cmd(ctx context.Context, v map[string]any) error {
+	_, err := c.cmd(ctx, v)
+	return err
+}
+
+// CmdReply sends a command that answers with a sealed message and decodes
+// it into out.
+func (c *Client) CmdReply(ctx context.Context, v map[string]any, out any) error {
+	b, err := c.cmd(ctx, v)
+	if err != nil {
+		return err
+	}
+	var r struct{ M string }
+	if err := json.Unmarshal(b, &r); err != nil || r.M == "" {
+		return errors.New("the other computer's answer was not sealed")
+	}
+	plain, _, err := phone.Open(c.Key, c.ID, r.M)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(plain, out)
+}
+
+func (c *Client) cmd(ctx context.Context, v map[string]any) ([]byte, error) {
+	sealed, err := c.seal(v)
+	if err != nil {
+		return nil, err
+	}
+	body, _ := json.Marshal(map[string]string{"d": c.ID, "m": sealed})
+	req, err := http.NewRequestWithContext(ctx, "POST", c.Base+"api/cmd", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "text/plain")
+	resp, err := c.http().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if err := status(resp.StatusCode); err != nil {
+		return nil, err
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, maxBody))
+}
+
+// Message is one of the computer's messages: hello, agents or screen.
+type Message struct {
+	T string `json:"t"`
+	// hello
+	ReadOnly bool   `json:"read_only"`
+	Guest    bool   `json:"guest"`
+	Locked   bool   `json:"locked"`
+	Computer string `json:"computer"`
+	Version  string `json:"version"`
+	// agents
+	Projects []phone.Project `json:"projects"`
+	// screen
+	Pane   string       `json:"pane"`
+	Screen phone.Screen `json:"screen"`
+}
+
+// Poll waits for what the computer has not sent yet (at most its PollWait,
+// 20 s): hello first, then the agents and the watched screen as they change
+// (D115). first starts the computer's feed over.
+func (c *Client) Poll(ctx context.Context, first bool) ([]Message, error) {
+	sealed, err := c.seal(map[string]any{"op": "poll", "first": first})
+	if err != nil {
+		return nil, err
+	}
+	u := c.Base + "api/poll?d=" + url.QueryEscape(c.ID) + "&a=" + url.QueryEscape(sealed)
+	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.http().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if err := status(resp.StatusCode); err != nil {
+		if errors.Is(err, ErrForbidden) {
+			return nil, ErrRefused
+		}
+		return nil, err
+	}
+	var body struct{ M []string }
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&body); err != nil {
+		return nil, errors.New("the other computer's answer was not a poll's")
+	}
+	out := make([]Message, 0, len(body.M))
+	for _, s := range body.M {
+		plain, _, err := phone.Open(c.Key, c.ID, s)
+		if err != nil {
+			return nil, err
+		}
+		var m Message
+		if json.Unmarshal(plain, &m) == nil {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
+// Watch asks for pane's screen in the next polls.
+func (c *Client) Watch(ctx context.Context, pane string) error {
+	return c.Cmd(ctx, map[string]any{"op": "watch", "pane": pane})
+}
+
+// Send types text, then keys (the server's key names), into pane.
+func (c *Client) Send(ctx context.Context, pane, text string, keys []string) error {
+	v := map[string]any{"op": "send", "pane": pane}
+	if text != "" {
+		v["text"] = text
+	}
+	if len(keys) > 0 {
+		v["keys"] = keys
+	}
+	return c.Cmd(ctx, v)
+}
+
+// IsRefused reports an error that means the pairing is gone there.
+func IsRefused(err error) bool { return errors.Is(err, ErrRefused) }
+
+// Describe is err in a line the sidebar shows.
+func Describe(err error) string {
+	if err == nil {
+		return ""
+	}
+	s := err.Error()
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	return s
+}

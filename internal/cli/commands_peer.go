@@ -1,0 +1,225 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/peer"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
+)
+
+const peerUsage = "peer add <link> | ls | connect <name> | disconnect <name> | rm <name>"
+
+func init() {
+	register(&command{
+		Name:    "peer",
+		Args:    "add <link> | ls | connect <name> | disconnect <name> | rm <name>",
+		Summary: "cmd.peer",
+		Run:     runPeer,
+	})
+}
+
+// OptPeer marks a pane that shows a linked computer's agent
+// ("name/pane", D162).
+const OptPeer = "@imux_peer"
+
+// runPeer manages the linked computers (D161).
+func runPeer(e *Env, args []string) error {
+	fs := newFlags(e, "peer")
+	paneF := fs.String("pane", "", "the pane (here) it is for")
+	clientF := fs.String("client", "", "the client to show it on")
+	pos, err := parseFlags(fs, args)
+	if err != nil {
+		return err
+	}
+	usage := &UsageError{Msg: i18n.T("cli.usage", peerUsage)}
+	if len(pos) == 0 {
+		return usage
+	}
+	w, _, err := newWorkspace(e, false)
+	if err != nil {
+		return err
+	}
+	c := &machineCmd{e: e, w: w, ctx: context.Background(), client: *clientF, pane: *paneF}
+	named := func() (peer.Peer, error) {
+		if len(pos) < 2 {
+			return peer.Peer{}, usage
+		}
+		p, err := peer.Get(pos[1])
+		if err != nil {
+			return p, c.fail(fmt.Errorf("%s: %w", pos[1], err))
+		}
+		return p, nil
+	}
+	switch pos[0] {
+	case "add":
+		if len(pos) != 2 {
+			return usage
+		}
+		name, st, err := addPeer(c.ctx, pos[1])
+		if err != nil {
+			return c.fail(err)
+		}
+		sidebar.RefreshAll(c.ctx, w.T)
+		c.say(peerAdded(name, st))
+		return nil
+	case "ls":
+		return listPeers(e)
+	case "connect", "disconnect":
+		p, err := named()
+		if err != nil {
+			return err
+		}
+		off := pos[0] == "disconnect"
+		if err := peer.SetOff(p.Name, off); err != nil {
+			return c.fail(err)
+		}
+		st := peer.ReadState(p.Name)
+		st.Status, st.Error = machine.StatusConnecting, ""
+		if off {
+			st.Status = peer.StatusOff
+			closePeerTabs(c, p.Name)
+		}
+		_ = peer.WriteState(p.Name, st)
+		sidebar.RefreshAll(c.ctx, w.T)
+		if off {
+			c.say(i18n.T("peer.disconnected", p.Name))
+		} else {
+			c.say(i18n.T("peer.connecting", p.Name))
+		}
+		return nil
+	case "rm":
+		p, err := named()
+		if err != nil {
+			return err
+		}
+		closePeerTabs(c, p.Name)
+		if err := peer.Remove(p.Name); err != nil {
+			return c.fail(err)
+		}
+		sidebar.RefreshAll(c.ctx, w.T)
+		c.say(i18n.T("peer.removed", p.Name))
+		return nil
+	}
+	return usage
+}
+
+// addPeer pairs with the computer of link and keeps it (D161): its name is
+// the one it gives itself, made free here; its first state is written at
+// once, so the sidebar shows it before the watcher's first poll.
+func addPeer(ctx context.Context, link string) (string, peer.State, error) {
+	l, err := peer.ParseLink(link)
+	if err != nil {
+		return "", peer.State{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	me := "i-mux"
+	if h := phone.ComputerName(); h != "" {
+		me = "i-mux · " + h
+	}
+	cl, err := peer.Pair(ctx, nil, l, me)
+	if err != nil {
+		return "", peer.State{}, err
+	}
+	ms, err := cl.Poll(ctx, true)
+	if err != nil {
+		return "", peer.State{}, err
+	}
+	st := peer.State{State: machine.State{Status: machine.StatusOK, At: time.Now(), Projects: []machine.Project{}}}
+	computer := ""
+	for _, m := range ms {
+		switch m.T {
+		case "hello":
+			computer = machine.Clean(m.Computer)
+			st.ReadOnly, st.Guest, st.Version = m.ReadOnly, m.Guest, machine.Clean(m.Version)
+		case "agents":
+			st.Projects = peer.Projects(m.Projects)
+		}
+	}
+	name := computer
+	if name == "" {
+		if u, err := url.Parse(l.Base); err == nil {
+			name = u.Hostname()
+		}
+	}
+	name, err = peer.Add(peer.Peer{Name: name, Base: l.Base, ID: cl.ID, Key: l.Key.String(), Computer: computer, Added: time.Now()})
+	if err != nil {
+		return "", peer.State{}, err
+	}
+	_ = peer.WriteState(name, st)
+	return name, st, nil
+}
+
+// peerAdded says what linking gave: the computer, its agents, what it
+// lets this i-mux do.
+func peerAdded(name string, st peer.State) string {
+	n := 0
+	for _, p := range st.Projects {
+		n += len(p.Panes)
+	}
+	msg := i18n.T("peer.added", name, len(st.Projects), n)
+	if st.ReadOnly {
+		msg += " " + i18n.T("peer.read_only_note")
+	}
+	return msg
+}
+
+func listPeers(e *Env) error {
+	ps, err := peer.Load()
+	if err != nil {
+		return err
+	}
+	if len(ps) == 0 {
+		fmt.Fprintln(e.Stdout, i18n.T("peer.none"))
+		return nil
+	}
+	for _, p := range ps {
+		st := peer.ReadState(p.Name)
+		line := fmt.Sprintf("%-16s %-40s %s", p.Name, strings.TrimSuffix(p.Base, "/"), PeerStatus(st))
+		if st.Error != "" && st.Status != machine.StatusOK {
+			line += " (" + st.Error + ")"
+		}
+		fmt.Fprintln(e.Stdout, line)
+	}
+	return nil
+}
+
+// PeerStatus is a linked computer's state in words.
+func PeerStatus(st peer.State) string {
+	switch st.Status {
+	case machine.StatusOK:
+		s := i18n.T("machine.connected")
+		if st.ReadOnly {
+			s += " · " + i18n.T("peer.watching")
+		}
+		return s
+	case peer.StatusOff:
+		return i18n.T("peer.off")
+	case peer.StatusRefused:
+		return i18n.T("peer.refused")
+	case machine.StatusOffline:
+		return i18n.T("machine.offline")
+	}
+	return i18n.T("machine.connecting")
+}
+
+// closePeerTabs closes the tabs that show the linked computer's agents.
+func closePeerTabs(c *machineCmd, name string) {
+	out, err := c.w.T.Run(c.ctx, engine.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{" + OptPeer + "}"})
+	if err != nil {
+		return
+	}
+	for _, r := range engine.Rows(out, 2) {
+		if strings.HasPrefix(r[1], name+"/") {
+			_, _ = c.w.T.Run(c.ctx, engine.Cmd{"kill-pane", "-t", r[0]})
+		}
+	}
+}
