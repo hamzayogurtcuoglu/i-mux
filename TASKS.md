@@ -1012,6 +1012,20 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M150: Views of other computers are no terminals; removal on Windows (added 2026-12-06)
+
+User report: with the computer linked to itself, opening its agent made a tab the linked computer
+listed as a terminal, whose click opened another; CI's Windows job failed
+`TestRemovedDeviceSeesNothing` (the stream ended at once).
+
+- [ ] **T150.1 A device is gone only when the file says so** · XS · D164
+  - AC: `Store.Lookup` tells a device that is not there from a read that failed; `collect` ends
+    a stream only for the first; a test with a devices file that cannot be read keeps the stream.
+- [ ] **T150.2 Views of other computers left out** · S · D167
+  - AC: the phone server's projects leave out panes with `@imux_peer` or `@imux_remote`; the
+    sidebar's AGENTS too; tests for both (the e2e: a linked computer's own tab is not among its
+    terminals).
+
 ## M149: The binary's budget at 24 MiB, measured on Linux (added 2026-12-05)
 
 CI's size job failed on v0.98.0 (16,785,568 bytes, over 16 MiB) while `make ci` here passed: it
