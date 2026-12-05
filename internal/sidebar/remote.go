@@ -2,6 +2,7 @@ package sidebar
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -103,7 +104,14 @@ func thisComputer(m Model, w int, ic Icons) []Line {
 		return out
 	}
 	settings := Action{Kind: ActRemoteSettings}
-	out = append(out, Line{Text: muted + fit("   "+reachLine(a), w) + reset}) // says, does nothing (D158)
+	// What reaches this computer, under its heading; then the devices under
+	// theirs (D159). Headings and the reach row say, they do nothing.
+	out = append(out, subhead(i18n.T("remote.connection"), "", w), reachRow(a, w), Line{Text: strings.Repeat(" ", w)})
+	count := ""
+	if len(a.Devices) > 0 {
+		count = strconv.Itoa(len(a.Devices))
+	}
+	out = append(out, subhead(i18n.T("remote.devices"), count, w))
 	for _, d := range a.Devices {
 		out = append(out, deviceRow(d, m.Icons, w, m.Now))
 	}
@@ -118,26 +126,52 @@ func thisComputer(m Model, w int, ic Icons) []Line {
 	return out
 }
 
-// reachLine says how devices reach this computer, or that nothing can.
-func reachLine(a AccessView) string {
+// subhead is a part's heading under THIS COMPUTER (D159): small, in
+// capitals as the catalog writes them, the count beside it.
+func subhead(text, count string, w int) Line {
+	t := "   " + muted + bold + text + reset
+	tw := 3 + runes(text)
+	if count != "" {
+		t += "  " + faint + count + reset
+		tw += 2 + runes(count)
+	}
+	if tw > w {
+		return Line{Text: muted + bold + fit("   "+text, w) + reset}
+	}
+	return Line{Text: t + strings.Repeat(" ", w-tw)}
+}
+
+// reachRow says what reaches this computer, its state on the right; or
+// that nothing can (D159).
+func reachRow(a AccessView, w int) Line {
+	var left, right, rc string
 	switch {
 	case !a.On:
-		return i18n.T("remote.reach_off")
+		return Line{Text: muted + fit("   ○ "+i18n.T("remote.reach_off"), w) + reset}
 	case !a.Running:
-		return i18n.T("remote.reach_starting")
+		return Line{Text: muted + fit("   "+i18n.T("remote.reach_starting"), w) + reset}
 	case a.Via == "relay":
-		st := i18n.T("remote.relay_connecting")
+		left = i18n.T("remote.via_relay", a.Relay)
+		right, rc = i18n.T("remote.relay_connecting"), yellow
 		switch a.State {
 		case "connected":
-			st = i18n.T("remote.relay_connected")
+			right, rc = i18n.T("remote.relay_connected"), green
 		case "refused":
-			st = i18n.T("remote.relay_refused")
+			right, rc = i18n.T("remote.relay_refused"), red
 		}
-		return i18n.T("remote.reach_relay", a.Relay) + " · " + st
 	case a.Via == "https":
-		return i18n.T("remote.reach_https")
+		left, right, rc = i18n.T("remote.reach_https"), i18n.T("remote.ready"), green
+	default:
+		left, right, rc = i18n.T("remote.reach_lan"), i18n.T("remote.ready"), green
 	}
-	return i18n.T("remote.reach_lan")
+	right = "● " + right
+	rw := runes(right) + 1
+	if rw > w/2 {
+		right, rw = "●", 2
+	}
+	lw := max(w-rw-3-1, 1) // a space at least before the state
+	l := fit(left, min(runes(left), lw))
+	return Line{Text: spread("   "+l, 3+runes(l), rc+right+reset+" ", rw, w)}
 }
 
 // DeviceIcon is a device's icon by its name: a phone or a tablet, else a

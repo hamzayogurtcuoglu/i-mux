@@ -128,7 +128,7 @@ func TestRemoteThisComputer(t *testing.T) {
 	m := remoteModel()
 	m.Machines = nil
 	text := screenText(Render(m, 48, 0, NoItem))
-	for _, want := range []string{"▾ THIS COMPUTER", "○ Off", "Off: no device can reach it", "No device connected yet", "Connect a device…", "Access settings…"} {
+	for _, want := range []string{"▾ THIS COMPUTER", "○ Off", "CONNECTION", "○ Off: no device can reach it", "DEVICES", "No device connected", "Connect a device…", "Access settings…"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("off: no %q in\n%s", want, text)
 		}
@@ -139,7 +139,7 @@ func TestRemoteThisComputer(t *testing.T) {
 	}}
 	rows, _ := renderRemote(m, 48, 0)
 	text = screenText(Render(m, 60, 0, NoItem))
-	for _, want := range []string{"● On", "Through relay.example.net · connected", "📱 iPhone", "3m", "💻 Windows · Edge", "read only · never"} {
+	for _, want := range []string{"● On", "CONNECTION", "Relay · relay.example.net", "● connected", "DEVICES  2", "📱 iPhone", "3m", "💻 Windows · Edge", "read only · never"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("on: no %q in\n%s", want, text)
 		}
@@ -165,14 +165,28 @@ func TestRemoteThisComputer(t *testing.T) {
 	if rows[0].ActionAt(46).Kind != ActRemoteConnect {
 		t.Errorf("title's +: %+v", rows[0].Cells)
 	}
-	if rows[2].Action.Kind != ActNone || !strings.Contains(Plain(rows[2].Text), "Through") {
-		t.Errorf("the reach line acts: %+v", rows[2])
+	// The headings and the reach row do nothing (D159).
+	if rows[2].Action.Kind != ActNone || !strings.Contains(Plain(rows[2].Text), "CONNECTION") ||
+		rows[3].Action.Kind != ActNone || !strings.Contains(Plain(rows[3].Text), "Relay · relay.example.net") ||
+		rows[5].Action.Kind != ActNone || !strings.Contains(Plain(rows[5].Text), "DEVICES") {
+		t.Errorf("headings: %q %q %q", Plain(rows[2].Text), Plain(rows[3].Text), Plain(rows[5].Text))
+	}
+	if rs, _ := renderRemote(m, 34, 0); !strings.Contains(Plain(rs[3].Text), " ● connected") {
+		t.Errorf("no space before the state: %q", Plain(rs[3].Text))
+	}
+	for _, w := range []int{24, 32, 48} {
+		rs, _ := renderRemote(m, w, 0)
+		for i, l := range rs {
+			if d := DisplayWidth(Plain(l.Text)); d != w {
+				t.Errorf("w=%d row %d %q is %d wide", w, i, Plain(l.Text), d)
+			}
+		}
 	}
 	if rows[1].ActionAt(46).Kind != ActRemoteToggle || rows[1].ActionAt(2).Kind != ActFold {
 		t.Errorf("title row: %+v", rows[1].Cells)
 	}
 	m.Access.Via, m.Access.State = "https", ""
-	if text := screenText(Render(m, 48, 0, NoItem)); !strings.Contains(text, "Through Tailscale (https)") {
+	if text := screenText(Render(m, 48, 0, NoItem)); !strings.Contains(text, "Tailscale (https)") || !strings.Contains(text, "● ready") {
 		t.Errorf("https:\n%s", text)
 	}
 	m.Fold = map[string]bool{foldThis: true}

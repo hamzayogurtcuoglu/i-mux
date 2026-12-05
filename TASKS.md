@@ -1017,10 +1017,11 @@ slow (about a second).
 User report on v0.96.1: the relay's row and the devices sit together with nothing saying which is
 which.
 
-- [ ] **T144.1 Headings in THIS COMPUTER** · XS · D159
+- [x] **T144.1 Headings in THIS COMPUTER** · XS · D159
   - AC: CONNECTION over the reach row (state on the right, colored), a blank row, DEVICES with
     the count over the devices or "No device connected"; headings without actions; every row as
     wide as the view; `TestRemoteThisComputer` checks them.
+  - Status: `subhead` and `reachRow` in `internal/sidebar/remote.go`.
 
 ## M143: Remote, clearer, and its code fits (added 2026-12-04)
 
