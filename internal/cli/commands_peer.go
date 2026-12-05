@@ -285,9 +285,9 @@ func linkDialog(e *Env, c *machineCmd) error {
 	return remotedialog.RunLink(m, in, out)
 }
 
-// openPeer shows the linked computer's agent pane in a tab here (D162): the
-// tab already showing it, else a new one; the computer's other agent's tab
-// closes, as its stream watches one pane at a time.
+// openPeer shows the linked computer's agent or terminal pane in a tab here
+// (D162): the tab already showing it, else a new one, beside its other
+// tabs (each has a stream of its own, D165), with this window's left panel.
 func openPeer(c *machineCmd, p peer.Peer, pane string) error {
 	if p.Off {
 		return c.fail(errors.New(i18n.T("peer.is_off", p.Name)))
@@ -295,11 +295,8 @@ func openPeer(c *machineCmd, p peer.Peer, pane string) error {
 	key := p.Name + "/" + pane
 	if out, err := c.w.T.Run(c.ctx, engine.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{" + OptPeer + "}\t#{window_id}\t#{session_name}"}); err == nil {
 		for _, r := range engine.Rows(out, 4) {
-			switch {
-			case r[1] == key:
+			if r[1] == key {
 				return c.show(r[3], r[2])
-			case strings.HasPrefix(r[1], p.Name+"/"):
-				_, _ = c.w.T.Run(c.ctx, engine.Cmd{"kill-pane", "-t", r[0]})
 			}
 		}
 	}
@@ -329,7 +326,6 @@ func openPeer(c *machineCmd, p peer.Peer, pane string) error {
 		// The keys i-mux binds without the prefix go on to the agent there,
 		// as in a machine's tab (D73).
 		engine.Cmd{"set-option", "-p", "-t", f[0], OptRemote, "peer:" + key},
-		engine.Cmd{"set-option", "-w", "-t", f[1], "@imux_sidebar_off", "1"},
 		engine.Cmd{"set-option", "-w", "-t", f[1], "@imux_tab", title},
 		engine.Cmd{"rename-window", "-t", f[1], title})
 	return c.show(target, f[1])

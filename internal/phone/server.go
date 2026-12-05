@@ -12,6 +12,7 @@ import (
 	"mime"
 	"net/http"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -330,6 +331,9 @@ type Cmd struct {
 	Keys []string `json:"keys,omitempty"` // send: then these keys
 	// Lines is watch's scrollback above the screen (D110), at most MaxLines.
 	Lines int `json:"lines,omitempty"`
+	// Stream is the stream a watch is for (D165): a linked i-mux's tabs
+	// each watch a pane of their own; none: the device's one.
+	Stream string `json:"stream,omitempty"`
 	// Act, CLI and Name are an action's (D116): switch, rename, close, new.
 	Act  string `json:"act,omitempty"`
 	CLI  string `json:"cli,omitempty"`
@@ -474,7 +478,8 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		}
 		// A new watch sends the screen even when it has not changed: the app
 		// showed nothing when it opened an idle agent a second time.
-		s.watch[d.ID] = watch{pane: c.Pane, lines: min(max(c.Lines, 0), MaxLines), gen: s.watch[d.ID].gen + 1}
+		key := watchKey(d.ID, c.Stream)
+		s.watch[key] = watch{pane: c.Pane, lines: min(max(c.Lines, 0), MaxLines), gen: s.watch[key].gen + 1}
 		s.mu.Unlock()
 		s.wake(d.ID)
 	case "send":
@@ -644,6 +649,18 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// streamRe is a stream's name (D165): none, or up to 32 URL-safe characters.
+var streamRe = regexp.MustCompile(`^[A-Za-z0-9_-]{0,32}$`)
+
+// watchKey is where a device's watch is kept: per stream when the stream
+// names itself (D165), else the device's.
+func watchKey(id, stream string) string {
+	if stream == "" {
+		return id
+	}
+	return id + "/" + stream
 }
 
 // guestOps are what a guest may ask (D160): watch an agent, read its
@@ -932,6 +949,19 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not paired", code)
 		return
 	}
+	// A stream may name itself (D165): its watch is then its own.
+	stream := r.URL.Query().Get("s")
+	if !streamRe.MatchString(stream) {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if stream != "" {
+		defer func() {
+			s.mu.Lock()
+			delete(s.watch, watchKey(d.ID, stream))
+			s.mu.Unlock()
+		}()
+	}
 	var c Cmd
 	if err := OpenChecked(k, d.ID, r.URL.Query().Get("a"), &s.guard, s.now(), &c); err != nil || c.Op != "events" {
 		http.Error(w, "refused", http.StatusUnauthorized)
@@ -973,7 +1003,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		return true
 	}
 	ctx := r.Context()
-	f := &feed{}
+	f := &feed{stream: stream}
 	every := s.every()
 	tick := time.NewTicker(every)
 	defer tick.Stop()
@@ -1043,7 +1073,8 @@ func sealJSON(k Key, id string, v any) (string, error) {
 // between one poll and the next.
 type feed struct {
 	hello                  bool
-	locked                 bool // its hello said locked (D117)
+	stream                 string // the stream it is (D165): its watched pane is its own
+	locked                 bool   // its hello said locked (D117)
 	readOnly               bool // its hello said read only
 	lastGen                int  // the watch whose screen was sent last
 	lastAgents, lastScreen [32]byte
@@ -1138,7 +1169,7 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) (msgs []any, g
 		}
 	}
 	s.mu.Lock()
-	wt := s.watch[d.ID]
+	wt := s.watch[watchKey(d.ID, f.stream)]
 	s.mu.Unlock()
 	if pane := wt.pane; pane != "" {
 		if sc, err := s.Engine.Screen(ctx, pane, wt.lines); err == nil {

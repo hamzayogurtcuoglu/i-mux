@@ -149,7 +149,7 @@ func TestPairAndFollow(t *testing.T) {
 		if len(ps) != 1 || ps[0].Name != "api]52;c;aGk=" || len(ps[0].Panes) != 1 || ps[0].Panes[0].ID != "%1" || ps[0].Panes[0].State != "blocked" {
 			t.Errorf("relay %v: projects %+v", relay, ps)
 		}
-		if err := c.Watch(ctx, "%1"); err != nil {
+		if err := c.Watch(ctx, "%1", ""); err != nil {
 			t.Fatal(err)
 		}
 		ms, err = c.Poll(ctx, false)
@@ -258,7 +258,7 @@ func TestEvents(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := make(chan Message, 16)
-		go func() { _ = c.Events(ctx, func(m Message) { got <- m }) }()
+		go func() { _ = c.Events(ctx, "", func(m Message) { got <- m }) }()
 		want := func(kind string) Message {
 			t.Helper()
 			for {
@@ -274,7 +274,7 @@ func TestEvents(t *testing.T) {
 		}
 		want("hello")
 		want("agents")
-		if err := c.Watch(ctx, "%1"); err != nil {
+		if err := c.Watch(ctx, "%1", ""); err != nil {
 			t.Fatal(err)
 		}
 		if m := want("screen"); m.Screen.Text != "screen of %1" {

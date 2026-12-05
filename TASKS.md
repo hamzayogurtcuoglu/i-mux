@@ -1018,10 +1018,14 @@ User request: open the other computer's projects in the Agents panel, with termi
 else is allowed, safely; Remote only for connected / disconnected / remove; removing takes it out
 of Agents; opening its terminal took the left panel away.
 
-- [ ] **T148.1 A stream per tab** · S · D165
+- [x] **T148.1 A stream per tab** · S · D165
   - AC: `/api/events?s=<id>` and `watch`'s `stream`: the watched pane is kept per stream; without
     them, per device as before; `peer.Client` sends both; tabs of one computer no longer close
     each other; a test watches two panes of one device on two streams.
+  - Status: `Cmd.Stream`, `watchKey`, `streamRe`, `feed.stream` (`internal/phone/server.go`);
+    `Client.Events(ctx, stream, …)`, `Client.Watch(ctx, pane, stream)`; `streamName` in the tab.
+    `TestStreamsWatchTheirOwn`. The tab no longer closes the computer's other tabs nor the left
+    panel.
 - [ ] **T148.2 Agents and terminals in the Agents view** · M · D165
   - AC: the linked computers' sections in the Agents view (title, state, fold; projects, agents,
     terminals); Remote's row per linked computer opens its menu; menus for an agent or terminal

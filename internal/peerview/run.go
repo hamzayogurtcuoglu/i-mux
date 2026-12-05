@@ -2,6 +2,8 @@ package peerview
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"io"
 	"os"
@@ -19,8 +21,8 @@ import (
 // Conn is what the tab needs of the other computer: its stream and its
 // commands (peer.Client; tests replace it).
 type Conn interface {
-	Events(ctx context.Context, fn func(peer.Message)) error
-	Watch(ctx context.Context, pane string) error
+	Events(ctx context.Context, stream string, fn func(peer.Message)) error
+	Watch(ctx context.Context, pane, stream string) error
 	Send(ctx context.Context, pane, text string, keys []string) error
 }
 
@@ -162,16 +164,18 @@ func Run(ctx context.Context, v *View, c Conn, in, out *os.File) error {
 		default:
 		}
 	}
-	// The stream, again after a drop; the watch sent once it is open.
+	// The stream, again after a drop; the watch sent once it is open. The
+	// stream names itself, so this tab's pane is its own (D165).
+	stream := streamName()
 	go func() {
 		for ctx.Err() == nil {
 			v.SetStatus(i18n.T("peerview.connecting"), false)
 			poke()
 			opened := false
-			err := c.Events(ctx, func(m peer.Message) {
+			err := c.Events(ctx, stream, func(m peer.Message) {
 				if !opened && m.T == "hello" {
 					opened = true
-					go func() { _ = c.Watch(ctx, v.Pane) }()
+					go func() { _ = c.Watch(ctx, v.Pane, stream) }()
 				}
 				v.Take(m)
 				poke()
@@ -274,4 +278,11 @@ func Run(ctx context.Context, v *View, c Conn, in, out *os.File) error {
 		}
 		draw()
 	}
+}
+
+// streamName is a tab's stream's name: 12 random URL-safe characters.
+func streamName() string {
+	b := make([]byte, 9)
+	_, _ = rand.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)
 }

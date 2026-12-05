@@ -1,10 +1,12 @@
 package phone
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -246,5 +248,57 @@ ended:
 		}
 	case <-time.After(2 * time.Second):
 		t.Error("the waiting poll went on after the removal")
+	}
+}
+
+// TestStreamsWatchTheirOwn (D165): two streams of one device that name
+// themselves watch a pane each; an unnamed one keeps the device's.
+func TestStreamsWatchTheirOwn(t *testing.T) {
+	p, _ := newPhone(t, &fakeEngine{screen: "s"})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	open := func(stream string) <-chan map[string]any {
+		u := p.srv.URL + "/api/events?d=" + url.QueryEscape(p.id) + "&a=" + url.QueryEscape(p.seal(map[string]any{"op": "events"})) + "&s=" + stream
+		req, _ := http.NewRequestWithContext(ctx, "GET", u, nil)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil || resp.StatusCode != 200 {
+			t.Fatalf("stream %s: %v %v", stream, resp, err)
+		}
+		ch := make(chan map[string]any, 64)
+		go func() {
+			defer resp.Body.Close()
+			sc := bufio.NewScanner(resp.Body)
+			for sc.Scan() {
+				if line, ok := strings.CutPrefix(sc.Text(), "data: "); ok {
+					plain, _, err := Open(p.key, p.id, line)
+					if err == nil {
+						var m map[string]any
+						_ = json.Unmarshal(plain, &m)
+						ch <- m
+					}
+				}
+			}
+		}()
+		return ch
+	}
+	a, b := open("tabA"), open("tabB")
+	next(t, a, "hello")
+	next(t, b, "hello")
+	if c := p.cmd(map[string]any{"op": "watch", "pane": "%1", "stream": "tabA"}); c != http.StatusNoContent {
+		t.Fatal(c)
+	}
+	if c := p.cmd(map[string]any{"op": "watch", "pane": "%2", "stream": "tabB"}); c != http.StatusNoContent {
+		t.Fatal(c)
+	}
+	if m := next(t, a, "screen"); m["pane"] != "%1" {
+		t.Errorf("tab A watched %v", m["pane"])
+	}
+	if m := next(t, b, "screen"); m["pane"] != "%2" {
+		t.Errorf("tab B watched %v", m["pane"])
+	}
+	// A bad name is refused.
+	u := p.srv.URL + "/api/events?d=" + url.QueryEscape(p.id) + "&a=" + url.QueryEscape(p.seal(map[string]any{"op": "events"})) + "&s=" + url.QueryEscape("a b/../")
+	if resp, err := http.Get(u); err != nil || resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("bad stream name: %v %v", resp.StatusCode, err)
 	}
 }

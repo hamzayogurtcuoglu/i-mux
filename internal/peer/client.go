@@ -231,9 +231,14 @@ func (c *Client) Poll(ctx context.Context, first bool) ([]Message, error) {
 	return out, nil
 }
 
-// Watch asks for pane's screen in the next polls.
-func (c *Client) Watch(ctx context.Context, pane string) error {
-	return c.Cmd(ctx, map[string]any{"op": "watch", "pane": pane})
+// Watch asks for pane's screen on the stream named stream (D165; "" the
+// device's own: its polls and an unnamed stream).
+func (c *Client) Watch(ctx context.Context, pane, stream string) error {
+	v := map[string]any{"op": "watch", "pane": pane}
+	if stream != "" {
+		v["stream"] = stream
+	}
+	return c.Cmd(ctx, v)
 }
 
 // Send types text, then keys (the server's key names), into pane.
@@ -268,12 +273,17 @@ func Describe(err error) string {
 // agents and the watched screen as they change. The stream has a feed of
 // its own on the computer, apart from the polls', so the watcher's polls
 // and a tab's stream of the same pairing take nothing from each other.
-func (c *Client) Events(ctx context.Context, fn func(Message)) error {
+// stream names it (D165): its watch is its own, so several tabs of one
+// pairing watch a pane each.
+func (c *Client) Events(ctx context.Context, stream string, fn func(Message)) error {
 	sealed, err := c.seal(map[string]any{"op": "events"})
 	if err != nil {
 		return err
 	}
 	u := c.Base + "api/events?d=" + url.QueryEscape(c.ID) + "&a=" + url.QueryEscape(sealed)
+	if stream != "" {
+		u += "&s=" + url.QueryEscape(stream)
+	}
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
 	if err != nil {
 		return err
