@@ -1,6 +1,7 @@
 package peer
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -257,4 +258,55 @@ func Describe(err error) string {
 		s = s[:i]
 	}
 	return s
+}
+
+// Events follows the computer's stream (Server-Sent Events, D104) until
+// ctx ends or it fails, calling fn with each message: hello, then the
+// agents and the watched screen as they change. The stream has a feed of
+// its own on the computer, apart from the polls', so the watcher's polls
+// and a tab's stream of the same pairing take nothing from each other.
+func (c *Client) Events(ctx context.Context, fn func(Message)) error {
+	sealed, err := c.seal(map[string]any{"op": "events"})
+	if err != nil {
+		return err
+	}
+	u := c.Base + "api/events?d=" + url.QueryEscape(c.ID) + "&a=" + url.QueryEscape(sealed)
+	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Accept", "text/event-stream")
+	hc := *c.http()
+	hc.Timeout = 0 // a stream lasts; ctx ends it
+	resp, err := hc.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if err := status(resp.StatusCode); err != nil {
+		if errors.Is(err, ErrForbidden) {
+			return ErrRefused
+		}
+		return err
+	}
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 64<<10), maxBody)
+	for sc.Scan() {
+		line, ok := strings.CutPrefix(sc.Text(), "data: ")
+		if !ok {
+			continue
+		}
+		plain, _, err := phone.Open(c.Key, c.ID, line)
+		if err != nil {
+			return err
+		}
+		var m Message
+		if json.Unmarshal(plain, &m) == nil {
+			fn(m)
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return err
+	}
+	return io.ErrUnexpectedEOF // the computer ended it
 }

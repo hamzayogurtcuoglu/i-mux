@@ -132,6 +132,7 @@ var newTicker = func(cfg *config.Config, logger *log.Logger) (watch.Ticker, *eng
 	}
 	go keepSidebars(w, logger)
 	go keepMachines(tc, cfg.Notify, logger) // other computers' agents (D73)
+	go keepPeers(tc, cfg.Notify, logger)    // linked computers (D161)
 	go keepSchedules(w.Self, logger)
 	actor := &watch.Actor{W: w, Log: logger}
 	keeper := &watch.StatusKeeper{W: w}

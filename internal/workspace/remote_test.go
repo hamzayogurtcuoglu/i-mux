@@ -43,3 +43,24 @@ func TestDeviceMenu(t *testing.T) {
 		t.Errorf("gone %+v", m)
 	}
 }
+
+// TestComputerMenus (D161): + offers SSH and a link; a linked computer's
+// menu disconnects or connects it and asks before removing it.
+func TestComputerMenus(t *testing.T) {
+	i18n.SetLocale("en")
+	w, _, _ := testWS(t)
+	m := w.AddComputerMenu("%1", "c1")
+	if len(m.Items) != 2 || !strings.Contains(m.Items[0].Cmd, "machine add") || !strings.Contains(m.Items[1].Cmd, "peer add --popup --pane %1 --client c1") {
+		t.Fatalf("add %+v", m)
+	}
+	pm := w.PeerMenu("ahmet-pc", "connected", false, "%1", "")
+	if pm.Title != "🔗 ahmet-pc · connected" || !strings.Contains(pm.Items[0].Cmd, "peer disconnect ahmet-pc") || !strings.Contains(pm.Items[2].Cmd, "peer menu ahmet-pc --confirm") {
+		t.Fatalf("menu %+v", pm)
+	}
+	if pm := w.PeerMenu("ahmet-pc", "disconnected", true, "", ""); !strings.Contains(pm.Items[0].Cmd, "peer connect ahmet-pc") {
+		t.Errorf("off %+v", pm.Items[0])
+	}
+	if c := w.PeerRemoveMenu("ahmet-pc", "%1", ""); !strings.Contains(c.Items[0].Cmd, "peer rm ahmet-pc") {
+		t.Errorf("confirm %+v", c)
+	}
+}

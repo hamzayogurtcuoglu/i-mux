@@ -444,7 +444,7 @@ func (s *sidebar) draw() {
 func isMenu(k ActionKind) bool {
 	switch k {
 	case ActFileMenu, ActSkillMenu, ActProjectMenu, ActAgentMenu, ActSettings, ActSCMMenuAt, ActAutoMenu, ActMachineMenu, ActEnvMenu, ActMCPMenu,
-		ActEditorMenu, ActEditorMore, ActDeviceMenu:
+		ActEditorMenu, ActEditorMore, ActDeviceMenu, ActMachineAdd:
 		return true
 	}
 	return false
@@ -617,9 +617,9 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 			if !ok {
 				return
 			}
-			menu = Action{Kind: ActMachineMenu, Path: name}
+			menu = Action{Kind: ActMachineMenu, Path: name, Status: a.Status}
 		case ActMachineOpen:
-			menu = Action{Kind: ActMachineMenu, Path: a.Path}
+			menu = Action{Kind: ActMachineMenu, Path: a.Path, Status: a.Status}
 		case ActEnvApply, ActEnvMenu:
 			menu = Action{Kind: ActEnvMenu, Path: a.Path}
 		case ActMCPMenu, ActDeviceMenu:
@@ -1159,7 +1159,8 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 		s.spawn(args)
 		return
 	case ActMachineAdd:
-		s.popup(client, "80%", "60%", "machine", "add")
+		// Over SSH, or with a link from another i-mux (D161).
+		s.spawn(append([]string{"peer", "add-menu", "--pane", target}, clientArgs(client)...))
 		return
 	case ActMCPAdd:
 		// Add an MCP server: its dialog in a popup (D123).
@@ -1190,6 +1191,16 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 		s.spawn(args)
 		return
 	case ActMachineMenu, ActMachineOpen:
+		if a.Status == peerMark {
+			// A linked computer's menu, or one of its agents in a tab (D161,
+			// D162).
+			args := []string{"peer", "menu", a.Path, "--pane", target}
+			if a.Kind == ActMachineOpen {
+				args = []string{"peer", "open", a.Path, a.Pane, "--pane", target}
+			}
+			s.spawn(append(args, clientArgs(client)...))
+			return
+		}
 		// Another computer's machine menu, or one of its projects (D73).
 		args := []string{"machine", "menu", a.Path, "--pane", target}
 		if a.Kind == ActMachineOpen {

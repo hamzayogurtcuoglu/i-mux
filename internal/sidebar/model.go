@@ -26,6 +26,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/oldnames"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/peer"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/skills"
@@ -136,6 +137,9 @@ func (p PaneRow) Display(shell string) string {
 type MachineView struct {
 	Name  string
 	State machine.State
+	// Peer: a computer linked with its i-mux's link (D161), not over SSH;
+	// ReadOnly: it lets this i-mux watch only.
+	Peer, ReadOnly bool
 }
 
 // ProjectRow is one imux session: a project directory and its panes.
@@ -736,6 +740,15 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	if ms, err := machine.Load(); err == nil {
 		for _, x := range ms {
 			m.Machines = append(m.Machines, MachineView{Name: x.Name, State: machine.ReadState(x.Name)})
+		}
+	}
+	if ps, err := peer.Load(); err == nil {
+		for _, x := range ps {
+			st := peer.ReadState(x.Name)
+			if x.Off {
+				st.Status = peer.StatusOff
+			}
+			m.Machines = append(m.Machines, MachineView{Name: x.Name, State: st.State, Peer: true, ReadOnly: st.ReadOnly})
 		}
 	}
 	for _, name := range order {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/peer"
 )
 
 func remoteModel() Model {
@@ -114,7 +115,7 @@ func TestRemoteView(t *testing.T) {
 	// None: what the view is for, and Add a machine….
 	m.Machines = nil
 	text = screenText(Render(m, 50, 0, NoItem))
-	if !strings.Contains(text, "other computers") || !strings.Contains(text, "Add a machine…") {
+	if !strings.Contains(text, "Other computers") || !strings.Contains(text, "Add a computer…") {
 		t.Errorf("empty:\n%s", text)
 	}
 }
@@ -195,5 +196,40 @@ func TestRemoteThisComputer(t *testing.T) {
 	}
 	if DeviceIcon("Pixel 8", IconsNerd) != "\uf10b" || DeviceIcon("MacBook", IconsNerd) != "\uf109" {
 		t.Error("nerd device icons")
+	}
+}
+
+// TestLinkedComputers (D161): a linked computer shows under OTHER COMPUTERS
+// with 🔗, its state (refused, disconnected), its agents; its rows' actions
+// carry the peer mark, so its menu and its agents are `imux peer`'s.
+func TestLinkedComputers(t *testing.T) {
+	i18n.SetLocale("en")
+	m := remoteModel()
+	m.Machines = append(m.Machines, MachineView{Name: "ahmet-pc", Peer: true, State: machine.State{Status: machine.StatusOK, Projects: []machine.Project{
+		{Session: "api-1", Name: "api", Panes: []machine.Pane{{ID: "%1", Agent: "claude", State: "blocked"}}}}}})
+	text := screenText(Render(m, 50, 0, NoItem))
+	for _, want := range []string{"▾ 💻 box", "▾ 🔗 ahmet-pc", "● connected", "📁 api"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q in\n%s", want, text)
+		}
+	}
+	rows, _ := renderRemote(m, 50, 0)
+	var head, agent Action
+	for _, l := range rows {
+		if strings.Contains(Plain(l.Text), "🔗 ahmet-pc") {
+			head = l.Action
+		}
+		if l.Action.Kind == ActMachineOpen && l.Action.Path == "ahmet-pc" {
+			agent = l.Action
+		}
+	}
+	if head.Kind != ActFold || head.Status != peerMark || agent.Pane != "%1" || agent.Status != peerMark {
+		t.Errorf("actions %+v %+v", head, agent)
+	}
+	for st, want := range map[string]string{peer.StatusRefused: "✕ refused", peer.StatusOff: "○ disconnected"} {
+		m.Machines[1].State.Status = st
+		if text := screenText(Render(m, 50, 0, NoItem)); !strings.Contains(text, want) {
+			t.Errorf("%s: no %q in\n%s", st, want, text)
+		}
 	}
 }

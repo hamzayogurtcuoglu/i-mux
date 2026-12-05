@@ -37,3 +37,37 @@ func (w *WS) DeviceRemoveMenu(st *phone.Store, id, pane, client string) *Menu {
 		{Name: i18n.T("click.cancel"), Key: "n"},
 	}}
 }
+
+// AddComputerMenu is OTHER COMPUTERS' +: a computer over SSH (D74), or
+// another i-mux with its link (D161).
+func (w *WS) AddComputerMenu(pane, client string) *Menu {
+	tgt := uiTarget(pane, client)
+	return &Menu{Title: i18n.T("peer.add_title"), Items: []MenuItem{
+		{Name: "💻 " + i18n.T("peer.add_ssh"), Key: "s", Cmd: w.popupCmd("80%", "60%", "machine", "add")},
+		{Name: "🔗 " + i18n.T("peer.add_link"), Key: "l", Cmd: w.popupCmd("74", "70%", append([]string{"peer", "add", "--popup"}, tgt...)...)},
+	}}
+}
+
+// PeerMenu is a linked computer's menu (D161): connect or disconnect, and
+// remove (asked again).
+func (w *WS) PeerMenu(name, state string, off bool, pane, client string) *Menu {
+	tgt := uiTarget(pane, client)
+	toggle := MenuItem{Name: i18n.T("peer.do_disconnect"), Key: "d", Cmd: w.ui(append([]string{"peer", "disconnect", name}, tgt...)...)}
+	if off {
+		toggle = MenuItem{Name: i18n.T("peer.do_connect"), Key: "c", Cmd: w.ui(append([]string{"peer", "connect", name}, tgt...)...)}
+	}
+	return &Menu{Title: "🔗 " + name + " · " + state, Items: []MenuItem{
+		toggle,
+		Separator(),
+		{Name: i18n.T("peer.do_remove"), Key: "x", Cmd: w.ui(append([]string{"peer", "menu", name, "--confirm"}, tgt...)...)},
+	}}
+}
+
+// PeerRemoveMenu asks before a linked computer is forgotten: a new link is
+// needed to link it again.
+func (w *WS) PeerRemoveMenu(name, pane, client string) *Menu {
+	return &Menu{Title: i18n.T("peer.remove_title", name), Items: []MenuItem{
+		{Name: i18n.T("peer.remove_yes"), Key: "y", Cmd: w.ui(append([]string{"peer", "rm", name}, uiTarget(pane, client)...)...)},
+		{Name: i18n.T("click.cancel"), Key: "n"},
+	}}
+}

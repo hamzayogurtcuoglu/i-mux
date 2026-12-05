@@ -3,8 +3,8 @@ package peer
 import (
 	"context"
 	"net/http"
-	"os"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -85,7 +85,7 @@ func TestParseLink(t *testing.T) {
 	for in, want := range map[string]string{
 		"http://192.168.1.20:7655/#p=" + tok + "." + key:                                                         "http://192.168.1.20:7655/",
 		" http://100.101.102.103:7655/#p=" + tok + "." + key + " ":                                               "http://100.101.102.103:7655/",
-		"https://box.tail1234.ts.net/#p=" + tok + "." + key:                                                     "https://box.tail1234.ts.net/",
+		"https://box.tail1234.ts.net/#p=" + tok + "." + key:                                                      "https://box.tail1234.ts.net/",
 		"https://u.github.io/i-mux/app/v0.96.0/#c=relay.example.com/AAAAAAAAAAAAAAAAAAAAAA&p=" + tok + "." + key: "https://relay.example.com/r/AAAAAAAAAAAAAAAAAAAAAA/",
 		"https://u.github.io/app/#c=https://relay.example.com/r/AAAAAAAAAAAAAAAAAAAAAA/&p=" + tok + "." + key:    "https://relay.example.com/r/AAAAAAAAAAAAAAAAAAAAAA/",
 	} {
@@ -95,9 +95,9 @@ func TestParseLink(t *testing.T) {
 		}
 	}
 	for _, in := range []string{
-		"http://example.com/#p=" + tok + "." + key,            // plain http over the internet
-		"https://example.com/#p=" + tok,                       // no key
-		"https://example.com/#p=" + tok + "." + key[:40],      // a short key
+		"http://example.com/#p=" + tok + "." + key,       // plain http over the internet
+		"https://example.com/#p=" + tok,                  // no key
+		"https://example.com/#p=" + tok + "." + key[:40], // a short key
 		"https://u.github.io/#c=relay.example.com/short&p=" + tok + "." + key,
 		"https://u.github.io/#c=http://relay.example.com/r/AAAAAAAAAAAAAAAAAAAAAA/&p=" + tok + "." + key,
 		"ftp://192.168.1.2/#p=" + tok + "." + key,
@@ -238,3 +238,49 @@ func TestStore(t *testing.T) {
 }
 
 func statFile() (os.FileInfo, error) { return os.Stat(File()) }
+
+// TestEvents (D162): the stream brings hello, the agents and the watched
+// screen, apart from the polls: a poll after it still gets everything.
+func TestEvents(t *testing.T) {
+	for _, relay := range []bool{false, true} {
+		o := serve(t, relay)
+		link := o.link(t, false)
+		l, _ := ParseLink(link)
+		if relay {
+			l, _ = ParseLink("https://u.github.io/app/#c=" + o.url + "/&p=" + strings.SplitN(link, "#p=", 2)[1])
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		c, err := Pair(ctx, nil, l, "tab")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := make(chan Message, 16)
+		go func() { _ = c.Events(ctx, func(m Message) { got <- m }) }()
+		want := func(kind string) Message {
+			t.Helper()
+			for {
+				select {
+				case m := <-got:
+					if m.T == kind {
+						return m
+					}
+				case <-ctx.Done():
+					t.Fatalf("relay %v: no %s", relay, kind)
+				}
+			}
+		}
+		want("hello")
+		want("agents")
+		if err := c.Watch(ctx, "%1"); err != nil {
+			t.Fatal(err)
+		}
+		if m := want("screen"); m.Screen.Text != "screen of %1" {
+			t.Errorf("relay %v: screen %+v", relay, m.Screen)
+		}
+		ms, err := c.Poll(ctx, true)
+		if err != nil || len(ms) < 2 || ms[0].T != "hello" || ms[1].T != "agents" {
+			t.Errorf("relay %v: a poll beside the stream: %+v %v", relay, ms, err)
+		}
+		cancel()
+	}
+}

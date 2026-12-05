@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/peer"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/remotedialog"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 )
 
@@ -35,6 +37,8 @@ func runPeer(e *Env, args []string) error {
 	fs := newFlags(e, "peer")
 	paneF := fs.String("pane", "", "the pane (here) it is for")
 	clientF := fs.String("client", "", "the client to show it on")
+	confirm := fs.Bool("confirm", false, "menu: ask before removing it")
+	popup := fs.Bool("popup", false, "add: the With a link… dialog")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -59,7 +63,25 @@ func runPeer(e *Env, args []string) error {
 		return p, nil
 	}
 	switch pos[0] {
+	case "add-menu":
+		return w.Show(c.ctx, w.AddComputerMenu(c.pane, c.client), c.client, c.pane)
+	case "menu":
+		p, err := named()
+		if err != nil {
+			return err
+		}
+		if *confirm {
+			return w.Show(c.ctx, w.PeerRemoveMenu(p.Name, c.pane, c.client), c.client, c.pane)
+		}
+		st := peer.ReadState(p.Name)
+		if p.Off {
+			st.Status = peer.StatusOff
+		}
+		return w.Show(c.ctx, w.PeerMenu(p.Name, PeerStatus(st), p.Off, c.pane, c.client), c.client, c.pane)
 	case "add":
+		if *popup {
+			return linkDialog(e, c)
+		}
 		if len(pos) != 2 {
 			return usage
 		}
@@ -222,4 +244,22 @@ func closePeerTabs(c *machineCmd, name string) {
 			_, _ = c.w.T.Run(c.ctx, engine.Cmd{"kill-pane", "-t", r[0]})
 		}
 	}
+}
+
+// linkDialog is OTHER COMPUTERS' With a link… (D161), in a popup.
+func linkDialog(e *Env, c *machineCmd) error {
+	in, ok := e.Stdin.(*os.File)
+	out, ok2 := e.Stdout.(*os.File)
+	if !ok || !ok2 || !isTerminal(in) {
+		return &UsageError{Msg: i18n.T("cli.usage", peerUsage)}
+	}
+	m := remotedialog.NewLink(func(link string) (string, error) {
+		name, st, err := addPeer(c.ctx, link)
+		if err != nil {
+			return "", err
+		}
+		sidebar.RefreshAll(c.ctx, c.w.T)
+		return peerAdded(name, st), nil
+	}, time.Now)
+	return remotedialog.RunLink(m, in, out)
 }

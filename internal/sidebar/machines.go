@@ -6,6 +6,7 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/peer"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 )
 
@@ -24,9 +25,17 @@ func machineStatus(st machine.State) (string, string) {
 		return "✕ " + i18n.T("machine.no_imux"), red
 	case machine.StatusOffline:
 		return "✕ " + i18n.T("machine.offline"), red
+	case peer.StatusRefused:
+		return "✕ " + i18n.T("peer.refused_short"), red
+	case peer.StatusOff:
+		return "○ " + i18n.T("peer.off"), muted
 	}
 	return "○ " + i18n.T("machine.connecting"), muted
 }
+
+// peerMark is what a linked computer's actions carry (Action.Status, D161):
+// its commands are `imux peer`'s.
+const peerMark = "peer"
 
 // machineTree is a machine's row and, unless it is folded, its projects
 // and their agents; a machine that is not connected is dimmed as it was
@@ -37,16 +46,27 @@ func machineTree(mv MachineView, folded bool, w int, now time.Time, tick int, ic
 		return out
 	}
 	ok := mv.State.Status == machine.StatusOK
+	mark := ""
+	if mv.Peer {
+		mark = peerMark
+	}
 	if ok && len(mv.State.Projects) == 0 {
-		out = append(out, Line{Text: muted + fit("     "+i18n.T("machine.no_projects"), w) + reset, Action: Action{Kind: ActMachineMenu, Path: mv.Name}})
+		out = append(out, Line{Text: muted + fit("     "+i18n.T("machine.no_projects"), w) + reset, Action: Action{Kind: ActMachineMenu, Path: mv.Name, Status: mark}})
 	}
 	for _, p := range mv.State.Projects {
-		out = append(out, dimmed(remoteProjectRow(mv.Name, p, w), ok))
+		pr := remoteProjectRow(mv.Name, p, w)
+		pr.Action.Status = mark
+		if mv.Peer {
+			// A linked computer's project opens nothing of its own: its
+			// agents do (D162).
+			pr.Action = Action{Kind: ActFold, Section: foldMachine + mv.Name, Status: mark}
+		}
+		out = append(out, dimmed(pr, ok))
 		for _, r := range remotePanes(p) {
 			l := agentRow(r, w-4, now, tick, "")
 			l.Text = "    " + l.Text
 			l.Cells = nil
-			l.Action = Action{Kind: ActMachineOpen, Path: mv.Name, Session: p.Session, Pane: r.ID}
+			l.Action = Action{Kind: ActMachineOpen, Path: mv.Name, Session: p.Session, Pane: r.ID, Status: mark}
 			out = append(out, dimmed(l, ok))
 		}
 	}
@@ -64,8 +84,13 @@ func machineRow(mv MachineView, folded bool, w int, ic Icons) Line {
 	arrow := ic.fold(folded)
 	lead := 1 + DisplayWidth(arrow) + 1 + 2 + 1 // " ▾ 💻 "
 	nw := max(w-sw-1-lead, 1)
-	left := " " + muted + arrow + reset + " 💻 " + bold + fit(mv.Name, nw) + reset
-	return Line{Text: spread(left, lead+nw, color+st+reset+" ", sw+1, w), Action: Action{Kind: ActFold, Section: foldMachine + mv.Name}}
+	icon := " 💻 "
+	a := Action{Kind: ActFold, Section: foldMachine + mv.Name}
+	if mv.Peer {
+		icon, a.Status = " 🔗 ", peerMark
+	}
+	left := " " + muted + arrow + reset + icon + bold + fit(mv.Name, nw) + reset
+	return Line{Text: spread(left, lead+nw, color+st+reset+" ", sw+1, w), Action: a}
 }
 
 // remoteProjectRow is one of a machine's projects: 📁 and its name, its

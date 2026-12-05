@@ -1038,12 +1038,17 @@ them, and lets us leave easily.
   - Status: `internal/peer` (`ParseLink`, `Pair`, `Client.Poll` / `Cmd` / `Send`, the store and
     its state, `NameOf`), `internal/cli/commands_peer.go`. `TestParseLink`, `TestPairAndFollow`
     (directly and through a relay-like prefix), `TestGuestPeer`, `TestStore`, `TestPeerCommands`.
-- [ ] **T145.3 Following and the view** · M · D161
+- [x] **T145.3 Following and the view** · M · D161
   - AC: the watcher follows every connected peer (long poll, retry, notifications as
     machines'); OTHER COMPUTERS lists peers with 🔗, folds, menus (Disconnect / Connect,
     Remove…); its + offers Over SSH… and With a link… (a dialog with a field).
   - AC: unit tests for the view and the menus; e2e: a second i-mux's phone server in the test,
     `imux peer add` with its link, its agent listed in the sidebar.
+  - Status: `keepPeers` / `watchPeer` (`internal/cli/peers_watch.go`), peers in the sidebar's
+    machines (`MachineView.Peer`, `peerMark`), `AddComputerMenu` / `PeerMenu`, the link dialog
+    (`remotedialog.LinkModel`); `Client.Events` for the tab's stream, apart from the polls.
+    `TestWatchPeer`, `TestLinkedComputers`, `TestComputerMenus`, `TestLinkDialog`, `TestEvents`;
+    the e2e comes with T145.4.
 - [ ] **T145.4 The agent in a tab** · M · D162
   - AC: `imux __peer-view`: the status line, the screen fitted, keys sent, read-only said; only
     SGR kept (a test feeds OSC 52, a title, cursor moves and C1 bytes and finds none); a click on
