@@ -1012,6 +1012,37 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M145: Another i-mux from a link: guests, linked computers, their agents in a tab (added 2026-12-05)
+
+User request: someone else runs i-mux with a relay, Tailscale or on the same network; they hand
+over a link, safely; it goes into our i-mux, which then shows their projects and agents, opens
+them, and lets us leave easily.
+
+- [ ] **T145.1 Guests** · M · D160
+  - AC: the Connect dialog's "This device or one of mine" / "Someone else"; `remote connect
+    --guest`; a guest's pairing starts read only; the server filters a guest's projects (no
+    shells, no pane) and refuses its terminals, files, git, changes, actions, Approve, off; hello
+    says so; THIS COMPUTER and Access settings show "guest".
+  - AC: tests in `internal/phone` for every refused op and the filtered projects; the dialog's
+    choice.
+- [ ] **T145.2 The client and `imux peer`** · M · D161
+  - AC: `internal/peer`: the three link forms parsed (http only for a LAN or loopback address,
+    https otherwise; a relay's `c=` as the app reads it), pair, sealed commands and polls, the
+    store (0600) and state files; `imux peer add|ls|connect|disconnect|rm`.
+  - AC: tests against `phone.Server` over httptest: direct and through a relay-like prefix,
+    pairing once, a refused token, a removed device seen as refused, the projects turned into a
+    machine's state with untrusted text cleaned.
+- [ ] **T145.3 Following and the view** · M · D161
+  - AC: the watcher follows every connected peer (long poll, retry, notifications as
+    machines'); OTHER COMPUTERS lists peers with 🔗, folds, menus (Disconnect / Connect,
+    Remove…); its + offers Over SSH… and With a link… (a dialog with a field).
+  - AC: unit tests for the view and the menus; e2e: a second i-mux's phone server in the test,
+    `imux peer add` with its link, its agent listed in the sidebar.
+- [ ] **T145.4 The agent in a tab** · M · D162
+  - AC: `imux __peer-view`: the status line, the screen fitted, keys sent, read-only said; only
+    SGR kept (a test feeds OSC 52, a title, cursor moves and C1 bytes and finds none); a click on
+    a peer's agent opens it in a tab.
+
 ## M144: CONNECTION and DEVICES in the Remote view (added 2026-12-05)
 
 User report on v0.96.1: the relay's row and the devices sit together with nothing saying which is
