@@ -1017,9 +1017,11 @@ slow (about a second).
 CI's size job failed on v0.98.0 (16,785,568 bytes, over 16 MiB) while `make ci` here passed: it
 measured macOS's smaller binary. The owner set the budget to 24 MiB.
 
-- [ ] **T149.1 24 MiB, the Linux binary** · XS · D166
+- [x] **T149.1 24 MiB, the Linux binary** · XS · D166
   - AC: `make size` builds `bin/imux-linux-size` (GOOS=linux GOARCH=amd64) and fails above
     25,165,824 bytes; CI's step and the check-before-push skill say 24 MiB; CI's size job passes.
+  - Status: the Makefile's `size` (and `clean`), `.github/workflows/ci.yml`, the skill. Here:
+    16,806,048 bytes for linux/amd64.
 
 ## M148: Linked computers in the Agents view (added 2026-12-05)
 

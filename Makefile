@@ -118,11 +118,12 @@ generate: ## Regenerate generated files (docs/CONFIG.md, ...)
 check-fixtures: ## Fail on real paths, secrets or emails in testdata/
 	./scripts/check-fixtures.sh
 
-size: build ## Fail if the stripped binary exceeds 16 MiB (15 MiB until v0.87, D138)
-	@size=$$(wc -c < bin/$(BINARY)); \
-	echo "bin/$(BINARY): $$size bytes"; \
-	test $$size -le 16777216 || { echo "binary larger than 16 MiB"; exit 1; }
+size: ## Fail if the stripped Linux binary exceeds 24 MiB (D166; 16 MiB until v0.98, D138)
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o bin/$(BINARY)-linux-size ./cmd/imux
+	@size=$$(wc -c < bin/$(BINARY)-linux-size); \
+	echo "bin/$(BINARY) (linux/amd64): $$size bytes"; \
+	test $$size -le 25165824 || { echo "binary larger than 24 MiB"; exit 1; }
 
 clean:
 	$(GO) clean
-	rm -f bin/$(BINARY) bin/$(CORE)
+	rm -f bin/$(BINARY) bin/$(CORE) bin/$(BINARY)-linux-size

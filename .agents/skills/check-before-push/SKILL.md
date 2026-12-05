@@ -36,7 +36,7 @@ It runs these in order and stops at the first failure (each is a target of its o
 | `make shellcheck` | the shell scripts, as CI checks them (prints that it skipped when shellcheck is missing: `pip install shellcheck-py`) |
 | `make race` | the Linux unit tests with the race detector (CI's ubuntu job) |
 | `make test-macos` | the unit tests with `TMPDIR` behind a symlink, as macOS's temp folder is |
-| `make size` | the 16 MiB binary gate (Linux, stripped) |
+| `make size` | the 24 MiB binary gate (the Linux amd64 binary, stripped, built here too: D166) |
 | `make e2e` | the end-to-end tests on the engine `make build` made |
 
 `make ci` takes about five minutes. While iterating, run one target on the packages you changed,
