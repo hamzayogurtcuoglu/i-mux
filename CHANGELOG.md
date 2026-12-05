@@ -6,6 +6,15 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.96.2] - 2026-12-05
+
+### Changed
+
+- **Remote labels its parts.** Under THIS COMPUTER, **CONNECTION** says what reaches this
+  computer (a relay and its host, Tailscale's https, or this network) with its state on the
+  right, colored, or that access is off; **DEVICES** lists the paired devices with their count,
+  or says none is connected.
+
 ## [0.96.1] - 2026-12-04
 
 ### Fixed
