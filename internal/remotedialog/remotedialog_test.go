@@ -343,3 +343,34 @@ func TestCodeForSomeoneElse(t *testing.T) {
 		}
 	}
 }
+
+// TestCopiedCodeOutlivesDialog (D163): closing the dialog drops a code
+// nobody copied, and keeps one whose link was copied.
+func TestCopiedCodeOutlivesDialog(t *testing.T) {
+	i18n.SetLocale("en")
+	f := &fake{}
+	m := New(f, PageConnect, func() time.Time { return clockNow })
+	run(m, m.StartPairing())
+	run(m, m.Key("esc"))
+	if f.calls[len(f.calls)-1] != "cancel" {
+		t.Errorf("not copied, closed: %v", f.calls)
+	}
+	f2 := &fake{}
+	m = New(f2, PageConnect, func() time.Time { return clockNow })
+	run(m, m.StartPairing())
+	run(m, m.Press("copy"))
+	run(m, m.Key("esc"))
+	if strings.Contains(strings.Join(f2.calls, ","), "cancel") || !m.Done() {
+		t.Errorf("copied, closed: %v", f2.calls)
+	}
+	// A new code is not copied yet.
+	f3 := &fake{}
+	m = New(f3, PageConnect, func() time.Time { return clockNow })
+	run(m, m.StartPairing())
+	run(m, m.Press("copy"))
+	run(m, m.Press("new"))
+	run(m, m.Key("esc"))
+	if f3.calls[len(f3.calls)-1] != "cancel" {
+		t.Errorf("new code, closed: %v", f3.calls)
+	}
+}

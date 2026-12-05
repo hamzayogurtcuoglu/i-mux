@@ -410,6 +410,7 @@ var tr = map[string]string{
 	"peerview.agent_gone":              "Bu ajan orada artık yok",
 	"peerview.not_sent":                "Gönderilemedi: bağlantı koptu",
 	"peerview.watch_only":              "Sadece izleme: sahibi kontrole izin vermedi",
+	"peer.code_gone":                   "Bu link artık geçerli değil: kullanıldı, süresi doldu (iki dakika) ya da Linki kopyala'dan önce penceresi kapandı. Öbür bilgisayarda yenisini oluşturun.",
 	"remote.on":                        "Açık",
 	"remote.off":                       "Kapalı",
 	"remote.toggle_tip":                "Uzaktan erişimi aç veya kapat",

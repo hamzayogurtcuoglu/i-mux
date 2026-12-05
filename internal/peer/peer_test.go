@@ -2,6 +2,7 @@ package peer
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -137,7 +138,7 @@ func TestPairAndFollow(t *testing.T) {
 		if d := o.st.Device(c.ID); d == nil || d.Name != "i-mux on test" || d.Relay != relay {
 			t.Fatalf("relay %v: device %+v", relay, d)
 		}
-		if _, err := Pair(ctx, nil, l, "again"); !IsRefused(err) {
+		if _, err := Pair(ctx, nil, l, "again"); !errors.Is(err, ErrCodeGone) {
 			t.Errorf("relay %v: the same code twice: %v", relay, err)
 		}
 		ms, err := c.Poll(ctx, true)

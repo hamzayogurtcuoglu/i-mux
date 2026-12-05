@@ -71,7 +71,7 @@ func TestPeerCommands(t *testing.T) {
 	if pr, _ := peer.Get("ahmet-s-pc"); pr.Off {
 		t.Error("still off")
 	}
-	if _, errOut, code := runCLI(t, "peer", "add", link); code == ExitOK || !strings.Contains(errOut, "refused") {
+	if _, errOut, code := runCLI(t, "peer", "add", link); code == ExitOK || !strings.Contains(errOut, "no longer valid") {
 		t.Errorf("a used link: %d %q", code, errOut)
 	}
 	if _, _, code := runCLI(t, "peer", "rm", "ahmet-s-pc"); code != ExitOK {

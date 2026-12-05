@@ -33,6 +33,9 @@ var (
 	ErrRefused = errors.New("the other computer refused: it removed this pairing, or the code was used or expired")
 	// ErrLocked: the pairing is locked there (D117).
 	ErrLocked = errors.New("locked on the other computer")
+	// ErrCodeGone: a link's code was used, expired, or dropped with its
+	// dialog before it was copied (D163).
+	ErrCodeGone = errors.New("this link is no longer valid: it was used, it expired (two minutes), or its dialog was closed before Copy link; make a new one")
 	// ErrAway: the relay has no computer for the room: it is off or asleep.
 	ErrAway = errors.New("the other computer is not connected to its relay")
 	// ErrForbidden: it may not do that (read only, or a guest's limits).
@@ -79,7 +82,7 @@ func Pair(ctx context.Context, hc *http.Client, l Link, name string) (*Client, e
 	defer func() { _ = resp.Body.Close() }()
 	if err := status(resp.StatusCode); err != nil {
 		if errors.Is(err, ErrForbidden) {
-			return nil, ErrRefused // a used or expired code
+			return nil, ErrCodeGone
 		}
 		return nil, err
 	}

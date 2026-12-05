@@ -369,10 +369,11 @@ func phoneHTTPSStatus(e *Env, st *phone.Store) {
 }
 
 // EnsurePhone brings the phone server back when it is on but not running
-// (a restart of the computer): imux's start calls it.
+// (a restart of the computer), or runs another version (an update, D163):
+// imux's start calls it.
 func EnsurePhone() {
 	st := phone.DefaultStore()
-	if !st.Settings().On || st.Running() != nil {
+	if !st.Settings().On {
 		return
 	}
 	if self, err := os.Executable(); err == nil {

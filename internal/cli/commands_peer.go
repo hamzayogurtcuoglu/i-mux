@@ -166,6 +166,9 @@ func addPeer(ctx context.Context, link string) (string, peer.State, error) {
 		me = "i-mux · " + h
 	}
 	cl, err := peer.Pair(ctx, nil, l, me)
+	if errors.Is(err, peer.ErrCodeGone) {
+		return "", peer.State{}, errors.New(i18n.T("peer.code_gone"))
+	}
 	if err != nil {
 		return "", peer.State{}, err
 	}

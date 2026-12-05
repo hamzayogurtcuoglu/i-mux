@@ -1017,13 +1017,16 @@ slow (about a second).
 User report on v0.97.0: linking this computer to itself said "refused"; the phone server still
 ran the morning's binary.
 
-- [ ] **T146.1 The copied link and the server's version** · S · D163
+- [x] **T146.1 The copied link and the server's version** · S · D163
   - AC: the Connect dialog's Close drops the code only when it was not copied; a used, expired
     or dropped code is said in words by `imux peer add` and the With a link… dialog.
   - AC: `Info.Version` in `server.json`; `Store.Ensure` restarts a server of another version;
     `EnsurePhone` calls it whenever access is on.
   - AC: tests: closing after Copy keeps the code, closing without it drops it; a server record of
     another version is replaced.
+  - Status: `Model.copied` (`internal/remotedialog`), `peer.ErrCodeGone` and `peer.code_gone`;
+    `Info.Version` / `Info.Stale`, `Store.Ensure`, `EnsurePhone`. `TestCopiedCodeOutlivesDialog`,
+    `TestServerVersion`, `TestPairAndFollow`, `TestPeerCommands`.
 
 ## M145: Another i-mux from a link: guests, linked computers, their agents in a tab (added 2026-12-05)
 

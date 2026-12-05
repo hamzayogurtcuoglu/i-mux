@@ -106,6 +106,7 @@ type Model struct {
 	connected string          // the device that paired with it
 	closeAt   time.Time       // when the dialog closes after it paired
 	copiedAt  time.Time
+	copied    bool // the code's link was copied: closing keeps it (D163)
 
 	focus   string
 	buttons []button // the last frame's, in order
@@ -142,7 +143,7 @@ func (m *Model) NeedsPairing() bool {
 
 // StartPairing is the Op that makes a code (and turns access on).
 func (m *Model) StartPairing() Op {
-	m.busy, m.pairErr, m.connected = i18n.T("rd.making"), "", ""
+	m.busy, m.pairErr, m.connected, m.copied = i18n.T("rd.making"), "", "", false
 	guest := m.guest
 	m.known = map[string]bool{}
 	for _, d := range m.be.Status().Devices {
@@ -206,8 +207,11 @@ func sameStatus(a, b Status) bool {
 func (m *Model) expired() bool { return m.pair != nil && !m.now().Before(m.pair.Expires) }
 
 // Close ends the dialog; a code nobody used goes with it.
+//
+// A code whose link was copied stays valid for the rest of its time (D163):
+// it may have been sent on, or be pasted into this i-mux's With a link….
 func (m *Model) Close() {
-	if m.pair != nil && m.connected == "" {
+	if m.pair != nil && m.connected == "" && !m.copied {
 		m.be.CancelPairing()
 	}
 	m.done = true
@@ -331,7 +335,7 @@ func (m *Model) Press(id string) Op {
 			if err := m.be.Copy(m.pair.URL); err != nil {
 				m.note, m.noteBad = err.Error(), true
 			} else {
-				m.copiedAt = m.now()
+				m.copiedAt, m.copied = m.now(), true
 			}
 		}
 	case id == "new":

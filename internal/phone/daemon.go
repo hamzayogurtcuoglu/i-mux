@@ -25,7 +25,14 @@ const Port = 7655
 type Info struct {
 	PID  int `json:"pid"`
 	Port int `json:"port"`
+	// Version is the i-mux the server runs: another one's is restarted
+	// (D163).
+	Version string `json:"version,omitempty"`
 }
+
+// Stale reports a server of another i-mux version than this one (D163): an
+// update was installed while it ran, or it is from before servers said.
+func (i *Info) Stale() bool { return i.Version != version.Version }
 
 // Running is the server's record when its process is alive, else nil.
 func (s *Store) Running() *Info {
@@ -90,7 +97,7 @@ func Serve(ctx context.Context, st *Store, eng Engine, look func() Look) error {
 	if err != nil {
 		return err
 	}
-	info := Info{PID: os.Getpid(), Port: ln.Addr().(*net.TCPAddr).Port}
+	info := Info{PID: os.Getpid(), Port: ln.Addr().(*net.TCPAddr).Port, Version: version.Version}
 	if err := st.write("server.json", info); err != nil {
 		_ = ln.Close()
 		return err
@@ -208,10 +215,15 @@ func listen(host string, port int) (net.Listener, error) {
 	return net.Listen("tcp", net.JoinHostPort(host, "0"))
 }
 
-// Ensure starts the server (`self __phone-serve`, detached) unless it runs.
+// Ensure starts the server (`self __phone-serve`, detached) unless it runs;
+// a server of another i-mux version (an update installed while it ran) is
+// stopped and started again from this one (D163).
 func (s *Store) Ensure(self string) (*Info, error) {
 	if i := s.Running(); i != nil {
-		return i, nil
+		if !i.Stale() {
+			return i, nil
+		}
+		s.StopServer()
 	}
 	if err := paths.EnsureDir(s.Dir); err != nil {
 		return nil, err

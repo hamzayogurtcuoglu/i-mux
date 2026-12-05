@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/version"
 )
 
 // guestEngine is fakeEngine with a terminal and a pane to start agents in.
@@ -136,5 +138,16 @@ func TestHelloAgainOnReadOnly(t *testing.T) {
 	_, ms := g.pollOnce(false, "")
 	if len(ms) != 1 || ms[0]["t"] != "hello" || ms[0]["read_only"] != false {
 		t.Fatalf("after allowing: %v", ms)
+	}
+}
+
+// TestServerVersion (D163): the server says its version; one of another
+// version is stale and restarted by Ensure.
+func TestServerVersion(t *testing.T) {
+	old := version.Version
+	version.Version = "v0.97.1"
+	t.Cleanup(func() { version.Version = old })
+	if (&Info{Version: "v0.97.1"}).Stale() || !(&Info{Version: "v0.96.2"}).Stale() || !(&Info{}).Stale() {
+		t.Fatal("Stale")
 	}
 }

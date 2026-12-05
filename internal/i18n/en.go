@@ -409,6 +409,7 @@ var en = map[string]string{
 	"peerview.agent_gone":              "This agent is gone there",
 	"peerview.not_sent":                "Not sent: the connection dropped",
 	"peerview.watch_only":              "Watching only: its owner has not allowed control",
+	"peer.code_gone":                   "This link is no longer valid: it was used, it expired (two minutes), or its dialog was closed before Copy link. Make a new one on the other computer.",
 	"remote.on":                        "On",
 	"remote.off":                       "Off",
 	"remote.toggle_tip":                "Turn remote access on or off",
