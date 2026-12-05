@@ -206,7 +206,8 @@ func TestLinkedComputers(t *testing.T) {
 	i18n.SetLocale("en")
 	m := remoteModel()
 	m.Machines = append(m.Machines, MachineView{Name: "ahmet-pc", Peer: true, State: machine.State{Status: machine.StatusOK, Projects: []machine.Project{
-		{Session: "api-1", Name: "api", Panes: []machine.Pane{{ID: "%1", Agent: "claude", State: "blocked"}}}}}})
+		{Session: "api-1", Name: "api", Panes: []machine.Pane{{ID: "%1", Agent: "claude", State: "blocked"}}},
+	}}})
 	text := screenText(Render(m, 50, 0, NoItem))
 	for _, want := range []string{"▾ 💻 box", "▾ 🔗 ahmet-pc", "● connected", "📁 api"} {
 		if !strings.Contains(text, want) {

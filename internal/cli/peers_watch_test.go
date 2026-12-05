@@ -45,9 +45,14 @@ func TestWatchPeer(t *testing.T) {
 	pr, _ := peer.Get(name)
 	_ = peer.WriteState(name, peer.State{State: machine.State{Status: machine.StatusConnecting}})
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 	tc := &engine.Client{Bin: "imux-core", Socket: "none", Runner: noEngine{}}
-	go watchPeer(ctx, pr, tc, config.Notify{}, log.New(io.Discard, "", 0))
+	done := make(chan struct{})
+	go func() {
+		watchPeer(ctx, pr, tc, config.Notify{}, log.New(io.Discard, "", 0))
+		close(done)
+	}()
+	// The watcher ends before the waits it reads are put back.
+	defer func() { cancel(); <-done }()
 	wait := func(what string, ok func(peer.State) bool) {
 		t.Helper()
 		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {

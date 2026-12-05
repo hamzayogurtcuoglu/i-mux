@@ -76,7 +76,7 @@ func Pair(ctx context.Context, hc *http.Client, l Link, name string) (*Client, e
 	if err != nil {
 		return nil, fmt.Errorf("could not reach the other computer: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if err := status(resp.StatusCode); err != nil {
 		if errors.Is(err, ErrForbidden) {
 			return nil, ErrRefused // a used or expired code
@@ -163,7 +163,7 @@ func (c *Client) cmd(ctx context.Context, v map[string]any) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if err := status(resp.StatusCode); err != nil {
 		return nil, err
 	}
@@ -203,7 +203,7 @@ func (c *Client) Poll(ctx context.Context, first bool) ([]Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if err := status(resp.StatusCode); err != nil {
 		if errors.Is(err, ErrForbidden) {
 			return nil, ErrRefused
@@ -282,7 +282,7 @@ func (c *Client) Events(ctx context.Context, fn func(Message)) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if err := status(resp.StatusCode); err != nil {
 		if errors.Is(err, ErrForbidden) {
 			return ErrRefused

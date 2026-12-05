@@ -68,9 +68,24 @@ func TestInput(t *testing.T) {
 	in := []byte("ls -la\r\x7f\t\x1b[Z\x1b[A\x1bOB\x1b[3~\x1b[5~\x1b[6~\x1b[H\x1b[4~\x03\x04" +
 		"\x1b[<0;10;5M" + "\x1b[200~paste\x1b]52;c;x\x07 me\x1b[201~" + "ü\x11")
 	items, rest := Input(in, true)
-	want := []Item{{Text: "ls -la"}, {Key: "Enter"}, {Key: "BSpace"}, {Key: "Tab"}, {Key: "BTab"}, {Key: "Up"}, {Key: "Down"},
-		{Key: "DC"}, {Key: "PPage"}, {Key: "NPage"}, {Key: "Home"}, {Key: "End"}, {Key: "C-c"}, {Key: "C-d"},
-		{Text: "paste meü"}, {Quit: true}}
+	want := []Item{
+		{Text: "ls -la"},
+		{Key: "Enter"},
+		{Key: "BSpace"},
+		{Key: "Tab"},
+		{Key: "BTab"},
+		{Key: "Up"},
+		{Key: "Down"},
+		{Key: "DC"},
+		{Key: "PPage"},
+		{Key: "NPage"},
+		{Key: "Home"},
+		{Key: "End"},
+		{Key: "C-c"},
+		{Key: "C-d"},
+		{Text: "paste meü"},
+		{Quit: true},
+	}
 	if !reflect.DeepEqual(items, want) || rest != nil {
 		t.Fatalf("Input:\n got %+v\nwant %+v (rest %q)", items, want, rest)
 	}

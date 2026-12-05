@@ -23,9 +23,11 @@ type engine struct {
 }
 
 func (e *engine) Projects(context.Context) ([]phone.Project, error) {
-	return []phone.Project{{Name: "api\x1b]52;c;aGk=\x07", Session: "api-1", Branch: "main", Pane: "%9",
+	return []phone.Project{{
+		Name: "api\x1b]52;c;aGk=\x07", Session: "api-1", Branch: "main", Pane: "%9",
 		Agents: []phone.Agent{{Pane: "%1", CLI: "claude", Name: e.name, State: "blocked", Since: 1}, {Pane: "bad pane", CLI: "codex"}},
-		Shells: []phone.Shell{{Pane: "%5"}}}}, nil
+		Shells: []phone.Shell{{Pane: "%5"}},
+	}}, nil
 }
 
 func (e *engine) Screen(_ context.Context, pane string, _ int) (phone.Screen, error) {
@@ -53,7 +55,7 @@ func serve(t *testing.T, relay bool) *other {
 	eng := &engine{name: "fix"}
 	st := &phone.Store{Dir: t.TempDir()}
 	s := &phone.Server{Store: st, Engine: eng, Computer: "ahmet-pc", Every: 10 * time.Millisecond, AgentsEvery: 10 * time.Millisecond}
-	var h http.Handler = s.Handler()
+	h := s.Handler()
 	prefix := ""
 	if relay {
 		prefix = "/r/AAAAAAAAAAAAAAAAAAAAAA"

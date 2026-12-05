@@ -20,6 +20,7 @@ type otherEngine struct{}
 func (otherEngine) Projects(context.Context) ([]phone.Project, error) {
 	return []phone.Project{{Name: "api", Session: "api-1", Agents: []phone.Agent{{Pane: "%1", CLI: "claude", State: "working"}}}}, nil
 }
+
 func (otherEngine) Screen(context.Context, string, int) (phone.Screen, error) {
 	return phone.Screen{Text: "hi", Width: 80, Height: 24}, nil
 }

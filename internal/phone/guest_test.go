@@ -14,8 +14,10 @@ import (
 type guestEngine struct{ fakeEngine }
 
 func (g *guestEngine) Projects(context.Context) ([]Project, error) {
-	return []Project{{Name: "api", Session: "api-1", Pane: "%9", Agents: []Agent{{Pane: "%1", CLI: "claude", State: "blocked"}},
-		Shells: []Shell{{Pane: "%5", Cmd: "zsh"}}}}, nil
+	return []Project{{
+		Name: "api", Session: "api-1", Pane: "%9", Agents: []Agent{{Pane: "%1", CLI: "claude", State: "blocked"}},
+		Shells: []Shell{{Pane: "%5", Cmd: "zsh"}},
+	}}, nil
 }
 
 // pairGuest pairs a guest with s (D160).
@@ -65,11 +67,19 @@ func TestGuest(t *testing.T) {
 		t.Errorf("a guest's projects: %s", b)
 	}
 	for _, c := range []map[string]any{
-		{"op": "files", "project": "api-1"}, {"op": "file", "project": "api-1", "path": "a"}, {"op": "download", "project": "api-1", "path": "a"},
-		{"op": "git", "project": "api-1"}, {"op": "git-do", "project": "api-1"}, {"op": "branches", "project": "api-1"},
-		{"op": "changes", "project": "api-1"}, {"op": "diff", "project": "api-1", "path": "a"},
-		{"op": "act", "act": "close", "pane": "%1"}, {"op": "act", "act": "new", "pane": "%9", "cli": "claude"},
-		{"op": "approve", "on": true}, {"op": "off"}, {"op": "limits"},
+		{"op": "files", "project": "api-1"},
+		{"op": "file", "project": "api-1", "path": "a"},
+		{"op": "download", "project": "api-1", "path": "a"},
+		{"op": "git", "project": "api-1"},
+		{"op": "git-do", "project": "api-1"},
+		{"op": "branches", "project": "api-1"},
+		{"op": "changes", "project": "api-1"},
+		{"op": "diff", "project": "api-1", "path": "a"},
+		{"op": "act", "act": "close", "pane": "%1"},
+		{"op": "act", "act": "new", "pane": "%9", "cli": "claude"},
+		{"op": "approve", "on": true},
+		{"op": "off"},
+		{"op": "limits"},
 	} {
 		if code := g.cmd(c); code != http.StatusForbidden {
 			t.Errorf("%v: %d, want 403", c, code)
