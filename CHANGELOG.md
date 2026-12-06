@@ -6,6 +6,15 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.99.1] - 2026-12-06
+
+### Fixed
+
+- **A computer linked to itself no longer opens a tab that shows itself.** Opening one of its
+  agents attached to the very project the click was made in, so the tab showed itself, nested,
+  and the left panel was gone. This computer, linked to itself, now opens an agent's or a
+  terminal's screen beside the left panel; other computers open their projects whole as before.
+
 ## [0.99.0] - 2026-12-06
 
 ### Added
