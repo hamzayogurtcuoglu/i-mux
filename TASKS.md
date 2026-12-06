@@ -1017,10 +1017,13 @@ slow (about a second).
 User report on v0.100.2: the prompt of a linked computer's agent had no cursor, where an agent
 of this computer shows one.
 
-- [ ] **T156.1 The cursor in the screen and in the tab** · S · D173
+- [x] **T156.1 The cursor in the screen and in the tab** · S · D173
   - AC: the screen message carries the cursor (column, line in the text, shown); the screen-alone
     tab puts the terminal's cursor there, below its status line, the lines down to it in sight;
     unit tests; e2e: the tab's cursor where the agent's is.
+  - Status: `phone.Screen` `CursorX`, `CursorY`, `Cursor` (`CoreEngine.Screen`);
+    `peerview.FitAt`, `View.RenderCursor`, the tab's draw places it. `TestViewCursor`; in e2e
+    `TestLinkedComputer`.
 
 ## M155: The last tab's × keeps the project; a here agent once (added 2026-12-06)
 

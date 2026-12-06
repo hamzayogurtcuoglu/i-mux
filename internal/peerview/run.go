@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -33,6 +34,8 @@ type View struct {
 
 	mu       sync.Mutex
 	screen   string // sanitized
+	cursor   bool   // the agent's cursor is shown there (D173)
+	cx, cy   int    // its place in screen
 	project  string
 	agent    string
 	state    string
@@ -69,6 +72,7 @@ func (v *View) Take(m peer.Message) {
 	case "screen":
 		if m.Pane == v.Pane {
 			v.screen = Sanitize(m.Screen.Text)
+			v.cursor, v.cx, v.cy = m.Screen.Cursor, m.Screen.CursorX, m.Screen.CursorY
 		}
 	}
 }
@@ -96,6 +100,13 @@ func (v *View) ReadOnly() bool {
 
 // Render draws the tab: the status line, then the screen fitted.
 func (v *View) Render(w, h int, now time.Time) []string {
+	lines, _, _, _ := v.RenderCursor(w, h, now)
+	return lines
+}
+
+// RenderCursor is Render with where the agent's cursor is on the tab (row
+// and column from 0), when it shows one and it is in sight (D173).
+func (v *View) RenderCursor(w, h int, now time.Time) (lines []string, row, col int, ok bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	s := theme.S()
@@ -135,9 +146,16 @@ func (v *View) Render(w, h int, now time.Time) []string {
 		for len(out) < h {
 			out = append(out, "")
 		}
-		return out
+		return out, 0, 0, false
 	}
-	return append(out, Fit(v.screen, w, h-1)...)
+	cy := -1
+	if v.cursor {
+		cy = v.cy
+	}
+	screen, first := FitAt(v.screen, w, h-1, cy)
+	row, col = 1+v.cy-first, v.cx
+	ok = v.cursor && v.cy >= first && row < h && col >= 0 && col < w
+	return append(out, screen...), row, col, ok
 }
 
 // Run is the tab on the terminal (in, out) until Ctrl+Q, the popup going
@@ -226,12 +244,17 @@ func Run(ctx context.Context, v *View, c Conn, in, out *os.File) error {
 	draw := func() {
 		w, h := sidebar.Size(int(out.Fd()))
 		var b strings.Builder
-		b.WriteString("\x1b[?2026h\x1b[H")
-		for i, l := range v.Render(w, h, time.Now()) {
+		b.WriteString("\x1b[?2026h\x1b[?25l\x1b[H")
+		lines, row, col, ok := v.RenderCursor(w, h, time.Now())
+		for i, l := range lines {
 			if i > 0 {
 				b.WriteString("\r\n")
 			}
 			b.WriteString(l + "\x1b[0m\x1b[K")
+		}
+		if ok {
+			// The agent's cursor where it is there (D173): its prompt.
+			fmt.Fprintf(&b, "\x1b[%d;%dH\x1b[?25h", row+1, col+1)
 		}
 		b.WriteString("\x1b[?2026l")
 		if f := b.String(); f != last {

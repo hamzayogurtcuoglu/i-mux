@@ -90,9 +90,22 @@ func escape(s string, i int, b *strings.Builder) int {
 // agent's prompt is at the bottom), each cut after w columns, colors kept
 // and reset at each end.
 func Fit(screen string, w, h int) []string {
+	out, _ := FitAt(screen, w, h, -1)
+	return out
+}
+
+// FitAt is Fit keeping line cursorY (-1 none) in sight: the lines up to it
+// count even when they are empty at the end. It returns the first line
+// shown, for the cursor's place.
+func FitAt(screen string, w, h, cursorY int) ([]string, int) {
 	lines := strings.Split(strings.TrimRight(screen, "\n"), "\n")
+	for len(lines) <= cursorY {
+		lines = append(lines, "")
+	}
+	first := 0
 	if len(lines) > h {
-		lines = lines[len(lines)-h:]
+		first = len(lines) - h
+		lines = lines[first:]
 	}
 	out := make([]string, 0, h)
 	for _, l := range lines {
@@ -101,7 +114,7 @@ func Fit(screen string, w, h int) []string {
 	for len(out) < h {
 		out = append(out, "")
 	}
-	return out
+	return out, first
 }
 
 // cut is line's first w columns, its SGR sequences kept.

@@ -108,6 +108,11 @@ type Screen struct {
 	Text   string `json:"text"`
 	Width  int    `json:"w"`
 	Height int    `json:"h"`
+	// The cursor (D173): its column and its line in Text, when the pane
+	// shows it (an agent's prompt).
+	CursorX int  `json:"cx,omitempty"`
+	CursorY int  `json:"cy,omitempty"`
+	Cursor  bool `json:"cursor,omitempty"`
 }
 
 // Engine is what the server needs of the workspace; tests replace it.

@@ -139,3 +139,32 @@ func TestView(t *testing.T) {
 		t.Error("agent gone")
 	}
 }
+
+// TestViewCursor (D173): the agent's cursor is shown where it is there,
+// below the tab's status line; kept in sight on an empty last line; not
+// shown when the agent hides it or it is out of the tab.
+func TestViewCursor(t *testing.T) {
+	i18n.SetLocale("en")
+	now := time.Now()
+	v := &View{Name: "box", Pane: "%1"}
+	screen := func(text string, x, y int, shown bool) {
+		v.Take(peer.Message{T: "screen", Pane: "%1", Screen: phone.Screen{Text: text, CursorX: x, CursorY: y, Cursor: shown}})
+	}
+	screen("hello\n> ab", 4, 1, true)
+	if _, row, col, ok := v.RenderCursor(40, 10, now); !ok || row != 2 || col != 4 {
+		t.Errorf("cursor at %d,%d %v", row, col, ok)
+	}
+	// On a line below the text (trimmed there): still in sight.
+	screen("a\nb\nc\nd\ne", 2, 7, true)
+	if lines, row, _, ok := v.RenderCursor(40, 5, now); !ok || row != 4 || len(lines) != 5 {
+		t.Errorf("below the text: row %d %v, %d lines", row, ok, len(lines))
+	}
+	screen("hello", 1, 0, false)
+	if _, _, _, ok := v.RenderCursor(40, 10, now); ok {
+		t.Error("a hidden cursor shown")
+	}
+	screen("hello", 50, 0, true)
+	if _, _, _, ok := v.RenderCursor(40, 10, now); ok {
+		t.Error("a cursor past the tab's width shown")
+	}
+}

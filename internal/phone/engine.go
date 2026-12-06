@@ -121,16 +121,24 @@ func (e *CoreEngine) Screen(ctx context.Context, pane string, lines int) (Screen
 		capture = append(capture, "-S", "-"+strconv.Itoa(lines))
 	}
 	out, err := e.T.Run(ctx,
-		engine.DelimCmd("size"), engine.Cmd{"display-message", "-p", "-t", pane, "#{pane_width}\t#{pane_height}"},
+		engine.DelimCmd("size"), engine.Cmd{"display-message", "-p", "-t", pane, "#{pane_width}\t#{pane_height}\t#{cursor_x}\t#{cursor_y}\t#{cursor_flag}\t#{history_size}"},
 		engine.DelimCmd("screen"), capture)
 	if err != nil {
 		return Screen{}, err
 	}
 	sec := engine.Sections(out)
 	var sc Screen
-	if f := strings.Split(strings.TrimSpace(sec["size"]), "\t"); len(f) == 2 {
+	if f := strings.Split(strings.TrimSpace(sec["size"]), "\t"); len(f) >= 2 {
 		sc.Width, _ = strconv.Atoi(f[0])
 		sc.Height, _ = strconv.Atoi(f[1])
+		if len(f) == 6 {
+			sc.CursorX, _ = strconv.Atoi(f[2])
+			sc.CursorY, _ = strconv.Atoi(f[3])
+			sc.Cursor = f[4] == "1"
+			// Its line in Text: below the lines of scrollback taken.
+			hist, _ := strconv.Atoi(f[5])
+			sc.CursorY += min(max(lines, 0), hist)
+		}
 	}
 	sc.Text = strings.TrimRight(sec["screen"], "\n")
 	return sc, nil

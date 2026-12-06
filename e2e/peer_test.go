@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http/httptest"
 	"path/filepath"
@@ -77,6 +78,15 @@ func TestLinkedComputer(t *testing.T) {
 	h.waitFor("the agent's screen in the tab", 15*time.Second, func() bool {
 		s := h.capture(view)
 		return strings.Contains(s, "🔗 other-box") && strings.Contains(s, strings.TrimSpace(lastLine(h.capture(agent))))
+	})
+	// The agent's cursor is in the tab where it is there, below the status
+	// line (D173).
+	h.waitFor("the agent's cursor in the tab", 15*time.Second, func() bool {
+		var ax, ay, vx, vy, vh int
+		var shown string
+		_, _ = fmt.Sscanf(h.paneOpt(agent, "#{cursor_x} #{cursor_y}"), "%d %d", &ax, &ay)
+		_, _ = fmt.Sscanf(h.paneOpt(view, "#{cursor_x} #{cursor_y} #{pane_height} #{cursor_flag}"), "%d %d %d %s", &vx, &vy, &vh, &shown)
+		return ay+1 < vh && vx == ax && vy == ay+1 && shown == "1"
 	})
 	// The tab is no terminal (D167): neither among the computer's terminals,
 	// where a click opened a view of the view, nor in this one's AGENTS.

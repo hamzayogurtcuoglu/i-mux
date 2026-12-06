@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A linked computer's agent shows its cursor.** Its screen in a tab here had no cursor in the
+  prompt, so it was not clear where typing goes; the cursor is now where it is on the other
+  computer, as in your own agents' panes.
+
 ## [0.100.2] - 2026-12-06
 
 ### Fixed
