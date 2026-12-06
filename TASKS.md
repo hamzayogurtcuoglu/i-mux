@@ -1012,6 +1012,18 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M154: The phone server follows an update; a + for a linked project's new agent (added 2026-12-06)
+
+User report on v0.100.0: a "here" agent's remote tools all failed with "the other computer answered
+400" (this computer linked to itself, its phone server still the one started before the update);
+and the New agent… item was hard to find behind a right-click.
+
+- [ ] **T154.1 The phone server restarts with a new binary** · S · D171
+  - AC: `__phone-serve` stops and starts again with the new executable when `selfexec` sees one;
+    a 400 to `rw-*` is said as an older i-mux there; a test.
+- [ ] **T154.2 A + on a linked computer's project** · S · D171
+  - AC: the row has a + when the pairing may act; its click opens New agent…; a test.
+
 ## M153: A new agent for a linked computer's project, there or here (added 2026-12-06)
 
 User request: use this computer's Claude (any CLI) on a linked computer's project; when a new agent
