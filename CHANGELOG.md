@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.100.2] - 2026-12-06
+
 ### Fixed
 
 - **Closing the last tab no longer closes the project.** Its agents stop and the project stays
