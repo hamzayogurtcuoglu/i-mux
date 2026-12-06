@@ -1012,6 +1012,25 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M153: A new agent for a linked computer's project, there or here (added 2026-12-06)
+
+User request: use this computer's Claude (any CLI) on a linked computer's project; when a new agent
+is opened for a linked computer, ask whether it runs there or here on its files.
+
+- [ ] **T153.1 The other computer's side: rw-list, rw-read, rw-write, rw-exec** · M · D170
+  - AC: paths inside the project (new files' folders made inside it); writes in parts, put
+    together, written beside and renamed; exec with a timeout and a cut output, `sh -c` /
+    `cmd /C` behind build tags; a guest refused all, a read-only pairing lists and reads only;
+    hello's `clis` kept in the linked computer's state; tests.
+- [ ] **T153.2 The remote tools in i-mux's MCP server** · M · D170
+  - AC: `.imux-remote` honoured only under `~/.imux/remote/`; four tools more, their calls over
+    the pairing; the instructions say where the project is; tests with a fake remote.
+- [ ] **T153.3 New agent… asks where** · M · D170
+  - AC: the project menu's New agent… lists "There" (its CLIs) and "Here" (this computer's);
+    `imux peer agent <name> <session> <cli> --there|--here`; here: the folder, its files, i-mux's
+    MCP registered in the CLI when it is not, the agent started as a project of its own; e2e:
+    a "here" agent's folder and its marker, a "there" agent started on the other side.
+
 ## M152: This computer linked to itself opens no project whole (added 2026-12-06)
 
 User report on v0.99.0 (screenshot): with the computer linked to itself, a click on its agent
