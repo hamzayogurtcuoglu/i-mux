@@ -1055,9 +1055,10 @@ without breaking anything.
   - AC: every change of peers.json holds `peers.lock`; a test: concurrent adds all stay.
   - Status: `peer.locked` around `Add`, `update` (`SetOff`) and `Remove`.
     `TestConcurrentChanges` (without the lock 1 or 2 of 24 stayed).
-- [ ] **T158.6 A broken state.json is kept aside** · XS · D177
+- [x] **T158.6 A broken state.json is kept aside** · XS · D177
   - AC: `state.Update` copies an unparsable state.json to `state.json.broken` before writing;
     a test.
+  - Status: `state.keepBroken` under Update's lock. `TestBrokenKeptAside` (fails without it).
 - [ ] **T158.7 `imux peer` and `imux machine` alone list** · XS · D177
   - AC: both print their list; tests.
 - [ ] **T158.8 Tests clean up after themselves** · S · D177

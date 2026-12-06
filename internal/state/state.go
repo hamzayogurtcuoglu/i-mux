@@ -122,7 +122,8 @@ func (s State) MarshalJSON() ([]byte, error) {
 func newState() *State { return &State{Version: SchemaVersion} }
 
 // Read returns the current state. A missing or unreadable file yields an
-// empty state (the file is a cache; it is rebuilt on the next update).
+// empty state (rebuilt on the next update, which keeps an unreadable one as
+// state.json.broken first, D177).
 func Read() (*State, error) {
 	b, err := os.ReadFile(paths.State())
 	if errors.Is(err, os.ErrNotExist) {
@@ -157,6 +158,7 @@ func Update(fn func(s *State) error) error {
 	}
 	defer sysx.Unlock(lf) //nolint:errcheck // released on close anyway
 
+	keepBroken()
 	s, err := Read()
 	if err != nil {
 		return err
@@ -170,6 +172,17 @@ func Update(fn func(s *State) error) error {
 		return err
 	}
 	return paths.WriteFile(paths.State(), append(b, '\n'))
+}
+
+// keepBroken copies a state.json that does not parse to state.json.broken
+// before Update replaces it (D177): what it held (pins, names, recent
+// folders) can still be read. Update holds the lock.
+func keepBroken() {
+	b, err := os.ReadFile(paths.State())
+	if err != nil || len(b) == 0 || json.Unmarshal(b, newState()) == nil {
+		return
+	}
+	_ = paths.WriteFile(paths.State()+".broken", b)
 }
 
 // Blocking reports whether the limit stops the agent (a "warn" record is

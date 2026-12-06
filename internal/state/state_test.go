@@ -117,6 +117,34 @@ func TestReadMissingAndCorrupt(t *testing.T) {
 	}
 }
 
+// TestBrokenKeptAside (D177): an unreadable state.json is copied aside
+// before an update replaces it; a good one, or none, leaves no copy.
+func TestBrokenKeptAside(t *testing.T) {
+	t.Setenv("IMUX_HOME", t.TempDir())
+	_ = paths.EnsureDir(paths.Home())
+	broken := paths.State() + ".broken"
+	if err := Update(func(s *State) error { s.Pin("a"); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if err := Update(func(s *State) error { s.Pin("b"); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(broken); !os.IsNotExist(err) {
+		t.Fatalf("a copy of a good file: %v", err)
+	}
+	bad := []byte(`{"version": 1, "pinned": ["mine"`)
+	_ = os.WriteFile(paths.State(), bad, 0o600)
+	if err := Update(func(s *State) error { s.Pin("c"); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(broken); err != nil || string(b) != string(bad) {
+		t.Fatalf("the broken file not kept: %q %v", b, err)
+	}
+	if s, _ := Read(); !s.IsPinned("c") || s.IsPinned("mine") {
+		t.Fatalf("after: %+v", s)
+	}
+}
+
 func TestLimitsExpire(t *testing.T) {
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
 	s := &State{}
