@@ -6,6 +6,16 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.100.6] - 2026-12-06
+
+### Fixed
+
+- **The engine no longer freezes when a pane's program stops reading its input.** Keys, pastes
+  and terminal replies were written to the program from the engine's main loop, and a program
+  that was busy, or itself waiting for the engine (as the sidebar does), could hold that write,
+  and with it every command after it: on Windows a `kill-pane` never answered. Each pane's input
+  is now written by its own goroutine, in order, as tmux does; on every system.
+
 ## [0.100.5] - 2026-12-06
 
 ### Fixed
