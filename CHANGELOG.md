@@ -6,6 +6,22 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.98.1] - 2026-12-06
+
+### Fixed
+
+- **A linked computer's tab is no terminal.** With a computer linked to itself, the tab that
+  shows one of its agents was listed among its terminals ("imux"), and opening it opened another
+  tab, and so on; it also showed in AGENTS as "Terminal". Views of other computers are now left
+  out of both.
+- **On Windows, a connected phone or linked i-mux no longer drops for nothing.** A moment when
+  the devices file could not be read, while the server updated it, ended the stream as if the
+  device had been removed.
+
+### Changed
+
+- The binary's size budget is 24 MiB, and `make size` measures the Linux binary on every system.
+
 ## [0.98.0] - 2026-12-05
 
 ### Added
