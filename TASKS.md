@@ -1031,12 +1031,18 @@ Continue in. Wanted: nearly the same as being there; then the phone alike.
     OSC, DCS, APC, PM, SOS and C1, across chunk boundaries; tests.
   - Status: `peerview.Filter` (`internal/peerview/filter.go`); `TestFilter` splits every case
     at every byte.
-- [ ] **T151.3 The tab: `__peer-attach`** · M · D168
+- [x] **T151.3 The tab: `__peer-attach`** · M · D168
   - AC: raw mode; output filtered to the terminal; input and the mouse sent in order, sizes on
     resize; reconnects; ends on `term-end`; restores the terminal; `peer project <name>
     <session>` opens it (sidebar-off, `@imux_peer`, `@imux_remote`); a project's click and an
     agent's or terminal's click open it when the hello said `term` and the pairing is not a
     guest's, else as before; e2e with a computer linked to itself.
+  - Status: `peerview.RunWindow` (`window.go`) and `OpenTTY` (`tty.go`); `peer.Client.Term*`,
+    `State.Term` from hello; `imux peer project`, `peer open` (whole unless `--screen`),
+    `__peer-attach`, `openPeerProject` (`commands_peer.go`); the project row's click and the
+    menus' "Open the project" / "Only this agent's screen". `TestWindow*` (`window_test.go`),
+    `TestPeerItemMenus`, `TestLinkedComputers`; e2e `TestLinkedProjectWhole` (the stream client
+    there, the agent's screen in the tab, typing reaches it, closing the tab ends the client).
 
 ## M150: Views of other computers are no terminals; removal on Windows (added 2026-12-06)
 

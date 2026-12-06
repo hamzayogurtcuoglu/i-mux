@@ -376,9 +376,13 @@ Access settings). They see your i-mux in their devices and can limit or remove i
 and press **Link** (or `imux peer add <link>`). The computer then has a section of its own in the
 **Agents** view, under your projects: "🔗 its name" with its state, its projects, their agents and
 (when its owner paired it as one of their devices, not for someone else) their terminals; its
-agents' questions and finished work are notified here. Click one to open it in a tab beside the
-left panel: its screen, live, and what you type goes to it once you are allowed (Ctrl+Q closes
-the tab); several can be open at once. Right-click an agent or a terminal to close it there, or a
+agents' questions and finished work are notified here. Click a project to open it whole, as it is
+there: its own window with every pane and its layout, its left panel (Agents, Files, Git, History,
+Continue in), its menus and the mouse; click an agent or a terminal to open its project with it
+selected (right-click → **Only this agent's screen** for its screen alone, beside the left panel;
+a guest's pairing, or the other computer on an older i-mux, always gets that). What you type goes
+there once you are allowed; the other computer's own detach key, or closing the tab, leaves it.
+Several tabs can be open at once. Right-click an agent or a terminal to close it there, or a
 project for a new terminal there, when you are allowed to act. Its agents run on their computer,
 with their accounts: closing a tab, disconnecting or quitting i-mux leaves them running.
 

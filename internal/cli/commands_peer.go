@@ -29,6 +29,13 @@ func init() {
 		Run:     runPeer,
 	})
 	register(&command{
+		Name:    "__peer-attach",
+		Args:    "<name> <session> [<pane>]",
+		Summary: "cmd.internal",
+		Hidden:  true,
+		Run:     runPeerAttach,
+	})
+	register(&command{
 		Name:    "__peer-view",
 		Args:    "<name> <pane>",
 		Summary: "cmd.internal",
@@ -48,6 +55,7 @@ func runPeer(e *Env, args []string) error {
 	clientF := fs.String("client", "", "the client to show it on")
 	confirm := fs.Bool("confirm", false, "menu: ask before removing it")
 	popup := fs.Bool("popup", false, "add: the With a link… dialog")
+	screenOnly := fs.Bool("screen", false, "open: only the agent's screen, not its project's window (D162)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -82,12 +90,13 @@ func runPeer(e *Env, args []string) error {
 		}
 		st := peer.ReadState(p.Name)
 		can := peerCanAct(p, st)
+		window := st.Term && !st.Guest && !p.Off // a project's whole window (D168)
 		if pos[0] == "item-menu" {
-			return w.Show(c.ctx, w.PeerItemMenu(p.Name, pos[2], peerItemLabel(st, pos[2]), can, c.pane, c.client), c.client, c.pane)
+			return w.Show(c.ctx, w.PeerItemMenu(p.Name, pos[2], peerItemLabel(st, pos[2]), window, can, c.pane, c.client), c.client, c.pane)
 		}
 		for _, pr := range st.Projects {
 			if pr.Session == pos[2] {
-				return w.Show(c.ctx, w.PeerProjectMenu(p.Name, pr.Name, pr.NewIn, can, c.pane, c.client), c.client, c.pane)
+				return w.Show(c.ctx, w.PeerProjectMenu(p.Name, pr.Session, pr.Name, pr.NewIn, window, can, c.pane, c.client), c.client, c.pane)
 			}
 		}
 		return c.fail(errors.New(i18n.T("machine.no_project", pos[2])))
@@ -164,7 +173,36 @@ func runPeer(e *Env, args []string) error {
 		if len(pos) != 3 || !machine.ValidPane(pos[2]) {
 			return usage
 		}
+		// Its project's whole window, the agent or terminal selected, when
+		// the other computer offers it (D168); else its screen (D162).
+		if st := peer.ReadState(p.Name); st.Term && !st.Guest && !*screenOnly {
+			for _, pr := range st.Projects {
+				for _, x := range pr.Panes {
+					if x.ID == pos[2] {
+						return openPeerProject(c, p, pr.Session, pos[2])
+					}
+				}
+			}
+		}
 		return openPeer(c, p, pos[2])
+	case "project":
+		// A linked computer's project: its whole window (D168), else its menu.
+		p, err := named()
+		if err != nil {
+			return err
+		}
+		if len(pos) != 3 || !machine.ValidSession(pos[2]) {
+			return usage
+		}
+		if st := peer.ReadState(p.Name); !st.Term || st.Guest {
+			for _, pr := range st.Projects {
+				if pr.Session == pos[2] {
+					return w.Show(c.ctx, w.PeerProjectMenu(p.Name, pr.Session, pr.Name, pr.NewIn, false, peerCanAct(p, st), c.pane, c.client), c.client, c.pane)
+				}
+			}
+			return c.fail(errors.New(i18n.T("machine.no_project", pos[2])))
+		}
+		return openPeerProject(c, p, pos[2], "")
 	case "connect", "disconnect":
 		p, err := named()
 		if err != nil {
@@ -442,4 +480,92 @@ func closeTab(c *machineCmd, key string) {
 			_, _ = c.w.T.Run(c.ctx, engine.Cmd{"kill-pane", "-t", r[0]})
 		}
 	}
+}
+
+// openPeerProject shows the linked computer's project, whole, in a tab here
+// (D168): the tab already showing it, else a new one running
+// __peer-attach; pane ("" none) is selected there first. The window is
+// sidebar-off: the other computer's own left panel is in it.
+func openPeerProject(c *machineCmd, p peer.Peer, session, pane string) error {
+	if p.Off {
+		return c.fail(errors.New(i18n.T("peer.is_off", p.Name)))
+	}
+	key := p.Name + "/=" + session
+	if out, err := c.w.T.Run(c.ctx, engine.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{" + OptPeer + "}\t#{window_id}\t#{session_name}"}); err == nil {
+		for _, r := range engine.Rows(out, 4) {
+			if r[1] == key {
+				return c.show(r[3], r[2])
+			}
+		}
+	}
+	label := session
+	for _, pr := range peer.ReadState(p.Name).Projects {
+		if pr.Session == session {
+			label = pr.Name
+		}
+	}
+	target, err := c.localSession()
+	if err != nil {
+		return c.fail(err)
+	}
+	argv := engine.Cmd{"new-window", "-P", "-F", "#{pane_id}\t#{window_id}", "-t", "=" + target + ":", c.w.Self, "__peer-attach", p.Name, session}
+	if pane != "" {
+		argv = append(argv, pane)
+	}
+	out, err := c.w.T.Run(c.ctx, argv)
+	if err != nil {
+		return c.fail(err)
+	}
+	f := strings.SplitN(strings.TrimSpace(out), "\t", 2)
+	if len(f) != 2 {
+		return errors.New("new-window: " + out)
+	}
+	title := "🔗 " + p.Name + " · " + label
+	_, _ = c.w.T.Run(c.ctx,
+		engine.Cmd{"set-option", "-p", "-t", f[0], OptPeer, key},
+		// The keys i-mux binds without the prefix go on to the other
+		// computer's engine, as in a machine's tab (D73).
+		engine.Cmd{"set-option", "-p", "-t", f[0], OptRemote, "peer:" + key},
+		engine.Cmd{"set-option", "-w", "-t", f[1], "@imux_sidebar_off", "1"},
+		engine.Cmd{"set-option", "-w", "-t", f[1], "@imux_tab", title},
+		engine.Cmd{"rename-window", "-t", f[1], title})
+	return c.show(target, f[1])
+}
+
+// runPeerAttach is the tab of a linked computer's project, whole (D168).
+func runPeerAttach(e *Env, args []string) error {
+	if len(args) < 2 || len(args) > 3 || !machine.ValidSession(args[1]) || len(args) == 3 && !machine.ValidPane(args[2]) {
+		return &UsageError{Msg: i18n.T("cli.usage", "__peer-attach <name> <session> [<pane>]")}
+	}
+	p, err := peer.Get(args[0])
+	if err != nil {
+		return err
+	}
+	cl, err := p.Client()
+	if err != nil {
+		return err
+	}
+	in, ok := e.Stdin.(*os.File)
+	out, ok2 := e.Stdout.(*os.File)
+	if !ok || !ok2 {
+		return errors.New("__peer-attach needs a terminal")
+	}
+	if cfg, err := loadConfig(e); err == nil && cfg != nil {
+		i18n.Init(cfg.Locale)
+	}
+	w := peerview.Window{Name: p.Name, Session: args[1]}
+	if len(args) == 3 {
+		w.Pane = args[2]
+	}
+	for _, pr := range peer.ReadState(p.Name).Projects {
+		if pr.Session == w.Session {
+			w.Label = pr.Name
+		}
+	}
+	t, restore, resized, err := peerview.OpenTTY(in, out)
+	if err != nil {
+		return err
+	}
+	defer restore()
+	return peerview.RunWindow(context.Background(), w, cl, t, resized)
 }

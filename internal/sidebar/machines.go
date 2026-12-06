@@ -57,8 +57,9 @@ func machineTree(mv MachineView, folded bool, w int, now time.Time, tick int, ic
 		pr := remoteProjectRow(mv.Name, p, w)
 		pr.Action.Status = mark
 		if mv.Peer {
-			// A linked computer's project: its menu, New terminal (D165).
-			pr.Action = Action{Kind: ActMachineMenu, Path: mv.Name, Session: p.Session, Status: mark}
+			// A linked computer's project: a click opens its whole window
+			// (D168), a right-click its menu (D165).
+			pr.Action = Action{Kind: ActMachineOpen, Path: mv.Name, Session: p.Session, Status: mark}
 		}
 		out = append(out, dimmed(pr, ok))
 		for _, r := range remotePanes(p) {

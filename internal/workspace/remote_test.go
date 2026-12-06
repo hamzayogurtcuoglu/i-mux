@@ -65,24 +65,34 @@ func TestComputerMenus(t *testing.T) {
 	}
 }
 
-// TestPeerItemMenus (D165): an agent or a terminal opens in a tab and is
-// closed there (asked again) when the pairing may act; a project gets a
-// new terminal; watching only, neither.
+// TestPeerItemMenus (D165, D168): an agent or a terminal opens in a tab and
+// is closed there (asked again) when the pairing may act; with the whole
+// window offered, it opens its project with it selected, or its screen
+// alone; a project opens whole and gets a new terminal; watching only,
+// neither action.
 func TestPeerItemMenus(t *testing.T) {
 	i18n.SetLocale("en")
 	w, _, _ := testWS(t)
-	m := w.PeerItemMenu("box", "%1", "api · claude", true, "%2", "")
+	m := w.PeerItemMenu("box", "%1", "api · claude", false, true, "%2", "")
 	if m.Title != "🔗 box · api · claude" || !strings.Contains(m.Items[0].Cmd, "peer open box %1") || !strings.Contains(m.Items[2].Cmd, "peer act box close %1 --confirm") {
 		t.Fatalf("item %+v", m)
 	}
-	if m := w.PeerItemMenu("box", "%1", "x", false, "", ""); len(m.Items) != 3 || !m.Items[2].Disabled {
+	if m := w.PeerItemMenu("box", "%1", "x", false, false, "", ""); len(m.Items) != 3 || !m.Items[2].Disabled {
 		t.Errorf("watching %+v", m)
 	}
-	if m := w.PeerProjectMenu("box", "api", "%9", true, "", ""); !strings.Contains(m.Items[0].Cmd, "peer act box new %9") {
+	m = w.PeerItemMenu("box", "%1", "api · claude", true, true, "", "")
+	if m.Items[0].Name != "Open the project" || !strings.Contains(m.Items[0].Cmd, "peer open box %1") || strings.Contains(m.Items[0].Cmd, "--screen") ||
+		!strings.Contains(m.Items[1].Cmd, "peer open box %1 --screen") || !strings.Contains(m.Items[3].Cmd, "peer act box close %1 --confirm") {
+		t.Errorf("whole window %+v", m)
+	}
+	if m := w.PeerProjectMenu("box", "api-1", "api", "%9", false, true, "", ""); !strings.Contains(m.Items[0].Cmd, "peer act box new %9") {
 		t.Errorf("project %+v", m)
 	}
-	if m := w.PeerProjectMenu("box", "api", "%9", false, "", ""); !m.Items[0].Disabled {
+	if m := w.PeerProjectMenu("box", "api-1", "api", "%9", false, false, "", ""); !m.Items[0].Disabled {
 		t.Errorf("project watching %+v", m)
+	}
+	if m := w.PeerProjectMenu("box", "api-1", "api", "%9", true, true, "", ""); !strings.Contains(m.Items[0].Cmd, "peer project box api-1") || !strings.Contains(m.Items[1].Cmd, "peer act box new %9") {
+		t.Errorf("project whole %+v", m)
 	}
 	if c := w.PeerCloseMenu("box", "%1", "api · claude", "", ""); !strings.Contains(c.Items[0].Cmd, "peer act box close %1") || strings.Contains(c.Items[0].Cmd, "--confirm") {
 		t.Errorf("close %+v", c)

@@ -4,10 +4,14 @@ package e2e
 
 import (
 	"context"
+	"io"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	core "github.com/hamzayogurtcuoglu/i-mux-core/engine"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
@@ -135,4 +139,69 @@ func lastLine(s string) string {
 		}
 	}
 	return ""
+}
+
+// TestLinkedProjectWhole (T151.3, D168): a computer that offers the whole
+// window (one of its owner's devices, not a guest) opens its project in a
+// tab running __peer-attach: the other engine's own window, its agent's
+// screen in it; what is typed there reaches the agent; closing the tab ends
+// the stream client there.
+func TestLinkedProjectWhole(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	agent, _ := h.startWithSidebar()
+	h.run("claude", 1)
+	old := engine.EngineAttach
+	engine.EngineAttach = func(ctx context.Context, args []string, name string, cols, rows int, out io.Writer) (engine.Stream, error) {
+		c, err := core.Attach(ctx, args, core.Terminal{Name: name, Cols: cols, Rows: rows}, out)
+		if err != nil {
+			return nil, err
+		}
+		return c, nil
+	}
+	t.Cleanup(func() { engine.EngineAttach = old })
+	st := &phone.Store{Dir: t.TempDir()}
+	srv := &phone.Server{Store: st, Engine: &phone.CoreEngine{T: engine.New(paths.EngineConf()), Self: h.Bin}, Computer: "Other Box"}
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(func() { close(srv.Done); ts.Close() })
+	p, err := st.NewPairing(time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.mustImux("peer", "add", ts.URL+"/#p="+p.Token+"."+p.Key)
+	stateFile := filepath.Join(h.Homes.Imux, "peers", "other-box.json")
+	h.waitFor("the whole window offered", 20*time.Second, func() bool {
+		return strings.Contains(h.readFile(stateFile), `"term":true`)
+	})
+	session := h.paneOpt(agent, "#{session_name}")
+
+	h.mustImux("peer", "open", "other-box", agent)
+	var view string
+	h.waitFor("the project's tab", 10*time.Second, func() bool {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_peer}"), "\n") {
+			if f := strings.Fields(l); len(f) == 2 && f[1] == "other-box/="+session {
+				view = f[0]
+			}
+		}
+		return view != ""
+	})
+	// Its own left panel is the other computer's: none of this one's.
+	if strings.TrimSpace(h.mustEngine("show-options", "-wqv", "-t", view, "@imux_sidebar_off")) != "1" {
+		t.Error("the project's tab is not sidebar-off")
+	}
+	clients := func() string { return h.mustEngine("list-clients", "-F", "#{client_name}") }
+	h.waitFor("the stream client there", 15*time.Second, func() bool { return strings.Contains(clients(), "peer-") })
+	want := strings.TrimSpace(lastLine(h.capture(agent)))
+	h.waitFor("the agent's screen in the window", 15*time.Second, func() bool {
+		return want != "" && strings.Contains(h.capture(view), want)
+	})
+
+	// Typed in the tab: it reaches the agent there.
+	h.mustEngine("send-keys", "-t", view, "-l", "whole-window-typing")
+	h.waitFor("typing reaches the agent", 10*time.Second, func() bool {
+		return strings.Contains(h.capture(agent), "whole-window-typing")
+	})
+
+	// The tab closed: its stream client there ends.
+	h.mustEngine("kill-pane", "-t", view)
+	h.waitFor("the stream client gone", 15*time.Second, func() bool { return !strings.Contains(clients(), "peer-") })
 }

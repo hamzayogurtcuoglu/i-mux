@@ -70,7 +70,7 @@ func watchPeer(ctx context.Context, p peer.Peer, t *engine.Client, cfg config.No
 	nt := &remoteNotices{cfg: cfg, t: t, working: map[string]time.Time{}}
 	write := func(st peer.State) {
 		st.At = time.Now()
-		if changed(prev.State, st.State) || prev.ReadOnly != st.ReadOnly || prev.Guest != st.Guest {
+		if changed(prev.State, st.State) || prev.ReadOnly != st.ReadOnly || prev.Guest != st.Guest || prev.Term != st.Term {
 			if err := peer.WriteState(p.Name, st); err != nil {
 				logger.Printf("peer %s: %v", p.Name, err)
 			}
@@ -106,6 +106,7 @@ func watchPeer(ctx context.Context, p peer.Peer, t *engine.Client, cfg config.No
 			switch m.T {
 			case "hello":
 				st.ReadOnly, st.Guest, st.Version = m.ReadOnly, m.Guest, machine.Clean(m.Version)
+				st.Term = m.Term && !m.Guest
 				if m.Locked {
 					st.Status, st.Error = peer.StatusRefused, peer.Describe(peer.ErrLocked)
 				}

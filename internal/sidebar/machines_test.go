@@ -235,7 +235,7 @@ func TestLinkedComputers(t *testing.T) {
 			shell = a
 		}
 	}
-	if head.Kind != ActFold || head.Status != peerMark || project.Kind != ActMachineMenu || project.Session != "shop-1" ||
+	if head.Kind != ActFold || head.Status != peerMark || project.Kind != ActMachineOpen || project.Session != "shop-1" || project.Pane != "" ||
 		agent.Status != peerMark || shell.Status != peerMark {
 		t.Errorf("actions head %+v project %+v agent %+v shell %+v", head, project, agent, shell)
 	}

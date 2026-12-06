@@ -621,7 +621,8 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 		case ActMachineOpen:
 			menu = Action{Kind: ActMachineMenu, Path: a.Path, Status: a.Status}
 			if a.Status == peerMark {
-				menu.Pane = a.Pane // a linked computer's agent or terminal (D165)
+				// A linked computer's agent or terminal, or project (D165).
+				menu.Pane, menu.Session = a.Pane, a.Session
 			}
 		case ActMachineMenu:
 			menu = a
@@ -1201,6 +1202,9 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 			// project's (D165), or one of them in a tab (D162).
 			args := []string{"peer", "menu", a.Path, "--pane", target}
 			switch {
+			case a.Kind == ActMachineOpen && a.Pane == "" && a.Session != "":
+				// Its project, whole (D168).
+				args = []string{"peer", "project", a.Path, a.Session, "--pane", target}
 			case a.Kind == ActMachineOpen:
 				args = []string{"peer", "open", a.Path, a.Pane, "--pane", target}
 			case a.Pane != "":

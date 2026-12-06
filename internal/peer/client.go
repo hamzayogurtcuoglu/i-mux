@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -182,11 +183,15 @@ type Message struct {
 	Locked   bool   `json:"locked"`
 	Computer string `json:"computer"`
 	Version  string `json:"version"`
+	Term     bool   `json:"term"` // it can show a project's whole window (D168)
 	// agents
 	Projects []phone.Project `json:"projects"`
 	// screen
 	Pane   string       `json:"pane"`
 	Screen phone.Screen `json:"screen"`
+	// term: the whole window's output (base64); term-end: why it ended (D168)
+	B      string `json:"b"`
+	Reason string `json:"reason"`
 }
 
 // Poll waits for what the computer has not sent yet (at most its PollWait,
@@ -322,4 +327,30 @@ func (c *Client) Events(ctx context.Context, stream string, fn func(Message)) er
 		return err
 	}
 	return io.ErrUnexpectedEOF // the computer ended it
+}
+
+// TermOpen opens the project's whole window on the stream named stream
+// (D168): its output then comes on that stream as term messages. pane
+// ("" for none) is selected there first.
+func (c *Client) TermOpen(ctx context.Context, stream, session, pane string, cols, rows int) error {
+	v := map[string]any{"op": "term-open", "stream": stream, "project": session, "cols": cols, "rows": rows}
+	if pane != "" {
+		v["pane"] = pane
+	}
+	return c.Cmd(ctx, v)
+}
+
+// TermInput types b into the stream's window (at most phone.MaxTermIn).
+func (c *Client) TermInput(ctx context.Context, stream string, b []byte) error {
+	return c.Cmd(ctx, map[string]any{"op": "term-in", "stream": stream, "data": base64.StdEncoding.EncodeToString(b)})
+}
+
+// TermSize gives the stream's window a new size.
+func (c *Client) TermSize(ctx context.Context, stream string, cols, rows int) error {
+	return c.Cmd(ctx, map[string]any{"op": "term-size", "stream": stream, "cols": cols, "rows": rows})
+}
+
+// TermClose ends the stream's window.
+func (c *Client) TermClose(ctx context.Context, stream string) error {
+	return c.Cmd(ctx, map[string]any{"op": "term-close", "stream": stream})
 }

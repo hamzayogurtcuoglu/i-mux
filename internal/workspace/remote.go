@@ -73,12 +73,19 @@ func (w *WS) PeerRemoveMenu(name, pane, client string) *Menu {
 }
 
 // PeerItemMenu is a linked computer's agent's or terminal's menu (D165):
-// open it in a tab; close it there when the pairing may act (asked again).
-func (w *WS) PeerItemMenu(name, item, label string, canAct bool, pane, client string) *Menu {
+// open its project's whole window with it selected when the other computer
+// offers it (D168), or its screen alone; close it there when the pairing
+// may act (asked again).
+func (w *WS) PeerItemMenu(name, item, label string, window, canAct bool, pane, client string) *Menu {
 	tgt := uiTarget(pane, client)
-	m := &Menu{Title: "🔗 " + name + " · " + label, Items: []MenuItem{
-		{Name: i18n.T("peer.open_tab"), Key: "o", Cmd: w.ui(append([]string{"peer", "open", name, item}, tgt...)...)},
-	}}
+	m := &Menu{Title: "🔗 " + name + " · " + label}
+	if window {
+		m.Items = append(m.Items,
+			MenuItem{Name: i18n.T("peer.open_window"), Key: "o", Cmd: w.ui(append([]string{"peer", "open", name, item}, tgt...)...)},
+			MenuItem{Name: i18n.T("peer.agent_only"), Key: "s", Cmd: w.ui(append([]string{"peer", "open", name, item, "--screen"}, tgt...)...)})
+	} else {
+		m.Items = append(m.Items, MenuItem{Name: i18n.T("peer.open_tab"), Key: "o", Cmd: w.ui(append([]string{"peer", "open", name, item}, tgt...)...)})
+	}
 	if canAct {
 		m.Items = append(m.Items, Separator(),
 			MenuItem{Name: i18n.T("peer.close_item"), Key: "x", Cmd: w.ui(append([]string{"peer", "act", name, "close", item, "--confirm"}, tgt...)...)})
@@ -88,10 +95,17 @@ func (w *WS) PeerItemMenu(name, item, label string, canAct bool, pane, client st
 	return m
 }
 
-// PeerProjectMenu is a linked computer's project's menu (D165): a new
-// terminal there when the pairing may act.
-func (w *WS) PeerProjectMenu(name, project, newIn string, canAct bool, pane, client string) *Menu {
+// PeerProjectMenu is a linked computer's project's menu (D165): its whole
+// window when the other computer offers it (D168); a new terminal there
+// when the pairing may act.
+func (w *WS) PeerProjectMenu(name, session, project, newIn string, window, canAct bool, pane, client string) *Menu {
 	m := &Menu{Title: "🔗 " + name + " · " + project}
+	if window {
+		m.Items = append(m.Items, MenuItem{
+			Name: i18n.T("peer.open_window"), Key: "o",
+			Cmd: w.ui(append([]string{"peer", "project", name, session}, uiTarget(pane, client)...)...),
+		})
+	}
 	if canAct && newIn != "" {
 		m.Items = append(m.Items, MenuItem{
 			Name: i18n.T("peer.new_terminal"), Key: "t",

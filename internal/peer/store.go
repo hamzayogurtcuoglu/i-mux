@@ -205,6 +205,8 @@ type State struct {
 	machine.State
 	ReadOnly bool `json:"read_only,omitempty"`
 	Guest    bool `json:"guest,omitempty"`
+	// Term: it shows a project's whole window (D168).
+	Term bool `json:"term,omitempty"`
 }
 
 // StateFile is where a linked computer's State is kept.
