@@ -274,6 +274,7 @@ func runPeer(e *Env, args []string) error {
 		if err := peer.Remove(p.Name); err != nil {
 			return c.fail(err)
 		}
+		endHereWork(c, p.Name)
 		sidebar.RefreshAll(c.ctx, w.T)
 		c.say(i18n.T("peer.removed", p.Name))
 		return nil

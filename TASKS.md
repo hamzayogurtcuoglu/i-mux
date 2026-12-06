@@ -1044,10 +1044,13 @@ without breaking anything.
     `TestRemoteWorkGate`, `TestRemoteWorkGateForced`, `TestFollowsBinary`,
     `TestEnsureLeavesFollowingServer`, `TestUntilUpgradedWaits`, `TestRWError`, `TestDetach`;
     the wait and `Ensure` tests fail without their change.
-- [ ] **T158.4 Removing a linked computer ends its here agents** · M · D176
+- [x] **T158.4 Removing a linked computer ends its here agents** · M · D176
   - AC: `imux peer rm` closes that computer's here projects and clears what i-mux wrote in their
     folders, leaving other files; the confirmation says so; unit tests (the cleanup keeps a
     stranger's file); e2e: a here agent's project is gone after `peer rm`.
+  - Status: `endHereWork` (`hereSessions`, `clearHereFolders`) after `peer.Remove`;
+    `peer.remove_title` says it. `TestClearHereFolders`; in e2e `TestLinkedNewAgent` (fails
+    without the call), this computer's own project kept.
 - [ ] **T158.5 peers.json under a lock** · XS · D177
   - AC: every change of peers.json holds `peers.lock`; a test: concurrent adds all stay.
 - [ ] **T158.6 A broken state.json is kept aside** · XS · D177

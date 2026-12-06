@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -334,5 +335,30 @@ func TestLinkedNewAgent(t *testing.T) {
 	time.Sleep(3 * time.Second) // the watcher's polls
 	if st := h.readFile(stateFile); !strings.Contains(st, `"session":"`+session+`"`) || strings.Contains(st, "@other-box") {
 		t.Errorf("the here agent's folder among the linked computer's projects:\n%s", st)
+	}
+
+	// Removed (D176): the here agent's project closes, its folder goes;
+	// the projects of this computer stay.
+	here := ""
+	for _, l := range strings.Split(h.mustEngine("list-sessions", "-F", "#{session_name}\t#{session_path}"), "\n") {
+		if f := strings.Split(l, "\t"); len(f) == 2 && f[1] == dir {
+			here = f[0]
+		}
+	}
+	if here == "" {
+		t.Fatal("no session for the here agent's folder")
+	}
+	h.mustImux("peer", "rm", "other-box")
+	h.waitFor("the here agent's project closed", 15*time.Second, func() bool {
+		return !strings.Contains("\n"+h.mustEngine("list-sessions", "-F", "#{session_name}")+"\n", "\n"+here+"\n")
+	})
+	if !strings.Contains(h.mustEngine("list-sessions", "-F", "#{session_name}"), session) {
+		t.Error("this computer's own project closed")
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".imux-remote")); !os.IsNotExist(err) {
+		t.Errorf("the marker stayed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "CLAUDE.md")); !os.IsNotExist(err) {
+		t.Errorf("CLAUDE.md stayed: %v", err)
 	}
 }

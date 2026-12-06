@@ -392,7 +392,7 @@ var tr = map[string]string{
 	"peer.do_disconnect":               "Bağlantıyı kes",
 	"peer.do_connect":                  "Bağlan",
 	"peer.do_remove":                   "Kaldır…",
-	"peer.remove_title":                "%s kaldırılsın mı? Yeniden bağlamak için yeni link gerekir.",
+	"peer.remove_title":                "%s kaldırılsın mı? Buradan onun projelerinde çalışan ajanların da durur (konuşmaları History'de kalır); yeniden bağlamak için yeni link gerekir.",
 	"peer.remove_yes":                  "Kaldır",
 	"peer.refused_short":               "reddedildi",
 	"link.title":                       "Başka bir bilgisayara bağlan",

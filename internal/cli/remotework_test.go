@@ -140,3 +140,55 @@ func TestRemoteFolder(t *testing.T) {
 		t.Errorf("folderName %q", n)
 	}
 }
+
+// TestClearHereFolders (D176): removing a linked computer takes out of its
+// here folders what i-mux wrote, and the folders left empty; a file someone
+// else put there, an instruction file changed since, and another computer's
+// folders stay.
+func TestClearHereFolders(t *testing.T) {
+	testutil.Isolate(t)
+	clean, err := remoteFolder(remoteWork{Peer: "box", Session: "api-1", Project: "api"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept, err := remoteFolder(remoteWork{Peer: "box", Session: "web-1", Project: "web"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs := filepath.Join(kept, "notes.txt")
+	testutil.WriteFile(t, theirs, []byte("mine"))
+	edited := filepath.Join(kept, "AGENTS.md")
+	testutil.WriteFile(t, edited, []byte("my own words"))
+	other, err := remoteFolder(remoteWork{Peer: "other", Session: "api-1", Project: "api"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	clearHereFolders("box")
+	if _, err := os.Stat(clean); !os.IsNotExist(err) {
+		t.Errorf("an emptied folder stayed: %v", err)
+	}
+	for _, p := range []string{theirs, edited} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("%s went: %v", p, err)
+		}
+	}
+	for _, f := range []string{remoteMarker, "CLAUDE.md", "GEMINI.md"} {
+		if _, err := os.Stat(filepath.Join(kept, f)); !os.IsNotExist(err) {
+			t.Errorf("%s stayed in the kept folder", f)
+		}
+	}
+	if rw, _ := remoteWorkAt(other); rw == nil || rw.Peer != "other" {
+		t.Error("another computer's folder was touched")
+	}
+
+	// Its files gone, the computer's folder goes too.
+	_ = os.Remove(theirs)
+	_ = os.Remove(edited)
+	_ = os.Remove(kept)
+	clearHereFolders("box")
+	if _, err := os.Stat(filepath.Join(RemoteDir(), "box")); !os.IsNotExist(err) {
+		t.Errorf("the computer's empty folder stayed: %v", err)
+	}
+	clearHereFolders("nobody") // nothing there: nothing happens
+}

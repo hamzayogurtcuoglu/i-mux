@@ -337,3 +337,79 @@ func ensureSelfMCP(ctx context.Context, e *Env, cli string) error {
 	defer cancel()
 	return s.Add(ctx, cli, sp)
 }
+
+// endHereWork ends this computer's here agents on the linked computer name,
+// removed (D176): their projects close (their conversations stay in
+// History) and their folders lose what i-mux wrote there.
+func endHereWork(c *machineCmd, name string) {
+	mine := hereSessions(c, name) // while their markers say whose they are
+	clearHereFolders(name)        // before closing: that may end this very command
+	for _, s := range mine {
+		_ = c.w.CloseProject(c.ctx, s)
+	}
+	clearHereFolders(name) // again: a folder in use could not go (Windows)
+}
+
+// hereSessions are the projects of the here agents on the linked computer
+// name: their folders' markers name it. The project this command runs in,
+// if one of them, comes last.
+func hereSessions(c *machineCmd, name string) []string {
+	out, err := c.w.T.Run(c.ctx, engine.Cmd{"list-sessions", "-F", "#{session_name}\t#{session_path}"})
+	if err != nil {
+		return nil
+	}
+	own := ""
+	if pane := engine.PaneOfEnv(); pane != "" {
+		if o, err := c.w.T.Run(c.ctx, engine.Cmd{"display-message", "-p", "-t", pane, "#{session_name}"}); err == nil {
+			own = strings.TrimSpace(o)
+		}
+	}
+	var mine []string
+	last := ""
+	for _, r := range engine.Rows(out, 2) {
+		if rw, _ := remoteWorkAt(r[1]); rw != nil && rw.Peer == name {
+			if r[0] == own {
+				last = r[0]
+				continue
+			}
+			mine = append(mine, r[0])
+		}
+	}
+	if last != "" {
+		mine = append(mine, last)
+	}
+	return mine
+}
+
+// clearHereFolders takes out of the here agents' folders of the linked
+// computer name what i-mux wrote there (D176): the marker, and the
+// instruction files while they are as i-mux wrote them; then each folder
+// left empty, and the computer's folder when empty. Anything else (an
+// agent's or the user's file) stays, with its folder.
+func clearHereFolders(name string) {
+	peerDir := filepath.Join(RemoteDir(), folderName(name))
+	ents, err := os.ReadDir(peerDir)
+	if err != nil {
+		return
+	}
+	for _, e := range ents {
+		if !e.IsDir() {
+			continue
+		}
+		dir := filepath.Join(peerDir, e.Name())
+		rw, _ := remoteWorkAt(dir)
+		if rw == nil || rw.Peer != name {
+			continue
+		}
+		text := remoteInstructions(*rw)
+		for _, f := range []string{"AGENTS.md", "CLAUDE.md", "GEMINI.md"} {
+			p := filepath.Join(dir, f)
+			if b, err := os.ReadFile(p); err == nil && string(b) == text {
+				_ = os.Remove(p)
+			}
+		}
+		_ = os.Remove(filepath.Join(dir, remoteMarker))
+		_ = os.Remove(dir) // only when empty
+	}
+	_ = os.Remove(peerDir) // only when empty
+}

@@ -403,7 +403,8 @@ Neither is offered while you only watch. `imux peer agent <computer> <session> <
 
 In **Remote**, OTHER COMPUTERS lists it as one row: click it, or right-click its title in Agents,
 for **Disconnect** (its tabs close; **Connect** follows it again, without a new link) or
-**Remove…** (it leaves Agents; a new link is needed to link it again). `imux peer ls`, `imux peer
+**Remove…** (it leaves Agents, and your agents working on its projects from here stop, their
+conversations kept in History; a new link is needed to link it again). `imux peer ls`, `imux peer
 disconnect|connect|rm <name>`. Only colors come through from its screen: no other escape
 sequence it sends reaches your terminal.
 

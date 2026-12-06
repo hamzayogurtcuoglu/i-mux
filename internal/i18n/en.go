@@ -391,7 +391,7 @@ var en = map[string]string{
 	"peer.do_disconnect":               "Disconnect",
 	"peer.do_connect":                  "Connect",
 	"peer.do_remove":                   "Remove…",
-	"peer.remove_title":                "Remove %s? A new link is needed to link it again.",
+	"peer.remove_title":                "Remove %s? Your agents working on its projects from here stop too (their conversations stay in History); a new link is needed to link it again.",
 	"peer.remove_yes":                  "Remove",
 	"peer.refused_short":               "refused",
 	"link.title":                       "Link another computer",
