@@ -6,6 +6,31 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.100.5] - 2026-12-06
+
+### Fixed
+
+- **Background processes no longer act for the pane that started them.** The Remote server, the
+  limit watcher, the web server and scheduled jobs kept the environment of wherever they were
+  started: turned on from an agent's pane, the Remote server ran a here agent's `remote_run`
+  commands with that pane's id and that agent's session variables. They now start without them.
+- **`remote_run`'s timeout stops everything the command started**, not just its shell: a test
+  runner or build it launched no longer keeps running on the other computer.
+- **An update no longer cuts a running remote command.** The Remote server restarts onto a new
+  binary once no `remote_run` command runs (at the latest after the longest one could take), and
+  starting i-mux with that binary leaves it to do so.
+- **Removing a linked computer stops your agents working on its projects from here** and clears
+  what i-mux wrote in their folders (your own files there stay). The confirmation says so.
+- **Linked computers' changes are saved one at a time**: two at once (linking, disconnecting,
+  removing) no longer undo each other, and a removed computer's state no longer comes back.
+- **A `state.json` that cannot be read is kept as `state.json.broken`** before it is replaced,
+  so pins, names and recent folders in it can still be recovered.
+
+### Changed
+
+- **`imux peer` and `imux machine` alone list** their computers, as `imux remote` alone shows
+  its state, instead of printing their usage as an error.
+
 ## [0.100.4] - 2026-12-06
 
 ### Changed
