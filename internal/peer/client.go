@@ -184,6 +184,8 @@ type Message struct {
 	Computer string `json:"computer"`
 	Version  string `json:"version"`
 	Term     bool   `json:"term"` // it can show a project's whole window (D168)
+	// Clis are its installed agent CLIs, a new agent's there (D116, D170).
+	Clis []phone.CLI `json:"clis"`
 	// agents
 	Projects []phone.Project `json:"projects"`
 	// screen

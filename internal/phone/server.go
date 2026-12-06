@@ -204,6 +204,7 @@ type Server struct {
 	unlocked   map[string]time.Time    // device → when its unlock ends
 	saves      map[string]*pendingSave // device → its save arriving (D127)
 
+	rw      rwWrites                 // the remote work's writes arriving (D170)
 	streams map[string]chan struct{} // named stream (watchKey) → its wake-up (D168)
 	terms   map[string]*term         // named stream → its whole window's client
 }
@@ -369,6 +370,11 @@ type Cmd struct {
 	Data string `json:"data,omitempty"`
 	Cols int    `json:"cols,omitempty"`
 	Rows int    `json:"rows,omitempty"`
+	// From, Command and Timeout are the remote work's (D170): rw-read's
+	// first line, rw-exec's command and its timeout in seconds.
+	From    int    `json:"from,omitempty"`
+	Command string `json:"command,omitempty"`
+	Timeout int    `json:"timeout,omitempty"`
 }
 
 // A save from the phone comes in parts (D127): a relay takes 64 KiB a
@@ -483,6 +489,9 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 	switch c.Op {
 	case "term-open", "term-in", "term-size", "term-close":
 		s.termCmd(w, ctx, d, c) // the whole window (D168)
+		return
+	case "rw-list", "rw-read", "rw-write", "rw-exec":
+		s.remoteWork(w, r, k, d, c) // another computer's agent on a project (D170)
 		return
 	case "watch":
 		s.mu.Lock()

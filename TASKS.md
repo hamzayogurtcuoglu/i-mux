@@ -1017,11 +1017,15 @@ slow (about a second).
 User request: use this computer's Claude (any CLI) on a linked computer's project; when a new agent
 is opened for a linked computer, ask whether it runs there or here on its files.
 
-- [ ] **T153.1 The other computer's side: rw-list, rw-read, rw-write, rw-exec** · M · D170
+- [x] **T153.1 The other computer's side: rw-list, rw-read, rw-write, rw-exec** · M · D170
   - AC: paths inside the project (new files' folders made inside it); writes in parts, put
     together, written beside and renamed; exec with a timeout and a cut output, `sh -c` /
     `cmd /C` behind build tags; a guest refused all, a read-only pairing lists and reads only;
     hello's `clis` kept in the linked computer's state; tests.
+  - Status: `internal/phone/remotework.go` (`remoteWork`, `rwRead`, `insideNew`, `writeText`,
+    `rwExec`, `capped`), `shell_other.go` / `shell_windows.go`; `peer.State.Clis`, `CleanClis`.
+    `TestRemoteWork`, `TestRemoteWorkLimits` (".." stops at the project's folder, a link out of
+    it and .git are refused).
 - [ ] **T153.2 The remote tools in i-mux's MCP server** · M · D170
   - AC: `.imux-remote` honoured only under `~/.imux/remote/`; four tools more, their calls over
     the pairing; the instructions say where the project is; tests with a fake remote.

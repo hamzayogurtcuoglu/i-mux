@@ -207,6 +207,24 @@ type State struct {
 	Guest    bool `json:"guest,omitempty"`
 	// Term: it shows a project's whole window (D168).
 	Term bool `json:"term,omitempty"`
+	// Clis are its installed agent CLIs (D170), cleaned.
+	Clis []phone.CLI `json:"clis,omitempty"`
+}
+
+// CleanClis are a computer's CLIs as it sent them, cleaned and bounded.
+func CleanClis(cs []phone.CLI) []phone.CLI {
+	var out []phone.CLI
+	for _, c := range cs {
+		if len(out) == 16 {
+			break
+		}
+		id, name := machine.Clean(c.ID), machine.Clean(c.Name)
+		if id == "" || strings.ContainsAny(id, " /\\") || id == "shell" {
+			continue
+		}
+		out = append(out, phone.CLI{ID: id, Name: name})
+	}
+	return out
 }
 
 // StateFile is where a linked computer's State is kept.
