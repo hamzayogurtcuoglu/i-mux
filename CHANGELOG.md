@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.100.1] - 2026-12-06
+
 ### Added
 
 - **A + on a linked computer's project** opens New agent… (there, or here on its files), no
