@@ -94,7 +94,7 @@ func TestMachines(t *testing.T) {
 		cmd := exec.Command(h.Bin, "__watch", "stop")
 		cmd.Env = append(os.Environ(), remoteEnv...)
 		_ = cmd.Run()
-		_ = exec.Command(h.Engine, "-L", sock, "kill-server").Run()
+		testutil.StopEngine(h.Engine, sock)
 	})
 	remote("claude", "-d")
 	// Its agent's state is set by hand: no watcher of its own.

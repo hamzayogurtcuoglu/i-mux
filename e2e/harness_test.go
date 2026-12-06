@@ -31,11 +31,13 @@ func engineBin(t *testing.T) string {
 		if st, err := os.Stat(b); err != nil || st.IsDir() || !executable(st) {
 			t.Fatalf("IMUX_ENGINE_BIN %s is not an executable file", b)
 		}
+		testutil.SweepEngines(b) // what cut runs left (D177)
 		return b
 	}
 	if bin := os.Getenv("IMUX_E2E_BIN"); bin != "" {
 		p := filepath.Join(filepath.Dir(bin), "imux-core"+exeSuffix)
 		if st, err := os.Stat(p); err == nil && executable(st) {
+			testutil.SweepEngines(p) // what cut runs left (D177)
 			return p
 		}
 	}
@@ -153,7 +155,7 @@ func newH(t *testing.T, extraConfig string) *H {
 			h.dumpPanes() // while the server still runs
 		}
 		_ = exec.Command(h.Bin, "__watch", "stop").Run()
-		_ = exec.Command(h.Engine, "-L", h.Socket, "kill-server").Run()
+		testutil.StopEngine(h.Engine, h.Socket) // its socket file too (D177)
 		h.waitQuiet()
 		h.checkBins()
 		if failed {

@@ -301,7 +301,7 @@ func realClient(t *testing.T) *Client {
 	t.Helper()
 	testutil.SkipOnWindows(t, "its panes run sh and sleep; the engine's Windows tests are i-mux-core's and the e2e suite's")
 	c := &Client{Bin: testutil.Engine(t), Socket: "imux-test-" + randHex(t), Config: os.DevNull, Runner: ExecRunner{}}
-	t.Cleanup(func() { _, _ = c.Do(Cmd{"kill-server"}) })
+	t.Cleanup(func() { testutil.StopEngine(c.Bin, c.Socket) })
 	return c
 }
 

@@ -28,6 +28,7 @@ var (
 func Engine(t testing.TB) string {
 	t.Helper()
 	if b := oldnames.Env("BIN"); b != "" {
+		SweepEngines(b)
 		return b
 	}
 	engineOnce.Do(func() {
@@ -47,6 +48,7 @@ func Engine(t testing.TB) string {
 	if engineErr != nil {
 		t.Skipf("no engine to test with: %v", engineErr)
 	}
+	SweepEngines(enginePath)
 	return enginePath
 }
 

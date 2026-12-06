@@ -920,7 +920,7 @@ func realEngine(t *testing.T) *engine.Client {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	c := &engine.Client{Bin: testutil.Engine(t), Socket: "imux-sidebar-test-" + hex.EncodeToString(b), Config: os.DevNull, Runner: engine.ExecRunner{}}
-	t.Cleanup(func() { _, _ = c.Do(engine.Cmd{"kill-server"}) })
+	t.Cleanup(func() { testutil.StopEngine(c.Bin, c.Socket) })
 	return c
 }
 

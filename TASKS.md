@@ -1062,10 +1062,16 @@ without breaking anything.
 - [x] **T158.7 `imux peer` and `imux machine` alone list** · XS · D177
   - AC: both print their list; tests.
   - Status: no argument is `ls`. `TestAloneLists` (fails without it).
-- [ ] **T158.8 Tests clean up after themselves** · S · D177
+- [x] **T158.8 Tests clean up after themselves** · S · D177
   - AC: a stopped test engine's socket file is removed; a test binary sweeps test servers and
     sockets older than an hour, and the engines built more than an hour ago; a test of the sweep
     (a fresh one stays).
+  - Status: `testutil.StopEngine` (the e2e harness, the machines e2e, the engine's and the
+    sidebar's real clients) and `testutil.SweepEngines` (from `testutil.Engine` and the e2e
+    `engineBin`); only `imux-test-*` and `imux-sidebar-test-*` sockets, a socket removed only
+    once nothing answers on it. `TestSweepSockets`, `TestSweepStopsLeftServer` (fails without the
+    stop), `TestStopEngineRemovesSocket`, `TestSweepBuilt`. Its first run here cleared about 10,500
+    socket files, two left test servers with their watchers and agents, and 179 built engines.
 - [ ] **T158.9 Dead code** · XS
   - AC: `rwWrite.size` and the translation keys nothing uses removed; `make ci`.
 
