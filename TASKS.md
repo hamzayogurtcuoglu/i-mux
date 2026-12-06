@@ -1012,6 +1012,43 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M158: Fixes from a review (added 2026-12-06)
+
+The owner asked for a review of the app and for each problem found to be fixed, surely and
+without breaking anything.
+
+- [ ] **T158.1 Detached processes start clean** · S · D175
+  - AC: the Remote server, the watcher, the web server and a scheduled run start without
+    `TMUX`, `TMUX_PANE`, `IMUX_PANE`, `IMUX_AGENT` and the agent session markers; the user's
+    own variables stay; unit tests (the filter; the server's command gets it); e2e: a
+    `remote_run`-like command of a server turned on from a pane does not see the pane.
+- [ ] **T158.2 `remote_run`'s timeout ends what it started** · S · D175
+  - AC: the command runs in a group of its own; the timeout ends the group;
+    `KillGroupOnCancel` keeps a command's own process attributes (Windows' command line); a
+    unit test: a child started by the shell is gone after the timeout.
+- [ ] **T158.3 An update waits for running remote commands** · M · D175
+  - AC: the server restarts on a new binary once no `remote_run` runs, at the latest
+    `RWMaxTimeout` + 1 min after it saw it; `server.json` has `follows` and `exe`; `Ensure`
+    leaves a following server of the same binary to restart itself, and restarts the others as
+    before; unit tests for each.
+- [ ] **T158.4 Removing a linked computer ends its here agents** · M · D176
+  - AC: `imux peer rm` closes that computer's here projects and clears what i-mux wrote in their
+    folders, leaving other files; the confirmation says so; unit tests (the cleanup keeps a
+    stranger's file); e2e: a here agent's project is gone after `peer rm`.
+- [ ] **T158.5 peers.json under a lock** · XS · D177
+  - AC: every change of peers.json holds `peers.lock`; a test: concurrent adds all stay.
+- [ ] **T158.6 A broken state.json is kept aside** · XS · D177
+  - AC: `state.Update` copies an unparsable state.json to `state.json.broken` before writing;
+    a test.
+- [ ] **T158.7 `imux peer` and `imux machine` alone list** · XS · D177
+  - AC: both print their list; tests.
+- [ ] **T158.8 Tests clean up after themselves** · S · D177
+  - AC: a stopped test engine's socket file is removed; a test binary sweeps test servers and
+    sockets older than an hour, and the engines built more than an hour ago; a test of the sweep
+    (a fresh one stays).
+- [ ] **T158.9 Dead code** · XS
+  - AC: `rwWrite.size` and the translation keys nothing uses removed; `make ci`.
+
 ## M157: The phone server is the Remote server (added 2026-12-06)
 
 The owner asked that the server's name say what it is: phones, other computers and the remote
