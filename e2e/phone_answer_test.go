@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,13 +22,17 @@ import (
 func TestPhoneAnswer(t *testing.T) {
 	h := newH(t, "")
 	raw := "stty -icanon -echo min 1 time 0\n"
-	prompt := "printf 'Do you want to proceed?\\n" +
-		"❯ 1. Yes\\n" +
-		"  2. Yes, and do not ask again for this session\\n" +
-		"  3. No, and tell Claude what to do differently (esc)\\n'\n"
-	h.control("claude", raw+prompt+
+	prompt := func(q string) string {
+		return "printf '" + q + "\\n" +
+			"❯ 1. Yes\\n" +
+			"  2. Yes, and do not ask again for this session\\n" +
+			"  3. No, and tell Claude what to do differently (esc)\\n'\n"
+	}
+	// The second prompt's question is its own, so that the test hashes it
+	// and not what is left of the first before the screen is cleared.
+	h.control("claude", raw+prompt("Do you want to proceed?")+
 		"ch=$(head -c 1); printf '%s' \"$ch\" >\"$log/$agent-$n.first\"; clear\n"+
-		prompt+
+		prompt("Do you want to make this second edit?")+
 		"ch=$(head -c 1); printf '%s' \"$ch\" >\"$log/$agent-$n.second\"; clear\n"+
 		"sleep 60\n")
 	pane := h.startSession("claude")
@@ -50,6 +55,9 @@ func TestPhoneAnswer(t *testing.T) {
 	h.waitFor("Allow pressed 1", 10*time.Second, func() bool { return key("first") == "1" })
 
 	h.waitFor("the second prompt", 10*time.Second, func() bool {
+		if !strings.Contains(h.capture(pane), "second edit") {
+			return false
+		}
 		hash, _ = eng.PromptHash(ctx, pane)
 		return hash != ""
 	})
