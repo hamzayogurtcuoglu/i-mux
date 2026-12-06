@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.100.4] - 2026-12-06
+
 ### Changed
 
 - **The phone server is now the Remote server.** It serves phones, your other computers and the
