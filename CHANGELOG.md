@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The phone server is now the Remote server.** It serves phones, your other computers and the
+  remote tools, so its background process is `imux __remote-serve` (was `__phone-serve`, still
+  accepted) and its messages say "Remote server". Pairings are kept: nothing to pair again.
+
 ## [0.100.3] - 2026-12-06
 
 ### Fixed

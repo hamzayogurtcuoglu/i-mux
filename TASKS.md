@@ -1017,10 +1017,12 @@ slow (about a second).
 The owner asked that the server's name say what it is: phones, other computers and the remote
 tools all reach it.
 
-- [ ] **T157.1 `__remote-serve`** · XS · D174
+- [x] **T157.1 `__remote-serve`** · XS · D174
   - AC: the server starts as `imux __remote-serve` and restarts with a new binary under that
     name; `__phone-serve` stays a hidden alias; its messages say "the Remote server"; its folder
     and package unchanged; a test.
+  - Status: `phone.ServeCommand`; `Ensure` and the restart (D171) use it; `__phone-serve`
+    registered beside it. `TestRemoteServeName`.
 
 ## M156: A linked computer's agent shows its cursor (added 2026-12-06)
 

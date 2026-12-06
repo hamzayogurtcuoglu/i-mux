@@ -38,6 +38,13 @@ func init() {
 		Run:    runPhone,
 	})
 	register(&command{
+		Name:   phone.ServeCommand,
+		Hidden: true,
+		Run:    runPhoneServe,
+	})
+	// Its name before D174: a server an older i-mux started restarts with
+	// a new binary under it (D171).
+	register(&command{
 		Name:   "__phone-serve",
 		Hidden: true,
 		Run:    runPhoneServe,
@@ -253,7 +260,7 @@ func phoneRelayStatus(e *Env, st *phone.Store) {
 	fmt.Fprintf(e.Stdout, "  %s/%s/  (%s, %s: %s)\n", phone.AppBase(), phone.AppVersion(ver), r.URL, i18n.T("phone.via_relay"), state)
 }
 
-// runPhoneServe is the server (`imux __phone-serve`, started by `imux phone
+// runPhoneServe is the Remote server (`imux __remote-serve`, D174; started by `imux phone
 // on`).
 func runPhoneServe(_ *Env, _ []string) error {
 	eng := &phone.CoreEngine{T: engine.New(paths.EngineConf())}
@@ -296,7 +303,8 @@ func runPhoneServe(_ *Env, _ []string) error {
 		return phone.Serve(ctx, phone.DefaultStore(), eng, look)
 	})
 	if upgraded {
-		return stamp.Exec(os.Args)
+		// The new binary, under the server's name now (D174).
+		return stamp.Exec([]string{os.Args[0], phone.ServeCommand})
 	}
 	return err
 }

@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
 )
 
 // TestUntilUpgraded (D171): the phone server runs until a new binary is
@@ -25,5 +27,19 @@ func TestUntilUpgraded(t *testing.T) {
 	up, err = untilUpgraded(context.Background(), func() bool { return false }, time.Millisecond, func(context.Context) error { return boom })
 	if up || !errors.Is(err, boom) {
 		t.Fatalf("own end: %v %v", up, err)
+	}
+}
+
+// TestRemoteServeName (D174): the server is `__remote-serve`, the name it
+// is started and restarted under; `__phone-serve`, from before, runs it too.
+func TestRemoteServeName(t *testing.T) {
+	if phone.ServeCommand != "__remote-serve" {
+		t.Fatalf("ServeCommand %q", phone.ServeCommand)
+	}
+	for _, name := range []string{"__remote-serve", "__phone-serve"} {
+		c := commands[name]
+		if c == nil || !c.Hidden || c.Run == nil {
+			t.Errorf("%s: %+v", name, c)
+		}
 	}
 }

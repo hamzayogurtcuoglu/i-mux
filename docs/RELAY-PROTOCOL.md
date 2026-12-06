@@ -1,7 +1,7 @@
 # The relay protocol, v1
 
 A relay lets a phone reach i-mux's phone server (D104) from anywhere, through a server the user
-runs (D115). i-mux's computer side (`imux phone relay`, `imux __phone-serve`) and `imux-relay`
+runs (D115). i-mux's computer side (`imux phone relay`, `imux __remote-serve`) and `imux-relay`
 ([i-mux-relay](https://github.com/hamzayogurtcuoglu/i-mux-relay)) both follow this document;
 neither imports the other's code. A change that an older relay or an older i-mux would not
 understand is a new version (v2), never a change to v1.

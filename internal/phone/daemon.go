@@ -215,7 +215,11 @@ func listen(host string, port int) (net.Listener, error) {
 	return net.Listen("tcp", net.JoinHostPort(host, "0"))
 }
 
-// Ensure starts the server (`self __phone-serve`, detached) unless it runs;
+// ServeCommand is the Remote server's command: `imux __remote-serve` (D174,
+// before it `__phone-serve`, still taken).
+const ServeCommand = "__remote-serve"
+
+// Ensure starts the server (`self __remote-serve`, detached) unless it runs;
 // a server of another i-mux version (an update installed while it ran) is
 // stopped and started again from this one (D163).
 func (s *Store) Ensure(self string) (*Info, error) {
@@ -234,7 +238,7 @@ func (s *Store) Ensure(self string) (*Info, error) {
 	}
 	defer logf.Close()
 	cmd, err := sysx.StartDetachedCmd(func() *exec.Cmd {
-		c := exec.Command(self, "__phone-serve")
+		c := exec.Command(self, ServeCommand)
 		c.Stdin, c.Stdout, c.Stderr = nil, nil, logf
 		return c
 	})
@@ -247,7 +251,7 @@ func (s *Store) Ensure(self string) (*Info, error) {
 	for time.Now().Before(deadline) {
 		select {
 		case err := <-exited:
-			return nil, fmt.Errorf("the phone server stopped: %v (see %s)", err, paths.Shorten(logf.Name()))
+			return nil, fmt.Errorf("the Remote server stopped: %v (see %s)", err, paths.Shorten(logf.Name()))
 		case <-time.After(30 * time.Millisecond):
 		}
 		if i := s.Running(); i != nil && i.PID == cmd.Process.Pid {
@@ -255,7 +259,7 @@ func (s *Store) Ensure(self string) (*Info, error) {
 		}
 	}
 	_ = cmd.Process.Kill()
-	return nil, errors.New("the phone server did not start")
+	return nil, errors.New("the Remote server did not start")
 }
 
 // StopServer ends the running server, if any.
