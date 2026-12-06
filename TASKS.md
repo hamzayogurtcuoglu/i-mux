@@ -1012,6 +1012,19 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M155: The last tab's × keeps the project; a here agent once (added 2026-12-06)
+
+User report on v0.100.1: closing a here agent's tab closed its project, where "No agents" was
+expected; and with this computer linked to itself the here agent was listed twice, its second row
+opening another left panel.
+
+- [ ] **T155.1 The last tab's × leaves "No agents"** · S · D172
+  - AC: `CloseTab` of the only tab stops its panes and leaves the "No agents" pane; the
+    confirmation says the project stays; e2e.
+- [ ] **T155.2 A here agent's folder is not a linked computer's project** · S · D172
+  - AC: the phone server marks projects under `~/.imux/remote/`; `peer.Projects` leaves them out;
+    tests.
+
 ## M154: The phone server follows an update; a + for a linked project's new agent (added 2026-12-06)
 
 User report on v0.100.0: a "here" agent's remote tools all failed with "the other computer answered
