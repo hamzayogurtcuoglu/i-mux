@@ -1012,6 +1012,41 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M159: Follow-ups from the second review (added 2026-12-06)
+
+What a second look at the app, its CI history and the engine's nightly runs found after M158.
+Open features already planned elsewhere (M122 worktrees and PRs, M110 Arena, second opinion,
+recipes and broadcast, T115.5 phone notifications, T134.2) and the owner's own checks (T7.4,
+T124.9, T90.10, T112.5, T115.7) stay where they are.
+
+- [ ] **T159.1 The engine keeps up under load** · M · deps: i-mux-core C12.14
+  - AC: i-mux pins an engine whose nightly soak passes on Linux and macOS (i-mux-core C12.14).
+  - Why: the engine's 1-hour soak failed two nights in a row (2026-12-05 on Linux, 2026-12-06 on
+    macOS, both before C12.13): on macOS the server's loop did not answer for over a minute at
+    45 min; on Linux its event queue filled (18 → 256 of 256) and attached clients grew 2 → 21.
+    The goroutine dump shows the loop waiting in `render.Compose` for a pane's lock while the
+    pane readers hold it parsing heavy output: the loop falls behind the output. The last good
+    night (2026-12-04 04:25 UTC) came before i-mux-core C12.9–C12.11, a lead, not a finding.
+- [ ] **T159.2 Flaky e2e tests** · S
+  - AC: `TestTabStrip` and `TestRemovedDeviceSeesNothing` find the cause of their red runs and
+    wait for the state they check, not for time; each run 30 times in a row here, and CI green.
+  - Why: they turned release CI red and passed on a rerun (`TestTabStrip` in v0.100.2's run,
+    `TestRemovedDeviceSeesNothing` around v0.98.0). M158 fixed the same kind in `TestPhoneAnswer`
+    and `TestSidebar`.
+- [ ] **T159.3 The Remote server rests when idle** · S
+  - AC: the Remote server waits for events (a change, a request, a timer that is due) instead of
+    looking every 250 ms; its idle CPU measured before and after.
+  - Why: it is always on (it serves the phone and linked computers), so its polling costs a
+    little CPU all day, on every computer.
+- [ ] **T159.4 Less memory per pane** · S · deps: i-mux-core C12.16
+  - AC: i-mux pins an engine with less memory per filled pane (i-mux-core C12.16).
+  - Why: the engine's benchmark measures 30.3 MiB per pane with a full 50,000-line history
+    against tmux's 24.8 MiB: within the 2× target, but i-mux keeps many panes open.
+- [ ] **T159.5 A bound on a pane's waiting input** · XS · deps: i-mux-core C12.15
+  - AC: i-mux pins an engine that bounds a pane's pending input (i-mux-core C12.15).
+  - Why: since C12.13 (T158.12) input to a program that never reads it waits in memory without
+    a limit, as in tmux; a stuck program fed a large paste should not grow the engine forever.
+
 ## M158: Fixes from a review (added 2026-12-06)
 
 The owner asked for a review of the app and for each problem found to be fixed, surely and
