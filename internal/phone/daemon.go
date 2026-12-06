@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/version"
@@ -219,6 +220,15 @@ func listen(host string, port int) (net.Listener, error) {
 // before it `__phone-serve`, still taken).
 const ServeCommand = "__remote-serve"
 
+// serveCmd is the server's command: away from the pane that starts it
+// (D175), its errors to logf.
+func serveCmd(self string, logf *os.File) *exec.Cmd {
+	c := exec.Command(self, ServeCommand)
+	c.Env = engine.DetachedEnv(os.Environ())
+	c.Stdin, c.Stdout, c.Stderr = nil, nil, logf
+	return c
+}
+
 // Ensure starts the server (`self __remote-serve`, detached) unless it runs;
 // a server of another i-mux version (an update installed while it ran) is
 // stopped and started again from this one (D163).
@@ -237,11 +247,7 @@ func (s *Store) Ensure(self string) (*Info, error) {
 		return nil, err
 	}
 	defer logf.Close()
-	cmd, err := sysx.StartDetachedCmd(func() *exec.Cmd {
-		c := exec.Command(self, ServeCommand)
-		c.Stdin, c.Stdout, c.Stderr = nil, nil, logf
-		return c
-	})
+	cmd, err := sysx.StartDetachedCmd(func() *exec.Cmd { return serveCmd(self, logf) })
 	if err != nil {
 		return nil, err
 	}

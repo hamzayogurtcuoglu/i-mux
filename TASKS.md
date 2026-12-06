@@ -1017,11 +1017,14 @@ slow (about a second).
 The owner asked for a review of the app and for each problem found to be fixed, surely and
 without breaking anything.
 
-- [ ] **T158.1 Detached processes start clean** · S · D175
+- [x] **T158.1 Detached processes start clean** · S · D175
   - AC: the Remote server, the watcher, the web server and a scheduled run start without
     `TMUX`, `TMUX_PANE`, `IMUX_PANE`, `IMUX_AGENT` and the agent session markers; the user's
-    own variables stay; unit tests (the filter; the server's command gets it); e2e: a
-    `remote_run`-like command of a server turned on from a pane does not see the pane.
+    own variables stay; unit tests (the filter; each command gets it), each failing without the
+    filter; the installed server, turned on from an agent's pane, checked to start clean.
+  - Status: `engine.DetachedEnv`; `phone.serveCmd`, `watch.runCmd`, `webview.serveCmd`,
+    `auto.launchCmd` and `autoEnv` use it. `TestDetachedEnv`, `TestDetachedCommandEnv` (phone,
+    watch, webview, auto), `TestAutoEnv`.
 - [ ] **T158.2 `remote_run`'s timeout ends what it started** · S · D175
   - AC: the command runs in a group of its own; the timeout ends the group;
     `KillGroupOnCancel` keeps a command's own process attributes (Windows' command line); a

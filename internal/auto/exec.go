@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 )
@@ -279,11 +280,15 @@ func Launch(self, id string, manual bool) error {
 	if manual {
 		args = append(args, "--manual")
 	}
-	return sysx.StartDetached(func() *exec.Cmd {
-		cmd := exec.Command(self, args...)
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
-		return cmd
-	})
+	return sysx.StartDetached(func() *exec.Cmd { return launchCmd(self, args) })
+}
+
+// launchCmd is a run's command: away from the pane that starts it (D175).
+func launchCmd(self string, args []string) *exec.Cmd {
+	cmd := exec.Command(self, args...)
+	cmd.Env = engine.DetachedEnv(os.Environ())
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
+	return cmd
 }
 
 // DueNow are the schedules to start at now: not paused, not running, their

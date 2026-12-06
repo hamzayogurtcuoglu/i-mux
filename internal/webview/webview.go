@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 )
@@ -262,11 +263,7 @@ func Ensure(ctx context.Context, self, root string) (*Info, error) {
 		return nil, err
 	}
 	defer logf.Close()
-	cmd, err := sysx.StartDetachedCmd(func() *exec.Cmd {
-		cmd := exec.Command(self, "__web-serve", root)
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, logf
-		return cmd
-	})
+	cmd, err := sysx.StartDetachedCmd(func() *exec.Cmd { return serveCmd(self, root, logf) })
 	if err != nil {
 		return nil, err
 	}
@@ -342,4 +339,13 @@ func inject(page []byte) []byte {
 		}
 	}
 	return append(append([]byte{}, page...), tag...)
+}
+
+// serveCmd is the web server's command for root: away from the pane that
+// starts it (D175), its errors to logf.
+func serveCmd(self, root string, logf *os.File) *exec.Cmd {
+	cmd := exec.Command(self, "__web-serve", root)
+	cmd.Env = engine.DetachedEnv(os.Environ())
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, logf
+	return cmd
 }

@@ -94,11 +94,16 @@ func start(self string) error {
 		return err
 	}
 	defer logf.Close()
-	return sysx.StartDetached(func() *exec.Cmd {
-		cmd := exec.Command(self, "__watch", "run")
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, logf
-		return cmd
-	})
+	return sysx.StartDetached(func() *exec.Cmd { return runCmd(self, logf) })
+}
+
+// runCmd is the watcher's command: away from the pane that starts it
+// (D175), its errors to logf.
+func runCmd(self string, logf *os.File) *exec.Cmd {
+	cmd := exec.Command(self, "__watch", "run")
+	cmd.Env = engine.DetachedEnv(os.Environ())
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, logf
+	return cmd
 }
 
 // Stop sends SIGTERM to a running watcher and waits up to 2 s for it.

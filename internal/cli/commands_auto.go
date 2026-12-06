@@ -901,13 +901,13 @@ func lastLine(s string) string {
 	return ""
 }
 
-// autoEnv is a run's environment: i-mux's, without the engine's (it runs on its
-// own), with the agent CLI's PATH and no colors.
+// autoEnv is a run's environment: i-mux's, without what ties it to a pane
+// (it runs on its own, D175), with the agent CLI's PATH and no colors.
 func autoEnv(pathEnv string) []string {
 	var env []string
-	for _, kv := range os.Environ() {
+	for _, kv := range engine.DetachedEnv(os.Environ()) {
 		switch k, _, _ := strings.Cut(kv, "="); k {
-		case engine.EnvSocket, engine.EnvPane, "NO_COLOR":
+		case "NO_COLOR":
 			continue
 		case "PATH":
 			if pathEnv != "" {

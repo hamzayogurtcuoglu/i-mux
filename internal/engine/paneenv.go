@@ -1,6 +1,9 @@
 package engine
 
-import "os"
+import (
+	"os"
+	"strings"
+)
 
 // PaneEnv is what i-mux adds to the environment its processes start with, so
 // the engine's server, every pane in it and every agent i-mux starts have it
@@ -44,3 +47,32 @@ func PaneOfEnv() string { return os.Getenv(EnvPane) }
 
 // SocketOfEnv is EnvSocket's value: "" outside the engine.
 func SocketOfEnv() string { return os.Getenv(EnvSocket) }
+
+// paneOnly are the variables that tie a process to the pane it started in
+// (D175): the engine's, i-mux's, and the session markers an agent CLI gives
+// what it runs (Claude Code's, the ones seen). A user's own setting of an
+// agent CLI (CLAUDE_CODE_GIT_BASH_PATH, CLAUDE_CODE_USE_BEDROCK …) is not one.
+var paneOnly = map[string]bool{
+	EnvSocket: true, EnvPane: true, "IMUX_PANE": true, "IMUX_AGENT": true,
+	"CLAUDECODE": true, "CLAUDE_PID": true, "CLAUDE_EFFORT": true,
+	"CLAUDE_CODE_ENTRYPOINT": true, "CLAUDE_CODE_SESSION_ID": true,
+	"CLAUDE_CODE_MESSAGING_SOCKET": true, "CLAUDE_CODE_MESSAGING_TOKEN": true,
+	"CLAUDE_CODE_EXECPATH": true, "CLAUDE_CODE_CHILD_SESSION": true,
+	"CLAUDE_CODE_CHILD_NOTES_DIR": true, "CLAUDE_CODE_SESSION_ATTENDED": true,
+	"CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS": true,
+}
+
+// DetachedEnv is env without what ties it to a pane (D175): the
+// environment of a process i-mux starts on its own, away from any pane (the
+// Remote server, the watcher, the web server, a scheduled run). A process
+// started from an agent's pane would otherwise act for that pane (an imux
+// command it runs targets it) and carry that agent's session.
+func DetachedEnv(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		if k, _, _ := strings.Cut(kv, "="); !paneOnly[k] {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
