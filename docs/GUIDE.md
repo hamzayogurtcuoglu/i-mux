@@ -386,7 +386,8 @@ Several tabs can be open at once. Right-click an agent or a terminal to close it
 project for a new terminal there, when you are allowed to act. Its agents run on their computer,
 with their accounts: closing a tab, disconnecting or quitting i-mux leaves them running.
 
-Right-click a project → **New agent…** asks where the agent runs:
+A project's **+** (on its row, when you are allowed to act), or right-click → **New agent…**, asks
+where the agent runs:
 
 - **There, on <computer>**: one of the CLIs installed there, started there with its account, as
   its owner would start it.

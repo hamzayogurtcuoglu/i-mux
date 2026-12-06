@@ -171,9 +171,26 @@ func (c *Client) cmd(ctx context.Context, v map[string]any) ([]byte, error) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if err := status(resp.StatusCode); err != nil {
+		if op, _ := v["op"].(string); strings.HasPrefix(op, "rw-") {
+			text, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+			return nil, rwError(resp.StatusCode, strings.TrimSpace(string(text)), err)
+		}
 		return nil, err
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, maxBody))
+}
+
+// rwError is a remote tool's refusal in words (D170, D171): what the other
+// computer said (no such file, only watches…), and for a 400, which an
+// i-mux before 0.100 answers to every rw-*, that its i-mux may be older.
+func rwError(code int, text string, err error) error {
+	switch {
+	case code == http.StatusBadRequest:
+		return errors.New("the other computer refused the request (400): its i-mux may be older than 0.100.0; update it there")
+	case text != "" && (code == http.StatusNotFound || code == http.StatusForbidden || code == http.StatusUnprocessableEntity):
+		return errors.New("the other computer: " + text)
+	}
+	return err
 }
 
 // Message is one of the computer's messages: hello, agents or screen.

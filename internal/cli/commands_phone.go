@@ -19,6 +19,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/qr"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/remotedialog"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/selfexec"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/version"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
@@ -288,7 +289,48 @@ func runPhoneServe(_ *Env, _ []string) error {
 		}
 		return phone.LookOf(cfg.Theme)
 	}
-	return phone.Serve(context.Background(), phone.DefaultStore(), eng, look)
+	// A new imux binary installed: the server stops and starts again with
+	// it (D171), as the watcher does, so no old one answers unseen.
+	stamp := selfexec.Take()
+	upgraded, err := untilUpgraded(context.Background(), stamp.Changed, 5*time.Second, func(ctx context.Context) error {
+		return phone.Serve(ctx, phone.DefaultStore(), eng, look)
+	})
+	if upgraded {
+		return stamp.Exec(os.Args)
+	}
+	return err
+}
+
+// untilUpgraded runs serve until it ends, or until changed (looked at every
+// every) says the binary was replaced: serve's context is then cancelled and
+// waited for, and upgraded is true.
+func untilUpgraded(ctx context.Context, changed func() bool, every time.Duration, serve func(context.Context) error) (upgraded bool, err error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	seen := make(chan struct{})
+	go func() {
+		t := time.NewTicker(every)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if changed() {
+					close(seen)
+					cancel()
+					return
+				}
+			}
+		}
+	}()
+	err = serve(ctx)
+	select {
+	case <-seen:
+		return true, nil
+	default:
+		return false, err
+	}
 }
 
 func phoneOn(e *Env, st *phone.Store, self string) error {

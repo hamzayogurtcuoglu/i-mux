@@ -6,6 +6,20 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A + on a linked computer's project** opens New agent… (there, or here on its files), no
+  right-click needed. It shows when you are allowed to act there.
+
+### Fixed
+
+- **A "here" agent's tools failed with "the other computer answered 400" after an update.** The
+  phone server kept running the version it was started with until imux was started again in a
+  terminal, and that version did not know the remote tools. It now restarts by itself with a new
+  binary, as the background watcher does; phones and linked computers reconnect. A remote tool
+  refused by an older i-mux now says so, and a missing file or folder is said in the other
+  computer's words instead of "not connected to its relay".
+
 ## [0.100.0] - 2026-12-06
 
 ### Added

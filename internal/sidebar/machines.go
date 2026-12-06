@@ -37,6 +37,9 @@ func machineStatus(st machine.State) (string, string) {
 // its commands are `imux peer`'s.
 const peerMark = "peer"
 
+// peerNewAgent is the Section of a linked project's + (D171): New agent….
+const peerNewAgent = "new-agent"
+
 // machineTree is a machine's row and, unless it is folded, its projects
 // and their agents; a machine that is not connected is dimmed as it was
 // last.
@@ -58,8 +61,16 @@ func machineTree(mv MachineView, folded bool, w int, now time.Time, tick int, ic
 		pr.Action.Status = mark
 		if mv.Peer {
 			// A linked computer's project: a click opens its whole window
-			// (D168), a right-click its menu (D165).
-			pr.Action = Action{Kind: ActMachineOpen, Path: mv.Name, Session: p.Session, Status: mark}
+			// (D168), a right-click its menu (D165); its + is New agent…
+			// when this i-mux may start one there (D171).
+			open := Action{Kind: ActMachineOpen, Path: mv.Name, Session: p.Session, Status: mark}
+			pr.Action = open
+			if ok && mv.CanAct && p.NewIn != "" {
+				add := button(ic.Add, muted, Action{Kind: ActMachineMenu, Path: mv.Name, Session: p.Session, Status: mark, Section: peerNewAgent})
+				add.Tip = i18n.T("peer.new_agent")
+				row := remoteProjectRow(mv.Name, p, w-add.W)
+				pr = buttons(w, Cell{Text: row.Text, Action: open}, add)
+			}
 		}
 		out = append(out, dimmed(pr, ok))
 		for _, r := range remotePanes(p) {

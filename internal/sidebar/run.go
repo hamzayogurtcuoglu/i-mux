@@ -1207,6 +1207,9 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 				args = []string{"peer", "project", a.Path, a.Session, "--pane", target}
 			case a.Kind == ActMachineOpen:
 				args = []string{"peer", "open", a.Path, a.Pane, "--pane", target}
+			case a.Section == peerNewAgent && a.Session != "":
+				// Its project's + (D171): New agent… there or here (D170).
+				args = []string{"peer", "agent-menu", a.Path, a.Session, "--pane", target}
 			case a.Pane != "":
 				args = []string{"peer", "item-menu", a.Path, a.Pane, "--pane", target}
 			case a.Session != "":

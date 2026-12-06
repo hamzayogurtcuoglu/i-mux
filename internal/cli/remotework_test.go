@@ -92,6 +92,10 @@ func TestRemoteWorkFolder(t *testing.T) {
 	if err != nil || !failed || !strings.Contains(out, "exit code 2") || !strings.Contains(out, want) {
 		t.Errorf("run %q %v %v", out, failed, err)
 	}
+	// A refusal in the other computer's words (D171), not "not connected".
+	if _, err := rt.List(ctx, "nope"); err == nil || !strings.Contains(err.Error(), "the other computer: no such folder") {
+		t.Errorf("missing folder: %v", err)
+	}
 	// Removed there: the tools say so.
 	pr, _ := peer.Get(name)
 	if err := st.Forget(pr.ID); err != nil {

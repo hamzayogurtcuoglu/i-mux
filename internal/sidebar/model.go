@@ -138,8 +138,9 @@ type MachineView struct {
 	Name  string
 	State machine.State
 	// Peer: a computer linked with its i-mux's link (D161), not over SSH;
-	// ReadOnly: it lets this i-mux watch only.
-	Peer, ReadOnly bool
+	// ReadOnly: it lets this i-mux watch only; CanAct: it lets this i-mux
+	// start agents there (connected, not a guest's, not read only: D171).
+	Peer, ReadOnly, CanAct bool
 }
 
 // ProjectRow is one imux session: a project directory and its panes.
@@ -751,7 +752,8 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 			if x.Off {
 				st.Status = peer.StatusOff
 			}
-			m.Machines = append(m.Machines, MachineView{Name: x.Name, State: st.State, Peer: true, ReadOnly: st.ReadOnly})
+			can := !x.Off && st.Status == machine.StatusOK && !st.Guest && !st.ReadOnly
+			m.Machines = append(m.Machines, MachineView{Name: x.Name, State: st.State, Peer: true, ReadOnly: st.ReadOnly, CanAct: can})
 		}
 	}
 	for _, name := range order {

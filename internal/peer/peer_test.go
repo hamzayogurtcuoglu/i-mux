@@ -289,3 +289,20 @@ func TestEvents(t *testing.T) {
 		cancel()
 	}
 }
+
+// TestRWError (D171): a 400 to a remote tool says the other i-mux may be
+// older; a 404's text is the other computer's words; others stay as they are.
+func TestRWError(t *testing.T) {
+	if err := rwError(400, "bad request", status(400)); !strings.Contains(err.Error(), "older than 0.100.0") {
+		t.Errorf("400: %v", err)
+	}
+	if err := rwError(404, "no such file", status(404)); err.Error() != "the other computer: no such file" {
+		t.Errorf("404: %v", err)
+	}
+	if err := rwError(404, "", status(404)); !errors.Is(err, ErrAway) {
+		t.Errorf("404 without words: %v", err)
+	}
+	if err := rwError(401, "x", status(401)); !errors.Is(err, ErrRefused) {
+		t.Errorf("401: %v", err)
+	}
+}

@@ -1018,11 +1018,16 @@ User report on v0.100.0: a "here" agent's remote tools all failed with "the othe
 400" (this computer linked to itself, its phone server still the one started before the update);
 and the New agent… item was hard to find behind a right-click.
 
-- [ ] **T154.1 The phone server restarts with a new binary** · S · D171
+- [x] **T154.1 The phone server restarts with a new binary** · S · D171
   - AC: `__phone-serve` stops and starts again with the new executable when `selfexec` sees one;
     a 400 to `rw-*` is said as an older i-mux there; a test.
-- [ ] **T154.2 A + on a linked computer's project** · S · D171
+  - Status: `untilUpgraded` in `runPhoneServe` (every 5 s), then `selfexec` `Exec`; `peer.rwError`
+    (a 400: an older i-mux there; a 404, 403 or 422: the other computer's own words).
+    `TestUntilUpgraded`, `TestRWError`, the missing folder in `TestRemoteWorkFolder`.
+- [x] **T154.2 A + on a linked computer's project** · S · D171
   - AC: the row has a + when the pairing may act; its click opens New agent…; a test.
+  - Status: `MachineView.CanAct`; the row's + (`peerNewAgent`) → `peer agent-menu`; in
+    `TestLinkedComputers`.
 
 ## M153: A new agent for a linked computer's project, there or here (added 2026-12-06)
 

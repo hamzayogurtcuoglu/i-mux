@@ -239,6 +239,24 @@ func TestLinkedComputers(t *testing.T) {
 		agent.Status != peerMark || shell.Status != peerMark {
 		t.Errorf("actions head %+v project %+v agent %+v shell %+v", head, project, agent, shell)
 	}
+	// Watching only: no + on its project. Allowed to act: a + at the
+	// row's end is New agent… (D171); the rest of the row still opens it.
+	plusAt := func() (Action, Action) {
+		for _, l := range Render(m, 50, 0, NoItem).Lines {
+			if strings.Contains(Plain(l.Text), "📁 shop") {
+				return l.ActionAt(48), l.ActionAt(10)
+			}
+		}
+		return Action{}, Action{}
+	}
+	if plus, _ := plusAt(); plus.Section == peerNewAgent {
+		t.Errorf("a + while watching only: %+v", plus)
+	}
+	m.Machines[1].CanAct = true
+	if plus, rest := plusAt(); plus.Kind != ActMachineMenu || plus.Section != peerNewAgent || plus.Session != "shop-1" || plus.Status != peerMark || rest.Kind != ActMachineOpen {
+		t.Errorf("the project's + %+v, its row %+v", plus, rest)
+	}
+	m.Machines[1].CanAct = false
 	// Disconnected: its title alone, dimmed.
 	m.Machines[1].State.Status = peer.StatusOff
 	if text := screenText(Render(m, 50, 0, NoItem)); !strings.Contains(text, "🔗 ahmet-pc") || !strings.Contains(text, "○ disconnected") || strings.Contains(text, "📁 shop") {
