@@ -1012,6 +1012,26 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M151: A linked computer's project, whole (added 2026-12-06)
+
+User report: opening a linked computer's project shows one screen, not its window; no git, no
+Continue in. Wanted: nearly the same as being there; then the phone alike.
+
+- [ ] **T151.1 The server attaches a stream client** · M · D168
+  - AC: `term-open`, `term-in`, `term-size`, `term-close` on a named stream; `term` and
+    `term-end` messages on it; refused for a guest, typing refused for a read-only pairing; the
+    client ends with its stream and the device's removal; hello says `term`; tests with a fake
+    attacher.
+- [ ] **T151.2 The untrusted output filtered** · S · D168
+  - AC: a stateful filter keeps text, CSI (not `t`), ESC with one final or a charset, and drops
+    OSC, DCS, APC, PM, SOS and C1, across chunk boundaries; tests.
+- [ ] **T151.3 The tab: `__peer-attach`** · M · D168
+  - AC: raw mode; output filtered to the terminal; input and the mouse sent in order, sizes on
+    resize; reconnects; ends on `term-end`; restores the terminal; `peer project <name>
+    <session>` opens it (sidebar-off, `@imux_peer`, `@imux_remote`); a project's click and an
+    agent's or terminal's click open it when the hello said `term` and the pairing is not a
+    guest's, else as before; e2e with a computer linked to itself.
+
 ## M150: Views of other computers are no terminals; removal on Windows (added 2026-12-06)
 
 User report: with the computer linked to itself, opening its agent made a tab the linked computer
