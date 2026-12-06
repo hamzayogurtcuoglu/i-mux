@@ -263,6 +263,7 @@ func TestLinkedToSelfScreenOnly(t *testing.T) {
 // project of its own.
 func TestLinkedNewAgent(t *testing.T) {
 	h := newH(t, sidebarConfig)
+	t.Setenv("IMUX_HOME", h.Homes.Imux) // the phone server here finds ~/.imux/remote as imux does
 	agent, _ := h.startWithSidebar()
 	h.run("claude", 1)
 	st := &phone.Store{Dir: t.TempDir()}
@@ -317,5 +318,11 @@ func TestLinkedNewAgent(t *testing.T) {
 	}
 	if got := h.readFile(filepath.Join(h.Log, "claude.mcp")); !strings.Contains(got, "mcp add") || !strings.Contains(got, "serve") {
 		t.Errorf("i-mux's MCP server not registered: %q", got)
+	}
+	// The here agent's folder is not one of the linked computer's projects
+	// (D172): it is listed once, here.
+	time.Sleep(3 * time.Second) // the watcher's polls
+	if st := h.readFile(stateFile); !strings.Contains(st, `"session":"`+session+`"`) || strings.Contains(st, "@other-box") {
+		t.Errorf("the here agent's folder among the linked computer's projects:\n%s", st)
 	}
 }

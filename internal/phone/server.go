@@ -40,6 +40,9 @@ type Project struct {
 	Branch  string  `json:"branch,omitempty"`
 	Agents  []Agent `json:"agents"`
 	Shells  []Shell `json:"shells,omitempty"` // its terminals (D119)
+	// Mirror: a here agent's folder, another computer's project (D170): a
+	// linked i-mux leaves it out (D172).
+	Mirror bool `json:"mirror,omitempty"`
 }
 
 // Shell is a project's terminal: a plain pane (D119).

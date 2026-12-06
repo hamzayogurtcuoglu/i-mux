@@ -786,7 +786,7 @@ var en = map[string]string{
 	"close.project_title":              "Close %s? Its %d agents stop; their chats stay in History.",
 	"close.yes_project":                "Yes, close the project",
 	"close.tab_title":                  "Close this tab? Its %d agents stop.",
-	"close.last_tab_title":             "This is the last tab: close the project? Its %d agents stop.",
+	"close.last_tab_title":             "Close the last tab? Its %d agents stop; the project stays open, without agents (close it from Projects).",
 	"close.yes_tab":                    "Yes, close it",
 	"close.done":                       "Closed %s",
 	"close.no_project":                 "No such project: %s",

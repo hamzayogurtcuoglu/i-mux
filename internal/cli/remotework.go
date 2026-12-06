@@ -34,7 +34,7 @@ const remoteMarker = ".imux-remote"
 
 // RemoteDir is where the folders of agents working on linked computers'
 // projects are: only there is a marker taken.
-func RemoteDir() string { return filepath.Join(paths.Home(), "remote") }
+func RemoteDir() string { return paths.Remote() }
 
 // remoteWork is the marker's content.
 type remoteWork struct {

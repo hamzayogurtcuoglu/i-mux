@@ -6,6 +6,15 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Closing the last tab no longer closes the project.** Its agents stop and the project stays
+  open with **No agents**, as when its last agent is closed; the project's own Close closes it.
+- **A "here" agent is listed once.** With this computer linked to itself, a here agent showed both
+  under your projects and under the linked computer, where a click opened a second left panel. A
+  here agent's folder (under `~/.imux/remote/`) works on another computer's project, so it is no
+  longer offered to linked computers as a project of this one.
+
 ## [0.100.1] - 2026-12-06
 
 ### Added

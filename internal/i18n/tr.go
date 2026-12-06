@@ -787,7 +787,7 @@ var tr = map[string]string{
 	"close.project_title":              "%s kapatılsın mı? %d agent durur; sohbetleri Geçmiş'te kalır.",
 	"close.yes_project":                "Evet, projeyi kapat",
 	"close.tab_title":                  "Bu sekme kapatılsın mı? %d agent durur.",
-	"close.last_tab_title":             "Son sekme bu: proje kapatılsın mı? %d agent durur.",
+	"close.last_tab_title":             "Son sekme kapatılsın mı? %d agent durur; proje agent'sız açık kalır (kapatmak için Projeler).",
 	"close.yes_tab":                    "Evet, kapat",
 	"close.done":                       "%s kapatıldı",
 	"close.no_project":                 "Böyle bir proje yok: %s",

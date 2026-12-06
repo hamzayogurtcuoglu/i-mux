@@ -16,6 +16,8 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
+	imuxpaths "github.com/hamzayogurtcuoglu/i-mux/internal/paths"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 )
 
 // RoleSidebar is the @imux_role of a sidebar pane, which the phone never
@@ -91,6 +93,7 @@ func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 	for _, s := range order {
 		p := byName[s]
 		p.Branch = e.branch(ctx, paths[s])
+		p.Mirror = IsMirror(paths[s])
 		out2 = append(out2, *p)
 	}
 	return out2, nil
@@ -339,4 +342,14 @@ func (e *CoreEngine) Attach(ctx context.Context, session, pane, name string, col
 		_, _ = e.T.Run(ctx, engine.Cmd{"select-window", "-t", pane}, engine.Cmd{"select-pane", "-t", pane})
 	}
 	return e.T.AttachStream(ctx, session, name, cols, rows, out)
+}
+
+// IsMirror reports a folder under ~/.imux/remote: a here agent's, which
+// works on another computer's project (D170, D172).
+func IsMirror(dir string) bool {
+	if dir == "" {
+		return false
+	}
+	base := sysx.PathKey(filepath.Clean(imuxpaths.Remote()))
+	return strings.HasPrefix(sysx.PathKey(filepath.Clean(dir)), base+string(filepath.Separator))
 }

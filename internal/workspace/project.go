@@ -178,7 +178,9 @@ func (w *WS) CloseProject(ctx context.Context, s string) error {
 	return nil
 }
 
-// CloseTab ends the tab (window) of pane p; the last tab closes the project.
+// CloseTab ends the tab (window) of pane p. The last tab keeps the project:
+// its panes stop and the "No agents" pane stays (D172), as when its last
+// agent closes; the project's own Close ends it.
 func (w *WS) CloseTab(ctx context.Context, p *Pane) error {
 	out, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", p.ID, "#{session_name}\t#{session_windows}\t#{window_id}"})
 	if err != nil {
@@ -188,16 +190,57 @@ func (w *WS) CloseTab(ctx context.Context, p *Pane) error {
 	if len(rows) == 0 {
 		return errors.New("no window")
 	}
-	if n, _ := strconv.Atoi(rows[0][1]); n <= 1 {
-		return w.CloseProject(ctx, rows[0][0])
-	}
 	win := rows[0][2]
 	w.RememberNames(ctx, sources.New(w.Cfg), func(q *Pane) bool { return q.Window == win })
+	if n, _ := strconv.Atoi(rows[0][1]); n <= 1 {
+		return w.emptyTab(ctx, win)
+	}
 	if _, err := w.T.Run(ctx, engine.Cmd{"kill-window", "-t", win}); err != nil {
 		return err
 	}
 	w.RefreshSidebars(ctx)
 	return nil
+}
+
+// emptyTab stops every pane of window win but its sidebar and one pane,
+// which becomes the "No agents" pane (D172): the "No agents" pane it has,
+// else its first.
+func (w *WS) emptyTab(ctx context.Context, win string) error {
+	out, err := w.T.Run(ctx, engine.Cmd{"list-panes", "-t", win, "-F", "#{pane_id}\t#{@imux_role}"})
+	if err != nil {
+		return err
+	}
+	keep := ""
+	var others []string
+	for _, r := range engine.Rows(out, 2) {
+		switch {
+		case r[1] == sidebar.RoleSidebar:
+		case r[1] == sidebar.RoleEmpty && keep == "":
+			keep = r[0]
+		default:
+			others = append(others, r[0])
+		}
+	}
+	if keep == "" && len(others) > 0 {
+		keep, others = others[0], others[1:]
+	}
+	if keep == "" {
+		return nil // only its sidebar: it opens the "No agents" pane itself (§9.3)
+	}
+	var cmds []engine.Cmd
+	for _, o := range others {
+		cmds = append(cmds, engine.Cmd{"kill-pane", "-t", o})
+	}
+	if len(cmds) > 0 {
+		if _, err := w.T.Run(ctx, cmds...); err != nil {
+			return err
+		}
+	}
+	if p, err := w.Pane(ctx, keep); err == nil && p.IsEmpty() {
+		w.RefreshSidebars(ctx)
+		return nil
+	}
+	return w.LeaveEmpty(ctx, keep)
 }
 
 // agentInfo describes pane p for the agent menus: its shown name and how

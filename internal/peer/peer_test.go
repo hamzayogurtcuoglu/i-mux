@@ -306,3 +306,15 @@ func TestRWError(t *testing.T) {
 		t.Errorf("401: %v", err)
 	}
 }
+
+// TestProjectsLeaveMirrors (D172): a here agent's folder on the other
+// computer is not one of its projects here.
+func TestProjectsLeaveMirrors(t *testing.T) {
+	ps := Projects([]phone.Project{
+		{Name: "api", Session: "api-1", Agents: []phone.Agent{}},
+		{Name: "web@box", Session: "web_box-2", Agents: []phone.Agent{{Pane: "%3", CLI: "claude"}}, Mirror: true},
+	})
+	if len(ps) != 1 || ps[0].Session != "api-1" {
+		t.Errorf("projects %+v", ps)
+	}
+}

@@ -112,4 +112,20 @@ func TestCloseTab(t *testing.T) {
 	h.waitFor("tab closed", 5*time.Second, func() bool {
 		return strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", agentPane, "#{session_windows}")) == "1" && window() == "0"
 	})
+
+	// The last tab (D172): its agent stops, the project stays with "No
+	// agents".
+	session := h.paneOpt(agentPane, "#{session_name}")
+	x = h.tabCol(agentPane, "×")
+	time.Sleep(500 * time.Millisecond)
+	mark = c.Mark()
+	c.Click(0, x, 1)
+	c.waitScreenAfter(h, mark, "the project stays open", 5*time.Second)
+	time.Sleep(600 * time.Millisecond)
+	c.Write("y")
+	h.waitFor("the project kept, without agents", 10*time.Second, func() bool {
+		out, err := h.engine("list-panes", "-s", "-t", "="+session, "-F", "#{@imux_role}|#{@imux_agent}")
+		return err == nil && strings.Contains(out, "empty|") && !strings.Contains(out, "|claude")
+	})
+	c.waitScreen(h, "No agents", 10*time.Second)
 }

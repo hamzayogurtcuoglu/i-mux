@@ -263,6 +263,9 @@ func Projects(ps []phone.Project) []machine.Project {
 		if len(out) == machine.MaxProjects {
 			break
 		}
+		if p.Mirror {
+			continue // a here agent's folder there: another computer's project (D172)
+		}
 		mp := machine.Project{Session: machine.Clean(p.Session), Name: machine.Clean(p.Name), Branch: machine.Clean(p.Branch), Panes: []machine.Pane{}}
 		if machine.ValidPane(p.Pane) {
 			mp.NewIn = p.Pane

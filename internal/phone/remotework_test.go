@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	imuxpaths "github.com/hamzayogurtcuoglu/i-mux/internal/paths"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
 // TestRemoteWork (D170): a project's folder listed, a file read from a
@@ -145,4 +148,22 @@ func names(m map[string]any) []string {
 		}
 	}
 	return out
+}
+
+// TestIsMirror (D172): a folder under ~/.imux/remote is a here agent's
+// mirror of another computer's project; nothing else is.
+func TestIsMirror(t *testing.T) {
+	testutil.Isolate(t)
+	in := filepath.Join(imuxpaths.Remote(), "box", "api@box")
+	for dir, want := range map[string]bool{
+		in:                       true,
+		imuxpaths.Remote():       false,
+		imuxpaths.Remote() + "x": false,
+		t.TempDir():              false,
+		"":                       false,
+	} {
+		if got := IsMirror(dir); got != want {
+			t.Errorf("IsMirror(%q) = %v", dir, got)
+		}
+	}
 }
