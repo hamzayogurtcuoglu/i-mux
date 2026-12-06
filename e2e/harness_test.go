@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -244,8 +245,25 @@ func (h *H) dumpPanes() {
 
 // engine runs an engine command on the test socket.
 func (h *H) engine(args ...string) (string, error) {
-	cmd := exec.Command(h.Engine, append([]string{"-L", h.Socket}, args...)...)
+	return runEngine(engineTimeout, h.Engine, append([]string{"-L", h.Socket}, args...)...)
+}
+
+// engineTimeout is how long an engine command may take (T158.11): far more
+// than any takes, so one that has not answered by then never will.
+var engineTimeout = scaled(30 * time.Second)
+
+// runEngine runs an engine command and ends it after limit (T158.11): a
+// command that never answers fails its test, with its dump, instead of
+// holding the whole run until go test's own limit, which names nothing.
+func runEngine(limit time.Duration, bin string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.WaitDelay = 2 * time.Second // a child left holding the output ends the wait too
 	out, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		return string(out), fmt.Errorf("no answer in %v: %w", limit, err)
+	}
 	return string(out), err
 }
 

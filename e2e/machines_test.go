@@ -87,8 +87,8 @@ func TestMachines(t *testing.T) {
 		return string(out)
 	}
 	remoteEngine := func(args ...string) string {
-		out, _ := exec.Command(h.Engine, append([]string{"-L", sock}, args...)...).CombinedOutput()
-		return string(out)
+		out, _ := runEngine(engineTimeout, h.Engine, append([]string{"-L", sock}, args...)...)
+		return out
 	}
 	t.Cleanup(func() {
 		cmd := exec.Command(h.Bin, "__watch", "stop")

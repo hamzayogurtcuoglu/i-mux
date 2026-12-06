@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // imuxBin returns the binary under test (built by `make e2e`).
@@ -27,7 +28,15 @@ func imuxBin(t *testing.T) string {
 // costs ~65 ms per exec).
 var stagedBin, stagedFakes string
 
+// hangEnv makes this test binary, run again by TestEngineCallTimeout, a
+// command that never answers.
+const hangEnv = "IMUX_E2E_TEST_HANG"
+
 func TestMain(m *testing.M) {
+	if os.Getenv(hangEnv) == "1" {
+		time.Sleep(time.Hour)
+		os.Exit(0)
+	}
 	dir, err := os.MkdirTemp("", "imux-e2e-")
 	if err != nil {
 		panic(err)
