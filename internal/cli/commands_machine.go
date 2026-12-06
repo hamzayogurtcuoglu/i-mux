@@ -57,7 +57,7 @@ func runMachine(e *Env, args []string) error {
 	}
 	usage := &UsageError{Msg: i18n.T("cli.usage", "machine add [[<name>] <destination>] | ls | rm <name> | reconnect <name> | open <name> --session S [--remote-pane P] | project <name> <folder> | terminal <name>")}
 	if len(pos) == 0 {
-		return usage
+		pos = []string{"ls"} // alone, it lists (D177)
 	}
 	w, _, err := newWorkspace(e, false)
 	if err != nil {

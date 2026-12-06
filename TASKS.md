@@ -1059,8 +1059,9 @@ without breaking anything.
   - AC: `state.Update` copies an unparsable state.json to `state.json.broken` before writing;
     a test.
   - Status: `state.keepBroken` under Update's lock. `TestBrokenKeptAside` (fails without it).
-- [ ] **T158.7 `imux peer` and `imux machine` alone list** · XS · D177
+- [x] **T158.7 `imux peer` and `imux machine` alone list** · XS · D177
   - AC: both print their list; tests.
+  - Status: no argument is `ls`. `TestAloneLists` (fails without it).
 - [ ] **T158.8 Tests clean up after themselves** · S · D177
   - AC: a stopped test engine's socket file is removed; a test binary sweeps test servers and
     sockets older than an hour, and the engines built more than an hour ago; a test of the sweep
