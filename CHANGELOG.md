@@ -6,6 +6,19 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.99.0] - 2026-12-06
+
+### Added
+
+- **A linked computer's project opens whole.** Click its project in Agents and the tab shows the
+  other computer's own window for it, drawn by its engine: every pane and its layout, its left
+  panel with Agents, Files, Git, History and Continue in, its menus and the mouse. Clicking one
+  of its agents or terminals opens the project with it selected; right-click → **Only this
+  agent's screen** keeps the single screen. A guest's pairing, or a computer on an older i-mux,
+  gets the single screen as before; a read-only pairing sees the window and cannot type. Only
+  the screen's own sequences come through from it: no title, clipboard, links or window
+  operations reach your terminal.
+
 ## [0.98.1] - 2026-12-06
 
 ### Fixed
