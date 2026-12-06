@@ -1074,6 +1074,9 @@ without breaking anything.
     once nothing answers on it. `TestSweepSockets`, `TestSweepStopsLeftServer` (fails without the
     stop), `TestStopEngineRemovesSocket`, `TestSweepBuilt`. Its first run here cleared about 10,500
     socket files, two left test servers with their watchers and agents, and 179 built engines.
+    The stop runs with the test's environment, which tells the engine where its socket is
+    (`LOCALAPPDATA` on Windows): with the binary's own it missed every Windows e2e server in
+    v0.100.5's CI. `TestStopEngineWithTheTestsEnvironment`.
 - [x] **T158.10 A removed computer's state stays removed** · XS · D177
   - AC: the watcher writes a computer's state under `peers.lock`, only while the same pairing
     is linked; a test: no state file after removal.

@@ -103,3 +103,28 @@ func TestStopEngineRemovesSocket(t *testing.T) {
 	}
 	StopEngine(bin, "imux") // not a test's: never touched
 }
+
+// TestStopEngineWithTheTestsEnvironment: a test's engine finds its socket by
+// the test's environment (TMUX_TMPDIR here; LOCALAPPDATA, which Isolate
+// sets, on Windows), so StopEngine stops it with that environment, not the
+// one the test binary started with.
+func TestStopEngineWithTheTestsEnvironment(t *testing.T) {
+	bin := Engine(t)
+	tmp, err := os.MkdirTemp("/tmp", "se") // short: a socket path has a limit
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(tmp) })
+	t.Setenv("TMUX_TMPDIR", tmp)
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	name := "imux-test-env-" + hex.EncodeToString(b)
+	if out, err := exec.Command(bin, "-L", name, "-f", os.DevNull, "new-session", "-d", "sleep 600").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	StopEngine(bin, name)
+	if err := exec.Command(bin, "-L", name, "has-session").Run(); err == nil {
+		_ = exec.Command(bin, "-L", name, "kill-server").Run()
+		t.Fatal("the test's server still runs")
+	}
+}

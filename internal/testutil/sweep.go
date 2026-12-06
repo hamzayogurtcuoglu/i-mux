@@ -46,9 +46,9 @@ func StopEngine(bin, socket string) {
 func killServer(bin, socket string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "-L", socket, "kill-server")
-	cmd.Env = startEnv
-	_ = cmd.Run()
+	// The test's environment, not startEnv: the engine finds its socket by it
+	// (TMUX_TMPDIR; LOCALAPPDATA on Windows, which Isolate sets).
+	_ = exec.CommandContext(ctx, bin, "-L", socket, "kill-server").Run()
 }
 
 var sweepOnce sync.Once
