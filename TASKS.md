@@ -1012,6 +1012,16 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M157: The phone server is the Remote server (added 2026-12-06)
+
+The owner asked that the server's name say what it is: phones, other computers and the remote
+tools all reach it.
+
+- [ ] **T157.1 `__remote-serve`** · XS · D174
+  - AC: the server starts as `imux __remote-serve` and restarts with a new binary under that
+    name; `__phone-serve` stays a hidden alias; its messages say "the Remote server"; its folder
+    and package unchanged; a test.
+
 ## M156: A linked computer's agent shows its cursor (added 2026-12-06)
 
 User report on v0.100.2: the prompt of a linked computer's agent had no cursor, where an agent
