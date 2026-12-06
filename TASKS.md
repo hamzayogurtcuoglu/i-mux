@@ -1077,6 +1077,13 @@ without breaking anything.
     The stop runs with the test's environment, which tells the engine where its socket is
     (`LOCALAPPDATA` on Windows): with the binary's own it missed every Windows e2e server in
     v0.100.5's CI. `TestStopEngineWithTheTestsEnvironment`.
+- [ ] **T158.11 A hung engine call fails its test, not the run** · XS · D177
+  - AC: every engine command an e2e test runs ends after a time limit (30 s, times
+    `IMUX_E2E_SCALE`) with an error that names the command, so the test fails at once with its
+    dump, and the other tests go on; a test: a call that never answers returns that error.
+  - Why: on v0.100.5's CI one `kill-pane` on Windows never answered and held `TestSidebar` for 41
+    minutes, until the 45-minute limit ended the whole run with no word of what hung (the rerun
+    passed).
 - [x] **T158.10 A removed computer's state stays removed** · XS · D177
   - AC: the watcher writes a computer's state under `peers.lock`, only while the same pairing
     is linked; a test: no state file after removal.
