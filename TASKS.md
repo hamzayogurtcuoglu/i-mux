@@ -1012,6 +1012,16 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M156: A linked computer's agent shows its cursor (added 2026-12-06)
+
+User report on v0.100.2: the prompt of a linked computer's agent had no cursor, where an agent
+of this computer shows one.
+
+- [ ] **T156.1 The cursor in the screen and in the tab** · S · D173
+  - AC: the screen message carries the cursor (column, line in the text, shown); the screen-alone
+    tab puts the terminal's cursor there, below its status line, the lines down to it in sight;
+    unit tests; e2e: the tab's cursor where the agent's is.
+
 ## M155: The last tab's × keeps the project; a here agent once (added 2026-12-06)
 
 User report on v0.100.1: closing a here agent's tab closed its project, where "No agents" was
