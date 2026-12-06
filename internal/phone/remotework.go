@@ -80,7 +80,7 @@ type rwWrite struct {
 	project, path string
 	parts         []string
 	have          []bool
-	got, size     int
+	got           int
 	at            time.Time
 }
 
@@ -268,7 +268,6 @@ func (s *Server) rwWritePart(w http.ResponseWriter, k Key, d *Device, c Cmd, dir
 		p.have[c.Part] = true
 		p.got++
 	}
-	p.size += len(c.Text) - len(p.parts[c.Part])
 	p.parts[c.Part] = c.Text
 	if p.got < len(p.parts) {
 		s.rw.mu.Unlock()

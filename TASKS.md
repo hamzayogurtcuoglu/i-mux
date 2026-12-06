@@ -1072,8 +1072,11 @@ without breaking anything.
     once nothing answers on it. `TestSweepSockets`, `TestSweepStopsLeftServer` (fails without the
     stop), `TestStopEngineRemovesSocket`, `TestSweepBuilt`. Its first run here cleared about 10,500
     socket files, two left test servers with their watchers and agents, and 179 built engines.
-- [ ] **T158.9 Dead code** · XS
+- [x] **T158.9 Dead code** · XS
   - AC: `rwWrite.size` and the translation keys nothing uses removed; `make ci`.
+  - Status: `rwWrite.size`; 11 keys in both languages (`cmd.phone`, `rail.phone`, `file.edit`,
+    `git.branches`, `git.new_branch`, `machine.add_tip`, `prompt.open`, `sidebar.help`,
+    `sidebar.limits`, `sidebar.rename`, `split.title`), found by no literal in the code.
 
 ## M157: The phone server is the Remote server (added 2026-12-06)
 
