@@ -1024,7 +1024,9 @@ without breaking anything.
     filter; the installed server, turned on from an agent's pane, checked to start clean.
   - Status: `engine.DetachedEnv`; `phone.serveCmd`, `watch.runCmd`, `webview.serveCmd`,
     `auto.launchCmd` and `autoEnv` use it. `TestDetachedEnv`, `TestDetachedCommandEnv` (phone,
-    watch, webview, auto), `TestAutoEnv`.
+    watch, webview, auto), `TestAutoEnv`. Checked live: the installed server, restarted onto the
+    new binary from one started in this agent's pane, runs `remote_run`'s `env` without any of
+    them (`AI_AGENT` added after that check found it).
 - [x] **T158.2 `remote_run`'s timeout ends what it started** · S · D175
   - AC: the command runs in a group of its own; the timeout ends the group;
     `KillGroupOnCancel` keeps a command's own process attributes (Windows' command line); a

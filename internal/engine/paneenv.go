@@ -54,7 +54,7 @@ func SocketOfEnv() string { return os.Getenv(EnvSocket) }
 // agent CLI (CLAUDE_CODE_GIT_BASH_PATH, CLAUDE_CODE_USE_BEDROCK …) is not one.
 var paneOnly = map[string]bool{
 	EnvSocket: true, EnvPane: true, "IMUX_PANE": true, "IMUX_AGENT": true,
-	"CLAUDECODE": true, "CLAUDE_PID": true, "CLAUDE_EFFORT": true,
+	"CLAUDECODE": true, "CLAUDE_PID": true, "CLAUDE_EFFORT": true, "AI_AGENT": true,
 	"CLAUDE_CODE_ENTRYPOINT": true, "CLAUDE_CODE_SESSION_ID": true,
 	"CLAUDE_CODE_MESSAGING_SOCKET": true, "CLAUDE_CODE_MESSAGING_TOKEN": true,
 	"CLAUDE_CODE_EXECPATH": true, "CLAUDE_CODE_CHILD_SESSION": true,
