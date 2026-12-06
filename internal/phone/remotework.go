@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 )
 
 // Limits of the remote work (D170).
@@ -294,6 +296,7 @@ func rwExec(ctx context.Context, dir, cmd string, timeout time.Duration) (int, s
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	c := shellCommand(ctx, cmd)
+	sysx.KillGroupOnCancel(c) // the timeout ends what the shell started too (D175)
 	c.Dir = dir
 	c.Stdin = nil
 	var out capped

@@ -71,9 +71,13 @@ func Exec(path string, argv, env []string) error { return syscall.Exec(path, arg
 
 // KillGroupOnCancel puts cmd in a process group of its own and makes its
 // context's cancel kill the whole group: children it started go too, and
-// pipes they hold do not keep the caller waiting.
+// pipes they hold do not keep the caller waiting. Process attributes cmd
+// has already stay.
 func KillGroupOnCancel(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.Setpgid = true
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 }
 

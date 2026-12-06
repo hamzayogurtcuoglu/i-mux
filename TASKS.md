@@ -1025,10 +1025,13 @@ without breaking anything.
   - Status: `engine.DetachedEnv`; `phone.serveCmd`, `watch.runCmd`, `webview.serveCmd`,
     `auto.launchCmd` and `autoEnv` use it. `TestDetachedEnv`, `TestDetachedCommandEnv` (phone,
     watch, webview, auto), `TestAutoEnv`.
-- [ ] **T158.2 `remote_run`'s timeout ends what it started** · S · D175
+- [x] **T158.2 `remote_run`'s timeout ends what it started** · S · D175
   - AC: the command runs in a group of its own; the timeout ends the group;
     `KillGroupOnCancel` keeps a command's own process attributes (Windows' command line); a
     unit test: a child started by the shell is gone after the timeout.
+  - Status: `rwExec` calls `sysx.KillGroupOnCancel`, which now keeps `SysProcAttr`.
+    `TestRWExecTimeoutEndsChildren` (fails without it: the child outlives the timeout),
+    `TestRWExecEndsOnItsOwn`.
 - [ ] **T158.3 An update waits for running remote commands** · M · D175
   - AC: the server restarts on a new binary once no `remote_run` runs, at the latest
     `RWMaxTimeout` + 1 min after it saw it; `server.json` has `follows` and `exe`; `Ensure`

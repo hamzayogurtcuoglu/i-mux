@@ -272,9 +272,12 @@ func Exec(path string, argv, env []string) error {
 
 // KillGroupOnCancel starts cmd in a process group of its own, with no
 // console window, and makes its context's cancel end it with every process
-// it started.
+// it started. Process attributes cmd has already (its command line) stay.
 func KillGroupOnCancel(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_PROCESS_GROUP | windows.CREATE_NO_WINDOW}
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.CreationFlags |= windows.CREATE_NEW_PROCESS_GROUP | windows.CREATE_NO_WINDOW
 	cmd.Cancel = func() error { return KillTree(cmd.Process.Pid) }
 }
 
