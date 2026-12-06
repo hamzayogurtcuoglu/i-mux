@@ -14,6 +14,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 )
 
 // Peer is a linked computer (D161): its name here, where its API is, and
@@ -70,6 +71,24 @@ func Load() ([]Peer, error) {
 	return out, nil
 }
 
+// locked runs fn holding peers.lock (D177): the changes of peers.json (a
+// computer linked, connected, disconnected, removed) are made one at a
+// time, by any i-mux process, so none undoes another.
+func locked(fn func() error) error {
+	if err := paths.EnsureDir(paths.Home()); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(filepath.Join(paths.Home(), "peers.lock"), os.O_RDWR|os.O_CREATE, paths.FileMode)
+	if err != nil {
+		return err
+	}
+	defer f.Close() // closing lets go of the lock
+	if _, err := sysx.Lock(f, true); err != nil {
+		return err
+	}
+	return fn()
+}
+
 func save(ps []Peer) error {
 	if err := paths.EnsureDir(paths.Home()); err != nil {
 		return err
@@ -97,7 +116,15 @@ func Get(name string) (Peer, error) {
 
 // Add keeps p under a name free among the machines and linked computers
 // (its own, else with -2, -3 …), and returns that name.
-func Add(p Peer) (string, error) {
+func Add(p Peer) (name string, err error) {
+	err = locked(func() error {
+		name, err = add(p)
+		return err
+	})
+	return name, err
+}
+
+func add(p Peer) (string, error) {
 	ps, err := Load()
 	if err != nil {
 		return "", err
@@ -157,6 +184,10 @@ func SetOff(name string, off bool) error {
 }
 
 func update(name string, f func(*Peer)) error {
+	return locked(func() error { return updateLocked(name, f) })
+}
+
+func updateLocked(name string, f func(*Peer)) error {
 	ps, err := Load()
 	if err != nil {
 		return err
@@ -172,6 +203,10 @@ func update(name string, f func(*Peer)) error {
 
 // Remove forgets the computer name: its pairing and its state.
 func Remove(name string) error {
+	return locked(func() error { return remove(name) })
+}
+
+func remove(name string) error {
 	ps, err := Load()
 	if err != nil {
 		return err
