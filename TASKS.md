@@ -1077,6 +1077,13 @@ without breaking anything.
     The stop runs with the test's environment, which tells the engine where its socket is
     (`LOCALAPPDATA` on Windows): with the binary's own it missed every Windows e2e server in
     v0.100.5's CI. `TestStopEngineWithTheTestsEnvironment`.
+- [ ] **T158.12 The engine never stops on a program not reading its input** · XS · D177
+  - AC: i-mux pins the engine with i-mux-core's C12.13: a pane's input is written by a
+    goroutine of its own, so a program that does not read it (busy, or waiting for the engine
+    itself, as the sidebar does) no longer stops the engine and every command after it.
+  - Why: the `kill-pane` that never answered on v0.100.5's Windows CI (T158.11): a diagnostic run
+    on Windows found closing a pseudo console never waits, but a write to a program not reading
+    its input does, every time; a raw-mode program on macOS too.
 - [x] **T158.11 A hung engine call fails its test, not the run** · XS · D177
   - AC: every engine command an e2e test runs ends after a time limit (30 s, times
     `IMUX_E2E_SCALE`) with an error that names the command, so the test fails at once with its
