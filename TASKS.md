@@ -1074,9 +1074,11 @@ without breaking anything.
     once nothing answers on it. `TestSweepSockets`, `TestSweepStopsLeftServer` (fails without the
     stop), `TestStopEngineRemovesSocket`, `TestSweepBuilt`. Its first run here cleared about 10,500
     socket files, two left test servers with their watchers and agents, and 179 built engines.
-- [ ] **T158.10 A removed computer's state stays removed** · XS · D177
+- [x] **T158.10 A removed computer's state stays removed** · XS · D177
   - AC: the watcher writes a computer's state under `peers.lock`, only while the same pairing
     is linked; a test: no state file after removal.
+  - Status: `peer.WriteStateOf` in `watchPeer`. `TestStateAfterRemove` (fails with a plain
+    write).
 - [x] **T158.9 Dead code** · XS
   - AC: `rwWrite.size` and the translation keys nothing uses removed; `make ci`.
   - Status: `rwWrite.size`; 11 keys in both languages (`cmd.phone`, `rail.phone`, `file.edit`,

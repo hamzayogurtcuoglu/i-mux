@@ -71,7 +71,9 @@ func watchPeer(ctx context.Context, p peer.Peer, t *engine.Client, cfg config.No
 	write := func(st peer.State) {
 		st.At = time.Now()
 		if changed(prev.State, st.State) || prev.ReadOnly != st.ReadOnly || prev.Guest != st.Guest || prev.Term != st.Term || len(prev.Clis) != len(st.Clis) {
-			if err := peer.WriteState(p.Name, st); err != nil {
+			if err := peer.WriteStateOf(p, st); errors.Is(err, peer.ErrNone) {
+				return // removed: its state with it (D177)
+			} else if err != nil {
 				logger.Printf("peer %s: %v", p.Name, err)
 			}
 			sidebar.RefreshAll(ctx, t)

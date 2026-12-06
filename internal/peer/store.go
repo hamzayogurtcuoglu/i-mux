@@ -290,6 +290,25 @@ func WriteState(name string, s State) error {
 	return paths.WriteFile(StateFile(name), b)
 }
 
+// WriteStateOf keeps p's State as WriteState does, under peers.lock and
+// only while p's pairing is still linked (D177): the watcher, hearing from a
+// computer as it is removed, does not bring its state file back. ErrNone
+// when it is gone.
+func WriteStateOf(p Peer, s State) error {
+	return locked(func() error {
+		ps, err := Load()
+		if err != nil {
+			return err
+		}
+		for _, x := range ps {
+			if x.Name == p.Name && x.ID == p.ID {
+				return WriteState(p.Name, s)
+			}
+		}
+		return ErrNone
+	})
+}
+
 // Projects are a computer's projects as a machine's (D73), every text it
 // sent cleaned and the counts bounded: it is untrusted.
 func Projects(ps []phone.Project) []machine.Project {
