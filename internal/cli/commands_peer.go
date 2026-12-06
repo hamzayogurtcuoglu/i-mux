@@ -19,7 +19,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 )
 
-const peerUsage = "peer add <link> | ls | connect <name> | disconnect <name> | rm <name> | open <name> <pane>"
+const peerUsage = "peer add <link> | ls | connect <name> | disconnect <name> | rm <name> | open <name> <pane> | agent <name> <session> <cli> --there|--here"
 
 func init() {
 	register(&command{
@@ -56,6 +56,8 @@ func runPeer(e *Env, args []string) error {
 	confirm := fs.Bool("confirm", false, "menu: ask before removing it")
 	popup := fs.Bool("popup", false, "add: the With a link… dialog")
 	screenOnly := fs.Bool("screen", false, "open: only the agent's screen, not its project's window (D162)")
+	there := fs.Bool("there", false, "agent: on the other computer, its CLI and account (D170)")
+	here := fs.Bool("here", false, "agent: on this computer, working on the other's files (D170)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -100,6 +102,43 @@ func runPeer(e *Env, args []string) error {
 			}
 		}
 		return c.fail(errors.New(i18n.T("machine.no_project", pos[2])))
+	case "agent-menu", "agent":
+		// A new agent for a linked computer's project: there, or here on
+		// its files (D170).
+		p, err := named()
+		if err != nil {
+			return err
+		}
+		want := 3
+		if pos[0] == "agent" {
+			want = 4
+		}
+		if len(pos) != want || !machine.ValidSession(pos[2]) {
+			return usage
+		}
+		st := peer.ReadState(p.Name)
+		var pr *machine.Project
+		for i := range st.Projects {
+			if st.Projects[i].Session == pos[2] {
+				pr = &st.Projects[i]
+			}
+		}
+		if pr == nil {
+			return c.fail(errors.New(i18n.T("machine.no_project", pos[2])))
+		}
+		if !peerCanAct(p, st) || pr.NewIn == "" {
+			return c.fail(errors.New(i18n.T("peer.watch_only_note")))
+		}
+		if pos[0] == "agent-menu" {
+			return w.Show(c.ctx, w.PeerNewAgentMenu(p.Name, pr.Session, pr.Name, st.Clis, c.pane, c.client), c.client, c.pane)
+		}
+		if *there == *here {
+			return usage
+		}
+		if *there {
+			return agentThere(c, p, st, *pr, pos[3])
+		}
+		return agentHere(c, p, *pr, pos[3])
 	case "act":
 		// An agent or a terminal closed, or a new terminal, on the other
 		// computer, by its own commands (D116, D165).

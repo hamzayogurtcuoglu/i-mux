@@ -386,6 +386,20 @@ Several tabs can be open at once. Right-click an agent or a terminal to close it
 project for a new terminal there, when you are allowed to act. Its agents run on their computer,
 with their accounts: closing a tab, disconnecting or quitting i-mux leaves them running.
 
+Right-click a project → **New agent…** asks where the agent runs:
+
+- **There, on <computer>**: one of the CLIs installed there, started there with its account, as
+  its owner would start it.
+- **Here, on its files**: one of your CLIs, with your account (your subscription), working on
+  that computer's project. It opens as a project of its own, "<project>@<computer>", in an empty
+  folder under `~/.imux/remote/`, and reaches the project through i-mux's tools (`remote_list`,
+  `remote_read`, `remote_write`, `remote_run`: commands, tests and git run there, in the
+  project's folder). i-mux adds its own MCP server to that CLI first when it is not there (as
+  Settings → i-mux tools does). Nothing of yours, no sign-in, goes to the other computer.
+
+Neither is offered while you only watch. `imux peer agent <computer> <session> <cli>
+--there|--here` does the same.
+
 In **Remote**, OTHER COMPUTERS lists it as one row: click it, or right-click its title in Agents,
 for **Disconnect** (its tabs close; **Connect** follows it again, without a new link) or
 **Remove…** (it leaves Agents; a new link is needed to link it again). `imux peer ls`, `imux peer

@@ -101,3 +101,38 @@ func TestRemoteWorkFolder(t *testing.T) {
 		t.Error("a removed pairing listed")
 	}
 }
+
+// TestRemoteFolder (D170): a here agent's folder is under ~/.imux/remote,
+// named <project>@<peer>, with the marker the MCP server takes and the
+// instruction files; another project of the same name gets its session's.
+func TestRemoteFolder(t *testing.T) {
+	testutil.Isolate(t)
+	w := remoteWork{Peer: "i-mux · box", Session: "api-1", Project: "api"}
+	dir, err := remoteFolder(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(dir) != "api@i-mux___box" || !strings.HasPrefix(dir, RemoteDir()+string(filepath.Separator)) {
+		t.Fatalf("dir %s", dir)
+	}
+	got, err := remoteWorkAt(dir)
+	if err != nil || got == nil || *got != w {
+		t.Fatalf("marker %+v %v", got, err)
+	}
+	for _, f := range []string{"AGENTS.md", "CLAUDE.md", "GEMINI.md"} {
+		b, err := os.ReadFile(filepath.Join(dir, f))
+		if err != nil || !strings.Contains(string(b), `"api", which is on the computer "i-mux · box"`) || !strings.Contains(string(b), "remote_run") {
+			t.Errorf("%s: %q %v", f, b, err)
+		}
+	}
+	if again, err := remoteFolder(w); err != nil || again != dir {
+		t.Errorf("again %s %v", again, err)
+	}
+	other, err := remoteFolder(remoteWork{Peer: w.Peer, Session: "api-2", Project: "api"})
+	if err != nil || filepath.Base(other) != "api-2@i-mux___box" {
+		t.Errorf("same name %s %v", other, err)
+	}
+	if n := folderName("../.."); n != "x" || folderName(`a/b\c`) != "a_b_c" {
+		t.Errorf("folderName %q", n)
+	}
+}

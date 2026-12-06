@@ -6,6 +6,18 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A new agent for a linked computer's project, there or here.** Right-click its project →
+  **New agent…** asks where it runs: **There**, one of the CLIs installed on that computer, with
+  its account; or **Here, on its files**, one of your CLIs, with your account, working on that
+  computer's project. A "here" agent opens as a project of its own, "<project>@<computer>", in an
+  empty folder under `~/.imux/remote/`, and reaches the project through i-mux's tools:
+  `remote_list`, `remote_read`, `remote_write` and `remote_run` (commands, tests and git run on
+  that computer, in the project's folder). i-mux adds its own MCP server to the CLI first when it
+  is not there; no sign-in leaves your computer. A guest's or read-only pairing gets neither.
+  `imux peer agent <computer> <session> <cli> --there|--here`.
+
 ## [0.99.1] - 2026-12-06
 
 ### Fixed

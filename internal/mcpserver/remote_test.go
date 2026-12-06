@@ -17,14 +17,17 @@ func (f *fakeRemote) List(_ context.Context, p string) (string, error) {
 	f.calls = append(f.calls, "list "+p)
 	return "src/\n", nil
 }
+
 func (f *fakeRemote) Read(_ context.Context, p string, from int) (string, error) {
 	f.calls = append(f.calls, "read "+p)
 	return "1\tpackage main\n", nil
 }
+
 func (f *fakeRemote) Write(_ context.Context, p, text string) (string, error) {
 	f.calls = append(f.calls, "write "+p+" "+text)
 	return "wrote " + p, nil
 }
+
 func (f *fakeRemote) Run(_ context.Context, cmd string, _ int) (string, bool, error) {
 	f.calls = append(f.calls, "run "+cmd)
 	if cmd == "false" {

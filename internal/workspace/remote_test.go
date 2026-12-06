@@ -85,14 +85,34 @@ func TestPeerItemMenus(t *testing.T) {
 		!strings.Contains(m.Items[1].Cmd, "peer open box %1 --screen") || !strings.Contains(m.Items[3].Cmd, "peer act box close %1 --confirm") {
 		t.Errorf("whole window %+v", m)
 	}
-	if m := w.PeerProjectMenu("box", "api-1", "api", "%9", false, true, "", ""); !strings.Contains(m.Items[0].Cmd, "peer act box new %9") {
+	if m := w.PeerProjectMenu("box", "api-1", "api", "%9", false, true, "", ""); !strings.Contains(m.Items[0].Cmd, "peer agent-menu box api-1") || !strings.Contains(m.Items[1].Cmd, "peer act box new %9") {
 		t.Errorf("project %+v", m)
 	}
 	if m := w.PeerProjectMenu("box", "api-1", "api", "%9", false, false, "", ""); !m.Items[0].Disabled {
 		t.Errorf("project watching %+v", m)
 	}
-	if m := w.PeerProjectMenu("box", "api-1", "api", "%9", true, true, "", ""); !strings.Contains(m.Items[0].Cmd, "peer project box api-1") || !strings.Contains(m.Items[1].Cmd, "peer act box new %9") {
+	if m := w.PeerProjectMenu("box", "api-1", "api", "%9", true, true, "", ""); !strings.Contains(m.Items[0].Cmd, "peer project box api-1") || !strings.Contains(m.Items[1].Cmd, "peer agent-menu box api-1") || !strings.Contains(m.Items[2].Cmd, "peer act box new %9") {
 		t.Errorf("project whole %+v", m)
+	}
+	// New agent… (D170): there, its CLIs; here, this computer's installed ones.
+	na := w.PeerNewAgentMenu("box", "api-1", "api", []phone.CLI{{ID: "codex", Name: "Codex"}}, "%2", "c1")
+	there, here := "", ""
+	for _, it := range na.Items {
+		if strings.Contains(it.Cmd, "--there") {
+			there += it.Cmd + "\n"
+		}
+		if strings.Contains(it.Cmd, "--here") {
+			here += it.Cmd + "\n"
+		}
+	}
+	if !strings.Contains(there, "peer agent box api-1 codex --there") || strings.Count(there, "\n") != 1 || !na.Items[0].Disabled {
+		t.Errorf("there %+v", na)
+	}
+	if !strings.Contains(here, "peer agent box api-1 claude --here") {
+		t.Errorf("here %+v", na)
+	}
+	if na := w.PeerNewAgentMenu("box", "api-1", "api", nil, "", ""); !na.Items[1].Disabled || na.Items[1].Cmd != "" {
+		t.Errorf("no CLIs there %+v", na)
 	}
 	if c := w.PeerCloseMenu("box", "%1", "api · claude", "", ""); !strings.Contains(c.Items[0].Cmd, "peer act box close %1") || strings.Contains(c.Items[0].Cmd, "--confirm") {
 		t.Errorf("close %+v", c)

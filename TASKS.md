@@ -1029,11 +1029,16 @@ is opened for a linked computer, ask whether it runs there or here on its files.
 - [x] **T153.2 The remote tools in i-mux's MCP server** · M · D170
   - AC: `.imux-remote` honoured only under `~/.imux/remote/`; four tools more, their calls over
     the pairing; the instructions say where the project is; tests with a fake remote.
-- [ ] **T153.3 New agent… asks where** · M · D170
+- [x] **T153.3 New agent… asks where** · M · D170
   - AC: the project menu's New agent… lists "There" (its CLIs) and "Here" (this computer's);
     `imux peer agent <name> <session> <cli> --there|--here`; here: the folder, its files, i-mux's
     MCP registered in the CLI when it is not, the agent started as a project of its own; e2e:
     a "here" agent's folder and its marker, a "there" agent started on the other side.
+  - Status: `WS.PeerNewAgentMenu` (and New agent… in `PeerProjectMenu`); `peer agent-menu`,
+    `peer agent` → `agentThere` (act new with the CLI, refused when it is not installed there) or
+    `agentHere` (`ensureSelfMCP`, `remoteFolder` with `.imux-remote`, AGENTS.md, CLAUDE.md and
+    GEMINI.md; Start, or one window more when the folder's project is open; shown on the
+    client). `TestRemoteFolder`, menus in `TestPeerItemMenus`, e2e `TestLinkedNewAgent`.
 
 ## M152: This computer linked to itself opens no project whole (added 2026-12-06)
 

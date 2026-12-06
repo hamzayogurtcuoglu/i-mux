@@ -255,3 +255,67 @@ func TestLinkedToSelfScreenOnly(t *testing.T) {
 		t.Fatal("a stream client attached to this computer's own project")
 	}
 }
+
+// TestLinkedNewAgent (T153.3, D170): New agent… for a linked computer's
+// project: --there starts its CLI in the project there (act new); --here
+// makes the folder under ~/.imux/remote with its marker and instructions,
+// registers i-mux's MCP server in the CLI, and starts the agent there as a
+// project of its own.
+func TestLinkedNewAgent(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	agent, _ := h.startWithSidebar()
+	h.run("claude", 1)
+	st := &phone.Store{Dir: t.TempDir()}
+	srv := &phone.Server{Store: st, Engine: &phone.CoreEngine{T: engine.New(paths.EngineConf()), Self: h.Bin, CLIs: []phone.CLI{{ID: "claude", Name: "Claude"}}}, Computer: "Other Box"}
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(func() { close(srv.Done); ts.Close() })
+	p, err := st.NewPairing(time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.mustImux("peer", "add", ts.URL+"/#p="+p.Token+"."+p.Key)
+	stateFile := filepath.Join(h.Homes.Imux, "peers", "other-box.json")
+	h.waitFor("its CLIs and a pane for new ones", 20*time.Second, func() bool {
+		s := h.readFile(stateFile)
+		return strings.Contains(s, `"clis":[{"id":"claude"`) && strings.Contains(s, `"new_in"`)
+	})
+	session := h.paneOpt(agent, "#{session_name}")
+	claudes := func() int {
+		return strings.Count(h.mustEngine("list-panes", "-s", "-t", "="+session, "-F", "#{@imux_agent}"), "claude")
+	}
+	before := claudes()
+
+	// There: one Claude more in the project, by its own command.
+	h.mustImux("peer", "agent", "other-box", session, "claude", "--there")
+	h.waitFor("a new agent there", 15*time.Second, func() bool { return claudes() > before })
+	if _, _, err := h.imux("peer", "agent", "other-box", session, "codex", "--there"); err == nil {
+		t.Error("a CLI not installed there was started")
+	}
+
+	// Here: its folder, the marker, the instructions, i-mux's MCP server.
+	// Run as from a plain terminal, not from a pane (none to show it on).
+	if out, errOut, err := h.imuxEnv([]string{"TMUX=", "TMUX_PANE=", "IMUX_PANE="}, "peer", "agent", "other-box", session, "claude", "--here"); err != nil {
+		t.Fatalf("--here: %v\n%s%s", err, out, errOut)
+	}
+	var dir string
+	h.waitFor("the here agent's project", 15*time.Second, func() bool {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{session_path}\t#{@imux_agent}"), "\n") {
+			if f := strings.Split(l, "\t"); len(f) == 2 && strings.Contains(f[0], filepath.Join("remote", "other-box")) && f[1] == "claude" {
+				dir = f[0]
+			}
+		}
+		return dir != ""
+	})
+	if !strings.HasSuffix(dir, "@other-box") {
+		t.Errorf("folder %s", dir)
+	}
+	if m := h.readFile(filepath.Join(dir, ".imux-remote")); !strings.Contains(m, `"peer": "other-box"`) || !strings.Contains(m, `"session": "`+session+`"`) {
+		t.Errorf("marker %q", m)
+	}
+	if a := h.readFile(filepath.Join(dir, "CLAUDE.md")); !strings.Contains(a, "remote_read") {
+		t.Errorf("CLAUDE.md %q", a)
+	}
+	if got := h.readFile(filepath.Join(h.Log, "claude.mcp")); !strings.Contains(got, "mcp add") || !strings.Contains(got, "serve") {
+		t.Errorf("i-mux's MCP server not registered: %q", got)
+	}
+}

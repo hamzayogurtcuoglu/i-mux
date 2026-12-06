@@ -11,11 +11,21 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/mcpconf"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/peer"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
 // remoteMarker is the file that says which linked computer's project a
@@ -155,4 +165,175 @@ func (r *remoteTools) Run(ctx context.Context, command string, timeout int) (str
 		head += "; output cut in the middle"
 	}
 	return head + "\n" + out, code != 0 || timedOut, nil
+}
+
+// remoteFolder makes (or finds) the folder of this computer's agents on a
+// linked computer's project (D170): RemoteDir/<peer>/<project>@<peer>, with
+// the marker and the instruction files; another session's project of the
+// same name gets <session>@<peer>.
+func remoteFolder(w remoteWork) (string, error) {
+	peerDir := filepath.Join(RemoteDir(), folderName(w.Peer))
+	name := w.Project
+	if name == "" {
+		name = w.Session
+	}
+	dir := filepath.Join(peerDir, folderName(name)+"@"+folderName(w.Peer))
+	if b, err := os.ReadFile(filepath.Join(dir, remoteMarker)); err == nil {
+		var old remoteWork
+		if json.Unmarshal(b, &old) == nil && old.Session != w.Session {
+			dir = filepath.Join(peerDir, folderName(w.Session)+"@"+folderName(w.Peer))
+		}
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	mark, _ := json.MarshalIndent(w, "", "  ")
+	files := map[string]string{remoteMarker: string(mark) + "\n"}
+	text := remoteInstructions(w)
+	for _, f := range []string{"AGENTS.md", "CLAUDE.md", "GEMINI.md"} {
+		files[f] = text
+	}
+	for f, s := range files {
+		p := filepath.Join(dir, f)
+		if b, err := os.ReadFile(p); err == nil && string(b) == s {
+			continue
+		}
+		if err := os.WriteFile(p, []byte(s), 0o600); err != nil {
+			return "", err
+		}
+	}
+	return dir, nil
+}
+
+// folderName is s as a folder's name: letters, digits, '-', '_' and '.'
+// kept, any other character '_'.
+func folderName(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_', r == '.':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('_')
+		}
+	}
+	n := strings.Trim(b.String(), "_.")
+	if n == "" {
+		n = "x"
+	}
+	return n
+}
+
+// remoteInstructions is what AGENTS.md, CLAUDE.md and GEMINI.md say in a
+// remote folder: the project is on the other computer, reached only with
+// the remote tools.
+func remoteInstructions(w remoteWork) string {
+	name := w.Project
+	if name == "" {
+		name = w.Session
+	}
+	return fmt.Sprintf(`# This project is on another computer
+
+You work on the project "%[1]s", which is on the computer "%[2]s", linked to
+this one with i-mux. This folder is empty on purpose: none of the project's
+files are here.
+
+Reach the project only with i-mux's tools (the "imux" MCP server):
+
+- remote_list: a folder of the project ("" is its root)
+- remote_read: a text file, from a line
+- remote_write: a text file, created or replaced whole
+- remote_run: a command run in the project's folder on "%[2]s" (tests, builds, git)
+
+Paths are relative to the project's root. Do not use your own file, search or
+shell tools for the project: they reach this empty folder on this computer,
+not the project. Run git, tests and builds with remote_run.
+`, name, w.Peer)
+}
+
+// agentThere starts CLI cli in project pr on the linked computer, by its
+// own command (act new, D116): its CLI, its account (D170).
+func agentThere(c *machineCmd, p peer.Peer, st peer.State, pr machine.Project, cli string) error {
+	if !slices.ContainsFunc(st.Clis, func(x phone.CLI) bool { return x.ID == cli }) {
+		return c.fail(errors.New(i18n.T("peer.cli_not_there", cli, p.Name)))
+	}
+	cl, err := p.Client()
+	if err != nil {
+		return c.fail(err)
+	}
+	ctx, cancel := context.WithTimeout(c.ctx, 20*time.Second)
+	defer cancel()
+	if err := cl.Cmd(ctx, map[string]any{"op": "act", "act": "new", "pane": pr.NewIn, "cli": cli}); err != nil {
+		return c.fail(err)
+	}
+	return nil
+}
+
+// agentHere starts this computer's CLI cli in the remote folder of project
+// pr (D170): i-mux's MCP server registered in it first when it is not, the
+// folder a project of its own, shown.
+func agentHere(c *machineCmd, p peer.Peer, pr machine.Project, cli string) error {
+	id := session.AgentID(cli)
+	if _, ok := agent.Get(id); !ok || !slices.Contains(mcpconf.CLIs, cli) {
+		return c.fail(errors.New(i18n.T("peer.no_mcp_cli", cli)))
+	}
+	if !c.w.Installed(id) {
+		return c.fail(&workspace.NotInstalledError{Agent: id})
+	}
+	if err := ensureSelfMCP(c.ctx, c.e, cli); err != nil {
+		return c.fail(err)
+	}
+	dir, err := remoteFolder(remoteWork{Peer: p.Name, Session: pr.Session, Project: pr.Name})
+	if err != nil {
+		return c.fail(err)
+	}
+	if err := c.w.EnsureConf(c.ctx); err != nil {
+		return c.fail(err)
+	}
+	res, err := c.w.Start(c.ctx, id, dir)
+	if err != nil {
+		return c.fail(err)
+	}
+	if !res.Created {
+		// Its folder is open already: one agent more there.
+		out, err := c.w.T.Run(c.ctx, engine.Cmd{"list-panes", "-s", "-t", "=" + res.Session, "-F", "#{pane_id}"})
+		if err != nil {
+			return c.fail(err)
+		}
+		from, _, _ := strings.Cut(strings.TrimSpace(out), "\n")
+		if _, err := c.w.NewWindow(c.ctx, from, id, dir, "", false); err != nil {
+			return c.fail(err)
+		}
+	}
+	name := pr.Name
+	if name == "" {
+		name = pr.Session
+	}
+	c.say(i18n.T("peer.agent_started_here", agent.MustGet(id).Short, name, p.Name, paths.Shorten(dir)))
+	if c.client == "" && engine.PaneOfEnv() == "" {
+		fmt.Fprintln(c.e.Stdout, res.Session) // not run from i-mux: `imux attach` shows it
+		return nil
+	}
+	return showSession(c.ctx, c.w, res.Session, c.client)
+}
+
+// ensureSelfMCP registers i-mux's own MCP server (D122) in CLI cli, for
+// its user, when it is not: the remote tools come through it.
+func ensureSelfMCP(ctx context.Context, e *Env, cli string) error {
+	s, err := mcpStore(e)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(s.List()[cli], func(x mcpconf.Spec) bool {
+		return x.Name == mcpconf.SelfName && x.Scope == mcpconf.ScopeUser
+	}) {
+		return nil
+	}
+	sp, err := selfSpec()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	return s.Add(ctx, cli, sp)
 }

@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
@@ -108,11 +109,46 @@ func (w *WS) PeerProjectMenu(name, session, project, newIn string, window, canAc
 	}
 	if canAct && newIn != "" {
 		m.Items = append(m.Items, MenuItem{
+			Name: i18n.T("peer.new_agent"), Key: "a",
+			Cmd: w.ui(append([]string{"peer", "agent-menu", name, session}, uiTarget(pane, client)...)...),
+		}, MenuItem{
 			Name: i18n.T("peer.new_terminal"), Key: "t",
 			Cmd: w.ui(append([]string{"peer", "act", name, "new", newIn}, uiTarget(pane, client)...)...),
 		})
 	} else {
 		m.Items = append(m.Items, MenuItem{Name: i18n.T("peer.watch_only_note"), Disabled: true})
+	}
+	return m
+}
+
+// PeerNewAgentMenu asks where a new agent for a linked computer's project
+// runs (D170): there, one of its CLIs (there, its account), or here, one of
+// this computer's CLIs working on its files with the remote tools.
+func (w *WS) PeerNewAgentMenu(name, session, project string, there []phone.CLI, pane, client string) *Menu {
+	tgt := uiTarget(pane, client)
+	agentCmd := func(cli, where string) string {
+		return w.ui(append([]string{"peer", "agent", name, session, cli, where}, tgt...)...)
+	}
+	m := &Menu{Title: i18n.T("peer.new_agent_title", project, name)}
+	m.Items = append(m.Items, MenuItem{Name: i18n.T("peer.agent_there", name), Disabled: true})
+	if len(there) == 0 {
+		m.Items = append(m.Items, MenuItem{Name: "  " + i18n.T("peer.no_clis_there"), Disabled: true})
+	}
+	for i, c := range there {
+		it := MenuItem{Name: "  " + c.Name, Cmd: agentCmd(c.ID, "--there")}
+		if i < 9 {
+			it.Key = string(rune('1' + i))
+		}
+		m.Items = append(m.Items, it)
+	}
+	m.Items = append(m.Items, Separator(), MenuItem{Name: i18n.T("peer.agent_here"), Disabled: true})
+	for _, a := range agent.Ordered(w.Cfg) {
+		it := MenuItem{Name: "  " + a.Short, Key: a.Key, Cmd: agentCmd(string(a.ID), "--here")}
+		if !w.Installed(a.ID) {
+			it.Name += " " + i18n.T("menu.not_installed")
+			it.Disabled, it.Key, it.Cmd = true, "", ""
+		}
+		m.Items = append(m.Items, it)
 	}
 	return m
 }
