@@ -1017,11 +1017,15 @@ slow (about a second).
 User report: opening a linked computer's project shows one screen, not its window; no git, no
 Continue in. Wanted: nearly the same as being there; then the phone alike.
 
-- [ ] **T151.1 The server attaches a stream client** · M · D168
+- [x] **T151.1 The server attaches a stream client** · M · D168
   - AC: `term-open`, `term-in`, `term-size`, `term-close` on a named stream; `term` and
     `term-end` messages on it; refused for a guest, typing refused for a read-only pairing; the
     client ends with its stream and the device's removal; hello says `term`; tests with a fake
     attacher.
+  - Status: `internal/phone/term.go` (`Attacher`, `termCmd`, `termMessages`), named streams in
+    `events`, hello's `term`; `CoreEngine.Attach` and `engine.AttachStream` (`internal/engine/
+    attach.go`), `cmd/imux` gives it i-mux-core's `engine.Attach` (E19, which bounds only the
+    attach with its context). `internal/phone/term_test.go`.
 - [ ] **T151.2 The untrusted output filtered** · S · D168
   - AC: a stateful filter keeps text, CSI (not `t`), ESC with one final or a charset, and drops
     OSC, DCS, APC, PM, SOS and C1, across chunk boundaries; tests.

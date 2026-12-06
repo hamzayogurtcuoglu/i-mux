@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -324,4 +325,18 @@ func (e *CoreEngine) Answer(ctx context.Context, pane, cli string, yes bool, has
 	}
 	_, err = e.T.Run(ctx, engine.Cmd{"send-keys", "-t", pane, key})
 	return err
+}
+
+// Attach attaches a stream client of the engine to session (D168): the
+// project's whole window, pane selected first when it is one of the
+// session's.
+func (e *CoreEngine) Attach(ctx context.Context, session, pane, name string, cols, rows int, out io.Writer) (engine.Stream, error) {
+	if pane != "" {
+		got, err := e.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", pane, "#{session_name}"})
+		if err != nil || strings.TrimSpace(got) != session {
+			return nil, fmt.Errorf("phone: %s is not a pane of %s", pane, session)
+		}
+		_, _ = e.T.Run(ctx, engine.Cmd{"select-window", "-t", pane}, engine.Cmd{"select-pane", "-t", pane})
+	}
+	return e.T.AttachStream(ctx, session, name, cols, rows, out)
 }

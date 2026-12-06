@@ -203,6 +203,9 @@ type Server struct {
 	challenges map[string]challenge    // device → its passkey challenge (D117)
 	unlocked   map[string]time.Time    // device → when its unlock ends
 	saves      map[string]*pendingSave // device → its save arriving (D127)
+
+	streams map[string]chan struct{} // named stream (watchKey) → its wake-up (D168)
+	terms   map[string]*term         // named stream → its whole window's client
 }
 
 func (s *Server) now() time.Time {
@@ -361,6 +364,11 @@ type Cmd struct {
 	Parts int    `json:"parts,omitempty"`
 	Hash  string `json:"hash,omitempty"`
 	CRLF  bool   `json:"crlf,omitempty"`
+	// Data, Cols and Rows are the whole window's (D168): the bytes typed
+	// (base64), and its size.
+	Data string `json:"data,omitempty"`
+	Cols int    `json:"cols,omitempty"`
+	Rows int    `json:"rows,omitempty"`
 }
 
 // A save from the phone comes in parts (D127): a relay takes 64 KiB a
@@ -404,7 +412,9 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "refused", http.StatusUnauthorized)
 		return
 	}
-	s.Store.Touch(d.ID, s.now())
+	if c.Op != "term-in" && c.Op != "term-size" {
+		s.Store.Touch(d.ID, s.now()) // not at every key typed (D168)
+	}
 	ctx := r.Context()
 	// The lock (D117): a locked device may only unlock.
 	switch c.Op {
@@ -464,13 +474,16 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 	newHere := c.Op == "act" && c.Act == "new" && s.isProjectPane(ctx, c.Pane)
 	// A terminal may be watched, typed into, renamed, closed or split (D119);
 	// not by a guest (D160).
-	shellOK := !d.Guest && (c.Op == "watch" || c.Op == "send" || c.Op == "act" && (c.Act == "close" || c.Act == "rename" || c.Act == "new"))
+	shellOK := !d.Guest && (c.Op == "watch" || c.Op == "send" || c.Op == "term-open" || c.Op == "act" && (c.Act == "close" || c.Act == "rename" || c.Act == "new"))
 	known := newHere || s.isAgent(ctx, c.Pane) || shellOK && s.isShell(ctx, c.Pane)
 	if c.Pane != "" && !known {
 		http.Error(w, "no such agent", http.StatusNotFound)
 		return
 	}
 	switch c.Op {
+	case "term-open", "term-in", "term-size", "term-close":
+		s.termCmd(w, ctx, d, c) // the whole window (D168)
+		return
 	case "watch":
 		s.mu.Lock()
 		if s.watch == nil {
@@ -955,13 +968,6 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if stream != "" {
-		defer func() {
-			s.mu.Lock()
-			delete(s.watch, watchKey(d.ID, stream))
-			s.mu.Unlock()
-		}()
-	}
 	var c Cmd
 	if err := OpenChecked(k, d.ID, r.URL.Query().Get("a"), &s.guard, s.now(), &c); err != nil || c.Op != "events" {
 		http.Error(w, "refused", http.StatusUnauthorized)
@@ -973,6 +979,18 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Store.Touch(d.ID, s.now())
+	// A named stream's watch and whole window are its own (D165, D168).
+	var termWake chan struct{}
+	if stream != "" {
+		key := watchKey(d.ID, stream)
+		termWake = s.openStream(key)
+		defer func() {
+			s.mu.Lock()
+			delete(s.watch, key)
+			s.mu.Unlock()
+			s.closeStream(key, termWake)
+		}()
+	}
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream")
 	h.Set("X-Accel-Buffering", "no")
@@ -1013,6 +1031,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		if gone {
 			return // removed: it sees nothing more (D164)
 		}
+		if stream != "" {
+			msgs = append(msgs, s.termMessages(watchKey(d.ID, stream))...)
+		}
 		for _, m := range msgs {
 			if !send(m) {
 				return
@@ -1025,13 +1046,25 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			}
 			fl.Flush()
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-s.Done:
-			return
-		case <-tick.C:
-		case <-ch:
+	wait:
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-s.Done:
+				return
+			case <-tick.C:
+			case <-ch:
+			case <-termWake:
+				// The whole window's output, at once, without the rest (D168).
+				for _, m := range s.termMessages(watchKey(d.ID, stream)) {
+					if !send(m) {
+						return
+					}
+				}
+				continue
+			}
+			break wait
 		}
 	}
 }
@@ -1146,6 +1179,9 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) (msgs []any, g
 			hello["changes"], hello["limits"], hello["folders"] = false, false, false
 		}
 		_, hello["conversation"] = s.Engine.(Conversationer)
+		if _, ok := s.Engine.(Attacher); ok && !d.Guest {
+			hello["term"] = true // a project's whole window (D168)
+		}
 		if s.Computer != "" {
 			hello["computer"] = s.Computer
 		}

@@ -7,6 +7,8 @@
 package main
 
 import (
+	"context"
+	"io"
 	"os"
 
 	core "github.com/hamzayogurtcuoglu/i-mux-core/engine"
@@ -20,5 +22,15 @@ func main() {
 	}
 	engine.CarriesEngine = true
 	engine.EngineCommand = core.Command // engine queries inside this process (D92)
+	engine.EngineAttach = attach        // a linked computer's window (D168)
 	os.Exit(cli.Main(os.Args))
+}
+
+// attach is a stream client of the engine (i-mux-core's E19, D168).
+func attach(ctx context.Context, args []string, name string, cols, rows int, out io.Writer) (engine.Stream, error) {
+	c, err := core.Attach(ctx, args, core.Terminal{Name: name, Cols: cols, Rows: rows}, out)
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
 }
