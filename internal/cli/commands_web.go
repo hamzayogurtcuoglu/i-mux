@@ -231,6 +231,7 @@ func runWebServe(e *Env, args []string) error {
 	if len(pos) != 1 || !filepath.IsAbs(pos[0]) {
 		return &UsageError{Msg: i18n.T("cli.usage", "__web-serve <folder>")}
 	}
+	engine.Detach() // whoever started it (D175)
 	return webview.Serve(context.Background(), pos[0])
 }
 

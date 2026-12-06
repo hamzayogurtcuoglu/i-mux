@@ -62,6 +62,16 @@ var paneOnly = map[string]bool{
 	"CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS": true,
 }
 
+// Detach takes what ties this process to a pane out of its own environment
+// (D175): a process that runs on its own (the Remote server, the watcher,
+// the web server) is clean whoever started it, and so are what it runs and
+// the binary it restarts as after an update (that takes its environment).
+func Detach() {
+	for k := range paneOnly {
+		_ = os.Unsetenv(k)
+	}
+}
+
 // DetachedEnv is env without what ties it to a pane (D175): the
 // environment of a process i-mux starts on its own, away from any pane (the
 // Remote server, the watcher, the web server, a scheduled run). A process

@@ -187,7 +187,7 @@ func rwError(code int, text string, err error) error {
 	switch {
 	case code == http.StatusBadRequest:
 		return errors.New("the other computer refused the request (400): its i-mux may be older than 0.100.0; update it there")
-	case text != "" && (code == http.StatusNotFound || code == http.StatusForbidden || code == http.StatusUnprocessableEntity):
+	case text != "" && (code == http.StatusNotFound || code == http.StatusForbidden || code == http.StatusUnprocessableEntity || code == http.StatusServiceUnavailable):
 		return errors.New("the other computer: " + text)
 	}
 	return err

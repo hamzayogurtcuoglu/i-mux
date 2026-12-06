@@ -263,6 +263,7 @@ func phoneRelayStatus(e *Env, st *phone.Store) {
 // runPhoneServe is the Remote server (`imux __remote-serve`, D174; started by `imux phone
 // on`).
 func runPhoneServe(_ *Env, _ []string) error {
+	engine.Detach() // whoever started it (D175)
 	eng := &phone.CoreEngine{T: engine.New(paths.EngineConf())}
 	// What the phone's actions run, and the CLIs it may pick (D116).
 	if self, err := os.Executable(); err == nil {
@@ -297,10 +298,12 @@ func runPhoneServe(_ *Env, _ []string) error {
 		return phone.LookOf(cfg.Theme)
 	}
 	// A new imux binary installed: the server stops and starts again with
-	// it (D171), as the watcher does, so no old one answers unseen.
+	// it (D171), as the watcher does, so no old one answers unseen; once no
+	// remote command runs, at the latest when the longest could have ended
+	// (D175).
 	stamp := selfexec.Take()
-	upgraded, err := untilUpgraded(context.Background(), stamp.Changed, 5*time.Second, func(ctx context.Context) error {
-		return phone.Serve(ctx, phone.DefaultStore(), eng, look)
+	upgraded, err := untilUpgraded(context.Background(), stamp.Changed, phone.CloseRemoteWork, 5*time.Second, phone.RWMaxTimeout+time.Minute, func(ctx context.Context) error {
+		return phone.ServeFollowing(ctx, phone.DefaultStore(), eng, look, stamp.Path)
 	})
 	if upgraded {
 		// The new binary, under the server's name now (D174).
@@ -310,13 +313,15 @@ func runPhoneServe(_ *Env, _ []string) error {
 }
 
 // untilUpgraded runs serve until it ends, or until changed (looked at every
-// every) says the binary was replaced: serve's context is then cancelled and
-// waited for, and upgraded is true.
-func untilUpgraded(ctx context.Context, changed func() bool, every time.Duration, serve func(context.Context) error) (upgraded bool, err error) {
+// every) says the binary was replaced and idle (force after maxWait) says
+// nothing runs that the restart would cut (D175): serve's context is then
+// cancelled and waited for, and upgraded is true.
+func untilUpgraded(ctx context.Context, changed func() bool, idle func(force bool) bool, every, maxWait time.Duration, serve func(context.Context) error) (upgraded bool, err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	seen := make(chan struct{})
 	go func() {
+		var seenAt time.Time // when the new binary was seen
 		t := time.NewTicker(every)
 		defer t.Stop()
 		for {
@@ -324,7 +329,13 @@ func untilUpgraded(ctx context.Context, changed func() bool, every time.Duration
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				if changed() {
+				if seenAt.IsZero() {
+					if !changed() {
+						continue
+					}
+					seenAt = time.Now()
+				}
+				if idle(time.Since(seenAt) >= maxWait) {
 					close(seen)
 					cancel()
 					return

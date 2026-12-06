@@ -37,6 +37,44 @@ const (
 	rwWriteFor = 2 * time.Minute
 )
 
+// rwGate counts the remote commands running (D175): a server that saw a
+// new binary restarts once none runs, and from then on starts none.
+var rwGate struct {
+	mu      sync.Mutex
+	running int
+	closed  bool
+}
+
+// rwEnter lets a remote command start: false once the server restarts.
+func rwEnter() bool {
+	rwGate.mu.Lock()
+	defer rwGate.mu.Unlock()
+	if rwGate.closed {
+		return false
+	}
+	rwGate.running++
+	return true
+}
+
+func rwLeave() {
+	rwGate.mu.Lock()
+	rwGate.running--
+	rwGate.mu.Unlock()
+}
+
+// CloseRemoteWork starts no remote command any more, when none runs or when
+// force is true, and reports whether it did: the server restarts for a new
+// binary then (D175).
+func CloseRemoteWork(force bool) bool {
+	rwGate.mu.Lock()
+	defer rwGate.mu.Unlock()
+	if rwGate.running > 0 && !force {
+		return false
+	}
+	rwGate.closed = true
+	return true
+}
+
 // rwWrite is a write whose parts are arriving.
 type rwWrite struct {
 	project, path string
@@ -97,7 +135,12 @@ func (s *Server) remoteWork(w http.ResponseWriter, r *http.Request, k Key, d *De
 		if c.Timeout > 0 {
 			timeout = min(time.Duration(c.Timeout)*time.Second, RWMaxTimeout)
 		}
+		if !rwEnter() {
+			http.Error(w, "the Remote server is restarting for an update; try again in a few seconds", http.StatusServiceUnavailable)
+			return
+		}
 		code, out, cut, timedOut := rwExec(ctx, dir, cmd, timeout)
+		rwLeave()
 		s.reply(w, k, d.ID, map[string]any{"code": code, "output": out, "cut": cut, "timed_out": timedOut})
 	}
 }

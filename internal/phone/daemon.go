@@ -29,6 +29,22 @@ type Info struct {
 	// Version is the i-mux the server runs: another one's is restarted
 	// (D163).
 	Version string `json:"version,omitempty"`
+	// Follows: the server restarts itself when the binary Exe is replaced
+	// (D171), once no remote command runs (D175).
+	Follows bool   `json:"follows,omitempty"`
+	Exe     string `json:"exe,omitempty"`
+}
+
+// followsBinary reports a server that restarts itself when self, the
+// binary at that path, is replaced (D175): it is left to do so.
+func (i *Info) followsBinary(self string) bool {
+	if !i.Follows || i.Exe == "" || self == "" {
+		return false
+	}
+	if r, err := filepath.EvalSymlinks(self); err == nil {
+		self = r
+	}
+	return sysx.PathKey(filepath.Clean(self)) == sysx.PathKey(filepath.Clean(i.Exe))
 }
 
 // Stale reports a server of another i-mux version than this one (D163): an
@@ -93,12 +109,18 @@ func (s *Store) ListenHost() string {
 // when that changes, at Port or the next free one, recorded in
 // server.json. look is the desktop's theme (D110).
 func Serve(ctx context.Context, st *Store, eng Engine, look func() Look) error {
+	return ServeFollowing(ctx, st, eng, look, "")
+}
+
+// ServeFollowing is Serve for a server that restarts itself when the binary
+// exe is replaced (D171): server.json says so, and Ensure leaves it (D175).
+func ServeFollowing(ctx context.Context, st *Store, eng Engine, look func() Look, exe string) error {
 	host := st.ListenHost()
 	ln, err := listen(host, Port)
 	if err != nil {
 		return err
 	}
-	info := Info{PID: os.Getpid(), Port: ln.Addr().(*net.TCPAddr).Port, Version: version.Version}
+	info := Info{PID: os.Getpid(), Port: ln.Addr().(*net.TCPAddr).Port, Version: version.Version, Follows: exe != "", Exe: exe}
 	if err := st.write("server.json", info); err != nil {
 		_ = ln.Close()
 		return err
@@ -231,10 +253,11 @@ func serveCmd(self string, logf *os.File) *exec.Cmd {
 
 // Ensure starts the server (`self __remote-serve`, detached) unless it runs;
 // a server of another i-mux version (an update installed while it ran) is
-// stopped and started again from this one (D163).
+// stopped and started again from this one (D163), unless it follows this
+// very binary: it restarts itself once no remote command runs (D175).
 func (s *Store) Ensure(self string) (*Info, error) {
 	if i := s.Running(); i != nil {
-		if !i.Stale() {
+		if !i.Stale() || i.followsBinary(self) {
 			return i, nil
 		}
 		s.StopServer()

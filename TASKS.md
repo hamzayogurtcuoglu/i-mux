@@ -1032,11 +1032,18 @@ without breaking anything.
   - Status: `rwExec` calls `sysx.KillGroupOnCancel`, which now keeps `SysProcAttr`.
     `TestRWExecTimeoutEndsChildren` (fails without it: the child outlives the timeout),
     `TestRWExecEndsOnItsOwn`.
-- [ ] **T158.3 An update waits for running remote commands** · M · D175
+- [x] **T158.3 An update waits for running remote commands** · M · D175
   - AC: the server restarts on a new binary once no `remote_run` runs, at the latest
     `RWMaxTimeout` + 1 min after it saw it; `server.json` has `follows` and `exe`; `Ensure`
     leaves a following server of the same binary to restart itself, and restarts the others as
     before; unit tests for each.
+  - Status: `phone.CloseRemoteWork` and the gate `rwEnter`/`rwLeave` (a command while it
+    restarts: 503 with why, shown by the other computer); `untilUpgraded` takes `idle` and
+    `maxWait`; `ServeFollowing` writes `follows`/`exe`; `Info.followsBinary` in `Ensure`. The
+    Remote server, the watcher and the web server `engine.Detach()` at start (T158.1).
+    `TestRemoteWorkGate`, `TestRemoteWorkGateForced`, `TestFollowsBinary`,
+    `TestEnsureLeavesFollowingServer`, `TestUntilUpgradedWaits`, `TestRWError`, `TestDetach`;
+    the wait and `Ensure` tests fail without their change.
 - [ ] **T158.4 Removing a linked computer ends its here agents** · M · D176
   - AC: `imux peer rm` closes that computer's here projects and clears what i-mux wrote in their
     folders, leaving other files; the confirmation says so; unit tests (the cleanup keeps a

@@ -196,6 +196,7 @@ func runWatch(e *Env, args []string) error {
 	}
 	switch args[0] {
 	case "run":
+		engine.Detach() // whoever started it (D175)
 		return watch.Run(func(logger *log.Logger) (watch.Ticker, *engine.Client, time.Duration, time.Duration, error) {
 			cfg, err := loadConfig(e)
 			if err != nil {

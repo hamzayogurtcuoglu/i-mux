@@ -302,6 +302,9 @@ func TestRWError(t *testing.T) {
 	if err := rwError(404, "", status(404)); !errors.Is(err, ErrAway) {
 		t.Errorf("404 without words: %v", err)
 	}
+	if err := rwError(503, "the Remote server is restarting for an update; try again in a few seconds", status(503)); !strings.Contains(err.Error(), "restarting for an update") {
+		t.Errorf("503: %v", err)
+	}
 	if err := rwError(401, "x", status(401)); !errors.Is(err, ErrRefused) {
 		t.Errorf("401: %v", err)
 	}

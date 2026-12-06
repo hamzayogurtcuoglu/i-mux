@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"os"
 	"slices"
 	"testing"
 )
@@ -29,5 +30,30 @@ func TestDetachedEnv(t *testing.T) {
 	}
 	if got := DetachedEnv(nil); len(got) != 0 {
 		t.Fatalf("DetachedEnv(nil) = %q", got)
+	}
+}
+
+// TestDetach: the process itself loses what ties it to a pane (D175).
+func TestDetach(t *testing.T) {
+	for k := range paneOnly { // given back as they were after the test
+		if v, ok := os.LookupEnv(k); ok {
+			t.Setenv(k, v)
+		} else {
+			t.Setenv(k, "")
+			_ = os.Unsetenv(k)
+		}
+	}
+	t.Setenv("TMUX_PANE", "%34")
+	t.Setenv("IMUX_PANE", "%34")
+	t.Setenv("CLAUDE_CODE_MESSAGING_TOKEN", "secret")
+	t.Setenv("CLAUDE_CODE_USE_BEDROCK", "1")
+	Detach()
+	for _, k := range []string{"TMUX_PANE", "IMUX_PANE", "CLAUDE_CODE_MESSAGING_TOKEN"} {
+		if v, ok := os.LookupEnv(k); ok {
+			t.Errorf("%s=%s stayed", k, v)
+		}
+	}
+	if os.Getenv("CLAUDE_CODE_USE_BEDROCK") != "1" {
+		t.Error("the user's own setting went")
 	}
 }
