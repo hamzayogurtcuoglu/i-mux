@@ -205,3 +205,53 @@ func TestLinkedProjectWhole(t *testing.T) {
 	h.mustEngine("kill-pane", "-t", view)
 	h.waitFor("the stream client gone", 15*time.Second, func() bool { return !strings.Contains(clients(), "peer-") })
 }
+
+// TestLinkedToSelfScreenOnly (D169): this computer linked to itself (its own
+// phone server's device) opens an agent's screen alone, beside the left
+// panel, never the project whole, which would show the tab itself.
+func TestLinkedToSelfScreenOnly(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	agent, _ := h.startWithSidebar()
+	h.run("claude", 1)
+	old := engine.EngineAttach
+	engine.EngineAttach = func(ctx context.Context, args []string, name string, cols, rows int, out io.Writer) (engine.Stream, error) {
+		c, err := core.Attach(ctx, args, core.Terminal{Name: name, Cols: cols, Rows: rows}, out)
+		if err != nil {
+			return nil, err
+		}
+		return c, nil
+	}
+	t.Cleanup(func() { engine.EngineAttach = old })
+	st := &phone.Store{Dir: filepath.Join(h.Homes.Imux, "phone")} // this computer's own
+	srv := &phone.Server{Store: st, Engine: &phone.CoreEngine{T: engine.New(paths.EngineConf()), Self: h.Bin}, Computer: "Here"}
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(func() { close(srv.Done); ts.Close() })
+	p, err := st.NewPairing(time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.mustImux("peer", "add", ts.URL+"/#p="+p.Token+"."+p.Key)
+	h.waitFor("the whole window offered", 20*time.Second, func() bool {
+		return strings.Contains(h.readFile(filepath.Join(h.Homes.Imux, "peers", "here.json")), `"term":true`)
+	})
+	h.mustImux("peer", "open", "here", agent)
+	var view string
+	h.waitFor("the agent's tab", 10*time.Second, func() bool {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_peer}"), "\n") {
+			if f := strings.Fields(l); len(f) == 2 && strings.HasPrefix(f[1], "here/") {
+				view = f[0]
+				if f[1] != "here/"+agent {
+					t.Fatalf("this computer opened %s, not the agent's screen", f[1])
+				}
+			}
+		}
+		return view != ""
+	})
+	win := h.paneOpt(view, "#{window_id}")
+	h.waitFor("the tab's left panel", 15*time.Second, func() bool {
+		return strings.Contains(h.mustEngine("list-panes", "-t", win, "-F", "#{@imux_role}"), "sidebar")
+	})
+	if strings.Contains(h.mustEngine("list-clients", "-F", "#{client_name}"), "peer-") {
+		t.Fatal("a stream client attached to this computer's own project")
+	}
+}

@@ -90,7 +90,7 @@ func runPeer(e *Env, args []string) error {
 		}
 		st := peer.ReadState(p.Name)
 		can := peerCanAct(p, st)
-		window := st.Term && !st.Guest && !p.Off // a project's whole window (D168)
+		window := wholeWindow(p, st) // a project's whole window (D168)
 		if pos[0] == "item-menu" {
 			return w.Show(c.ctx, w.PeerItemMenu(p.Name, pos[2], peerItemLabel(st, pos[2]), window, can, c.pane, c.client), c.client, c.pane)
 		}
@@ -175,7 +175,7 @@ func runPeer(e *Env, args []string) error {
 		}
 		// Its project's whole window, the agent or terminal selected, when
 		// the other computer offers it (D168); else its screen (D162).
-		if st := peer.ReadState(p.Name); st.Term && !st.Guest && !*screenOnly {
+		if st := peer.ReadState(p.Name); wholeWindow(p, st) && !*screenOnly {
 			for _, pr := range st.Projects {
 				for _, x := range pr.Panes {
 					if x.ID == pos[2] {
@@ -194,7 +194,7 @@ func runPeer(e *Env, args []string) error {
 		if len(pos) != 3 || !machine.ValidSession(pos[2]) {
 			return usage
 		}
-		if st := peer.ReadState(p.Name); !st.Term || st.Guest {
+		if st := peer.ReadState(p.Name); !wholeWindow(p, st) {
 			for _, pr := range st.Projects {
 				if pr.Session == pos[2] {
 					return w.Show(c.ctx, w.PeerProjectMenu(p.Name, pr.Session, pr.Name, pr.NewIn, false, peerCanAct(p, st), c.pane, c.client), c.client, c.pane)
@@ -568,4 +568,18 @@ func runPeerAttach(e *Env, args []string) error {
 	}
 	defer restore()
 	return peerview.RunWindow(context.Background(), w, cl, t, resized)
+}
+
+// wholeWindow reports whether a linked computer's project opens whole
+// (D168): the other computer offers it, the pairing is not a guest's nor
+// disconnected, and it is not this computer itself (D169), whose project
+// would show the tab it opens.
+func wholeWindow(p peer.Peer, st peer.State) bool {
+	return st.Term && !st.Guest && !p.Off && !linkedToSelf(p, phone.DefaultStore())
+}
+
+// linkedToSelf reports whether the linked computer is this one (D169): its
+// pairing is one of this computer's own phone devices.
+func linkedToSelf(p peer.Peer, own *phone.Store) bool {
+	return p.ID != "" && own.Device(p.ID) != nil
 }

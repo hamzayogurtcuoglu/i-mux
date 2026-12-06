@@ -81,3 +81,26 @@ func TestPeerCommands(t *testing.T) {
 		t.Errorf("rm: %v", err)
 	}
 }
+
+// TestLinkedToSelf (D169): a linked computer whose pairing is one of this
+// computer's own phone devices is this computer: its projects never open
+// whole; another one's do when offered.
+func TestLinkedToSelf(t *testing.T) {
+	testutil.Isolate(t)
+	own := phone.DefaultStore()
+	p, _ := own.NewPairing(time.Now())
+	d, err := own.Pair(p.Token, "i-mux · here", false, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := peer.State{Term: true}
+	if wholeWindow(peer.Peer{ID: d.ID}, st) || !linkedToSelf(peer.Peer{ID: d.ID}, own) {
+		t.Error("this computer opened whole")
+	}
+	if !wholeWindow(peer.Peer{ID: "another"}, st) {
+		t.Error("another computer not opened whole")
+	}
+	if wholeWindow(peer.Peer{ID: "another"}, peer.State{Term: true, Guest: true}) || wholeWindow(peer.Peer{ID: "another", Off: true}, st) {
+		t.Error("a guest's or a disconnected one opened whole")
+	}
+}

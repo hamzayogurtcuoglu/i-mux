@@ -1017,10 +1017,12 @@ slow (about a second).
 User report on v0.99.0 (screenshot): with the computer linked to itself, a click on its agent
 opened a tab that showed itself, nested, and the left panel was gone.
 
-- [ ] **T152.1 Linked to itself: the screen alone** · XS · D169
+- [x] **T152.1 Linked to itself: the screen alone** · XS · D169
   - AC: a peer whose device id is one of this computer's phone devices opens its agents and
     terminals as D162 and its projects as their menu; the menus offer no whole window; a test
     with a phone store holding the peer's device id.
+  - Status: `wholeWindow` / `linkedToSelf` (`internal/cli/commands_peer.go`). `TestLinkedToSelf`;
+    e2e `TestLinkedToSelfScreenOnly` (no stream client, the agent's screen beside the left panel).
 
 ## M151: A linked computer's project, whole (added 2026-12-06)
 
