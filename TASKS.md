@@ -1026,7 +1026,7 @@ is opened for a linked computer, ask whether it runs there or here on its files.
     `rwExec`, `capped`), `shell_other.go` / `shell_windows.go`; `peer.State.Clis`, `CleanClis`.
     `TestRemoteWork`, `TestRemoteWorkLimits` (".." stops at the project's folder, a link out of
     it and .git are refused).
-- [ ] **T153.2 The remote tools in i-mux's MCP server** · M · D170
+- [x] **T153.2 The remote tools in i-mux's MCP server** · M · D170
   - AC: `.imux-remote` honoured only under `~/.imux/remote/`; four tools more, their calls over
     the pairing; the instructions say where the project is; tests with a fake remote.
 - [ ] **T153.3 New agent… asks where** · M · D170

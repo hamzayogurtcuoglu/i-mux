@@ -51,6 +51,9 @@ type Server struct {
 	Caller    string // the pane the CLI runs in (from the environment)
 	CallerApp string // its agent ($IMUX_AGENT)
 	Version   string // i-mux's
+	// Remote is the linked computer's project the agent works on (D170);
+	// nil for none, as almost always.
+	Remote Remote
 
 	mu       sync.Mutex
 	requests map[string]*tracked
@@ -143,11 +146,14 @@ func (s *Server) handle(ctx context.Context, m message) (any, *rpcError) {
 			"protocolVersion": v,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "i-mux", "version": s.Version},
-			"instructions":    instructions,
+			"instructions":    s.instructions(),
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
+		if s.Remote != nil {
+			return map[string]any{"tools": append(append([]map[string]any{}, remoteTools...), tools...)}, nil
+		}
 		return map[string]any{"tools": tools}, nil
 	case "tools/call":
 		var p struct {
@@ -214,8 +220,20 @@ func schema(field, desc string) map[string]any {
 	}
 }
 
+// instructions are the server's: a linked computer's project first when the
+// agent works on one (D170).
+func (s *Server) instructions() string {
+	if s.Remote != nil {
+		return remoteInstructions(s.Remote.Where()) + " " + instructions
+	}
+	return instructions
+}
+
 // call runs a tool: its text, and whether it is an error.
 func (s *Server) call(ctx context.Context, name string, args map[string]any) (string, bool) {
+	if out, isErr, ok := s.callRemote(ctx, name, args); ok {
+		return out, isErr
+	}
 	str := func(k string) string { v, _ := args[k].(string); return strings.TrimSpace(v) }
 	wait := DefaultWait
 	if n, ok := args["wait_seconds"].(float64); ok {

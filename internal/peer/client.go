@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -13,6 +14,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
 )
@@ -355,4 +357,104 @@ func (c *Client) TermSize(ctx context.Context, stream string, cols, rows int) er
 // TermClose ends the stream's window.
 func (c *Client) TermClose(ctx context.Context, stream string) error {
 	return c.Cmd(ctx, map[string]any{"op": "term-close", "stream": stream})
+}
+
+// The remote work (D170): a project's folder, files and commands, for this
+// computer's agent working on it.
+
+// RWEntry is one entry of a folder.
+type RWEntry = phone.Entry
+
+// RWList lists the folder path of project (relative to it).
+func (c *Client) RWList(ctx context.Context, project, path string) ([]RWEntry, bool, error) {
+	var out struct {
+		Entries []RWEntry `json:"entries"`
+		Cut     bool      `json:"cut"`
+	}
+	err := c.CmdReply(ctx, map[string]any{"op": "rw-list", "project": project, "path": path}, &out)
+	return out.Entries, out.Cut, err
+}
+
+// RWRead reads the text file path of project from line from: its text, how
+// many lines it has, and whether it was cut.
+func (c *Client) RWRead(ctx context.Context, project, path string, from int) (string, int, bool, error) {
+	var out struct {
+		Text  string `json:"text"`
+		Lines int    `json:"lines"`
+		Cut   bool   `json:"cut"`
+	}
+	err := c.CmdReply(ctx, map[string]any{"op": "rw-read", "project": project, "path": path, "from": from}, &out)
+	return out.Text, out.Lines, out.Cut, err
+}
+
+// RWWrite writes text to path in project, created or replaced, in parts a
+// relay takes; it gives the bytes written.
+func (c *Client) RWWrite(ctx context.Context, project, path, text string) (int, error) {
+	parts := splitText(text, phone.RWPart)
+	if len(parts) > phone.RWParts {
+		return 0, fmt.Errorf("the text is larger than %d MiB", phone.RWPart*phone.RWParts>>20)
+	}
+	id := make([]byte, 9)
+	_, _ = rand.Read(id)
+	save := base64.RawURLEncoding.EncodeToString(id)
+	for i, p := range parts {
+		v := map[string]any{"op": "rw-write", "project": project, "path": path, "save": save, "part": i, "parts": len(parts), "text": p}
+		if i < len(parts)-1 {
+			if err := c.Cmd(ctx, v); err != nil {
+				return 0, err
+			}
+			continue
+		}
+		var out struct {
+			Bytes int `json:"bytes"`
+		}
+		if err := c.CmdReply(ctx, v, &out); err != nil {
+			return 0, err
+		}
+		return out.Bytes, nil
+	}
+	return 0, nil
+}
+
+// splitText is text in parts of at most n bytes, cut between runes; one
+// empty part for no text.
+func splitText(text string, n int) []string {
+	if text == "" {
+		return []string{""}
+	}
+	var out []string
+	for len(text) > n {
+		cut := n
+		for cut > 0 && !utf8.RuneStart(text[cut]) {
+			cut--
+		}
+		out = append(out, text[:cut])
+		text = text[cut:]
+	}
+	return append(out, text)
+}
+
+// RWExec runs command in project's folder there, for at most timeout
+// seconds (0: its default): the exit code, the output, whether it was cut
+// and whether it timed out.
+func (c *Client) RWExec(ctx context.Context, project, command string, timeout int) (int, string, bool, bool, error) {
+	v := map[string]any{"op": "rw-exec", "project": project, "command": command}
+	wait := phone.RWTimeout
+	if timeout > 0 {
+		v["timeout"] = timeout
+		wait = min(time.Duration(timeout)*time.Second, phone.RWMaxTimeout)
+	}
+	// The request lasts as long as the command: no client timeout but this.
+	hc := *c.http()
+	hc.Timeout = wait + 30*time.Second
+	cc := *c
+	cc.HTTP = &hc
+	var out struct {
+		Code     int    `json:"code"`
+		Output   string `json:"output"`
+		Cut      bool   `json:"cut"`
+		TimedOut bool   `json:"timed_out"`
+	}
+	err := cc.CmdReply(ctx, v, &out)
+	return out.Code, out.Output, out.Cut, out.TimedOut, err
 }

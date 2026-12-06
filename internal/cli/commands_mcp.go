@@ -56,6 +56,13 @@ func runMCPServe(e *Env) error {
 		Backend: busBackend{b}, Caller: engine.PaneOfEnv(), CallerApp: os.Getenv("IMUX_AGENT"),
 		Version: version.Version,
 	}
+	// An agent working on a linked computer's project: the remote tools
+	// (D170), only for a folder under ~/.imux/remote.
+	if dir, err := os.Getwd(); err == nil {
+		if rb, err := newRemoteTools(dir); err == nil && rb != nil {
+			s.Remote = rb
+		}
+	}
 	return s.Serve(context.Background(), e.Stdin, e.Stdout)
 }
 
