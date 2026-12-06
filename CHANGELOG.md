@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.100.3] - 2026-12-06
+
 ### Fixed
 
 - **A linked computer's agent shows its cursor.** Its screen in a tab here had no cursor in the
