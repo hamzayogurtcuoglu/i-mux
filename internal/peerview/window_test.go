@@ -201,3 +201,77 @@ func TestRunWindowOlder(t *testing.T) {
 		t.Errorf("opened %v typed %q", c.opened, c.typed)
 	}
 }
+
+// TestRunWindowPad (D178): the other window's pad goes to the tab, at most
+// two thirds of its width; the same pad is not given twice; a bad one is
+// dropped; a prompt there shows as much of its row as may; a narrower tab
+// bounds it again.
+func TestRunWindowPad(t *testing.T) {
+	c := newFakeWin(true)
+	term := &fakeTerm{keys: make(chan []byte, 8), cols: 120, rows: 40}
+	resized := make(chan struct{}, 1)
+	var mu sync.Mutex
+	var given []int
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	w := Window{Name: "home", Session: "api-1", Pad: func(pad, show int) {
+		mu.Lock()
+		given = append(given, pad, show)
+		mu.Unlock()
+	}}
+	go func() { _ = RunWindow(ctx, w, c, term, resized) }()
+	got := func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		var s []string
+		for _, n := range given {
+			s = append(s, itoa(n))
+		}
+		return strings.Join(s, " ")
+	}
+	waitFor(t, "window output", func() bool { return strings.Contains(term.shown(), "window") })
+	c.msgs <- peer.Message{T: "term-pad", N: 44}
+	c.msgs <- peer.Message{T: "term-pad", N: 44}
+	c.msgs <- peer.Message{T: "term-pad", N: -3}
+	c.msgs <- peer.Message{T: "term-pad", N: 500}
+	waitFor(t, "the pads", func() bool { return got() == "44 44 80 80" })
+	c.msgs <- peer.Message{T: "term-pad", N: 44, Busy: true}
+	waitFor(t, "a prompt's row shown", func() bool { return got() == "44 44 80 80 44 80" })
+	c.msgs <- peer.Message{T: "term-pad", N: 44}
+	waitFor(t, "the prompt gone", func() bool { return got() == "44 44 80 80 44 80 44 44" })
+	term.mu.Lock()
+	term.cols = 60
+	term.mu.Unlock()
+	resized <- struct{}{}
+	waitFor(t, "the pad bounded again", func() bool { return got() == "44 44 80 80 44 80 44 44 40 40" })
+}
+
+// TestRunWindowGuess (D178): until the other computer says its pad (one
+// before D178 never does), the guess is the pad, bounded at once and again
+// when the tab's width changes.
+func TestRunWindowGuess(t *testing.T) {
+	c := newFakeWin(true)
+	term := &fakeTerm{keys: make(chan []byte, 8), cols: 60, rows: 40}
+	resized := make(chan struct{}, 1)
+	var mu sync.Mutex
+	var given []string
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	w := Window{Name: "home", Session: "api-1", Guess: 44, Pad: func(pad, show int) {
+		mu.Lock()
+		given = append(given, itoa(pad)+"/"+itoa(show))
+		mu.Unlock()
+	}}
+	go func() { _ = RunWindow(ctx, w, c, term, resized) }()
+	got := func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		return strings.Join(given, " ")
+	}
+	waitFor(t, "the guess bounded", func() bool { return got() == "40/40" })
+	term.mu.Lock()
+	term.cols = 120
+	term.mu.Unlock()
+	resized <- struct{}{}
+	waitFor(t, "the guess on a wider tab", func() bool { return got() == "40/40 44/44" })
+}

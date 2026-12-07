@@ -213,6 +213,11 @@ type Message struct {
 	// term: the whole window's output (base64); term-end: why it ended (D168)
 	B      string `json:"b"`
 	Reason string `json:"reason"`
+	// term-pad: the width of the window's side panel and border, where its
+	// tab bar starts, and whether its status line shows a prompt or a
+	// message (D178)
+	N    int  `json:"n"`
+	Busy bool `json:"busy"`
 }
 
 // Poll waits for what the computer has not sent yet (at most its PollWait,

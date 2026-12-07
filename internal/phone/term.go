@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 )
@@ -22,6 +23,20 @@ type Attacher interface {
 	// (one of the session's, "" for none) selected first; its output goes
 	// to out.
 	Attach(ctx context.Context, session, pane, name string, cols, rows int, out io.Writer) (engine.Stream, error)
+}
+
+// Padder is an Attacher that reads a stream client's pad (D178).
+type Padder interface {
+	Pad(ctx context.Context, client string) (TermPad, error)
+}
+
+// TermPad is a stream client's pad (D178): the width of its window's side
+// panel and the panel's border, where i-mux's tabs start (0 with no panel or
+// a zoomed pane), and whether its status line shows a command prompt or a
+// message, which the other computer then shows over its own tabs.
+type TermPad struct {
+	N    int
+	Busy bool
 }
 
 // Limits of a stream client (D168).
@@ -37,6 +52,8 @@ const (
 	// The sizes a client may say.
 	minCols, maxCols = 10, 1000
 	minRows, maxRows = 3, 500
+	// padEvery is how often a drawing window's pad is read (D178).
+	padEvery = 250 * time.Millisecond
 )
 
 var errTooSlow = errors.New("phone: the stream did not take the output")
@@ -44,11 +61,18 @@ var errTooSlow = errors.New("phone: the stream did not take the output")
 // term is a stream's client and the output it has not sent yet.
 type term struct {
 	wake chan struct{} // its stream's
+	name string        // the client's, in the engine
 
 	mu      sync.Mutex
 	s       engine.Stream
 	buf     []byte
 	endSent bool
+	// The pad last sent, whether one was, when it was read last, and whether
+	// output came since (D178).
+	pad     TermPad
+	padSent bool
+	padAt   time.Time
+	padDue  bool
 }
 
 // Write keeps the engine's output for the stream and wakes it.
@@ -153,9 +177,9 @@ func (s *Server) termCmd(w http.ResponseWriter, ctx context.Context, d *Device, 
 			return
 		}
 		s.closeTerm(key)
-		t := &term{wake: wake}
+		t := &term{wake: wake, name: "peer-" + c.Stream}
 		cols, rows := clamp(c.Cols, minCols, maxCols), clamp(c.Rows, minRows, maxRows)
-		st, err := a.Attach(ctx, c.Project, c.Pane, "peer-"+c.Stream, cols, rows, t)
+		st, err := a.Attach(ctx, c.Project, c.Pane, t.name, cols, rows, t)
 		if err != nil {
 			http.Error(w, "could not attach", http.StatusBadGateway)
 			return
@@ -213,15 +237,17 @@ func (s *Server) termCmd(w http.ResponseWriter, ctx context.Context, d *Device, 
 
 func clamp(v, lo, hi int) int { return min(max(v, lo), hi) }
 
-// termMessages is what the stream's client has for it: its output, then
-// term-end once it has ended (with the engine's reason).
-func (s *Server) termMessages(key string) []any {
+// termMessages is what the stream's client has for it: its output, its pad
+// when that changed (D178), then term-end once it has ended (with the
+// engine's reason).
+func (s *Server) termMessages(ctx context.Context, key string) []any {
 	t := s.termOf(key)
 	if t == nil {
 		return nil
 	}
 	st := t.stream()
 	ended := st != nil && closed(st.Done()) // every write is in before Done
+	now := s.now()
 	t.mu.Lock()
 	buf := t.buf
 	t.buf = nil
@@ -229,12 +255,30 @@ func (s *Server) termMessages(key string) []any {
 	if sendEnd {
 		t.endSent = true
 	}
+	// A window that draws may have a new pad: read it at most every
+	// padEvery, and once more after its last output.
+	t.padDue = t.padDue || len(buf) > 0
+	readPad := t.padDue && !ended && now.Sub(t.padAt) >= padEvery
+	if readPad {
+		t.padDue, t.padAt = false, now
+	}
 	t.mu.Unlock()
 	var out []any
 	for len(buf) > 0 {
 		n := min(len(buf), termChunk)
 		out = append(out, map[string]any{"t": "term", "b": base64.StdEncoding.EncodeToString(buf[:n])})
 		buf = buf[n:]
+	}
+	if p, ok := s.Engine.(Padder); ok && readPad {
+		if pad, err := p.Pad(ctx, t.name); err == nil && pad.N >= 0 {
+			t.mu.Lock()
+			changed := !t.padSent || pad != t.pad
+			t.pad, t.padSent = pad, true
+			t.mu.Unlock()
+			if changed {
+				out = append(out, map[string]any{"t": "term-pad", "n": pad.N, "busy": pad.Busy})
+			}
+		}
 	}
 	if sendEnd {
 		reason, err := st.Wait()

@@ -44,6 +44,15 @@ type Window struct {
 	Label   string // the project, as the tab says it
 	Session string // its session there
 	Pane    string // selected there first; "" for none
+	// Pad gives the tab the other window's pad (D178): pad, the width of its
+	// side panel and border, where our tab bar starts; show, how many of its
+	// first row's columns show over our status line: the pad, or while its
+	// status line shows a prompt or a message, as many as may. Both are at
+	// most two thirds of the tab, so our tabs stay in sight. nil: none.
+	Pad func(pad, show int)
+	// Guess is the pad until the other computer says it (one before D178
+	// never does); < 1: none.
+	Guess int
 }
 
 // Reset gives the terminal back as it was: the screen, the cursor, the
@@ -108,6 +117,37 @@ func RunWindow(ctx context.Context, w Window, c WinConn, t Term, resized <-chan 
 		write(b.String())
 	}
 
+	// The other window's pad as it came (-1: none yet) and as last given to
+	// the tab (D178); given again when the tab's width changes.
+	var padMu sync.Mutex
+	padIn, busyIn := -1, false
+	if w.Guess > 0 {
+		padIn = w.Guess
+	}
+	given := [2]int{-1, -1}
+	givePad := func() {
+		if w.Pad == nil {
+			return
+		}
+		cols, _ := t.Size()
+		most := cols * 2 / 3
+		padMu.Lock()
+		pad := min(padIn, most)
+		show := pad
+		if busyIn {
+			show = most
+		}
+		if padIn < 0 || given == [2]int{pad, show} {
+			padMu.Unlock()
+			return
+		}
+		given = [2]int{pad, show}
+		padMu.Unlock()
+		w.Pad(pad, show)
+	}
+
+	givePad()
+
 	// The stream, again after a drop; the window opened on each.
 	go func() {
 		pane := w.Pane // selected the first time only
@@ -151,6 +191,14 @@ func RunWindow(ctx context.Context, w Window, c WinConn, t Term, resized <-chan 
 					if out := f.Write(b); len(out) > 0 {
 						write(string(out))
 					}
+				case "term-pad":
+					if m.N < 0 {
+						return
+					}
+					padMu.Lock()
+					padIn, busyIn = m.N, m.Busy
+					padMu.Unlock()
+					givePad()
 				case "term-end":
 					if m.Reason == "detached" {
 						mu.Lock()
@@ -217,6 +265,7 @@ func RunWindow(ctx context.Context, w Window, c WinConn, t Term, resized <-chan 
 		}
 		select {
 		case <-resized:
+			givePad()
 			mu.Lock()
 			l := live
 			mu.Unlock()

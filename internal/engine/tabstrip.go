@@ -109,12 +109,24 @@ func fnum(n int) string             { return strconv.Itoa(n) }
 func fminus(a string, n int) string { return fe("-", a, fnum(n)) }
 
 // TabPad is the tab bar's start: a blank as wide as the window's sidebar and
-// its border, so that the tabs begin above the agent's pane (D52, D147);
-// nothing when a pane is zoomed or the window has no sidebar. The engine
-// expands a modifier's argument given between "/"s, and redraws the bar when
-// a pane is resized or closed. An engine that lets the sidebar take the top
-// rows draws the sidebar over it (D147).
-const TabPad = "#{?window_zoomed_flag,,#{P:#{?#{==:#{@imux_role},sidebar},#{p/#{e|+:#{pane_width},1}/:},}}}"
+// its border, so that the tabs begin above the agent's pane (D52, D147), or
+// in a linked computer's project tab as wide as the other window's side
+// panel and border (OptPeerPad, D178); nothing when a pane is zoomed or the
+// window has neither. The engine expands a modifier's argument given between
+// "/"s, and redraws the bar when a pane is resized or closed or an option
+// changes. An engine that lets the sidebar take the top rows draws the
+// sidebar over it (D147), and the other window over its pad (D178).
+const TabPad = "#{?window_zoomed_flag,,#{P:#{?#{==:#{@imux_role},sidebar},#{p/#{e|+:#{pane_width},1}/:},#{?#{" + OptPeerPad + "},#{p/#{" + OptPeerPad + "}/:},}}}}"
+
+// StatusBusy is 1 while a client's status line shows a command prompt or a
+// message (i-mux-core's engine-own formats; an engine without them gives 0):
+// a linked computer then shows them over our tabs (D178).
+const StatusBusy = "#{||:#{client_prompt},#{client_message}}"
+
+// OptPeerPad is the pad of a linked computer's project tab (D178): the width
+// of the other computer's side panel and its border, which it sends, set by
+// __peer-attach on the tab's pane; TabPad counts it as a sidebar's width.
+const OptPeerPad = "@imux_peer_pad"
 
 // TabsPad is the width of TabPad: the column the tab list starts at, for a
 // client's formats.

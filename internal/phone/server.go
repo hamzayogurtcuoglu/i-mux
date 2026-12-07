@@ -1049,7 +1049,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			return // removed: it sees nothing more (D164)
 		}
 		if stream != "" {
-			msgs = append(msgs, s.termMessages(watchKey(d.ID, stream))...)
+			msgs = append(msgs, s.termMessages(ctx, watchKey(d.ID, stream))...)
 		}
 		for _, m := range msgs {
 			if !send(m) {
@@ -1074,7 +1074,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			case <-ch:
 			case <-termWake:
 				// The whole window's output, at once, without the rest (D168).
-				for _, m := range s.termMessages(watchKey(d.ID, stream)) {
+				for _, m := range s.termMessages(ctx, watchKey(d.ID, stream)) {
 					if !send(m) {
 						return
 					}

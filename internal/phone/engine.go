@@ -3,10 +3,12 @@ package phone
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -351,6 +353,32 @@ func (e *CoreEngine) Attach(ctx context.Context, session, pane, name string, col
 	}
 	return e.T.AttachStream(ctx, session, name, cols, rows, out)
 }
+
+// Pad is the stream client's pad (D178): the width of its window's side
+// panel and border, where i-mux's tab bar starts (engine.TabsPad), and
+// whether its status line shows a prompt or a message (engine.StatusBusy).
+// They are read from the client's own row of list-clients, whose formats are
+// its session's and window's: display-message would take the session used
+// last, maybe another project's.
+func (e *CoreEngine) Pad(ctx context.Context, client string) (TermPad, error) {
+	if !clientNameRe.MatchString(client) {
+		return TermPad{}, errors.New("phone: bad client name")
+	}
+	out, err := e.T.Run(ctx, engine.Cmd{"list-clients", "-f", "#{==:#{client_name}," + client + "}", "-F", engine.TabsPad() + "\t" + engine.StatusBusy})
+	if err != nil {
+		return TermPad{}, err
+	}
+	r := engine.Rows(out, 2)
+	if len(r) != 1 {
+		return TermPad{}, errors.New("phone: no such client")
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(r[0][0]))
+	return TermPad{N: n, Busy: strings.TrimSpace(r[0][1]) == "1"}, err
+}
+
+// clientNameRe is a stream client's name, safe in a format (D168: "peer-"
+// and the stream's name).
+var clientNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 // IsMirror reports a folder under ~/.imux/remote: a here agent's, which
 // works on another computer's project (D170, D172).

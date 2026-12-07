@@ -1018,13 +1018,16 @@ User report: going to a linked computer is fine, but coming back is not: in that
 starts at the screen's left edge, a "── imux ──" line comes under it, and the other computer's own
 tab bar and Exit under that. The tabs should stay, but look as in every tab.
 
-- [ ] **T160.1 The other computer sends its pad** · S · D178
+- [x] **T160.1 The other computer sends its pad** · S · D178
   - AC: the Remote server sends `term-pad` with the stream client's pad width (`#{w:TabPad}`) and
     whether its status line shows a prompt or a message (`busy`) when its window first draws and
     when either changes, checked at most 4 times a second while output comes (and once more after
     the last), never while the window is still.
   - AC: unit test: a stream whose pad changes, then shows a prompt, gives one `term-pad` per change.
-- [ ] **T160.2 The tab shows the other panel at the top, our tabs beside it** · M · D178 · needs
+  - Status: `phone.Padder` / `TermPad`, `CoreEngine.Pad` (`engine.TabsPad()` and
+    `engine.StatusBusy`, i-mux-core's `client_prompt` and `client_message`), read in
+    `termMessages` at most every `padEvery`. `TestTermPad`.
+- [x] **T160.2 The tab shows the other panel at the top, our tabs beside it** · M · D178 · needs
   i-mux-core E24
   - AC: `__peer-attach` gives its pane `@imux_peer_pad` and `pane-over-status-columns` from
     `term-pad` (our side panel's width + 1 until one comes; at most two thirds of the tab); while
@@ -1034,6 +1037,10 @@ tab bar and Exit under that. The tabs should stay, but look as in every tab.
     two projects of one engine, the second opened as a linked computer's project: its pane reaches
     the top, our tabs start at the other window's pad, a click on our first tab comes back, and the
     other panel closed there moves our tabs to its rail.
+  - Status: `peerview.Window.Pad` (bounded, given again on a resize), `peerPad` in
+    `commands_peer.go` (`pane-over-status-columns` first, then `engine.OptPeerPad`), `TabPad`
+    counts it. `TestRunWindowPad`; e2e `TestLinkedProjectTabs` (the panel closed by a click
+    through the tab bar's row). Machines' tabs over SSH (D73) keep their look.
 
 ## M159: Follow-ups from the second review (added 2026-12-06)
 

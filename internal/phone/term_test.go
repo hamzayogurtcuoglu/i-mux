@@ -264,3 +264,94 @@ func TestTermEndsOnRemoval(t *testing.T) {
 		t.Fatal("a removed device's window went on")
 	}
 }
+
+// padEngine is an attachEngine that knows its clients' pad (D178).
+type padEngine struct {
+	attachEngine
+	pmu   sync.Mutex
+	pad   TermPad
+	reads int
+}
+
+func (e *padEngine) Pad(_ context.Context, client string) (TermPad, error) {
+	e.pmu.Lock()
+	defer e.pmu.Unlock()
+	if !strings.HasPrefix(client, "peer-") {
+		return TermPad{}, io.ErrUnexpectedEOF
+	}
+	e.reads++
+	return e.pad, nil
+}
+
+func (e *padEngine) setPad(p TermPad) {
+	e.pmu.Lock()
+	e.pad = p
+	e.pmu.Unlock()
+}
+
+// TestTermPad (D178): the window's pad goes out once it draws, then only
+// when it changes (a prompt on its status line too); it is read while output
+// comes, not while it is still.
+func TestTermPad(t *testing.T) {
+	eng := &padEngine{pad: TermPad{N: 44}}
+	p, _ := newPhone(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ch := p.eventsOn(ctx, "tabP")
+	next(t, ch, "hello")
+	if c := p.cmd(map[string]any{"op": "term-open", "stream": "tabP", "project": "api-1", "cols": 120, "rows": 30}); c != http.StatusNoContent {
+		t.Fatalf("term-open: %d", c)
+	}
+	if m := next(t, ch, "term-pad"); m["n"] != float64(44) || m["busy"] != false {
+		t.Fatalf("first pad %v", m)
+	}
+	pads := func(d time.Duration) []any {
+		var got []any
+		end := time.After(d)
+		for {
+			select {
+			case m, ok := <-ch:
+				if !ok {
+					t.Fatal("stream ended")
+				}
+				if m["t"] == "term-pad" {
+					got = append(got, m["n"])
+				}
+			case <-end:
+				return got
+			}
+		}
+	}
+	f := eng.last()
+	_, _ = f.write("same layout")
+	if got := pads(700 * time.Millisecond); len(got) != 0 {
+		t.Errorf("pad sent again unchanged: %v", got)
+	}
+	eng.pmu.Lock()
+	before := eng.reads
+	eng.pmu.Unlock()
+	time.Sleep(700 * time.Millisecond)
+	eng.pmu.Lock()
+	still := eng.reads - before
+	eng.pmu.Unlock()
+	if still != 0 {
+		t.Errorf("the pad read %d times while the window was still", still)
+	}
+	// The panel closed there: the window draws again with a new pad.
+	eng.setPad(TermPad{N: 7})
+	_, _ = f.write("panel closed")
+	if m := next(t, ch, "term-pad"); m["n"] != float64(7) || m["busy"] != false {
+		t.Errorf("new pad %v", m)
+	}
+	// A prompt there, then gone.
+	eng.setPad(TermPad{N: 7, Busy: true})
+	_, _ = f.write("Rename: ")
+	if m := next(t, ch, "term-pad"); m["n"] != float64(7) || m["busy"] != true {
+		t.Errorf("a prompt's pad %v", m)
+	}
+	eng.setPad(TermPad{N: 7})
+	_, _ = f.write("renamed")
+	if m := next(t, ch, "term-pad"); m["busy"] != false {
+		t.Errorf("after the prompt %v", m)
+	}
+}

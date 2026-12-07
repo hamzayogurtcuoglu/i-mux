@@ -8,7 +8,9 @@ import (
 	"io"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +20,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 )
 
 // TestLinkedComputer (T145.3, T145.4, D161, D162): a computer's phone
@@ -361,4 +364,126 @@ func TestLinkedNewAgent(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "CLAUDE.md")); !os.IsNotExist(err) {
 		t.Errorf("CLAUDE.md stayed: %v", err)
 	}
+}
+
+// TestLinkedProjectTabs (T160.2, D178): a linked computer's project tab
+// looks like every tab: its pane reaches the top, the other window's side
+// panel shows over the tab bar's first columns and our tabs start beside it;
+// a click on our first tab comes back; a click on the other panel's icon
+// there, through the tab bar's row, closes that panel and our tabs follow it.
+// The other computer is a second project of this engine.
+func TestLinkedProjectTabs(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	agent, _ := h.startWithSidebar()
+	h.run("claude", 1)
+	other := filepath.Join(h.Homes.Home, "otherproj")
+	if err := os.MkdirAll(other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(h.Bin, "codex", "-d")
+	cmd.Dir = other
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("the other project: %v %s", err, out)
+	}
+	h.run("codex", 1)
+	paneB, barB := "", ""
+	for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_agent}#{@imux_role} #{session_name}"), "\n") {
+		if f := strings.Fields(l); len(f) == 3 && f[1] == "codex" {
+			paneB = f[0]
+		}
+	}
+	sessB := h.paneOpt(paneB, "#{session_name}")
+	for _, l := range strings.Split(h.mustEngine("list-panes", "-t", paneB, "-F", "#{pane_id} #{@imux_role}"), "\n") {
+		if f := strings.Fields(l); len(f) == 2 && f[1] == "sidebar" {
+			barB = f[0]
+		}
+	}
+	old := engine.EngineAttach
+	engine.EngineAttach = func(ctx context.Context, args []string, name string, cols, rows int, out io.Writer) (engine.Stream, error) {
+		c, err := core.Attach(ctx, args, core.Terminal{Name: name, Cols: cols, Rows: rows}, out)
+		if err != nil {
+			return nil, err
+		}
+		return c, nil
+	}
+	t.Cleanup(func() { engine.EngineAttach = old })
+	st := &phone.Store{Dir: t.TempDir()}
+	srv := &phone.Server{Store: st, Engine: &phone.CoreEngine{T: engine.New(paths.EngineConf()), Self: h.Bin}, Computer: "Other Box"}
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(func() { close(srv.Done); ts.Close() })
+	p, err := st.NewPairing(time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, client := h.attach(150, 36)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+	sessA := h.paneOpt(agent, "#{session_name}")
+	h.mustEngine("switch-client", "-c", client, "-t", "="+sessA)
+	h.mustImux("peer", "add", ts.URL+"/#p="+p.Token+"."+p.Key)
+	h.waitFor("the whole window offered", 20*time.Second, func() bool {
+		return strings.Contains(h.readFile(filepath.Join(h.Homes.Imux, "peers", "other-box.json")), `"term":true`)
+	})
+	h.mustImux("peer", "open", "other-box", paneB, "--client", client)
+	view := ""
+	h.waitFor("the project's tab", 10*time.Second, func() bool {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_peer}"), "\n") {
+			if f := strings.Fields(l); len(f) == 2 && f[1] == "other-box/="+sessB {
+				view = f[0]
+			}
+		}
+		return view != ""
+	})
+	// Our client's own row: display-message would take the session used last.
+	pad := func() string {
+		return strings.TrimSpace(h.mustEngine("list-clients", "-f", "#{==:#{client_name},"+client+"}", "-F", engine.TabsPad()))
+	}
+	want := strconv.Itoa(num(h, barB, "#{pane_width}") + 1)
+	h.waitFor("the other panel's pad, the pane at the top", 15*time.Second, func() bool {
+		return h.paneOpt(view, "#{"+engine.OptPeerPad+"}") == want && h.paneOpt(view, "#{pane_top}") == "-1" && pad() == want
+	})
+
+	// Our first tab, beside the other panel: back to this computer.
+	x := h.tabCol(view, "0 Claude")
+	if x-1 < num(h, barB, "#{pane_width}")+1 {
+		t.Fatalf("our tabs start at %d, over the other panel (pad %s)", x, want)
+	}
+	c.Click(0, x+1, 1)
+	h.waitFor("this computer's tab", 5*time.Second, func() bool {
+		return strings.TrimSpace(h.mustEngine("display-message", "-p", "-c", client, "#{window_index}")) == "0"
+	})
+
+	// Back in the tab: the other panel's icon, on the tab bar's row, closes
+	// that panel there; our tabs follow it to its rail.
+	h.mustEngine("select-window", "-t", view)
+	h.waitFor("the tab again", 5*time.Second, func() bool {
+		return strings.TrimSpace(h.mustEngine("display-message", "-p", "-c", client, "#{pane_id}")) == view
+	})
+	time.Sleep(600 * time.Millisecond) // past the sidebar's first clicks (sidebar.PopupGuard)
+	c.Click(0, 4, 1)
+	rail := strconv.Itoa(sidebar.ClosedWidth + 1)
+	h.waitFor("the other panel closed, our tabs at its rail", 15*time.Second, func() bool {
+		return h.paneOpt(barB, "#{@imux_collapsed}") == "1" && h.paneOpt(view, "#{"+engine.OptPeerPad+"}") == rail && pad() == rail
+	})
+
+	// This computer's project used last there (a key in its own tab, whose
+	// panel is open) while the other window draws: the pad stays that
+	// window's own, not the project used last's.
+	h.mustEngine("select-window", "-t", "="+sessA+":0")
+	c.Write("x")
+	time.Sleep(300 * time.Millisecond)
+	h.mustEngine("send-keys", "-t", paneB, "-l", "redraw-there")
+	time.Sleep(1500 * time.Millisecond)
+	if got := h.paneOpt(view, "#{"+engine.OptPeerPad+"}"); got != rail {
+		t.Errorf("the pad %s after another project was used, want the other window's %s", got, rail)
+	}
+}
+
+// num is pane's format f as a number.
+func num(h *H, pane, f string) int {
+	h.t.Helper()
+	n, err := strconv.Atoi(h.paneOpt(pane, f))
+	if err != nil {
+		h.t.Fatalf("%s of %s: %v", f, pane, err)
+	}
+	return n
 }

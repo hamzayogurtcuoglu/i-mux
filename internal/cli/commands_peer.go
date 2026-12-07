@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/peer"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/peerview"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
@@ -590,10 +592,16 @@ func runPeerAttach(e *Env, args []string) error {
 	if !ok || !ok2 {
 		return errors.New("__peer-attach needs a terminal")
 	}
+	// Until the other computer says its pad (D178), it is taken to be ours:
+	// i-mux's side panel has the same width on both by default.
+	guess := 31
 	if cfg, err := loadConfig(e); err == nil && cfg != nil {
 		i18n.Init(cfg.Locale)
+		if cfg.Workspace.SidebarWidth > 0 {
+			guess = cfg.Workspace.SidebarWidth + 1
+		}
 	}
-	w := peerview.Window{Name: p.Name, Session: args[1]}
+	w := peerview.Window{Name: p.Name, Session: args[1], Pad: peerPad(engine.New(paths.EngineConf()), engine.PaneOfEnv()), Guess: guess}
 	if len(args) == 3 {
 		w.Pane = args[2]
 	}
@@ -608,6 +616,24 @@ func runPeerAttach(e *Env, args []string) error {
 	}
 	defer restore()
 	return peerview.RunWindow(context.Background(), w, cl, t, resized)
+}
+
+// peerPad gives a linked computer's project tab, pane, the other window's
+// pad (D178): the engine shows that window over the status line's first show
+// columns, the rest of the line being our tabs (E24), and the tabs start at
+// pad (engine.OptPeerPad). An engine without E24 refuses its option first:
+// the tab keeps D168's look.
+func peerPad(eng *engine.Client, pane string) func(pad, show int) {
+	return func(pad, show int) {
+		if pane == "" {
+			return
+		}
+		ctx := context.Background()
+		if _, err := eng.Run(ctx, engine.Cmd{"set-option", "-p", "-t", pane, engine.OptOverStatusColumns, strconv.Itoa(show)}); err != nil {
+			return
+		}
+		_, _ = eng.Run(ctx, engine.Cmd{"set-option", "-p", "-t", pane, engine.OptPeerPad, strconv.Itoa(pad)})
+	}
 }
 
 // wholeWindow reports whether a linked computer's project opens whole

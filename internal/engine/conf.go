@@ -509,6 +509,13 @@ const OptDragDrop = "drag-drop"
 // tab bar (D147). An engine without it ignores `set -pq`.
 const OptOverStatus = "pane-over-status"
 
+// OptOverStatusColumns is the engine's pane option that lets a pane reach
+// under the status line, which stays drawn over it but for its first N
+// columns (i-mux-core's E24): a linked computer's project tab shows the other
+// window's side panel there, beside our tabs (D178). An engine without it
+// refuses the option.
+const OptOverStatusColumns = "pane-over-status-columns"
+
 // OptDropHeader is the engine's pane option that makes a pane's first lines
 // its header (i-mux-core's E23): a drop there goes to the pane's centre and
 // the zone shown is those lines. Editors set it to their tab strip's line, so
