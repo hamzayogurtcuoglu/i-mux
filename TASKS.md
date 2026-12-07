@@ -1012,6 +1012,29 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M160: A linked computer's project tab like every tab (added 2026-12-07)
+
+User report: going to a linked computer is fine, but coming back is not: in that tab our tab bar
+starts at the screen's left edge, a "── imux ──" line comes under it, and the other computer's own
+tab bar and Exit under that. The tabs should stay, but look as in every tab.
+
+- [ ] **T160.1 The other computer sends its pad** · S · D178
+  - AC: the Remote server sends `term-pad` with the stream client's pad width (`#{w:TabPad}`) and
+    whether its status line shows a prompt or a message (`busy`) when its window first draws and
+    when either changes, checked at most 4 times a second while output comes (and once more after
+    the last), never while the window is still.
+  - AC: unit test: a stream whose pad changes, then shows a prompt, gives one `term-pad` per change.
+- [ ] **T160.2 The tab shows the other panel at the top, our tabs beside it** · M · D178 · needs
+  i-mux-core E24
+  - AC: `__peer-attach` gives its pane `@imux_peer_pad` and `pane-over-status-columns` from
+    `term-pad` (our side panel's width + 1 until one comes; at most two thirds of the tab); while
+    the other window is busy, two thirds of its first row show; TabPad counts `@imux_peer_pad`; no
+    label line shows above the other window; an engine without E24 keeps the old look.
+  - AC: unit tests: TabPad (goldens), peerview passes a `term-pad` on and drops a bad one; e2e:
+    two projects of one engine, the second opened as a linked computer's project: its pane reaches
+    the top, our tabs start at the other window's pad, a click on our first tab comes back, and the
+    other panel closed there moves our tabs to its rail.
+
 ## M159: Follow-ups from the second review (added 2026-12-06)
 
 What a second look at the app, its CI history and the engine's nightly runs found after M158.
