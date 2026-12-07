@@ -6,6 +6,19 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.101.0] - 2026-12-07
+
+### Changed
+
+- **A linked computer's project looks like every tab.** Its side panel now reaches the top of the
+  screen and your tabs sit beside it, as in every tab of i-mux, so going back is a click on your
+  own tab. Before, your tabs started at the screen's left edge, a "── imux ──" line came under them
+  and the other computer's own tab bar and Exit under that. When the other computer shows a
+  question there (a new name for an agent), its row comes to the front until you answer. The
+  other computer needs this version too for its panel's exact width; an older one gets yours.
+  Restart i-mux once after updating: the engine server that is already running draws the old
+  look.
+
 ## [0.100.6] - 2026-12-06
 
 ### Fixed
