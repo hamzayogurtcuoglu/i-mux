@@ -1162,6 +1162,17 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     `TestRepeatPastTheRightEdge` and FuzzTerminal's input as a seed). i-mux's `make ci` green
     against an export of it. The engine's benchmark against fcf8038 (5 rounds): every number within
     fcf8038's own spread.
+- [ ] **T159.7 A slow config or a busy machine never stops the engine starting** · S · deps:
+  i-mux-core (the socket first)
+  - AC: i-mux pins an engine that opens its socket before it runs its config, as tmux 3.8 does
+    (`server_create_socket` first), the first client's command waiting until the config has
+    loaded; a slow `run-shell` in a sourced config (`engine.local.conf`) delays that command, not
+    the server's start. Then i-mux's wait for a starting server is checked against it.
+  - Why: the engine ran its whole config before it listened, so a starved machine or a slow
+    shell job in a sourced file left no socket for seconds: on 2026-12-09 three e2e tests here
+    failed at once (`imux claude -d: engine: signal: killed`, the server up 5 s without its
+    socket) while the machine was busy compiling and swapping. A slow Windows machine, or a slow
+    line in a user's `engine.local.conf`, could stop i-mux from starting the same way.
 
 ## M158: Fixes from a review (added 2026-12-06)
 
