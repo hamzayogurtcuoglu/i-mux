@@ -1057,15 +1057,22 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     The goroutine dump shows the loop waiting in `render.Compose` for a pane's lock while the
     pane readers hold it parsing heavy output: the loop falls behind the output. The last good
     night (2026-12-04 04:25 UTC) came before i-mux-core C12.9–C12.11, a lead, not a finding.
-- [ ] **T159.2 Flaky e2e tests** · S
+- [ ] **T159.2 Flaky e2e tests** · S · D179
   - AC: `TestTabStrip` and `TestRemovedDeviceSeesNothing` find the cause of their red runs and
     wait for the state they check, not for time; each run 30 times in a row here, and CI green.
+  - AC (added 2026-12-09, from CI's history since 2026-12-03): the others that went red and
+    passed on a rerun too: `TestEnvironments` and `TestExecByteExactArgv` (macOS), `TestRunRelay`
+    and `TestRelayRoomKey` (Windows).
   - Why: they turned release CI red and passed on a rerun (`TestTabStrip` in v0.100.2's run,
     `TestRemovedDeviceSeesNothing` around v0.98.0). M158 fixed the same kind in `TestPhoneAnswer`
     and `TestSidebar`.
-- [ ] **T159.3 The Remote server rests when idle** · S
+- [ ] **T159.3 The Remote server rests when idle** · S · D180
   - AC: the Remote server waits for events (a change, a request, a timer that is due) instead of
     looking every 250 ms; its idle CPU measured before and after.
+  - AC (added 2026-12-09): nothing it sends changes, nor when: the agents every 2 s, a watched
+    screen every 250 ms, a whole window's output and pad, a removed device's stream ending at
+    once (from this process and from another), the heartbeat and the poll's end; every phone and
+    linked-computer test, unit and e2e, passes unchanged.
   - Why: it is always on (it serves the phone and linked computers), so its polling costs a
     little CPU all day, on every computer.
 - [ ] **T159.4 Less memory per pane** · S · deps: i-mux-core C12.16
