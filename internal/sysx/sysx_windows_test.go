@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A file runs on Windows when PATHEXT names its extension: file modes have
@@ -61,5 +62,56 @@ func TestShellArgv(t *testing.T) {
 	}
 	if got := ShellArgv(sh); len(got) != 2 || got[0] != sh || got[1] != "-l" {
 		t.Fatalf("ShellArgv(sh.exe) = %q", got)
+	}
+}
+
+// TestRenameWaitsForAReader (T159.2): a file open in another place (Go opens
+// files without FILE_SHARE_DELETE) is replaced once its reader closes it,
+// not refused; one held past renameFor gives the error.
+func TestRenameWaitsForAReader(t *testing.T) {
+	dir := t.TempDir()
+	path, tmp := filepath.Join(dir, "state.json"), filepath.Join(dir, ".state.json.tmp")
+	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tmp, []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(tmp, path); err == nil || !inUse(err) {
+		r.Close()
+		t.Fatalf("a plain rename over an open file: %v (the test needs Windows to refuse it)", err)
+	}
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		r.Close()
+	}()
+	if err := Rename(tmp, path); err != nil {
+		t.Fatalf("rename once the reader closed: %v", err)
+	}
+	if b, _ := os.ReadFile(path); string(b) != "new" {
+		t.Errorf("the file has %q", b)
+	}
+
+	old := renameFor
+	renameFor = 30 * time.Millisecond
+	t.Cleanup(func() { renameFor = old })
+	if err := os.WriteFile(tmp, []byte("newer"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	held, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
+	start := time.Now()
+	if err := Rename(tmp, path); err == nil || !inUse(err) {
+		t.Errorf("a file held open: %v", err)
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("gave up after %v", d)
 	}
 }

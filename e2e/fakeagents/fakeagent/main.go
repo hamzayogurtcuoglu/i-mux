@@ -120,6 +120,17 @@ func uuid() string {
 
 func nowMs() string { return strconv.FormatInt(time.Now().Unix(), 10) + "000" }
 
+// writeWhole writes data to path through a file beside it renamed into
+// place, so a reader finds path whole or not at all.
+func writeWhole(path string, data []byte) {
+	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".tmp")
+	if os.WriteFile(tmp, data, 0o644) == nil && os.Rename(tmp, path) == nil {
+		return
+	}
+	_ = os.Remove(tmp)
+	_ = os.WriteFile(path, data, 0o644)
+}
+
 // claim creates prefix-n.argv for the first free n, as fake.sh's noclobber loop.
 func claim(prefix string) int {
 	for n := 1; ; n++ {
@@ -243,8 +254,10 @@ func run(args []string) int {
 	// The .env comes last: the harness takes it as the run having started
 	// (h.run), and a switch right after must find this run's session. With
 	// the engine's queries inside imux (D92) a switch is fast enough to
-	// get there before a session written after it.
-	_ = os.WriteFile(filepath.Join(log, agent+"-"+ns+".env"), []byte(env), 0o644)
+	// get there before a session written after it. It is written aside and
+	// renamed into place, so it is there whole or not at all: the harness
+	// reads it as soon as it is there (T159.2).
+	writeWhole(filepath.Join(log, agent+"-"+ns+".env"), []byte(env))
 
 	fmt.Fprintf(out, "fake %s ready (run %d, pane %s)\n", agent, n, pane)
 	fmt.Fprintf(out, "argc %d · last argument %d bytes\n", len(args), len(last))

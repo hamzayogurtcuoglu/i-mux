@@ -128,7 +128,8 @@ func WriteFile(path string, data []byte) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	// On Windows a reader of path makes the rename wait (sysx.Rename).
+	if err := sysx.Rename(tmp, path); err != nil {
 		return err
 	}
 	ok = true

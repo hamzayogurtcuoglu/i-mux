@@ -1057,12 +1057,26 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     The goroutine dump shows the loop waiting in `render.Compose` for a pane's lock while the
     pane readers hold it parsing heavy output: the loop falls behind the output. The last good
     night (2026-12-04 04:25 UTC) came before i-mux-core C12.9–C12.11, a lead, not a finding.
-- [ ] **T159.2 Flaky e2e tests** · S · D179
+- [x] **T159.2 Flaky e2e tests** · S · D179
   - AC: `TestTabStrip` and `TestRemovedDeviceSeesNothing` find the cause of their red runs and
     wait for the state they check, not for time; each run 30 times in a row here, and CI green.
   - AC (added 2026-12-09, from CI's history since 2026-12-03): the others that went red and
     passed on a rerun too: `TestEnvironments` and `TestExecByteExactArgv` (macOS), `TestRunRelay`
     and `TestRelayRoomKey` (Windows).
+  - Status: the causes, from CI's logs:
+    - `TestEnvironments` and `TestExecByteExactArgv`: the fake agents wrote their `.env` a line
+      at a time and the harness read it as soon as it was there, half written. They now write it
+      aside and rename it into place (`fake.sh`, `fakeagent`'s `writeWhole`).
+    - `TestRunRelay` and `TestRelayRoomKey` (Windows): the relay's "refused" state was lost
+      when the test read `relay-state.json` during its rename (D179). `paths.WriteFile` renames
+      with `sysx.Rename` (`TestRenameWaitsForAReader`, run by Windows CI).
+    - `TestRemovedDeviceSeesNothing` (Windows, 2026-12-05): a failed read of `devices.json`
+      during its rename was taken for the device's removal. T150.1 fixed that 11 minutes later
+      (f4ddf47), and it has not failed since.
+    - `TestTabStrip` (Windows, 2026-12-06): `@imux_tabs_x` read empty once, on the engine from
+      before C12.13, the fix of its freeze. It has not failed since, nor in 60 runs here, 30 of
+      them on one CPU. It now waits for the strip's state and, on a miss, prints the whole of it.
+    - Each test 30 times in a row here, the unit tests under `-race`: all passed.
   - Why: they turned release CI red and passed on a rerun (`TestTabStrip` in v0.100.2's run,
     `TestRemovedDeviceSeesNothing` around v0.98.0). M158 fixed the same kind in `TestPhoneAnswer`
     and `TestSidebar`.

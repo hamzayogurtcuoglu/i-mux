@@ -214,10 +214,22 @@ func TestTabStrip(t *testing.T) {
 	if strings.Contains(stripANSI(c.Output()[mark:]), "Close this tab") {
 		t.Fatal("the release closed the tab clicked")
 	}
-	_, room = geom()
-	x = num("#{" + engine.OptTabsX + "}")
-	if first := num(engine.TabsAt(strconv.Itoa(x + 2))); column(first) != x+1 || column(cut) < x+1 || column(cut+1)-1 > x+room-2 {
-		t.Fatalf("strip at %d (room %d): tab %d at %d–%d, the first in sight %d at %d", x, room, cut, column(cut), column(cut+1)-1, first, column(first))
+	// The strip as it is once the click is done, waited for rather than read
+	// once (T159.2); on a miss, its whole state.
+	var ok bool
+	var state string
+	for deadline := time.Now().Add(5 * time.Second); !ok && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		_, room = geom()
+		state = place()
+		n, err := strconv.Atoi(strings.Fields(state + " -")[0])
+		if err != nil {
+			continue
+		}
+		first := num(engine.TabsAt(strconv.Itoa(n + 2)))
+		ok = column(first) == n+1 && column(cut) >= n+1 && column(cut+1)-1 <= n+room-2
+	}
+	if !ok {
+		t.Fatalf("strip %q (x, scrolled on, current) with room %d: tab %d at %d–%d", state, room, cut, column(cut), column(cut+1)-1)
 	}
 
 	// Another tab by keys: the strip forgets its place (pane-focus-in) and

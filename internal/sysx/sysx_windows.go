@@ -424,3 +424,32 @@ func Executable(fi os.FileInfo) bool {
 
 // CrossDevice reports whether err is a rename across volumes.
 func CrossDevice(err error) bool { return errors.Is(err, windows.ERROR_NOT_SAME_DEVICE) }
+
+// renameFor is how long Rename keeps trying (tests shorten it).
+var renameFor = time.Second
+
+// Rename is os.Rename that tries again, waiting a little longer each time,
+// while newpath is open in another process (T159.2): Windows refuses to
+// replace a file that someone reads, as Go opens files without
+// FILE_SHARE_DELETE, where Unix never refuses. A reader holds a small file
+// for well under a millisecond; an antivirus scan a little longer. Any other
+// error, and the last one after renameFor, is returned at once.
+func Rename(oldpath, newpath string) error {
+	deadline := time.Now().Add(renameFor)
+	wait := time.Millisecond
+	for {
+		err := os.Rename(oldpath, newpath)
+		if err == nil || !inUse(err) || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(wait)
+		wait = min(2*wait, 64*time.Millisecond)
+	}
+}
+
+// inUse reports whether err is Windows refusing a file another process has
+// open.
+func inUse(err error) bool {
+	return errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, windows.ERROR_SHARING_VIOLATION) ||
+		errors.Is(err, windows.ERROR_LOCK_VIOLATION)
+}

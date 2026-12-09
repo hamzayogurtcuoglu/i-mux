@@ -260,7 +260,9 @@ write_session "$@"
 # The .env comes last: the harness takes it as the run having started
 # (h.run), and a switch right after must find this run's session. With the
 # engine's queries inside imux (D92) a switch is fast enough to get there
-# before a session written after it (as fakeagent does on Windows).
+# before a session written after it (as fakeagent does on Windows). It is
+# written aside and renamed into place, so it is there whole or not at all:
+# the harness reads it as soon as it is there (T159.2).
 {
 	echo "IMUX_PANE=${IMUX_PANE:-}"
 	echo "IMUX_AGENT=${IMUX_AGENT:-}"
@@ -268,7 +270,8 @@ write_session "$@"
 	echo "PATH=$PATH"
 	echo "PWD=$PWD"
 	echo "E2E_ENV_PROBE=${E2E_ENV_PROBE:-}"
-} >"$log/$agent-$n.env"
+} >"$log/.$agent-$n.env.tmp"
+mv -f "$log/.$agent-$n.env.tmp" "$log/$agent-$n.env"
 
 echo "fake $agent ready (run $n, pane $pane)"
 echo "argc $# · last argument $(printf %s "$last" | wc -c | tr -d ' ') bytes"
