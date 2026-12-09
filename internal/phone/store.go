@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
@@ -126,27 +127,41 @@ func (s *Store) locked(fn func() error) error {
 }
 
 func (s *Store) update(id string, f func(*Device)) error {
-	return s.locked(func() error {
+	visible := false
+	err := s.locked(func() error {
 		ds, err := s.Devices()
 		if err != nil {
 			return err
 		}
 		for i := range ds {
 			if ds[i].ID == id {
+				was := ds[i]
 				f(&ds[i])
-				return s.write("devices.json", ds)
+				if err := s.write("devices.json", ds); err != nil {
+					return err
+				}
+				// When it was seen last is no one's stream's business.
+				now := ds[i]
+				was.Seen, now.Seen = 0, 0
+				visible = !reflect.DeepEqual(was, now)
+				return nil
 			}
 		}
 		return ErrNoDevice
 	})
+	if err == nil && visible {
+		s.changed()
+	}
+	return err
 }
 
 // ErrNoDevice means no paired device has that id.
 var ErrNoDevice = errors.New("phone: no such device")
 
-// Forget removes a device: its key opens nothing any more.
+// Forget removes a device: its key opens nothing any more, and what it has
+// open ends at once (D164).
 func (s *Store) Forget(id string) error {
-	return s.locked(func() error {
+	err := s.locked(func() error {
 		ds, err := s.Devices()
 		if err != nil {
 			return err
@@ -158,6 +173,10 @@ func (s *Store) Forget(id string) error {
 		}
 		return ErrNoDevice
 	})
+	if err == nil {
+		s.changed()
+	}
+	return err
 }
 
 // SetReadOnly makes a device only watch, or lets it send again.

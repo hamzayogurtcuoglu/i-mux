@@ -88,6 +88,17 @@ func (t *term) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
+// padWait is how long until the window's pad is to be read again: output
+// came since it was read last (D178). false: nothing to read.
+func (t *term) padWait(now time.Time) (time.Duration, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !t.padDue && len(t.buf) == 0 {
+		return 0, false
+	}
+	return max(t.padAt.Add(padEvery).Sub(now), 0), true
+}
+
 func (t *term) stream() engine.Stream {
 	t.mu.Lock()
 	defer t.mu.Unlock()

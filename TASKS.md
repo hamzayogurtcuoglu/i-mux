@@ -1080,13 +1080,26 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
   - Why: they turned release CI red and passed on a rerun (`TestTabStrip` in v0.100.2's run,
     `TestRemovedDeviceSeesNothing` around v0.98.0). M158 fixed the same kind in `TestPhoneAnswer`
     and `TestSidebar`.
-- [ ] **T159.3 The Remote server rests when idle** · S · D180
+- [x] **T159.3 The Remote server rests when idle** · S · D180
   - AC: the Remote server waits for events (a change, a request, a timer that is due) instead of
     looking every 250 ms; its idle CPU measured before and after.
   - AC (added 2026-12-09): nothing it sends changes, nor when: the agents every 2 s, a watched
     screen every 250 ms, a whole window's output and pad, a removed device's stream ending at
     once (from this process and from another), the heartbeat and the poll's end; every phone and
     linked-computer test, unit and e2e, passes unchanged.
+  - Status: `Server.wakeup`, `wake` and `wakeAll` (a device's wake reaches all of its streams),
+    `idleFor`, `term.padWait`; `Store.changed` and `serverPID`/`holdServerLock`
+    (`internal/phone/wake.go`), and SIGUSR1 in `ServeFollowing`. Measured on Linux, one linked
+    computer polling, nothing changing: the server 1.0–1.1 ms of CPU a second before, 0.4 after;
+    the engine unchanged. With the real server, `imux phone readonly` and `forget` from another
+    process reached an open stream in 13–18 ms. `TestDeviceChangeWakesStreams` (fails without
+    `Store.changed`), `TestRequestWakesEveryStream`, `TestServerPID`.
+  - Status (review): two findings, both fixed. A phone turning its lock on could be shown its
+    lock screen for up to 2 s: the lock's saving woke its stream before the unlock was recorded
+    (`lock-set` records the unlock first; `TestLockSetStaysUnlocked` caught it in 6 of 10 runs
+    without the fix). A watched screen was looked at 250 ms after the last look ended rather than
+    began (`feed.nextScreen`, as the ticker kept it; `TestScreenEveryFromItsLook`). And a server
+    starting while another process looks at `server.lock` waits that out (at most 0.1 s).
   - Why: it is always on (it serves the phone and linked computers), so its polling costs a
     little CPU all day, on every computer.
 - [ ] **T159.4 Less memory per pane** · S · deps: i-mux-core C12.16

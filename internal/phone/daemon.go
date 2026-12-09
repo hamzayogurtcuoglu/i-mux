@@ -131,6 +131,14 @@ func ServeFollowing(ctx context.Context, st *Store, eng Engine, look func() Look
 			_ = os.Remove(st.file("server.json"))
 		}
 	}()
+	// Another process's change of the devices wakes the streams (D180): the
+	// wake is listened for first, then server.lock says it may be sent.
+	usr1 := make(chan os.Signal, 1)
+	sysx.Notify(usr1, sysx.SIGUSR1)
+	defer sysx.Stop(usr1)
+	if lock, err := st.holdServerLock(); err == nil {
+		defer lock.Close()
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	sig := make(chan os.Signal, 1)
@@ -152,6 +160,16 @@ func ServeFollowing(ctx context.Context, st *Store, eng Engine, look func() Look
 		cancel()
 	}
 	srv.Images = paths.Images() // a phone's photos (D118)
+	go func() {
+		for {
+			select {
+			case <-usr1:
+				srv.wakeAll()
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
 	// Tailscale's https points at this port (D120).
 	if st.Settings().HTTPS {
 		go func() {

@@ -204,7 +204,7 @@ type Server struct {
 	guard Guard
 	mu    sync.Mutex
 	watch map[string]watch         // device → the pane it watches
-	poke  map[string]chan struct{} // device → its streams' wake-up
+	wakes map[string]chan struct{} // device → closed at its streams' next wake-up (T159.3)
 	feeds map[string]*feed         // device → its polls' feed (D115)
 	Done  chan struct{}            // closed when the server stops
 
@@ -229,6 +229,9 @@ func (s *Server) Handler() http.Handler {
 	if s.Done == nil {
 		s.Done = make(chan struct{})
 	}
+	// A change of the devices in this process wakes the streams at once
+	// (D164, T159.3).
+	watchStore(s.Store, s)
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/pair", s.pair)
 	mux.HandleFunc("GET /api/events", s.events)
@@ -469,11 +472,17 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 	switch c.Op {
 	case "lock-set":
 		p, err := s.register(d.ID, derefCred(c.Cred))
-		if err != nil || s.Store.SetLock(d.ID, p) != nil {
+		if err != nil {
 			http.Error(w, "refused", http.StatusBadRequest)
 			return
 		}
+		// Unlocked before the lock is saved: the saving wakes its streams
+		// (D180), which must find it in use, not locked.
 		s.keepUnlocked(d.ID)
+		if s.Store.SetLock(d.ID, p) != nil {
+			http.Error(w, "refused", http.StatusBadRequest)
+			return
+		}
 		w.WriteHeader(http.StatusNoContent)
 		return
 	case "lock-off":
@@ -958,16 +967,83 @@ func (s *Server) agent(ctx context.Context, pane string) *Agent {
 	return nil
 }
 
+// wakeup is the channel closed at the next wake-up of device id's streams
+// and polls (wake, wakeAll, T159.3). A stream takes it before it looks, so
+// a wake-up while it looks is not lost.
+func (s *Server) wakeup(id string) <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.wakes == nil {
+		s.wakes = map[string]chan struct{}{}
+	}
+	ch := s.wakes[id]
+	if ch == nil {
+		ch = make(chan struct{})
+		s.wakes[id] = ch
+	}
+	return ch
+}
+
+// wake makes every stream and poll of device id look again now: it asked
+// for something (a watch, a key sent, an action), each of its streams' own
+// (D165).
 func (s *Server) wake(id string) {
 	s.mu.Lock()
-	ch := s.poke[id]
+	ch := s.wakes[id]
+	delete(s.wakes, id)
 	s.mu.Unlock()
 	if ch != nil {
-		select {
-		case ch <- struct{}{}:
-		default:
+		close(ch)
+	}
+}
+
+// wakeAll makes every stream and poll look again now: the devices changed
+// (one removed, locked or made read only, D164).
+func (s *Server) wakeAll() {
+	s.mu.Lock()
+	chs := s.wakes
+	s.wakes = nil
+	s.mu.Unlock()
+	for _, ch := range chs {
+		close(ch)
+	}
+}
+
+// idleFor is how long a stream or a poll may wait before there is
+// something to look at (T159.3): the agents' next look when due and the
+// watched screen's (not while the device is locked: nothing goes out then),
+// a whole window's pad (D178), the stream's heartbeat (beat; zero: none),
+// and AgentsEvery at most. A request, a change of the devices or a whole
+// window's output wakes it sooner.
+func (s *Server) idleFor(f *feed, key string, beat time.Time) time.Duration {
+	now := s.now()
+	wait := s.agentsEvery()
+	s.mu.Lock()
+	watched := s.watch[key].pane != ""
+	t := s.terms[key]
+	s.mu.Unlock()
+	if !f.locked {
+		wait = min(wait, f.nextAgents.Sub(now))
+		if watched {
+			wait = min(wait, f.nextScreen.Sub(now))
 		}
 	}
+	if !beat.IsZero() {
+		wait = min(wait, beat.Sub(now))
+	}
+	if t != nil {
+		if d, ok := t.padWait(now); ok {
+			wait = min(wait, d)
+		}
+	}
+	return max(wait, 0)
+}
+
+func (s *Server) agentsEvery() time.Duration {
+	if s.AgentsEvery > 0 {
+		return s.AgentsEvery
+	}
+	return 2 * time.Second
 }
 
 // events streams the device's sealed updates (Server-Sent Events): hello,
@@ -1011,20 +1087,6 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream")
 	h.Set("X-Accel-Buffering", "no")
-	ch := make(chan struct{}, 1)
-	s.mu.Lock()
-	if s.poke == nil {
-		s.poke = map[string]chan struct{}{}
-	}
-	s.poke[d.ID] = ch
-	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		if s.poke[d.ID] == ch {
-			delete(s.poke, d.ID)
-		}
-		s.mu.Unlock()
-	}()
 
 	send := func(v any) bool {
 		sealed, err := sealJSON(k, d.ID, v)
@@ -1039,17 +1101,20 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	f := &feed{stream: stream}
-	every := s.every()
-	tick := time.NewTicker(every)
-	defer tick.Stop()
+	key := watchKey(d.ID, stream)
+	// It waits for a request, a change or a look that is due, not for a
+	// tick (T159.3).
+	timer := time.NewTimer(time.Hour)
+	defer timer.Stop()
 	nextBeat := s.now().Add(15 * time.Second)
 	for {
+		woke := s.wakeup(d.ID)
 		msgs, gone := s.collect(ctx, f, d)
 		if gone {
 			return // removed: it sees nothing more (D164)
 		}
 		if stream != "" {
-			msgs = append(msgs, s.termMessages(ctx, watchKey(d.ID, stream))...)
+			msgs = append(msgs, s.termMessages(ctx, key)...)
 		}
 		for _, m := range msgs {
 			if !send(m) {
@@ -1063,6 +1128,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			}
 			fl.Flush()
 		}
+		timer.Reset(s.idleFor(f, key, nextBeat))
 	wait:
 		for {
 			select {
@@ -1070,15 +1136,17 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 				return
 			case <-s.Done:
 				return
-			case <-tick.C:
-			case <-ch:
+			case <-timer.C:
+			case <-woke:
 			case <-termWake:
-				// The whole window's output, at once, without the rest (D168).
-				for _, m := range s.termMessages(ctx, watchKey(d.ID, stream)) {
+				// The whole window's output, at once, without the rest (D168);
+				// its pad may be due sooner now (D178).
+				for _, m := range s.termMessages(ctx, key) {
 					if !send(m) {
 						return
 					}
 				}
+				timer.Reset(s.idleFor(f, key, nextBeat))
 				continue
 			}
 			break wait
@@ -1129,7 +1197,7 @@ type feed struct {
 	lastGen                int    // the watch whose screen was sent last
 	lastAgents, lastScreen [32]byte
 	lastPane               string
-	nextAgents             time.Time
+	nextAgents, nextScreen time.Time  // when the agents, the watched screen are looked at next
 	used                   time.Time  // the last poll
 	mu                     sync.Mutex // one poll at a time
 }
@@ -1228,6 +1296,9 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) (msgs []any, g
 	wt := s.watch[watchKey(d.ID, f.stream)]
 	s.mu.Unlock()
 	if pane := wt.pane; pane != "" {
+		// Every Every from when the look began, as a ticker kept it: a
+		// slow look is not added to the wait (T159.3).
+		f.nextScreen = now.Add(s.every())
 		if sc, err := s.Engine.Screen(ctx, pane, wt.lines); err == nil {
 			b, _ := json.Marshal(sc)
 			if sum := sha256.Sum256(b); sum != f.lastScreen || pane != f.lastPane || wt.gen != f.lastGen {
@@ -1281,26 +1352,21 @@ func (s *Server) poll(w http.ResponseWriter, r *http.Request) {
 		s.feeds[d.ID] = f
 	}
 	f.used = s.now()
-	ch := s.poke[d.ID]
-	if ch == nil {
-		ch = make(chan struct{}, 1)
-		if s.poke == nil {
-			s.poke = map[string]chan struct{}{}
-		}
-		s.poke[d.ID] = ch
-	}
 	s.mu.Unlock()
 
 	// One poll at a time per device works the feed.
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	ctx := r.Context()
-	tick := time.NewTicker(s.every())
-	defer tick.Stop()
+	// It waits for a request, a change or a look that is due, not for a
+	// tick (T159.3).
+	timer := time.NewTimer(time.Hour)
+	defer timer.Stop()
 	deadline := time.NewTimer(PollWait)
 	defer deadline.Stop()
 	var msgs []any
 	for {
+		woke := s.wakeup(d.ID)
 		var gone bool
 		msgs, gone = s.collect(ctx, f, d)
 		if gone {
@@ -1311,14 +1377,15 @@ func (s *Server) poll(w http.ResponseWriter, r *http.Request) {
 		if len(msgs) > 0 {
 			break
 		}
+		timer.Reset(s.idleFor(f, watchKey(d.ID, f.stream), time.Time{}))
 		select {
 		case <-ctx.Done():
 			return
 		case <-s.Done:
 		case <-deadline.C:
-		case <-tick.C:
+		case <-timer.C:
 			continue
-		case <-ch:
+		case <-woke:
 			continue
 		}
 		break
