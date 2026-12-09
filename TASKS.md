@@ -1020,15 +1020,19 @@ Found while fixing T159.2, and the owner wants it fixed: clicking one tab and th
 
 - [ ] **T161.1 A quick second or third press on a tab switches to it** · S · D181
   - AC: `SecondClick1Status` and `TripleClick1Status` on a window range do what
-    `MouseDown1Status` does there: the switch, the strip kept or showing the tab whole, the press
-    recorded; with the tab bar off, the engine's switch. Elsewhere on the status line (the ×, +,
-    ⏻ Exit, the agent bar) they stay unbound. `BoundKeys` lists them, so a reload that turns
-    clicks off unbinds them. `MouseDown1Status` and the other bindings stay as they are.
+    `MouseDown1Status` does there (the switch, the strip kept or showing the tab whole, the press
+    recorded) when they are at least 2 columns from the press before; within a column of it (a
+    double or triple click in place) and elsewhere on the status line (the ×, +, ⏻ Exit, the
+    agent bar) they do nothing. Every press on a range of the status line records its client and
+    column (`@imux_spress_at`). With the tab bar off, the engine's switch. `BoundKeys` lists them,
+    so a reload that turns clicks off unbinds them. `MouseDown1Status` acts as before.
   - AC: unit test: the bindings in the config with and without the tab bar, none when the status
-    line is not clickable. e2e: tabs clicked 30 ms apart switch to each (the second and third
-    press fail without the bindings); a double click on the end of the name of a tab after the
-    current one switches to it once and asks to close nothing.
-  - Why: a click on a tab must always switch to it, however soon after the last.
+    line is not clickable. e2e: tabs clicked 30 ms apart switch to each (the second and third press
+    fail without the bindings); a double click on the end of the name of a tab after the current
+    one switches to it once and asks to close nothing; a double click on a tab whose switch moves
+    the bar (the side panel's width) brings another tab under the pointer and still switches once.
+  - Why: a click on a tab must always switch to it, however soon after the last, and a double
+    click must not switch twice.
 
 ## M160: A linked computer's project tab like every tab (added 2026-12-07)
 
