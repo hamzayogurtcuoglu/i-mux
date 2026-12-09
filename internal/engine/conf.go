@@ -158,6 +158,20 @@ const OptStatusPress = "@imux_spress"
 
 const statusPressed = "#{client_name} #{mouse_status_range}"
 
+// optStatusAt is the client and the column of the last press on a range of
+// the status line ("<client> <x>"): a second or third press within a column
+// of it is a double or triple click in place, which switches no more (D181).
+const optStatusAt = "@imux_spress_at"
+
+const statusPressedAt = "#{client_name} #{mouse_x}"
+
+// statusNear is true for a press within a column of the client's last one
+// on a range of the status line (optStatusAt).
+func statusNear() string {
+	same := func(x string) string { return "#{==:#{" + optStatusAt + "},#{client_name} " + x + "}" }
+	return "#{||:" + same("#{mouse_x}") + ",#{||:" + same(fe("-", "#{mouse_x}", "1")) + "," + same(fe("+", "#{mouse_x}", "1")) + "}}"
+}
+
 // BoundKeys lists the "table key" pairs the config binds, so a reload can
 // unbind keys that a changed config no longer uses.
 func BoundKeys(in *ConfInput) []string {
@@ -203,7 +217,7 @@ func BoundKeys(in *ConfInput) []string {
 		}
 	}
 	if in.Clickable() {
-		ks = append(ks, "root MouseDown1Status", "root MouseUp1Status")
+		ks = append(ks, "root MouseDown1Status", "root SecondClick1Status", "root TripleClick1Status", "root MouseUp1Status")
 	}
 	if t.Mouse {
 		// The engine's defaults too: a reload that turns the tabs off binds them again.
@@ -396,16 +410,28 @@ func GenerateConf(in *ConfInput) string {
 		w("# The release acts only on the range that was pressed (%s): a press that switched tabs or", OptStatusPress)
 		w("# scrolled the tab strip may have put another range under the pointer, as a tab's × (D145).")
 		press := "set -gF " + OptStatusPress + " '" + statusPressed + "'"
+		at := "set -gF " + optStatusAt + " '" + statusPressedAt + "'"
+		// A press on a tab switches to it: with the tab bar, the strip kept where it is.
+		switchTab := "switch-client -t ="
 		if cfg.Workspace.Tabs {
 			w("# A click on another tab switches to it and leaves the tab strip where it is, but for showing")
 			w("# that tab whole (D145).")
 			keep := "#{&&:#{==:#{mouse_status_line},0},#{==:#{mouse_status_range},window},#{!:#{window_active}}," + tabsOver() + "}"
-			w("bind -n MouseDown1Status { %s ; if -F %s {} { if -F -t= %s { %s ; switch-client -t= ; %s ; %s } { switch-client -t= } } }",
-				press, Quote("#{m:imux:*,#{mouse_status_range}}"), Quote(keep), tabsSetX(optTabsKeep), tabsSetFor, tabsSetX(optTabsShow))
+			switchTab = fmt.Sprintf("if -F -t= %s { %s ; switch-client -t= ; %s ; %s } { switch-client -t= }",
+				Quote(keep), tabsSetX(optTabsKeep), tabsSetFor, tabsSetX(optTabsShow))
+			w("bind -n MouseDown1Status { %s ; %s ; if -F %s {} { %s } }", press, at, Quote("#{m:imux:*,#{mouse_status_range}}"), switchTab)
 		} else {
-			w("bind -n MouseDown1Status { %s ; if-shell -F %s %s }", press,
+			w("bind -n MouseDown1Status { %s ; %s ; if-shell -F %s %s }", press, at,
 				Quote("#{?#{m:imux:*,#{mouse_status_range}},0,1}"),
-				QuoteDouble("switch-client -t ="))
+				QuoteDouble(switchTab))
+		}
+		w("# A second or third press within 300 ms (the engine's SecondClick and TripleClick) on another")
+		w("# tab switches to it as the first does. Not within a column of the press before (%s):", optStatusAt)
+		w("# a double or triple click in place, after which the switch may have put another tab or the new")
+		w("# tab's × under the pointer; nor anywhere else on the status line (D181).")
+		act := "#{&&:#{==:#{mouse_status_range},window},#{!:" + statusNear() + "}}"
+		for _, k := range []string{"SecondClick", "TripleClick"} {
+			w("bind -n %s1Status { if -F %s { %s ; %s ; %s } { %s } }", k, Quote(act), press, at, switchTab, at)
 		}
 		w("bind -n MouseUp1Status if-shell -F %s %s",
 			Quote("#{&&:#{m:imux:*,#{mouse_status_range}},#{==:#{"+OptStatusPress+"},"+statusPressed+"}}"),

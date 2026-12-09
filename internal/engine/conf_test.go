@@ -59,7 +59,7 @@ func TestGenerateConfOptions(t *testing.T) {
 	in.Cfg.Workspace.Mouse = false
 	in.AgentBar = ""
 	got := GenerateConf(in)
-	for _, bad := range []string{"bind -n 'C-\\'", "MouseDown1Status", "MouseDown3Border", "MouseDown1Pane", "SecondClick1Pane", "DoubleClick1Pane", "TripleClick1Pane", "status 2", "status-format[1]"} {
+	for _, bad := range []string{"bind -n 'C-\\'", "MouseDown1Status", "SecondClick1Status", "TripleClick1Status", "MouseDown3Border", "MouseDown1Pane", "SecondClick1Pane", "DoubleClick1Pane", "TripleClick1Pane", "status 2", "status-format[1]"} {
 		if strings.Contains(got, bad) {
 			t.Errorf("unexpected %q in:\n%s", bad, got)
 		}
@@ -264,5 +264,80 @@ func TestConfLoadsInEngine(t *testing.T) {
 	}
 	if !strings.Contains(keys, "M-m") {
 		t.Fatalf("new key not bound:\n%s", keys)
+	}
+}
+
+// TestQuickStatusPresses (D181): a second or third press within 300 ms on a
+// tab (a window range) does what the first press does there, with the tab
+// bar and without it, unless it is within a column of the press before;
+// anywhere else on the status line it does nothing. Every press on a range
+// records its client and column. A reload unbinds them with the other
+// status bindings.
+func TestQuickStatusPresses(t *testing.T) {
+	for _, tabs := range []bool{true, false} {
+		in := confInput("3.8")
+		in.Cfg.Workspace.Tabs = tabs
+		got := GenerateConf(in)
+		line := func(key string) string {
+			t.Helper()
+			for _, l := range strings.Split(got, "\n") {
+				if strings.HasPrefix(l, "bind -n "+key+" ") {
+					return l
+				}
+			}
+			t.Fatalf("tabs %v: no %s binding", tabs, key)
+			return ""
+		}
+		press := "set -gF " + OptStatusPress + " '" + statusPressed + "'"
+		at := "set -gF " + optStatusAt + " '" + statusPressedAt + "'"
+		down := line("MouseDown1Status")
+		if !strings.HasPrefix(down, "bind -n MouseDown1Status { "+press+" ; "+at+" ; ") {
+			t.Fatalf("tabs %v: the first press records no column: %s", tabs, down)
+		}
+		// The first press's switch: what it does on a range not imux's.
+		sw := "switch-client -t ="
+		if tabs {
+			_, after, ok := strings.Cut(down, Quote("#{m:imux:*,#{mouse_status_range}}")+" {} { ")
+			if !ok || !strings.HasSuffix(after, " } }") {
+				t.Fatalf("MouseDown1Status: %s", down)
+			}
+			sw = strings.TrimSuffix(after, " } }")
+		} else if !strings.HasSuffix(down, QuoteDouble(sw)+" }") {
+			t.Fatalf("MouseDown1Status: %s", down)
+		}
+		act := "#{&&:#{==:#{mouse_status_range},window},#{!:" + statusNear() + "}}"
+		keys := strings.Join(BoundKeys(in), ",") + ","
+		for _, k := range []string{"SecondClick1Status", "TripleClick1Status"} {
+			want := "bind -n " + k + " { if -F " + Quote(act) + " { " + press + " ; " + at + " ; " + sw + " } { " + at + " } }"
+			if l := line(k); l != want {
+				t.Errorf("tabs %v:\n got %s\nwant %s", tabs, l, want)
+			}
+			if !strings.Contains(keys, "root "+k+",") {
+				t.Errorf("tabs %v: bound keys without %s: %s", tabs, k, keys)
+			}
+		}
+	}
+}
+
+// TestStatusNear (D181): in the engine, a press within a column of the
+// client's last press on the status line is near; two columns away, or
+// another client's, is not (the mouse's column and the client given here as
+// text).
+func TestStatusNear(t *testing.T) {
+	c := realClient(t)
+	if _, err := c.Do(Cmd{"new-session", "-d", "-s", "near", "-x", "80", "-y", "24", "sleep", "30"}, Cmd{"set-option", "-g", optStatusAt, "c1 10"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ client, x, want string }{
+		{"c1", "8", "0"}, {"c1", "9", "1"}, {"c1", "10", "1"}, {"c1", "11", "1"}, {"c1", "12", "0"}, {"c2", "10", "0"},
+	} {
+		f := strings.NewReplacer("#{mouse_x}", tc.x, "#{client_name}", tc.client).Replace(statusNear())
+		out, err := c.Do(Cmd{"display-message", "-p", "-t", "near", f})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.TrimSpace(out); got != tc.want {
+			t.Errorf("%s at %s after c1 at 10: %q, want %s", tc.client, tc.x, got, tc.want)
+		}
 	}
 }

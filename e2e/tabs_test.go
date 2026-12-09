@@ -123,6 +123,104 @@ func TestTabs(t *testing.T) {
 	h.tabCol(agentPane, "0 api work")
 }
 
+// TestTabQuickClicks (T161.1, D181): tabs clicked one after the other
+// within 300 ms switch to each: the second and third press are SecondClick
+// and TripleClick to the engine, which did nothing before. A double click on
+// the end of a tab after the current one switches to it once: the first press
+// moves that tab 3 columns left and brings its ×, under the pointer now, and
+// the second press there asks to close nothing. Without a sidebar every tab
+// has the same pad, so the bar keeps its columns from one tab to the next.
+func TestTabQuickClicks(t *testing.T) {
+	h := newH(t, "[workspace]\nsidebar = false\nagent_bar = false\n")
+	pane := h.startSession("claude")
+	c, client := h.attach(140, 30)
+	session := h.paneOpt(pane, "#{session_name}")
+	for _, name := range []string{"one", "two", "three"} {
+		h.mustEngine("new-window", "-d", "-t", session+":", "-n", name)
+	}
+	window := func() string {
+		for _, l := range strings.Split(h.mustEngine("list-clients", "-F", "#{client_name} #{window_index}"), "\n") {
+			if f := strings.Fields(l); len(f) == 2 && f[0] == client {
+				return f[1]
+			}
+		}
+		return ""
+	}
+	// Each tab's number, where the tab is with the first tab current: the
+	// switches below take 3 columns from the tab losing its × and give them
+	// to the next current tab, so the tabs after both stay where they were.
+	one, two, three := h.tabCol(pane, "1 one"), h.tabCol(pane, "2 two"), h.tabCol(pane, "3 three")
+	time.Sleep(400 * time.Millisecond)
+	c.Click(0, one, 1)
+	c.Click(0, two, 1)
+	c.Click(0, three, 1)
+	h.waitFor("the third tab clicked current", 5*time.Second, func() bool { return window() == "3" })
+
+	// Back to the first tab; then a double click on the state column of
+	// tab 1, which its × takes once it is current.
+	h.mustEngine("select-window", "-t", session+":0")
+	h.waitFor("the first tab current", 5*time.Second, func() bool { return window() == "0" })
+	if again := h.tabCol(pane, "1 one"); again != one {
+		t.Fatalf("tab 1 at %d, then %d", one, again)
+	}
+	x := one + 6 // past "1 one " and its state glyph's column
+	time.Sleep(400 * time.Millisecond)
+	mark := c.Mark()
+	c.Click(0, x, 1)
+	c.Click(0, x, 1)
+	h.waitFor("tab 1 current", 5*time.Second, func() bool { return window() == "1" })
+	time.Sleep(700 * time.Millisecond)
+	if strings.Contains(stripANSI(c.Output()[mark:]), "Close this tab") {
+		t.Fatal("a double click on a tab asked to close it")
+	}
+	if bar := []rune(h.tabBar(pane)); x > len(bar) || bar[x-1] != '×' {
+		t.Fatalf("the second press was not on the new tab's ×: column %d of %q", x, string(bar))
+	}
+	if n := len(strings.Fields(h.mustEngine("list-windows", "-t", session, "-F", "#{window_index}"))); n != 4 || window() != "1" {
+		t.Fatalf("%d tabs, tab %s current", n, window())
+	}
+}
+
+// TestTabDoubleClickMoved (T161.1, D181): a double click on a tab whose
+// switch moves the whole bar (the first tab has a side panel, the others
+// none) switches to it once: its second press, in place, is on another
+// tab's name by then, and a press within a column of the last one acts no
+// more.
+func TestTabDoubleClickMoved(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	agentPane, _ := h.startWithSidebar()
+	c, client := h.attach(160, 30)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+	session := h.paneOpt(agentPane, "#{session_name}")
+	for _, name := range []string{"one", "two", "three", "four", "five", "six"} {
+		h.mustEngine("new-window", "-d", "-t", session+":", "-n", name)
+	}
+	window := func() string {
+		for _, l := range strings.Split(h.mustEngine("list-clients", "-F", "#{client_name} #{window_index}"), "\n") {
+			if f := strings.Fields(l); len(f) == 2 && f[0] == client {
+				return f[1]
+			}
+		}
+		return ""
+	}
+	x := h.tabCol(agentPane, "1 one") + 2 // the "o" of its name
+	time.Sleep(400 * time.Millisecond)
+	c.Click(0, x, 1)
+	c.Click(0, x, 1)
+	h.waitFor("tab 1 current", 5*time.Second, func() bool { return window() == "1" })
+	time.Sleep(700 * time.Millisecond)
+	// Tab 1's window has no side panel: its bar starts at the edge, and
+	// another tab's name is where the presses were.
+	one := strings.TrimSpace(h.mustEngine("list-panes", "-t", session+":1", "-F", "#{pane_id}"))
+	bar := []rune(h.tabBar(one))
+	if under := h.paneOpt(one, engine.TabsAt(strconv.Itoa(x-1))); under == "1" || x > len(bar) || bar[x-1] == ' ' {
+		t.Fatalf("no other tab's name under column %d once tab 1 was current (tab %s there): %q", x, under, string(bar))
+	}
+	if w := window(); w != "1" {
+		t.Fatalf("the double click on tab 1 ended on tab %s", w)
+	}
+}
+
 // TestTabStrip (T136.1, D145): the first tab starts past the sidebar (D52,
 // D147); with more tabs than fit, the wheel over the tab bar scrolls a tab a notch
 // (the next tab's number right after ‹) without switching tabs; a click on

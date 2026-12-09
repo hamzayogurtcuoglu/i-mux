@@ -1018,7 +1018,7 @@ Found while fixing T159.2, and the owner wants it fixed: clicking one tab and th
 300 ms switches to the first only. The second press is a second click to the engine
 (`SecondClick1Status`), which i-mux did not bind on the tabs (D145).
 
-- [ ] **T161.1 A quick second or third press on a tab switches to it** · S · D181
+- [x] **T161.1 A quick second or third press on a tab switches to it** · S · D181
   - AC: `SecondClick1Status` and `TripleClick1Status` on a window range do what
     `MouseDown1Status` does there (the switch, the strip kept or showing the tab whole, the press
     recorded) when they are at least 2 columns from the press before; within a column of it (a
@@ -1031,6 +1031,14 @@ Found while fixing T159.2, and the owner wants it fixed: clicking one tab and th
     fail without the bindings); a double click on the end of the name of a tab after the current
     one switches to it once and asks to close nothing; a double click on a tab whose switch moves
     the bar (the side panel's width) brings another tab under the pointer and still switches once.
+  - Status: `GenerateConf` binds both with `MouseDown1Status`'s own switch (`switchTab`); every
+    press on a range records `@imux_spress_at`, the only change to `MouseDown1Status` (as the
+    goldens show); `statusNear` is the column test; `BoundKeys` lists them. A review found the
+    first version (a quick press acting on any tab) switching a double click on a tab › cuts on to
+    the next tab, as the strip scrolls to a tab's start: hence the column rule. Tests:
+    `TestQuickStatusPresses`, `TestStatusNear` (in the engine); e2e `TestTabQuickClicks` (fails
+    without the bindings) and `TestTabDoubleClickMoved` (fails without the column rule; it checks
+    that another tab's name is under the presses), each 10 runs in a row and 5 on one CPU here.
   - Why: a click on a tab must always switch to it, however soon after the last, and a double
     click must not switch twice.
 
