@@ -6,6 +6,30 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.101.1] - 2026-12-09
+
+### Fixed
+
+- **A program's output can no longer stop the engine.** One escape sequence (`ESC[b`, repeat the
+  last character) with the cursor past the right edge, where a pane made narrower can leave it,
+  ended the engine's server, and every pane of every project with it. It now writes nothing
+  there, as tmux does. Every version since mid-November had it.
+- **A tab clicked right after another is switched to.** Clicking one tab and then another within
+  300 ms switched to the first only. A double click on a tab still switches to it once, whatever
+  the switch moved under the pointer.
+- **Input a program does not read no longer grows the engine without limit.** At most 64 MiB of it
+  waits; a paste beyond that is dropped, and the status line says so.
+- **On Windows, a file i-mux updates is no longer lost when another program reads it at that
+  moment.** The Remote relay's state, for one, could stay "connecting" after the relay refused it.
+
+### Changed
+
+- **The Remote server rests while nothing changes.** It no longer looks four times a second for a
+  phone or a linked computer that has nothing new: it wakes for a request, a change or a look that
+  is due, and sends the same things at the same moments. With a linked computer connected it used
+  1.1 ms of CPU a second, now 0.4 (measured on Linux). Removing a device, or making it read only,
+  reaches its open screens at once, from another terminal too.
+
 ## [0.101.0] - 2026-12-07
 
 ### Changed
