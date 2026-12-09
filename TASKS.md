@@ -1140,6 +1140,16 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
   - AC: i-mux pins an engine that bounds a pane's pending input (i-mux-core C12.15).
   - Why: since C12.13 (T158.12) input to a program that never reads it waits in memory without
     a limit, as in tmux; a stuck program fed a large paste should not grow the engine forever.
+- [ ] **T159.6 A program's output never stops the engine** · XS · deps: i-mux-core 75f323f
+  - AC: i-mux pins an engine where REP (`CSI b`, repeat the last character) with the cursor past
+    the right edge writes nothing, as in tmux, instead of ending the server (i-mux-core 75f323f,
+    with a regression test on the exact input its fuzzing found).
+  - Why: the engine's nightly fuzzing failed on 2026-12-07 (FuzzTerminal, not the soak): with the
+    cursor past the right edge (a narrower alternate screen leaves it there), REP got a negative
+    count, and the panic in a pane's reader ended the whole server, every pane of every project
+    with it. Every engine since 2026-11-15 (i-mux-core C1.4) has it, v0.101.0's too. Reproduced
+    here: a pane that printed `ESC[?1047h ESC[1;10H 0`, was narrowed to 5 columns by
+    `split-window` and printed `ESC[b` ended a d5fb8cf server; a 75f323f one stayed up.
 
 ## M158: Fixes from a review (added 2026-12-06)
 
