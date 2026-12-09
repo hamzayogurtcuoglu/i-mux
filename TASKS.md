@@ -1136,11 +1136,19 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
   - AC: i-mux pins an engine with less memory per filled pane (i-mux-core C12.16).
   - Why: the engine's benchmark measures 30.3 MiB per pane with a full 50,000-line history
     against tmux's 24.8 MiB: within the 2× target, but i-mux keeps many panes open.
-- [ ] **T159.5 A bound on a pane's waiting input** · XS · deps: i-mux-core C12.15
+- [x] **T159.5 A bound on a pane's waiting input** · XS · deps: i-mux-core C12.15
   - AC: i-mux pins an engine that bounds a pane's pending input (i-mux-core C12.15).
+  - Status: i-mux-core fcf8038, pinned with 75f323f (T159.6): no more than 64 MiB of input waits
+    for a program, a pane's or a popup's; a write that would pass it is dropped whole and returns
+    at once, and the clients of the pane's session see "Input to pane %N dropped: its program is
+    not reading" once per overflow. Nothing in i-mux changed. Verified here from an export: i-mux's
+    `make ci`. The engine's benchmark against d5fb8cf (Linux, 10 rounds in alternating order):
+    startup median 248 → 253 ms within each one's own spread (229–263 and 235–286 ms, 5 rounds
+    slower and 5 faster, tmux 3 ms slower in the same runs), key→screen p99 the same, throughput
+    1.69 → 1.63 s, round trip 1.29 → 1.27 ms.
   - Why: since C12.13 (T158.12) input to a program that never reads it waits in memory without
     a limit, as in tmux; a stuck program fed a large paste should not grow the engine forever.
-- [ ] **T159.6 A program's output never stops the engine** · XS · deps: i-mux-core 75f323f
+- [x] **T159.6 A program's output never stops the engine** · XS · deps: i-mux-core 75f323f
   - AC: i-mux pins an engine where REP (`CSI b`, repeat the last character) with the cursor past
     the right edge writes nothing, as in tmux, instead of ending the server (i-mux-core 75f323f,
     with a regression test on the exact input its fuzzing found).
@@ -1150,6 +1158,10 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     with it. Every engine since 2026-11-15 (i-mux-core C1.4) has it, v0.101.0's too. Reproduced
     here: a pane that printed `ESC[?1047h ESC[1;10H 0`, was narrowed to 5 columns by
     `split-window` and printed `ESC[b` ended a d5fb8cf server; a 75f323f one stayed up.
+  - Status: pinned (75f323f: REP repeats nothing there, as tmux's loop runs zero times;
+    `TestRepeatPastTheRightEdge` and FuzzTerminal's input as a seed). i-mux's `make ci` green
+    against an export of it. The engine's benchmark against fcf8038 (5 rounds): every number within
+    fcf8038's own spread.
 
 ## M158: Fixes from a review (added 2026-12-06)
 
