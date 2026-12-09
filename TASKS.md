@@ -1012,6 +1012,24 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M161: A tab clicked quickly after another (added 2026-12-09)
+
+Found while fixing T159.2, and the owner wants it fixed: clicking one tab and then another within
+300 ms switches to the first only. The second press is a second click to the engine
+(`SecondClick1Status`), which i-mux did not bind on the tabs (D145).
+
+- [ ] **T161.1 A quick second or third press on a tab switches to it** · S · D181
+  - AC: `SecondClick1Status` and `TripleClick1Status` on a window range do what
+    `MouseDown1Status` does there: the switch, the strip kept or showing the tab whole, the press
+    recorded; with the tab bar off, the engine's switch. Elsewhere on the status line (the ×, +,
+    ⏻ Exit, the agent bar) they stay unbound. `BoundKeys` lists them, so a reload that turns
+    clicks off unbinds them. `MouseDown1Status` and the other bindings stay as they are.
+  - AC: unit test: the bindings in the config with and without the tab bar, none when the status
+    line is not clickable. e2e: tabs clicked 30 ms apart switch to each (the second and third
+    press fail without the bindings); a double click on the end of the name of a tab after the
+    current one switches to it once and asks to close nothing.
+  - Why: a click on a tab must always switch to it, however soon after the last.
+
 ## M160: A linked computer's project tab like every tab (added 2026-12-07)
 
 User report: going to a linked computer is fine, but coming back is not: in that tab our tab bar
