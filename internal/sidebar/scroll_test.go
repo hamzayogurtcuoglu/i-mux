@@ -6,8 +6,13 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 )
 
 // longExplorer is a sidebar on an explorer of 50 files in 20 rows (the
@@ -47,15 +52,15 @@ func TestWheelStopsAtTheEnd(t *testing.T) {
 		t.Fatalf("scrolled to %d (drawn %d), want the last page 31", s.scroll, s.screen.List.Top)
 	}
 	s.handle(ctx, Event{Kind: EvScroll, Key: "up", X: 20, Y: 5})
-	if s.screen.List.Top != 28 {
-		t.Fatalf("one turn up: top %d, want 28", s.screen.List.Top)
+	if s.screen.List.Top != 31-scrollStep {
+		t.Fatalf("one turn up: top %d, want %d", s.screen.List.Top, 31-scrollStep)
 	}
 	// A model scrolled past the end (the list got shorter): up moves from
 	// what is drawn.
 	s.scroll, s.model.Scroll = 400, 400
 	s.draw()
 	s.handle(ctx, Event{Kind: EvScroll, Key: "up", X: 20, Y: 5})
-	if s.screen.List.Top != 28 {
+	if s.screen.List.Top != 31-scrollStep {
 		t.Fatalf("up from past the end: top %d", s.screen.List.Top)
 	}
 	// Agents that fit have no list: the wheel does nothing.
@@ -147,4 +152,66 @@ func TestAgentsScroll(t *testing.T) {
 		strings.Contains(screenText(s.screen), "PROJECTS") || !strings.Contains(Plain(s.screen.Lines[19].Text), "History") {
 		t.Fatalf("end (%+v):\n%s", l, screenText(s.screen))
 	}
+}
+
+// TestNavigationDrawsOnly (D184): a wheel notch (its handler draws) and a
+// move up or down draw from the model the sidebar has, without gathering
+// it again; a key that acts gathers; in the commit box a key is typing.
+func TestNavigationDrawsOnly(t *testing.T) {
+	i18n.SetLocale("en")
+	s := longExplorer()
+	for _, c := range []struct {
+		ev           Event
+		gather, draw bool
+	}{
+		{Event{Kind: EvScroll, Key: "down", X: 20, Y: 5}, false, false},
+		{Event{Kind: EvScroll, Key: "up", X: 20, Y: 5}, false, false},
+		{Event{Kind: EvKey, Key: "down"}, false, true},
+		{Event{Kind: EvKey, Key: "k"}, false, true},
+		{Event{Kind: EvKey, Key: "tab"}, false, true},
+		{Event{Kind: EvKey, Key: "backtab"}, false, true},
+		{Event{Kind: EvKey, Key: "enter"}, true, false},
+		{Event{Kind: EvKey, Key: "v"}, true, false},
+	} {
+		if g, p := s.gatherFor(c.ev); g != c.gather || p != c.draw {
+			t.Errorf("%v: gather %v, draw %v; want %v, %v", c.ev, g, p, c.gather, c.draw)
+		}
+	}
+	s.box.Focused = true
+	if g, p := s.gatherFor(Event{Kind: EvKey, Key: "j"}); g || !p {
+		t.Errorf("j typed into the box: gather %v, draw %v", g, p)
+	}
+}
+
+// TestAgentLookupsKept (D184): the agents' programs are looked up again
+// only after ResolveEvery, or at once when the config or the programs state
+// records change.
+func TestAgentLookupsKept(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	looks := 0
+	src := &Source{
+		Cfg: config.Default(), Now: func() time.Time { return now },
+		Resolve: func(*config.Config, *state.State) map[session.AgentID]agent.Resolved {
+			looks++
+			return map[session.AgentID]agent.Resolved{"claude": {Installed: true}}
+		},
+	}
+	st := &state.State{}
+	look := func(what string, want int) {
+		t.Helper()
+		src.resolved(st)
+		if looks != want {
+			t.Fatalf("%s: %d lookups, want %d", what, looks, want)
+		}
+	}
+	look("first", 1)
+	now = now.Add(ResolveEvery - time.Second)
+	look("within ResolveEvery", 1)
+	now = now.Add(2 * time.Second)
+	look("after ResolveEvery", 2)
+	src.Cfg = config.Default() // Reload read the file again
+	look("another config", 3)
+	st.Bins = map[string]*state.Bin{"codex": {Path: "/usr/local/bin/codex"}}
+	look("a program recorded", 4)
+	look("the same again", 4)
 }

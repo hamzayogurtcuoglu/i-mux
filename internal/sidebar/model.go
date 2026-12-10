@@ -336,6 +336,12 @@ type Source struct {
 
 	mu  sync.Mutex
 	git map[string]gitCache
+	// bins are the agents' programs as looked up last, for binsCfg and the
+	// programs state recorded then (binsKey), at binsAt (D184).
+	bins    map[session.AgentID]agent.Resolved
+	binsCfg *config.Config
+	binsKey string
+	binsAt  time.Time
 	// mains is each project folder's repository's main worktree when the
 	// folder is a linked worktree ("" otherwise), asked once (D72).
 	mains map[string]string
@@ -351,6 +357,50 @@ type gitCache struct {
 }
 
 const gitTTL = 20 * time.Second
+
+// ResolveEvery is how long the agents' programs looked up stay good (D184):
+// a look for one that is not installed reads every folder on PATH, under
+// WSL Windows' too, over a slow bridge (97 ms an agent).
+const ResolveEvery = 30 * time.Second
+
+// resolved is the agents' programs: looked up again after ResolveEvery,
+// and at once when the config or the programs state records changed (an
+// install from i-mux records its program).
+func (s *Source) resolved(st *state.State) map[session.AgentID]agent.Resolved {
+	resolve := s.Resolve
+	if resolve == nil {
+		resolve = agent.ResolveAll
+	}
+	now := time.Now
+	if s.Now != nil {
+		now = s.Now
+	}
+	key := recordedBins(st)
+	s.mu.Lock()
+	if s.bins != nil && s.binsCfg == s.Cfg && s.binsKey == key && now().Sub(s.binsAt) < ResolveEvery {
+		bins := s.bins
+		s.mu.Unlock()
+		return bins
+	}
+	s.mu.Unlock()
+	bins := resolve(s.Cfg, st)
+	s.mu.Lock()
+	s.bins, s.binsCfg, s.binsKey, s.binsAt = bins, s.Cfg, key, now()
+	s.mu.Unlock()
+	return bins
+}
+
+// recordedBins names the agents' programs st records, in order.
+func recordedBins(st *state.State) string {
+	ids := make([]string, 0, len(st.Bins))
+	for id, b := range st.Bins {
+		if b != nil {
+			ids = append(ids, id+"="+b.Path)
+		}
+	}
+	sort.Strings(ids)
+	return strings.Join(ids, "\n")
+}
 
 // FreshTTL keeps the git status of the project a sidebar shows while a
 // client shows it (it gathers every FreshEvery then): new and changed files
@@ -766,11 +816,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		m.Projects = append(m.Projects, *pr)
 	}
 
-	resolve := s.Resolve
-	if resolve == nil {
-		resolve = agent.ResolveAll
-	}
-	bins := resolve(s.Cfg, st)
+	bins := s.resolved(st)
 	for _, a := range agent.Ordered(s.Cfg) {
 		m.Agents = append(m.Agents, AgentRow{
 			ID: a.ID, Name: a.Short, Vendor: a.Vendor, Key: a.Key, Installed: bins[a.ID].Installed,

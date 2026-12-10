@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -172,4 +173,48 @@ func TestSearchReplaceAll(t *testing.T) {
 		return h.readFile(a) == "dog and dog\r\n" && h.readFile(b) == "one dog\n" &&
 			strings.Contains(h.screen(bar), "Replaced 3 occurrences")
 	})
+}
+
+// TestFilesWheelIsLocal (T162.2, D184): in Files, wheel notches move the
+// list 5 rows each and draw from the panel's model: the panel makes no
+// engine call for them (it made one, with a whole gather, at every notch).
+func TestFilesWheelIsLocal(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	for i := range 200 {
+		testutil.WriteFile(t, filepath.Join(h.Homes.Project, fmt.Sprintf("f%04d.txt", i)), []byte("x\n"))
+	}
+	_, bar := h.startWithSidebar()
+	h.run("claude", 1)
+	c, _ := h.attach(140, 46)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+	h.openView(c, bar, "📁", "explorer")
+	h.rowOf(bar, "f0000.txt")
+	time.Sleep(time.Second) // the opening's gathers done
+	pid := h.paneOpt(bar, "#{pane_pid}")
+	calls := func() int {
+		n := 0
+		for _, r := range h.records() {
+			if strconv.Itoa(r.Pid) == pid {
+				n++
+			}
+		}
+		return n
+	}
+	before := calls()
+	for range 10 {
+		c.Write(sgrMouse(65, 10, 20, 'M'))
+		time.Sleep(30 * time.Millisecond)
+	}
+	h.waitFor("f0050.txt the list's first file", 5*time.Second, func() bool {
+		for _, l := range strings.Split(h.screen(bar), "\n") {
+			if strings.Contains(l, ".txt") {
+				return strings.Contains(l, "f0050.txt")
+			}
+		}
+		return false
+	})
+	// A refresh of its own (its timer) may come meanwhile; a notch's is gone.
+	if n := calls() - before; n > 1 {
+		t.Fatalf("10 wheel notches made %d engine calls from the panel", n)
+	}
 }

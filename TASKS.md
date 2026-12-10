@@ -1023,7 +1023,7 @@ slow (about a second).
     Shift to a program (D183); with Alt it arrives.
   - Status: `Editor.wheel` takes Alt as Shift. Checked here with the engine: a pane gets 64, 68
     and 69, 66 and 67, 72 as the terminal sent them. `TestWheelSideways` (fails without it).
-- [ ] **T162.2 The panel's lists scroll without lag** · S · D184
+- [x] **T162.2 The panel's lists scroll without lag** · S · D184
   - AC: a wheel notch and ↑ or ↓ (j, k, Tab, Shift+Tab) draw from the panel's model: no engine
     call and no gather; a notch scrolls 5 rows; the agents' programs are looked up at most every
     30 s, and again when the config or the programs recorded in state change. Unit tests: which
@@ -1031,6 +1031,12 @@ slow (about a second).
     the panel and move 5 rows each.
   - Why: the owner's Files lagged: each notch gathered, waiting 130–190 ms on WSL for the agents'
     lookups on a PATH that holds Windows' folders (D184).
+  - Status: `sidebar.gatherFor` (a notch and a move draw only), `scrollStep` 5,
+    `Source.resolved` (`ResolveEvery` 30 s, the config and state's programs as its key). Measured
+    here: `exec.LookPath` of an agent not installed 97 ms on this WSL's PATH (42 folders, 28
+    Windows'), the five 130–190 ms, at every notch before. `TestNavigationDrawsOnly`,
+    `TestAgentLookupsKept`; e2e `TestFilesWheelIsLocal` (10 notches: 10 engine calls before, none
+    now; 5 rows each), 5 runs and 3 on one CPU here.
 
 ## M161: A tab clicked quickly after another (added 2026-12-09)
 

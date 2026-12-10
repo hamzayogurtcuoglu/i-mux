@@ -280,19 +280,8 @@ func Run(ctx context.Context, o Options) error {
 					s.terminalTheme(ev) // the terminal's answer, no key
 					continue
 				}
-				// The pointer moving and a right-click (its menu) change
-				// nothing to gather; a click's action gathers when it runs;
-				// typing into the commit box changes only the box.
-				typing := s.box.Focused && (ev.Kind == EvKey || ev.Kind == EvPaste) || s.searchTyping(ev)
-				switch {
-				case ev.Kind == EvMove || ev.Kind == EvRightClick || ev.Kind == EvDrag || ev.Kind == EvRelease:
-				case ev.Kind == EvClick || ev.Kind == EvFocus || typing:
-					paint = true // the row it selected; the box
-				case ev.Kind == EvPaste:
-					// Pasted outside the box: nothing.
-				default:
-					gather = true
-				}
+				g, p := s.gatherFor(ev)
+				gather, paint = gather || g, paint || p
 				s.handle(ctx, ev)
 			}
 			if !gather {
@@ -306,6 +295,37 @@ func Run(ctx context.Context, o Options) error {
 			return nil
 		}
 	}
+}
+
+// scrollStep is the rows a wheel notch scrolls a list (D184; 3 before,
+// nearer to VS Code's lists now).
+const scrollStep = 5
+
+// navKeys only move the selection, scrolling the list at its edge (move).
+var navKeys = map[string]bool{"up": true, "k": true, "down": true, "j": true, "tab": true, "backtab": true}
+
+// gatherFor is what an input event needs once handled: the model gathered
+// again and drawn (gather), or only drawn from the model (paint); neither
+// when it changes nothing or draws itself. The pointer moving and a
+// right-click (its menu) change nothing to gather; a click's action
+// gathers when it runs; typing into the commit box changes only the box.
+// A wheel notch (its handler draws) and a move up or down change nothing
+// to gather either (D184): a gather waits for the engine, the disk, git
+// and the agents' lookups, and the next notch waited for it.
+func (s *sidebar) gatherFor(ev Event) (gather, paint bool) {
+	typing := s.box.Focused && (ev.Kind == EvKey || ev.Kind == EvPaste) || s.searchTyping(ev)
+	switch {
+	case ev.Kind == EvMove || ev.Kind == EvRightClick || ev.Kind == EvDrag || ev.Kind == EvRelease || ev.Kind == EvScroll:
+	case ev.Kind == EvClick || ev.Kind == EvFocus || typing:
+		paint = true // the row it selected; the box
+	case ev.Kind == EvKey && navKeys[ev.Key]:
+		paint = true // the selection moved, the list maybe scrolled
+	case ev.Kind == EvPaste:
+		// Pasted outside the box: nothing.
+	default:
+		gather = true
+	}
+	return gather, paint
 }
 
 // redraw gathers and draws; it reports whether the sidebar should exit (its
@@ -587,9 +607,9 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 		// it), between its first row and its last page.
 		l := s.screen.List
 		if ev.Key == "up" {
-			s.scroll = max(l.Top-3, 0)
+			s.scroll = max(l.Top-scrollStep, 0)
 		} else {
-			s.scroll = min(l.Top+3, l.MaxTop())
+			s.scroll = min(l.Top+scrollStep, l.MaxTop())
 		}
 		s.model.Scroll = s.scroll
 		s.draw()
