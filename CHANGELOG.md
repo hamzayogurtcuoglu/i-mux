@@ -6,6 +6,25 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.102.0] - 2026-12-10
+
+### Added
+
+- **Alt and the wheel scroll the editor sideways.** Windows Terminal, the Windows console and
+  VS Code's terminal never pass a wheel turned with Shift on to a program, so Shift and the wheel
+  could not scroll the editor sideways there. Alt and the wheel do now, as Shift and the wheel do
+  in the terminals that pass it on.
+
+### Fixed
+
+- **The panel's lists scroll without lag.** On WSL, scrolling Files (or any list of the panel)
+  went on after the wheel had stopped: every notch looked for the agents' programs in every
+  folder on PATH, Windows' folders too. A notch now only draws, and it scrolls 5 rows instead
+  of 3.
+- **A slow config no longer stops i-mux starting.** On a busy machine, or with a slow line in
+  `~/.imux/engine.local.conf`, the first project could fail to start (`engine: signal: killed`).
+  The engine now opens its socket first, as tmux does, and i-mux waits up to 30 s for its config.
+
 ## [0.101.2] - 2026-12-10
 
 ### Fixed
