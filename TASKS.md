@@ -1021,6 +1021,14 @@ slow (about a second).
   - Why: the owner wants the wheel to scroll the editor sideways with a key held, as in VS Code.
     Windows Terminal, the Windows console and VS Code's terminal never send a wheel turned with
     Shift to a program (D183); with Alt it arrives.
+- [ ] **T162.2 The panel's lists scroll without lag** · S · D184
+  - AC: a wheel notch and ↑ or ↓ (j, k, Tab, Shift+Tab) draw from the panel's model: no engine
+    call and no gather; a notch scrolls 5 rows; the agents' programs are looked up at most every
+    30 s, and again when the config or the programs recorded in state change. Unit tests: which
+    events gather, and the lookups' cache. e2e: in Files, wheel notches make no engine call from
+    the panel and move 5 rows each.
+  - Why: the owner's Files lagged: each notch gathered, waiting 130–190 ms on WSL for the agents'
+    lookups on a PATH that holds Windows' folders (D184).
 
 ## M161: A tab clicked quickly after another (added 2026-12-09)
 
