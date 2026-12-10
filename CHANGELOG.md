@@ -6,6 +6,24 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.101.2] - 2026-12-10
+
+### Fixed
+
+- **The engine keeps up under heavy output.** Once it had fallen behind, on a slow machine with a
+  lot of output, it went on drawing for clients that had already left until their removal got
+  through, and on the slowest machines it never caught up. A client is now dropped the moment its
+  connection ends.
+- **An agent's finished work stays marked until you look.** After a client left at a bad moment
+  the engine could count a session's clients one too few: the sidebar then took an agent's
+  "✓ N" as seen and cleared it while nobody looked, and `imux ls` could show a session in use as
+  detached.
+
+### Changed
+
+- **Each pane takes less memory.** A pane with a full 50,000-line history now takes 28.7 MiB
+  instead of 31.2 MiB.
+
 ## [0.101.1] - 2026-12-09
 
 ### Fixed
