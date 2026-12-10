@@ -2923,11 +2923,12 @@ endpoint for an agent CLI, a proxy. The user saves it once and applies it to a p
   pager. A click on the bar scrolls there; in the pager a drag too (mouse mode 1002).
 - **The sidebar's lists and the keyboard** (v0.56, D66): `Render` reports the list it scrolled
   (`Screen.List`: its first row on screen, the rows shown, the top row, the list's length). The
-  wheel moves the top three rows at a time between the first row and the last page, from the top
-  the list was drawn with, so scrolling back up moves at once. ↑/↓ (j/k, Tab, Shift+Tab) on a
-  list row go to the next row of the list on screen; at the edge of what is shown the list
-  scrolls a row and the selection follows into it; at the list's end the selection goes on
-  around the screen as before.
+  wheel moves the top five rows at a time (three before D184) between the first row and the last
+  page, from the top the list was drawn with, so scrolling back up moves at once. ↑/↓ (j/k, Tab,
+  Shift+Tab) on a list row go to the next row of the list on screen; at the edge of what is shown
+  the list scrolls a row and the selection follows into it; at the list's end the selection goes
+  on around the screen as before. A notch or a move only draws, from the model the panel has
+  (D184).
 - **The pager** (`internal/pager`, the diff, file, commit and limits viewers): a fixed header (the
   diff's file name and counts), the text, a footer with where you are ("31–45 of 120 (37%)") and
   the keys. ↑↓ j k Enter a line; PgUp PgDn space b f a page; Home End g G; ←→ h l eight columns
