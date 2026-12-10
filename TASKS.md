@@ -1163,7 +1163,7 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     against an export of it. The engine's benchmark against fcf8038 (5 rounds): every number within
     fcf8038's own spread.
 - [ ] **T159.7 A slow config or a busy machine never stops the engine starting** · S · deps:
-  i-mux-core (the socket first)
+  i-mux-core C12.18
   - AC: i-mux pins an engine that opens its socket before it runs its config, as tmux 3.8 does
     (`server_create_socket` first), the first client's command waiting until the config has
     loaded; a slow `run-shell` in a sourced config (`engine.local.conf`) delays that command, not
@@ -1173,6 +1173,16 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     failed at once (`imux claude -d: engine: signal: killed`, the server up 5 s without its
     socket) while the machine was busy compiling and swapping. A slow Windows machine, or a slow
     line in a user's `engine.local.conf`, could stop i-mux from starting the same way.
+- [ ] **T159.8 An agent's finished work stays unseen until someone looks** · XS · deps: i-mux-core
+  f100553
+  - AC: i-mux pins an engine that ends a client once (i-mux-core f100553), so a session's
+    `session_attached` never goes below 0.
+  - Why: ending a client sends it its last output, and when that send failed too (a client too
+    slow, or its connection gone) the client was ended again inside the first end: its session's
+    count went down twice, to −1, which the formats' tests read as attached. The sidebar then
+    marked an agent's finished work seen and reset its "✓ N" while nobody looked, and with a
+    second client attached the count read 0, so `imux ls` showed the session detached. Every engine
+    since i-mux-core C2.7 had it, v0.101.1's too.
 
 ## M158: Fixes from a review (added 2026-12-06)
 
