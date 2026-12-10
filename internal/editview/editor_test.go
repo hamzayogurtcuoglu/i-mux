@@ -407,6 +407,51 @@ func TestFrameFits(t *testing.T) {
 // TestMouse: a click places the cursor, Shift+click selects, a double click
 // takes a word, a drag selects; a click on a tab shows it, on its × closes
 // it.
+// TestWheelSideways (D183): Alt+wheel scrolls sideways as Shift+wheel and a
+// sideways wheel do, six columns a notch; the plain wheel scrolls lines;
+// with word wrap nothing is to the side and Alt+wheel scrolls no lines;
+// over the tabs any wheel scrolls the tabs.
+func TestWheelSideways(t *testing.T) {
+	long := strings.Repeat("x", 400) + "\n"
+	e, _, _ := testEditor(t, map[string]string{"a.txt": strings.Repeat(long, 80)})
+	e.Open(editpane.Request{Path: "a.txt"})
+	e.Frame()
+	x, y := e.lay.textX+2, e.lay.textY+2
+	d := e.doc()
+	turn := func(m mouse) (left, top int) {
+		m.x, m.y, m.button = x, y, 3
+		e.Mouse(m)
+		return d.Left, d.Top
+	}
+	if l, _ := turn(mouse{wheel: 1, alt: true}); l != 6 {
+		t.Errorf("Alt+wheel: left %d", l)
+	}
+	if l, _ := turn(mouse{wheel: 1, shift: true}); l != 12 {
+		t.Errorf("Shift+wheel: left %d", l)
+	}
+	if l, _ := turn(mouse{wheelX: 1}); l != 18 {
+		t.Errorf("sideways wheel: left %d", l)
+	}
+	if l, _ := turn(mouse{wheel: -1, alt: true}); l != 12 {
+		t.Errorf("Alt+wheel back: left %d", l)
+	}
+	if l, top := turn(mouse{wheel: 1}); l != 12 || top != 3 {
+		t.Errorf("plain wheel: left %d, top %d", l, top)
+	}
+	e.wrap = true
+	e.clampScroll(d)
+	before := d.Top
+	if l, top := turn(mouse{wheel: 1, alt: true}); l != 0 || top != before {
+		t.Errorf("Alt+wheel with wrap: left %d, top %d → %d", l, before, top)
+	}
+	e.wrap = false
+	tabs, left := e.tabLeft, d.Left
+	e.Mouse(mouse{x: x, y: 0, button: 3, wheel: 1, alt: true})
+	if e.tabLeft != tabs+8 || d.Left != left {
+		t.Errorf("Alt+wheel over the tabs: tabs %d → %d, left %d → %d", tabs, e.tabLeft, left, d.Left)
+	}
+}
+
 func TestMouse(t *testing.T) {
 	e, _, _ := testEditor(t, map[string]string{"a.txt": "hello world\nsecond line\n", "b.txt": "b\n"})
 	e.Open(editpane.Request{Path: "b.txt"})

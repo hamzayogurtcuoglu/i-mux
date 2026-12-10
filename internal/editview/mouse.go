@@ -127,8 +127,9 @@ func (e *Editor) hover(x, y int) {
 	}
 }
 
-// wheel scrolls: three lines a turn, sideways with Shift; over the tabs,
-// the tabs.
+// wheel scrolls: three lines a turn, sideways with Shift or Alt (D183: the
+// terminals of Windows and VS Code never send a wheel turned with Shift);
+// over the tabs, the tabs.
 func (e *Editor) wheel(m mouse) {
 	d := e.doc()
 	if d == nil {
@@ -138,12 +139,13 @@ func (e *Editor) wheel(m mouse) {
 		e.tabLeft += 8 * (m.wheel + m.wheelX)
 		return
 	}
+	side := m.shift || m.alt
 	switch {
-	case e.wrap && (m.wheelX != 0 || m.shift):
+	case e.wrap && (m.wheelX != 0 || side):
 		// Nothing to the side: every row fits.
 	case m.wheelX != 0:
 		d.Left = max(d.Left+6*m.wheelX, 0)
-	case m.shift:
+	case side:
 		d.Left = max(d.Left+6*m.wheel, 0)
 	default:
 		e.scroll(d, 3*m.wheel)

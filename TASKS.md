@@ -1014,13 +1014,15 @@ slow (about a second).
 
 ## M162: The owner's requests of 2026-12-10
 
-- [ ] **T162.1 Alt+wheel scrolls the editor sideways** · XS · D183
+- [x] **T162.1 Alt+wheel scrolls the editor sideways** · XS · D183
   - AC: in the editor, Alt+wheel scrolls sideways as Shift+wheel does (six columns a notch, not
     with word wrap on); over the tabs it scrolls the tabs as before; the plain wheel, Shift+wheel
     and a sideways wheel act as before. Unit test next to `TestMouse`.
   - Why: the owner wants the wheel to scroll the editor sideways with a key held, as in VS Code.
     Windows Terminal, the Windows console and VS Code's terminal never send a wheel turned with
     Shift to a program (D183); with Alt it arrives.
+  - Status: `Editor.wheel` takes Alt as Shift. Checked here with the engine: a pane gets 64, 68
+    and 69, 66 and 67, 72 as the terminal sent them. `TestWheelSideways` (fails without it).
 - [ ] **T162.2 The panel's lists scroll without lag** · S · D184
   - AC: a wheel notch and ↑ or ↓ (j, k, Tab, Shift+Tab) draw from the panel's model: no engine
     call and no gather; a notch scrolls 5 rows; the agents' programs are looked up at most every
