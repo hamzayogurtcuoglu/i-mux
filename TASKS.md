@@ -1012,6 +1012,16 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M162: The owner's requests of 2026-12-10
+
+- [ ] **T162.1 Alt+wheel scrolls the editor sideways** · XS · D183
+  - AC: in the editor, Alt+wheel scrolls sideways as Shift+wheel does (six columns a notch, not
+    with word wrap on); over the tabs it scrolls the tabs as before; the plain wheel, Shift+wheel
+    and a sideways wheel act as before. Unit test next to `TestMouse`.
+  - Why: the owner wants the wheel to scroll the editor sideways with a key held, as in VS Code.
+    Windows Terminal, the Windows console and VS Code's terminal never send a wheel turned with
+    Shift to a program (D183); with Alt it arrives.
+
 ## M161: A tab clicked quickly after another (added 2026-12-09)
 
 Found while fixing T159.2, and the owner wants it fixed: clicking one tab and then another within
@@ -1181,6 +1191,11 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     (`server_create_socket` first), the first client's command waiting until the config has
     loaded; a slow `run-shell` in a sourced config (`engine.local.conf`) delays that command, not
     the server's start. Then i-mux's wait for a starting server is checked against it.
+  - AC (added 2026-12-10, D182): a command list that can start the server (`new-session`,
+    `start-server`, `attach-session`, `list-keys`, `list-commands`) waits up to 30 s, every other
+    command 5 s as before; no retry. Unit test: the limits each command list gets; e2e: with
+    `run -d 6` in `engine.local.conf`, `imux claude -d` starts the project 6 s later instead of
+    failing.
   - Why: the engine ran its whole config before it listened, so a starved machine or a slow
     shell job in a sourced file left no socket for seconds: on 2026-12-09 three e2e tests here
     failed at once (`imux claude -d: engine: signal: killed`, the server up 5 s without its
