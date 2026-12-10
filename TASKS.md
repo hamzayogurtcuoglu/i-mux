@@ -1193,7 +1193,7 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     `TestRepeatPastTheRightEdge` and FuzzTerminal's input as a seed). i-mux's `make ci` green
     against an export of it. The engine's benchmark against fcf8038 (5 rounds): every number within
     fcf8038's own spread.
-- [ ] **T159.7 A slow config or a busy machine never stops the engine starting** · S · deps:
+- [x] **T159.7 A slow config or a busy machine never stops the engine starting** · S · deps:
   i-mux-core C12.18
   - AC: i-mux pins an engine that opens its socket before it runs its config, as tmux 3.8 does
     (`server_create_socket` first), the first client's command waiting until the config has
@@ -1204,6 +1204,11 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     command 5 s as before; no retry. Unit test: the limits each command list gets; e2e: with
     `run -d 6` in `engine.local.conf`, `imux claude -d` starts the project 6 s later instead of
     failing.
+  - Status: pins i-mux-core 6791472 (C12.18: the socket first, as tmux 3.8; its CI, the 1-hour
+    soak on Linux and macOS and every fuzz target green). `Client.Run` gives a list with a
+    server-starting command `StartTimeout` (30 s), others 5 s. `TestStartingCommandWaits`; e2e
+    `TestSlowConfigStillStarts` (`run -d 6`: started after 6.2 s; with 5 s it failed as on
+    2026-12-09, `engine: signal: killed`).
   - Why: the engine ran its whole config before it listened, so a starved machine or a slow
     shell job in a sourced file left no socket for seconds: on 2026-12-09 three e2e tests here
     failed at once (`imux claude -d: engine: signal: killed`, the server up 5 s without its

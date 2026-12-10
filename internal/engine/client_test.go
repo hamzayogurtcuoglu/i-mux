@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/oldnames"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
@@ -26,6 +27,41 @@ type fakeRunner struct {
 func (f *fakeRunner) Run(_ context.Context, _ string, args []string) ([]byte, []byte, error) {
 	f.calls = append(f.calls, args)
 	return []byte(f.out), []byte(f.stderr), f.err
+}
+
+// limitRunner records how long each run was given.
+type limitRunner struct{ limits []time.Duration }
+
+func (l *limitRunner) Run(ctx context.Context, _ string, _ []string) ([]byte, []byte, error) {
+	dl, _ := ctx.Deadline()
+	l.limits = append(l.limits, time.Until(dl))
+	return nil, nil, nil
+}
+
+// TestStartingCommandWaits (D182): a command list that can start the server
+// may take StartTimeout, as the server it starts loads its config first;
+// every other one 5 s. Only a command's name counts.
+func TestStartingCommandWaits(t *testing.T) {
+	r := &limitRunner{}
+	c := &Client{Bin: "imux-core", Socket: "s", Runner: r}
+	lists := [][]Cmd{
+		{{"new-session", "-d", "-s", "p"}},
+		{{"set-option", "-g", "@x", "1"}, {"new-session", "-d"}},
+		{{"start-server"}},
+		{{"list-sessions"}},
+		{{"display-message", "-p", "new-session"}},
+	}
+	want := []time.Duration{StartTimeout, StartTimeout, StartTimeout, 5 * time.Second, 5 * time.Second}
+	for _, cmds := range lists {
+		if _, err := c.Run(context.Background(), cmds...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, got := range r.limits {
+		if got > want[i] || got < want[i]-time.Second {
+			t.Errorf("%v: %v, want %v", lists[i], got, want[i])
+		}
+	}
 }
 
 func TestArgvBatchingAndEscaping(t *testing.T) {

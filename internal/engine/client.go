@@ -264,6 +264,9 @@ func (c *Client) Run(ctx context.Context, cmds ...Cmd) (string, error) {
 	to := c.Timeout
 	if to <= 0 {
 		to = 5 * time.Second
+		if startsServer(cmds) {
+			to = StartTimeout
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, to)
 	defer cancel()
@@ -285,6 +288,30 @@ func (c *Client) Run(ctx context.Context, cmds ...Cmd) (string, error) {
 func notFound(err error) bool {
 	var ee *exec.Error
 	return errors.As(err, &ee) || errors.Is(err, fs.ErrNotExist)
+}
+
+// StartTimeout is how long a command list that can start the server may
+// take (D182): the server it starts listens at once and runs the command
+// once its config has loaded (i-mux-core C12.18), which on a busy machine
+// or with a slow line in engine.local.conf takes seconds.
+var StartTimeout = 30 * time.Second
+
+// startCmds are the engine's commands that start its server when none runs
+// (their StartServer flag, as tmux's CMD_STARTSERVER).
+var startCmds = map[string]bool{
+	"new-session": true, "new": true, "start-server": true, "start": true,
+	"attach-session": true, "attach": true, "list-keys": true, "lsk": true,
+	"list-commands": true, "lscm": true,
+}
+
+// startsServer reports whether cmds can start the server.
+func startsServer(cmds []Cmd) bool {
+	for _, c := range cmds {
+		if len(c) > 0 && startCmds[c[0]] {
+			return true
+		}
+	}
+	return false
 }
 
 // Spawner starts the engine without waiting for it. Tests replace it.

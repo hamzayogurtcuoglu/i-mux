@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -12,6 +13,26 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
+
+// TestSlowConfigStillStarts (T159.7, D182): a slow line in engine.local.conf
+// (`run -d 6`, a wait with no shell, on every system) delays the first
+// project's start instead of failing it: the engine listens at once
+// (i-mux-core C12.18), and the command that started it waits for its config
+// up to engine.StartTimeout, not 5 s.
+func TestSlowConfigStillStarts(t *testing.T) {
+	h := newH(t, "")
+	if err := os.WriteFile(filepath.Join(h.Homes.Imux, "engine.local.conf"), []byte("run -d 6\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	out := h.mustImux("claude", "-d")
+	if d := time.Since(start); d < 6*time.Second {
+		t.Fatalf("started in %v: the config's 6 s wait did not run", d)
+	}
+	if name := workspace.SessionName(h.Homes.Project); !strings.Contains(out, name) {
+		t.Fatalf("start output %q lacks session %s", out, name)
+	}
+}
 
 // TestStartAttachLs (T2.4): `imux claude` creates the project's session with
 // the pane options set and a pre-assigned Claude session id; a second `imux`
