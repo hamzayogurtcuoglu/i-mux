@@ -1079,7 +1079,7 @@ Open features already planned elsewhere (M122 worktrees and PRs, M110 Arena, sec
 recipes and broadcast, T115.5 phone notifications, T134.2) and the owner's own checks (T7.4,
 T124.9, T90.10, T112.5, T115.7) stay where they are.
 
-- [ ] **T159.1 The engine keeps up under load** · M · deps: i-mux-core C12.14
+- [x] **T159.1 The engine keeps up under load** · M · deps: i-mux-core C12.14
   - AC: i-mux pins an engine whose nightly soak passes on Linux and macOS (i-mux-core C12.14).
   - Why: the engine's 1-hour soak failed two nights in a row (2026-12-05 on Linux, 2026-12-06 on
     macOS, both before C12.13): on macOS the server's loop did not answer for over a minute at
@@ -1087,6 +1087,13 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     The goroutine dump shows the loop waiting in `render.Compose` for a pane's lock while the
     pane readers hold it parsing heavy output: the loop falls behind the output. The last good
     night (2026-12-04 04:25 UTC) came before i-mux-core C12.9–C12.11, a lead, not a finding.
+  - Status: i-mux-core 9dd9f25 (C12.14), pinned with f964a53. Under the soak the server's loop ran
+    90–95% busy (with -race), and after any slowdown, clients that had already gone kept getting
+    full redraws until their removal got through the backed-up queue; on the slowest runners that
+    never ended (6ad336f had it too, so not C12.9–C12.11). A client is now marked closed the moment
+    its connection ends and is drawn no more. The soak's heap drift was the test's own
+    connections (0a81415). The 1-hour soak with -race passed on Linux and macOS, with every fuzz
+    target (run 48486635777, on f964a53). i-mux's `make ci` green against it.
 - [x] **T159.2 Flaky e2e tests** · S · D179
   - AC: `TestTabStrip` and `TestRemovedDeviceSeesNothing` find the cause of their red runs and
     wait for the state they check, not for time; each run 30 times in a row here, and CI green.
@@ -1132,10 +1139,16 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     starting while another process looks at `server.lock` waits that out (at most 0.1 s).
   - Why: it is always on (it serves the phone and linked computers), so its polling costs a
     little CPU all day, on every computer.
-- [ ] **T159.4 Less memory per pane** · S · deps: i-mux-core C12.16
+- [x] **T159.4 Less memory per pane** · S · deps: i-mux-core C12.16
   - AC: i-mux pins an engine with less memory per filled pane (i-mux-core C12.16).
   - Why: the engine's benchmark measures 30.3 MiB per pane with a full 50,000-line history
     against tmux's 24.8 MiB: within the 2× target, but i-mux keeps many panes open.
+  - Status: i-mux-core 45a638b (C12.16), pinned with f964a53: a history line's header takes 56
+    bytes instead of 64, and a full history keeps no spare lines, so a filled pane takes 28.7 MiB
+    instead of 31.2 (same-round −1.9 MiB, lower in 5 of 5 rounds; tmux 21.6). Throughput,
+    key→screen, startup and program start are unchanged, the round trip too over 12 rounds
+    (−0.01 ms). A pane of colourful output still takes about 3× tmux's memory (40-byte extended
+    cells against tmux's 24, and Go's GC headroom): left for later.
 - [x] **T159.5 A bound on a pane's waiting input** · XS · deps: i-mux-core C12.15
   - AC: i-mux pins an engine that bounds a pane's pending input (i-mux-core C12.15).
   - Status: i-mux-core fcf8038, pinned with 75f323f (T159.6): no more than 64 MiB of input waits
@@ -1173,7 +1186,7 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     failed at once (`imux claude -d: engine: signal: killed`, the server up 5 s without its
     socket) while the machine was busy compiling and swapping. A slow Windows machine, or a slow
     line in a user's `engine.local.conf`, could stop i-mux from starting the same way.
-- [ ] **T159.8 An agent's finished work stays unseen until someone looks** · XS · deps: i-mux-core
+- [x] **T159.8 An agent's finished work stays unseen until someone looks** · XS · deps: i-mux-core
   f100553
   - AC: i-mux pins an engine that ends a client once (i-mux-core f100553), so a session's
     `session_attached` never goes below 0.
@@ -1183,6 +1196,8 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     marked an agent's finished work seen and reset its "✓ N" while nobody looked, and with a
     second client attached the count read 0, so `imux ls` showed the session detached. Every engine
     since i-mux-core C2.7 had it, v0.101.1's too.
+  - Status: pinned (f964a53 carries f100553: a client's end runs once; `TestClientEndedOnce`
+    fails before it with "-1 attached"). i-mux's `make ci` green against it.
 
 ## M158: Fixes from a review (added 2026-12-06)
 

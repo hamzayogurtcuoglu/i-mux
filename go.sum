@@ -14,5 +14,7 @@ github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261207174841-d5fb8cf914f1 h1:sF
 github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261207174841-d5fb8cf914f1/go.mod h1:LriVCgJj3JxfMXPZ8j1pz4f0UAU/PXEaeSjAigQZxuM=
 github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261209114015-75f323fc3aa7 h1:H2PTXQ3XT4q0hc+X/3q4Kl+w74gbi4e9XKaHflZelrI=
 github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261209114015-75f323fc3aa7/go.mod h1:LriVCgJj3JxfMXPZ8j1pz4f0UAU/PXEaeSjAigQZxuM=
+github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261209190340-f964a53b56f4 h1:Rp5cv1uRxu2FGHKgfXFHJ2oFD/9XbU/C5wINvAHO4kk=
+github.com/hamzayogurtcuoglu/i-mux-core v0.0.0-20261209190340-f964a53b56f4/go.mod h1:LriVCgJj3JxfMXPZ8j1pz4f0UAU/PXEaeSjAigQZxuM=
 golang.org/x/sys v0.49.0 h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA=
 golang.org/x/sys v0.49.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
