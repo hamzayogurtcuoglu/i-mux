@@ -1322,6 +1322,17 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
   - Why: `TestPaneDiedFallbackSpec` went red that way on Windows twice (runs 48390118377 with
     `TestRecentInPicker`, and 48833449101, v0.103.0's), passing on a rerun; its own checks had
     passed. `TestLinkedProjectTabs` went red twice too (48517344848, 48828595245): to be read.
+  - Status: the cause, from i-mux-core: kill-server answers before the engine and its panes'
+    programs have ended (a pane's job is ended with `TerminateJobObject`, which does not wait),
+    and Windows cannot remove a folder a running program works in (the pane's shell, in the
+    project's folder) or a file one holds open (the watcher's log). The harness's cleanup now
+    removes the test's folders itself (`H.release`), again until nothing holds them, up to 15 s;
+    what still holds them after that fails the test by name, with whether imux or the engine
+    still runs. On Linux and macOS the first try removes them.
+    `TestLinkedProjectTabs`: read, two other waits (Windows: back in the peer's tab; Ubuntu: the
+    other panel closed by its icon), 20 runs in a row green here; its waits now name what they
+    saw (`H.waitSeen`), and the first checks our client's project, not only tab 0, which the
+    other project has too. Open until CI's Windows job is green three runs in a row.
 
 ## M158: Fixes from a review (added 2026-12-06)
 

@@ -162,8 +162,33 @@ func newH(t *testing.T, extraConfig string) *H {
 		if failed {
 			h.dumpLogs()
 		}
+		h.release()
 	})
 	return h
+}
+
+// release removes the test's folders once nothing holds them (T159.9).
+// kill-server answers before the engine and its panes' programs have ended
+// (on Windows the end of a pane's job does not wait either), and Windows
+// cannot remove a folder a running program works in, or a file one holds
+// open: t.TempDir's own removal failed so, a pane's shell still in the
+// project's folder (TestPaneDiedFallbackSpec) or the watcher holding its
+// log. It tries again until they go; elsewhere the first try removes them.
+// What still holds them after that is a leak, and fails the test by name.
+func (h *H) release() {
+	deadline := time.Now().Add(scaled(15 * time.Second))
+	for {
+		err := os.RemoveAll(h.Homes.Root)
+		if err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			h.t.Errorf("the test's folders still held after its end: %v (imux running: %v, the engine running: %v)",
+				err, binRunning(h.Bin), binRunning(h.Engine))
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 // checkBins fails the test if imux ever resolved an agent outside e2e/fakeagents.
@@ -287,6 +312,26 @@ func (h *H) waitFor(what string, timeout time.Duration, cond func() bool) {
 		}
 		if time.Now().After(deadline) {
 			h.t.Fatalf("timed out after %v waiting for %s", timeout, what)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// waitSeen is waitFor whose cond also says what it saw, which the failure
+// names (T159.9): a wait that failed only on CI says why.
+func (h *H) waitSeen(what string, timeout time.Duration, cond func() (bool, string)) {
+	h.t.Helper()
+	seen := ""
+	timeout = scaled(timeout)
+	deadline := time.Now().Add(timeout)
+	for {
+		ok, s := cond()
+		if ok {
+			return
+		}
+		seen = s
+		if time.Now().After(deadline) {
+			h.t.Fatalf("timed out after %v waiting for %s; last seen: %s", timeout, what, seen)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}

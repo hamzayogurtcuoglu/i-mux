@@ -447,22 +447,30 @@ func TestLinkedProjectTabs(t *testing.T) {
 	if x-1 < num(h, barB, "#{pane_width}")+1 {
 		t.Fatalf("our tabs start at %d, over the other panel (pad %s)", x, want)
 	}
+	// Where our client is: the other project has a tab 0 too.
+	at := func() string {
+		return strings.TrimSpace(h.mustEngine("display-message", "-p", "-c", client, "#{session_name}:#{window_index} #{pane_id}"))
+	}
 	c.Click(0, x+1, 1)
-	h.waitFor("this computer's tab", 5*time.Second, func() bool {
-		return strings.TrimSpace(h.mustEngine("display-message", "-p", "-c", client, "#{window_index}")) == "0"
+	h.waitSeen("this computer's tab", 5*time.Second, func() (bool, string) {
+		a := at()
+		return strings.HasPrefix(a, sessA+":0 "), a
 	})
 
 	// Back in the tab: the other panel's icon, on the tab bar's row, closes
 	// that panel there; our tabs follow it to its rail.
 	h.mustEngine("select-window", "-t", view)
-	h.waitFor("the tab again", 5*time.Second, func() bool {
-		return strings.TrimSpace(h.mustEngine("display-message", "-p", "-c", client, "#{pane_id}")) == view
+	h.waitSeen("the tab again", 5*time.Second, func() (bool, string) {
+		a := at()
+		return strings.HasSuffix(a, " "+view), a + ", the tab " + h.paneOpt(view, "#{session_name}:#{window_index}")
 	})
 	time.Sleep(600 * time.Millisecond) // past the sidebar's first clicks (sidebar.PopupGuard)
 	c.Click(0, 4, 1)
 	rail := strconv.Itoa(sidebar.ClosedWidth + 1)
-	h.waitFor("the other panel closed, our tabs at its rail", 15*time.Second, func() bool {
-		return h.paneOpt(barB, "#{@imux_collapsed}") == "1" && h.paneOpt(view, "#{"+engine.OptPeerPad+"}") == rail && pad() == rail
+	h.waitSeen("the other panel closed, our tabs at its rail", 15*time.Second, func() (bool, string) {
+		collapsed, viewPad, ours := h.paneOpt(barB, "#{@imux_collapsed}"), h.paneOpt(view, "#{"+engine.OptPeerPad+"}"), pad()
+		return collapsed == "1" && viewPad == rail && ours == rail,
+			fmt.Sprintf("collapsed %q, the tab's pad %q, ours %q (rail %s), at %s", collapsed, viewPad, ours, rail, at())
 	})
 
 	// This computer's project used last there (a key in its own tab, whose
