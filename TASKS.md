@@ -1034,13 +1034,18 @@ slow (about a second).
   - Why: a click in the left panel took the frame off the right one, and Env did not say which
     agent a click applies to (D186).
 
-- [ ] **T163.3 The projects keep their order** · XS · D187
+- [x] **T163.3 The projects keep their order** · XS · D187
   - AC: the sidebar's projects (and their agents) are listed by name, then by session, whatever
     project is current; a worktree stays under its repository's project. Unit tests: switching
     the current project leaves the order and the colors as they were; two projects of the same
     name keep theirs; a current worktree no longer takes its group to the top. The current
     project is still marked and unfolded.
   - Why: the owner saw the agents of the project moved to jump to the top, for nothing (D187).
+  - Status: `Gather` sorts by name, then session; `nestWorktrees` no longer lifts the current
+    group. `TestGatherOnEngine` (seen from another project's pane, and three projects two of one
+    name seen from each: the order and colors unchanged) and `TestNestWorktrees` fail with the
+    old rule.
+
 ## M162: The owner's requests of 2026-12-10
 
 - [x] **T162.1 Alt+wheel scrolls the editor sideways** · XS · D183

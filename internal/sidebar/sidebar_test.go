@@ -1004,13 +1004,13 @@ func TestGatherOnEngine(t *testing.T) {
 	if m, _, _ = src.Gather(ctx, bar); m.Target != agentPane {
 		t.Errorf("target with the sidebar focused: %q", m.Target)
 	}
-	// Another project (session) with a named agent pane is listed after
-	// the current one; this project's pane name is read.
-	other := filepath.Join(h.Home, "blog")
+	// Another project (session) with a named agent pane is listed by name,
+	// after this one; this project's pane name is read.
+	other := filepath.Join(h.Home, "web")
 	if err := os.MkdirAll(other, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	out, err = c.Run(ctx, engine.Cmd{"new-session", "-d", "-s", "blog-1234", "-c", other, "-P", "-F", "#{pane_id}", "sh"})
+	out, err = c.Run(ctx, engine.Cmd{"new-session", "-d", "-s", "web-1234", "-c", other, "-P", "-F", "#{pane_id}", "sh"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1025,7 +1025,7 @@ func TestGatherOnEngine(t *testing.T) {
 		engine.Cmd{"set-option", "-p", "-t", agentPane, OptName, "backend fix"})
 	m, _, _ = src.Gather(ctx, bar)
 	if len(m.Projects) != 2 || !m.Projects[0].Current || m.Projects[0].Name != "proj" ||
-		m.Projects[1].Name != "blog" || m.Projects[1].Session != "blog-1234" || len(m.Projects[1].Panes) != 1 ||
+		m.Projects[1].Name != "web" || m.Projects[1].Session != "web-1234" || len(m.Projects[1].Panes) != 1 ||
 		m.Projects[1].Panes[0].Agent != "antigravity" {
 		t.Fatalf("projects %+v", m.Projects)
 	}
@@ -1043,7 +1043,41 @@ func TestGatherOnEngine(t *testing.T) {
 	if m, _, _ = src.Gather(ctx, bar); m.Projects[1].Panes[0].State != StateIdle {
 		t.Errorf("seen pane %+v", m.Projects[1].Panes[0])
 	}
-	_, _ = c.Run(ctx, engine.Cmd{"kill-session", "-t", "blog-1234"})
+	// Moving to another project leaves the order, and the projects'
+	// colors, as they were (D187): seen from web's pane, proj is still
+	// first and web is the current one.
+	before := projectColors(m.Projects)
+	if m, _, _ = src.Gather(ctx, blogPane); len(m.Projects) != 2 || m.Projects[0].Name != "proj" || m.Projects[0].Current ||
+		m.Projects[1].Name != "web" || !m.Projects[1].Current {
+		t.Errorf("projects seen from web %+v", m.Projects)
+	} else if after := projectColors(m.Projects); !reflect.DeepEqual(after, before) {
+		t.Errorf("colors %v, were %v", after, before)
+	}
+	// Two projects of the same name keep their order (by session), whichever
+	// is current.
+	twin := filepath.Join(h.Home, "elsewhere", "proj")
+	if err := os.MkdirAll(twin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, err = c.Run(ctx, engine.Cmd{"new-session", "-d", "-s", "proj-9", "-c", twin, "-P", "-F", "#{pane_id}", "sh"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	twinPane := strings.TrimSpace(out)
+	sessions := func(m Model) string {
+		var ss []string
+		for _, p := range m.Projects {
+			ss = append(ss, p.Session)
+		}
+		return strings.Join(ss, " ")
+	}
+	for _, from := range []string{bar, twinPane, blogPane} {
+		if m, _, _ = src.Gather(ctx, from); sessions(m) != "0 proj-9 web-1234" {
+			t.Errorf("seen from %s: %q", from, sessions(m))
+		}
+	}
+	_, _ = c.Run(ctx, engine.Cmd{"kill-session", "-t", "proj-9"})
+	_, _ = c.Run(ctx, engine.Cmd{"kill-session", "-t", "web-1234"})
 	// Only the sidebar left: alone.
 	_, _ = c.Run(ctx, engine.Cmd{"kill-pane", "-t", shell}, engine.Cmd{"kill-pane", "-t", agentPane})
 	if _, win, _ = src.Gather(ctx, bar); !win.Alone {

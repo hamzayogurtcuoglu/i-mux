@@ -755,7 +755,8 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 			_, _ = s.T.Run(ctx, set...)
 		}
 	}
-	// Projects: one per session, the current one first, then by name.
+	// Projects: one per session, by name, then by session, whichever is
+	// current: moving to a project leaves the list as it was (D187).
 	bySession := map[string]*ProjectRow{}
 	cwdOf := map[string]string{}
 	var order []string
@@ -785,10 +786,10 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	}
 	sort.SliceStable(order, func(i, j int) bool {
 		a, b := bySession[order[i]], bySession[order[j]]
-		if a.Current != b.Current {
-			return a.Current
+		if a.Name != b.Name {
+			return a.Name < b.Name
 		}
-		return a.Name < b.Name
+		return a.Session < b.Session
 	})
 	order = s.nestWorktrees(ctx, order, bySession, cwdOf)
 	if ms, err := machine.Load(); err == nil {
@@ -1101,22 +1102,17 @@ func (s *Source) nestWorktrees(ctx context.Context, order []string, rows map[str
 		}
 		roots = append(roots, name)
 	}
-	// The current project's group first: a current worktree takes its
-	// repository's project to the top.
-	for i, r := range roots {
-		cur := rows[r].Current
-		for _, c := range children[r] {
-			cur = cur || rows[c].Current
-		}
-		if cur && i > 0 {
-			roots = append([]string{r}, append(roots[:i:i], roots[i+1:]...)...)
-			break
-		}
-	}
+	// The groups keep the projects' order, whichever is current (D187).
 	var out []string
 	for _, r := range roots {
 		cs := children[r]
-		sort.SliceStable(cs, func(i, j int) bool { return rows[cs[i]].Name < rows[cs[j]].Name })
+		sort.SliceStable(cs, func(i, j int) bool {
+			a, b := rows[cs[i]], rows[cs[j]]
+			if a.Name != b.Name {
+				return a.Name < b.Name
+			}
+			return a.Session < b.Session
+		})
 		out = append(append(out, r), cs...)
 	}
 	return out

@@ -7,8 +7,9 @@ import (
 )
 
 // TestNestWorktrees (T77.2): a worktree's project goes right under its
-// repository's, sorted; the current one takes its group to the top; a
-// worktree whose repository is not open stays where it was.
+// repository's, sorted; the groups keep their order, even when a worktree is
+// the current project (D187); a worktree whose repository is not open stays
+// where it was.
 func TestNestWorktrees(t *testing.T) {
 	s := &Source{MainWorktree: func(_ context.Context, dir string) string {
 		switch dir {
@@ -24,7 +25,7 @@ func TestNestWorktrees(t *testing.T) {
 	}
 	cwd := map[string]string{"other": "/other", "r": "/r", "wa": "/r.worktrees/a", "wb": "/r.worktrees/b", "x": "/gone.worktrees/x"}
 	got := s.nestWorktrees(context.Background(), []string{"wb", "other", "r", "wa", "x"}, rows, cwd)
-	if strings.Join(got, " ") != "r wa wb other x" {
+	if strings.Join(got, " ") != "other r wa wb x" {
 		t.Errorf("order %v", got)
 	}
 	if !rows["wa"].Worktree || !rows["wb"].Worktree || rows["x"].Worktree || rows["r"].Worktree {
