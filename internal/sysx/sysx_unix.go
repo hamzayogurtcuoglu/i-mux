@@ -157,6 +157,9 @@ func CrossDevice(err error) bool { return errors.Is(err, syscall.EXDEV) }
 // Rename is os.Rename: on Unix a file open elsewhere never stops it.
 func Rename(oldpath, newpath string) error { return os.Rename(oldpath, newpath) }
 
+// Remove is os.Remove: on Unix a file open elsewhere never stops it.
+func Remove(path string) error { return os.Remove(path) }
+
 // ConsoleFont is the font of the Windows console window this process draws
 // in; on Unix there is none ("", false): the terminal's font is its own.
 func ConsoleFont() (string, bool) { return "", false }

@@ -128,7 +128,7 @@ func ServeFollowing(ctx context.Context, st *Store, eng Engine, look func() Look
 	defer func() {
 		var cur Info
 		if st.read("server.json", &cur) == nil && cur.PID == os.Getpid() {
-			_ = os.Remove(st.file("server.json"))
+			_ = sysx.Remove(st.file("server.json"))
 		}
 	}()
 	// Another process's change of the devices wakes the streams (D180): the

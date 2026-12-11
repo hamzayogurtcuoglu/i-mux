@@ -1337,6 +1337,9 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     Windows: `ClearRelay` could not remove `relay.json` while the server read it. A file
     removal is tried again while the file is open elsewhere, as a rename is (`sysx.Remove`,
     D179), with a Windows test like `TestRenameWaitsForAReader`.
+  - Status: `sysx.Remove` (Windows: tries again while in use, up to a second; Unix:
+    `os.Remove`), used for the phone store's shared files (`relay.json`, `relay-state.json`,
+    `relay-last.json`, `pending.json`, `server.json`); `TestRemoveWaitsForAReader` (Windows).
 
 ## M158: Fixes from a review (added 2026-12-06)
 

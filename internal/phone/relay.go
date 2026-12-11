@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 )
 
 // The relay (D115, docs/RELAY-PROTOCOL.md): the computer dials a relay the
@@ -73,7 +75,7 @@ func (s *Store) SetRelay(rawURL, secret string) (*Relay, error) {
 	if err := s.write("relay.json", r); err != nil {
 		return nil, err
 	}
-	_ = os.Remove(s.file("relay-last.json"))
+	_ = sysx.Remove(s.file("relay-last.json"))
 	return r, nil
 }
 
@@ -115,10 +117,10 @@ func (s *Store) ClearRelay() error {
 			return err
 		}
 	} else if r != nil {
-		_ = os.Remove(s.file("relay-last.json"))
+		_ = sysx.Remove(s.file("relay-last.json"))
 	}
-	_ = os.Remove(s.file("relay-state.json"))
-	if err := os.Remove(s.file("relay.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+	_ = sysx.Remove(s.file("relay-state.json"))
+	if err := sysx.Remove(s.file("relay.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return nil

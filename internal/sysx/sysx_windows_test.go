@@ -115,3 +115,50 @@ func TestRenameWaitsForAReader(t *testing.T) {
 		t.Errorf("gave up after %v", d)
 	}
 }
+
+// TestRemoveWaitsForAReader (T159.9): a file open in another place is
+// removed once its reader closes it, not refused; one held past renameFor
+// gives the error.
+func TestRemoveWaitsForAReader(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "relay.json")
+	if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err == nil || !inUse(err) {
+		r.Close()
+		t.Fatalf("a plain remove of an open file: %v (the test needs Windows to refuse it)", err)
+	}
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		r.Close()
+	}()
+	if err := Remove(path); err != nil {
+		t.Fatalf("remove once the reader closed: %v", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("still there: %v", err)
+	}
+
+	old := renameFor
+	renameFor = 30 * time.Millisecond
+	t.Cleanup(func() { renameFor = old })
+	if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	held, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
+	start := time.Now()
+	if err := Remove(path); err == nil || !inUse(err) {
+		t.Errorf("a file held open: %v", err)
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("gave up after %v", d)
+	}
+}

@@ -227,7 +227,7 @@ func (s *Store) pair(token, name string, relay bool, now time.Time) (Device, err
 	if subtle.ConstantTimeCompare([]byte(p.Token), []byte(token)) != 1 || now.Unix() > p.Expires {
 		return Device{}, ErrPairing
 	}
-	_ = os.Remove(s.file("pending.json")) // once
+	_ = sysx.Remove(s.file("pending.json")) // once
 	if len(name) > 60 {
 		name = name[:60]
 	}
@@ -241,7 +241,7 @@ func (s *Store) pair(token, name string, relay bool, now time.Time) (Device, err
 }
 
 // CancelPairing drops the pending pairing.
-func (s *Store) CancelPairing() { _ = os.Remove(s.file("pending.json")) }
+func (s *Store) CancelPairing() { _ = sysx.Remove(s.file("pending.json")) }
 
 func randomID(n int) string {
 	b := make([]byte, n)

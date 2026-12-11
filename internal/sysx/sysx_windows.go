@@ -447,6 +447,22 @@ func Rename(oldpath, newpath string) error {
 	}
 }
 
+// Remove is os.Remove that tries again while path is open in another
+// process, as Rename does (T159.9): Windows refuses to remove a file someone
+// reads, where Unix never refuses.
+func Remove(path string) error {
+	deadline := time.Now().Add(renameFor)
+	wait := time.Millisecond
+	for {
+		err := os.Remove(path)
+		if err == nil || !inUse(err) || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(wait)
+		wait = min(2*wait, 64*time.Millisecond)
+	}
+}
+
 // inUse reports whether err is Windows refusing a file another process has
 // open.
 func inUse(err error) bool {
