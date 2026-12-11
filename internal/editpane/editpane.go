@@ -39,8 +39,8 @@ const (
 	OptEditorTab = "@imux_editor_tab"
 	// optTabAuto is a tab's name in the tab bar (sidebar.OptTabAuto).
 	optTabAuto = "@imux_tab_auto"
-	// optLabel is a pane's border label: an editor's is the file it shows
-	// (D153).
+	// optLabel is a pane's border label: an editor's is where the file it
+	// shows is (D185; its name before, D153).
 	optLabel = "@imux_label"
 	// OptDrag is the file a drag out of a pane carries (D144): set by the
 	// editor or the sidebar when the engine follows the drag (drag-item),
@@ -188,8 +188,9 @@ func (t Tabs) Title() string {
 	return Title(t.Files[t.Active].Path)
 }
 
-// Title is what names an editor showing path (D153): its border label and
-// its Editor tab's name in the tab bar. It is the file's name, a # doubled:
+// Title is what names an editor showing path (D153): its Editor tab's name
+// in the tab bar (its border label is where the file is, D185). It is the
+// file's name, a # doubled:
 // the engine draws both through a format, where ## is one # and #[ starts
 // a style.
 func Title(path string) string {
@@ -450,7 +451,7 @@ func NewTab(ctx context.Context, eng *engine.Client, self string, t Target, req 
 		}
 	}
 	create := engine.Cmd{"new-window", "-a", "-t", strings.TrimSpace(me[0][0]) + ":{end}", "-P", "-F", "#{pane_id}"}
-	pane, err := makeTab(ctx, eng, self, t, create, editorArgs(self, t.Root, req), Title(req.Path), "")
+	pane, err := makeTab(ctx, eng, self, t, create, editorArgs(self, t.Root, req), Title(req.Path), Label(t.Root, req.Path, 0), "")
 	if err == nil && t.Sidebar == 0 && strings.TrimSpace(me[0][1]) == "1" {
 		// Its sidebar hidden as in the tab it came from: the watcher, which
 		// brings a killed sidebar back, leaves it so.
@@ -478,7 +479,7 @@ func make1(ctx context.Context, eng *engine.Client, self string, t Target, w win
 // the new pane, and gives the pane its options (and more) in the same
 // engine call.
 func makePane(ctx context.Context, eng *engine.Client, self string, t Target, split engine.Cmd, req Request, more ...engine.Cmd) error {
-	_, err := run(ctx, eng, t, split, editorArgs(self, t.Root, req), Title(req.Path), more...)
+	_, err := run(ctx, eng, t, split, editorArgs(self, t.Root, req), Label(t.Root, req.Path, 0), more...)
 	return err
 }
 
@@ -517,7 +518,7 @@ func openInTab(ctx context.Context, eng *engine.Client, self string, t Target, r
 		return handOver(ctx, eng, ed, req, mark...)
 	}
 	create := engine.Cmd{"new-window", "-a", "-t", from, "-P", "-F", "#{pane_id}"}
-	_, err = makeTab(ctx, eng, self, t, create, editorArgs(self, t.Root, req), Title(req.Path), "", mark...)
+	_, err = makeTab(ctx, eng, self, t, create, editorArgs(self, t.Root, req), Title(req.Path), Label(t.Root, req.Path, 0), "", mark...)
 	return err
 }
 
@@ -561,7 +562,7 @@ func projectEditor(ctx context.Context, eng *engine.Client, pane string) (window
 // files (OptFiles, a restore's) in the same engine call, so the editor
 // finds them when it starts; then the sidebar, t.Sidebar wide, without the
 // focus. first run before create. It returns the editor pane.
-func makeTab(ctx context.Context, eng *engine.Client, self string, t Target, create engine.Cmd, args []string, title, files string, first ...engine.Cmd) (string, error) {
+func makeTab(ctx context.Context, eng *engine.Client, self string, t Target, create engine.Cmd, args []string, title, label, files string, first ...engine.Cmd) (string, error) {
 	view, closed := "", ""
 	if t.Pane != "" {
 		if out, err := eng.Run(ctx, engine.Cmd{"display-message", "-p", "-t", t.Pane, "#{" + optView + "}\t#{" + optClosed + "}"}); err == nil {
@@ -579,7 +580,7 @@ func makeTab(ctx context.Context, eng *engine.Client, self string, t Target, cre
 	opt := func(c ...string) engine.Cmd { return append(engine.Cmd{"set-option", "-p"}, c...) }
 	wopt := func(c ...string) engine.Cmd { return append(engine.Cmd{"set-option", "-w"}, c...) }
 	cmds := append(append([]engine.Cmd{}, first...), create,
-		opt(OptRole, RoleEditor), opt("remain-on-exit", "off"), opt("@imux_cwd", t.Root), opt(optLabel, title),
+		opt(OptRole, RoleEditor), opt("remain-on-exit", "off"), opt("@imux_cwd", t.Root), opt(optLabel, label),
 		wopt(OptEditorTab, "1"), wopt(optTabAuto, title))
 	if files != "" {
 		cmds = append(cmds, opt(OptFiles, files))
@@ -617,13 +618,13 @@ func ReopenTab(ctx context.Context, eng *engine.Client, self string, t Target, s
 		return "", errors.New("nothing to reopen")
 	}
 	create := engine.Cmd{"new-window", "-t", "=" + session + ":", "-P", "-F", "#{pane_id}"}
-	return makeTab(ctx, eng, self, t, create, []string{self, "__editor", "--root", t.Root, "--restore"}, tabs.Title(), tabs.String())
+	return makeTab(ctx, eng, self, t, create, []string{self, "__editor", "--root", t.Root, "--restore"}, tabs.Title(), tabs.Label(t.Root), tabs.String())
 }
 
 // run runs split with the editor of args in the new pane, and gives the
-// pane its options, its label title (the file it shows, D153), and more in
-// the same engine call; it returns the pane.
-func run(ctx context.Context, eng *engine.Client, t Target, split engine.Cmd, args []string, title string, more ...engine.Cmd) (string, error) {
+// pane its options, its label (where the file it shows is, D185), and more
+// in the same engine call; it returns the pane.
+func run(ctx context.Context, eng *engine.Client, t Target, split engine.Cmd, args []string, label string, more ...engine.Cmd) (string, error) {
 	split = append(split, "-P", "-F", "#{pane_id}")
 	if t.Root != "" {
 		split = append(split, "-c", engine.EscapeFormat(t.Root))
@@ -636,7 +637,7 @@ func run(ctx context.Context, eng *engine.Client, t Target, split engine.Cmd, ar
 		opt(OptRole, RoleEditor),
 		opt("remain-on-exit", "off"),
 		opt("@imux_cwd", t.Root),
-		opt(optLabel, title),
+		opt(optLabel, label),
 	}, more...)
 	out, err := eng.Run(ctx, cmds...)
 	return strings.TrimSpace(strings.SplitN(out, "\n", 2)[0]), err
@@ -669,7 +670,7 @@ func Reopen(ctx context.Context, eng *engine.Client, self string, t Target, tabs
 	if w.from != "" {
 		back = engine.Cmd{"select-pane", "-t", w.from}
 	}
-	return run(ctx, eng, t, split, args, tabs.Title(), engine.Cmd{"set-option", "-p", OptFiles, tabs.String()}, back)
+	return run(ctx, eng, t, split, args, tabs.Label(t.Root), engine.Cmd{"set-option", "-p", OptFiles, tabs.String()}, back)
 }
 
 // ReopenBeside brings a restored tab's next editor back right of editor
@@ -681,7 +682,7 @@ func ReopenBeside(ctx context.Context, eng *engine.Client, self string, t Target
 	}
 	split := engine.Cmd{"split-window", "-h", "-l", "50%", "-t", ed}
 	args := []string{self, "__editor", "--root", t.Root, "--restore"}
-	return run(ctx, eng, t, split, args, tabs.Title(), engine.Cmd{"set-option", "-p", OptFiles, tabs.String()}, engine.Cmd{"last-pane"})
+	return run(ctx, eng, t, split, args, tabs.Label(t.Root), engine.Cmd{"set-option", "-p", OptFiles, tabs.String()}, engine.Cmd{"last-pane"})
 }
 
 // Host is the engine as an editor pane's editor sees it: the files handed
@@ -823,19 +824,22 @@ func (h *Host) SetTabs(t Tabs) {
 	_, _ = h.eng.Run(h.ctx, engine.Cmd{"set-option", "-p", "-t", h.pane, OptFiles, t.String()})
 }
 
-// Publish records the editor's tabs on its pane, its label the file shown
-// (D153), and wakes the sidebars of its project, whose OPEN FILES show the
-// tabs (D142) and which name an Editor tab after its file.
+// Publish records the editor's tabs on its pane, and wakes the sidebars of
+// its project, whose OPEN FILES show the tabs (D142) and which name an
+// Editor tab after its file.
 func (h *Host) Publish(t Tabs) {
 	cmds := []engine.Cmd{{"set-option", "-p", "-t", h.pane, OptFiles, t.String()}}
-	if title := t.Title(); title != "" {
-		cmds = append(cmds, engine.Cmd{"set-option", "-p", "-t", h.pane, optLabel, title})
-	}
 	out, err := h.eng.Run(h.ctx, append(cmds,
 		engine.Cmd{"list-panes", "-s", "-t", h.pane, "-F", "#{" + optSidebarPID + "}"})...)
 	if err == nil {
 		wakeAll(out)
 	}
+}
+
+// SetLabel sets the pane's border label, where the file shown is (D185):
+// the editor sets it when that changes (another tab, another width).
+func (h *Host) SetLabel(label string) {
+	_, _ = h.eng.Run(h.ctx, engine.Cmd{"set-option", "-p", "-t", h.pane, optLabel, label})
 }
 
 // DragOut asks the engine to follow the drag of path out of the pane

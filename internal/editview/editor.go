@@ -40,6 +40,9 @@ type Host interface {
 	// Publish records the tabs on the pane and wakes the project's
 	// sidebars, whose OPEN FILES show them (D142).
 	Publish(t editpane.Tabs)
+	// SetLabel sets the pane's border label: where the file shown is
+	// (D185).
+	SetLabel(label string)
 	// Raise brings the pane into sight with the focus (a question about an
 	// operation from OPEN FILES, D142).
 	Raise()
@@ -103,6 +106,7 @@ type Editor struct {
 	gitDone []gitBase
 	tabs    string // the tabs as last recorded on the pane (SetTabs)
 	view    string // what OPEN FILES was last shown of them (Publish, D142)
+	label   string // the pane's border label as last set (SetLabel, D185)
 
 	lastKinds lineKinds // the colors of the line drawn last
 
@@ -1018,6 +1022,24 @@ func (e *Editor) publish() {
 	e.view, e.tabs = v, t.String()
 	e.host.Publish(t)
 }
+
+// syncLabel sets the pane's border label when where the file shown is, cut
+// to the pane's width, changed (D185): another tab, another width. In a
+// pane only: a popup has no border, its path row says it.
+func (e *Editor) syncLabel() {
+	d := e.doc()
+	if e.host == nil || d == nil {
+		return
+	}
+	if l := editpane.Label(e.Root, d.Path, max(e.w-labelRoom, 1)); l != e.label {
+		e.label = l
+		e.host.SetLabel(l)
+	}
+}
+
+// labelRoom is what the border takes beside the label: its corners and
+// the spaces around it.
+const labelRoom = 4
 
 // Expire clears an old message; it reports whether one went.
 func (e *Editor) Expire() bool {

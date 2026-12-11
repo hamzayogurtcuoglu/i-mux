@@ -34,7 +34,10 @@ type fakeHost struct {
 	moved     []string // MoveTo's "path pane side"
 	movedAt   []int    // MoveTo's at
 	moveErr   error
+	labels    []string // SetLabel's
 }
+
+func (h *fakeHost) SetLabel(l string) { h.labels = append(h.labels, l) }
 
 func (h *fakeHost) Requests() []editpane.Request {
 	r := h.reqs
@@ -1431,4 +1434,60 @@ func TestDropOnTheTabBar(t *testing.T) {
 	if strings.Join(h.moved, "|") != strings.Join(want, "|") || len(h.movedAt) != 3 || h.movedAt[2] != 12 || !e.Done() {
 		t.Errorf("moved %q at %v, done %v", h.moved, h.movedAt, e.Done())
 	}
+}
+
+// TestNamesTheFileOnce (T163.1, D185): in a pane the editor draws no path
+// row (its text starts under its tabs) and its border label is where the
+// file is, set once per change (another tab, another width), never the
+// file's name; in a popup (no host) the row shows the same place, without
+// the file's name.
+func TestNamesTheFileOnce(t *testing.T) {
+	e, root, h := testEditor(t, map[string]string{"internal/editview/render.go": "a\n", "cmd/main.go": "b\n"})
+	project := filepath.Base(root)
+	e.Open(editpane.Request{Path: filepath.Join(root, "internal", "editview", "render.go")})
+	e.Open(editpane.Request{Path: filepath.Join(root, "cmd", "main.go")})
+	rows, _, _, _ := e.Frame()
+	if e.lay.crumbY != -1 || e.lay.textY != 1 {
+		t.Errorf("in a pane: crumb row %d, text from %d", e.lay.crumbY, e.lay.textY)
+	}
+	if strings.Contains(sidebar.Plain(rows[1]), "›") {
+		t.Errorf("a path row in a pane: %q", sidebar.Plain(rows[1]))
+	}
+	e.syncLabel()
+	e.syncLabel() // no change: no second call
+	if want := project + " › cmd"; len(h.labels) != 1 || h.labels[0] != want {
+		t.Fatalf("labels %q, want [%q]", h.labels, want)
+	}
+	e.Show(0)
+	e.syncLabel()
+	if want := project + " › internal › editview"; len(h.labels) != 2 || h.labels[1] != want {
+		t.Fatalf("another tab: labels %q, want %q last", h.labels, want)
+	}
+	e.Resize(22, 20)
+	e.syncLabel()
+	if got := h.labels[len(h.labels)-1]; len(h.labels) != 3 || got != "… › editview" {
+		t.Fatalf("narrower: labels %q", h.labels)
+	}
+	for _, l := range h.labels {
+		if strings.Contains(l, ".go") {
+			t.Errorf("the label names the file: %q", l)
+		}
+	}
+
+	// A popup: the path row, the same place, no file name.
+	p := New(root, nil, &fakeClip{})
+	p.Icons = sidebar.IconsEmoji
+	p.Resize(80, 20)
+	p.Open(editpane.Request{Path: filepath.Join(root, "internal", "editview", "render.go")})
+	rows, _, _, _ = p.Frame()
+	if p.lay.crumbY != 1 || p.lay.textY != 2 {
+		t.Fatalf("in a popup: crumb row %d, text from %d", p.lay.crumbY, p.lay.textY)
+	}
+	if row := sidebar.Plain(rows[1]); !strings.Contains(row, project+" › internal › editview") || strings.Contains(row, "render.go") {
+		t.Errorf("popup's path row %q", row)
+	}
+	if w := cellwidth.String(sidebar.Plain(rows[1])); w != 80 {
+		t.Errorf("popup's path row is %d wide", w)
+	}
+	p.syncLabel() // no host: nothing to set
 }

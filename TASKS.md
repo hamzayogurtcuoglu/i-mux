@@ -1047,7 +1047,7 @@ leaving its project (D188). Not started: the design is D188's.
 
 ## M163: The owner's requests of 2026-12-11
 
-- [ ] **T163.1 An editor names its file once** · S · D185
+- [x] **T163.1 An editor names its file once** · S · D185
   - AC: an editor pane's border label is where its file is: the project's folder and the folders
     down to it (from home or the root outside the project), cut from the left to the pane's width,
     a `#` doubled; it follows another tab and a resize. In a pane the editor draws no path row (its
@@ -1056,6 +1056,12 @@ leaving its project (D188). Not started: the design is D188's.
     without a host; the label set once per change. e2e: the border shows the place and not the
     file's name, and the label still drags the pane.
   - Why: the owner saw the file's name three times, one under the other (D185).
+  - Status: `editpane.Place` and `Label` (`TestPlace`); the pane is made with that label, and
+    the editor sets it through `Host.SetLabel` when it changes (`syncLabel`), `Publish` no
+    longer; no path row with a host, the popup's row the place (`TestNamesTheFileOnce`, which
+    fails with the path row in a pane). e2e: `TestEditorTab` (the border shows `proj`, not the
+    file's name), `TestEditorPane` (the text a row higher), `TestDragPaneToNewTab` (the label still the
+    handle).
 - [x] **T163.2 A click in the panel leaves the focus where it was** · S · D186
   - AC: a left, right or middle press on a sidebar does not select it: the pane the user was in
     stays active, and the click acts in the panel as before. A click in the panel's search box or

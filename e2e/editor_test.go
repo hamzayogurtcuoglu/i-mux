@@ -72,9 +72,10 @@ func TestEditorPane(t *testing.T) {
 		rows := strings.Split(strings.TrimRight(h.screen(ed), "\n"), "\n")
 		return rows[len(rows)-1]
 	}
-	// The text's first row is the pane's third, under the screen's tab
-	// bar; "bravo" starts 6 columns into it, after the line numbers.
-	wx, wy := num(ed, "#{pane_left}")+1+6+6+2, num(ed, "#{pane_top}")+1+2+1
+	// The text's first row is the pane's second, under its tabs (no path
+	// row in a pane, D185), under the screen's tab bar; "bravo" starts 6
+	// columns into it, after the line numbers.
+	wx, wy := num(ed, "#{pane_left}")+1+6+6+2, num(ed, "#{pane_top}")+1+1+1
 	c.Click(0, wx, wy)
 	time.Sleep(60 * time.Millisecond)
 	c.Click(0, wx, wy)
@@ -289,9 +290,14 @@ func TestEditorTab(t *testing.T) {
 	}
 	h.waitFor("the Editor tab shown, named, with its sidebar on Files", 10*time.Second, func() bool {
 		return roles() == "sidebar\neditor" && h.paneOpt(ed, "#{window_active}") == "1" &&
-			h.paneOpt(ed, "#{@imux_tab_auto}") == "notes.txt" && h.paneOpt(ed, "#{@imux_label}") == "notes.txt" &&
+			h.paneOpt(ed, "#{@imux_tab_auto}") == "notes.txt" && h.paneOpt(ed, "#{@imux_label}") == "proj" &&
 			h.paneOpt(ed, "#{@imux_view}") == "explorer"
 	})
+	// The tab names the file; the border says where it is, not its name
+	// again (D185).
+	if border := h.paneOpt(ed, "#{T:pane-border-format}"); !strings.Contains(border, "proj") || strings.Contains(border, "notes.txt") {
+		t.Errorf("the editor's border %q", border)
+	}
 	num := func(pane, f string) int {
 		n, _ := strconv.Atoi(h.paneOpt(pane, f))
 		return n
@@ -321,8 +327,8 @@ func TestEditorTab(t *testing.T) {
 	if r := roles(); r != "sidebar\neditor" {
 		t.Errorf("the Editor tab's panes: %q", r)
 	}
-	h.waitFor("the tab and the label named after main.go", 10*time.Second, func() bool {
-		return h.paneOpt(ed, "#{@imux_tab_auto}") == "main.go" && h.paneOpt(ed, "#{@imux_label}") == "main.go"
+	h.waitFor("the tab named after main.go, the label where it is", 10*time.Second, func() bool {
+		return h.paneOpt(ed, "#{@imux_tab_auto}") == "main.go" && h.paneOpt(ed, "#{@imux_label}") == "proj"
 	})
 
 	// Moved into the agent's tab, the editor stays the project's; its tab

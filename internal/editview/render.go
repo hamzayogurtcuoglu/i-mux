@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/cellwidth"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/syntax"
@@ -28,7 +29,9 @@ type layout struct {
 // layout is the editor's layout at its size, for the open tab.
 func (e *Editor) layout() layout {
 	l := layout{crumbY: -1, statusY: -1, textY: 1}
-	if e.h >= 6 {
+	if e.h >= 6 && e.host == nil {
+		// In a popup, which has no border: where the file is. In a pane its
+		// border label says it, and the text starts under the tabs (D185).
 		l.crumbY, l.textY = 1, 2
 	}
 	bottom := e.h
@@ -304,26 +307,15 @@ func (e *Editor) tabStrip() string {
 	return st.strip + row + st.strip + reset
 }
 
-// crumbs draws the open file's folders and name (VS Code's breadcrumbs).
+// crumbs draws where the open file is, in a popup (D185): the project's
+// folder and the folders down to it, as a pane's border label says it; the
+// tab names the file.
 func (e *Editor) crumbs(d *Doc) string {
 	if d == nil {
 		return st.base + strings.Repeat(" ", e.w) + reset
 	}
-	rel := filepath.ToSlash(e.rel(d.Path))
-	parts := strings.Split(rel, "/")
-	name := parts[len(parts)-1]
-	dirs := strings.Join(parts[:len(parts)-1], " › ")
-	icon, iw := sidebar.FileIcon(name, e.Icons)
-	room := e.w - 2 - iw - 1 - cellwidth.String(name)
-	text, used := "", 0
-	if dirs != "" && room > 4 {
-		var w int
-		text, w = fitLeft(dirs+" › ", room)
-		used = w
-	}
-	nameText, nw := fitText(name, e.w-2-iw-1-used)
-	row := st.crumb + " " + text + icon + st.crumb + " " + st.crumbLast + nameText
-	return pad(row+st.crumb, 1+used+iw+1+nw, e.w) + reset
+	place := editpane.Place(e.Root, d.Path, max(e.w-2, 1))
+	return pad(st.crumb+" "+place+st.crumb, 1+cellwidth.String(place), e.w) + reset
 }
 
 // textRow draws row r of d on screen row y: its line's number on its

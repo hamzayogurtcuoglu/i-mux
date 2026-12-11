@@ -129,7 +129,7 @@ func TestDragPaneToNewTab(t *testing.T) {
 		if e := h.editors(); len(e) == 1 {
 			ed = e[0]
 		}
-		return ed != "" && h.paneOpt(ed, "#{@imux_label}") == "notes.txt"
+		return ed != "" && h.paneOpt(ed, "#{@imux_label}") == "proj" // where notes.txt is (D185)
 	})
 	time.Sleep(300 * time.Millisecond)
 	h.mustEngine("switch-client", "-c", client, "-t", ":0")

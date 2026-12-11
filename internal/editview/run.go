@@ -93,6 +93,7 @@ func Run(o Options) error {
 	for !e.Done() {
 		if dirty {
 			e.publish()
+			e.syncLabel()
 			scr.draw(e)
 			dirty = false
 		}

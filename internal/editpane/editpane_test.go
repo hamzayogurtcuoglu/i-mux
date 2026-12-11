@@ -85,7 +85,7 @@ func TestOpenMakesThePane(t *testing.T) {
 		for _, want := range []string{
 			c.want, "-c /home/test/p", "__editor --root /home/test/p --line 4 --col 2 --preview -- /home/test/p/x.go",
 			"set-option -p " + OptRole + " " + RoleEditor, "set-option -p @imux_cwd /home/test/p", "set-option -p remain-on-exit off",
-			"set-option -p @imux_label x.go", // named after its file (D153)
+			"set-option -p @imux_label p", // where its file is, not its name (D185)
 		} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s: %q lacks %q", c.name, got, want)
@@ -147,7 +147,7 @@ func TestReopen(t *testing.T) {
 	for _, want := range []string{
 		"split-window -h -b -l 55% -t %2", "__editor --root /home/test/p --restore",
 		"set-option -p " + OptFiles + " " + tabs.String(), "set-option -p " + OptRole + " " + RoleEditor, "select-pane -t %2",
-		"set-option -p @imux_label b.go", // the file shown (D153)
+		"set-option -p @imux_label p", // where the file shown is (D185)
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q lacks %q", got, want)
@@ -174,15 +174,20 @@ func TestReopen(t *testing.T) {
 	}
 }
 
-// TestPublishNamesTheEditor (D153): as the editor records its tabs, its
-// pane's label becomes the file it shows, in the same engine call; a # is
-// doubled, as the engine's formats read ## as one.
-func TestPublishNamesTheEditor(t *testing.T) {
+// TestPublishLeavesTheLabel (D185): as the editor records its tabs, its
+// pane's label is left alone (no longer the file's name, D153); SetLabel
+// sets it, where the file is, in one engine call.
+func TestPublishLeavesTheLabel(t *testing.T) {
 	r := &fakeRunner{}
 	h := &Host{eng: client(r), pane: "%7", ctx: context.Background()}
 	h.Publish(Tabs{Active: 1, Files: []TabFile{{Path: "/home/test/p/a.go"}, {Path: "/home/test/p/issue#2.md"}}})
-	if got := strings.Join(r.calls, "\n"); !strings.Contains(got, "set-option -p -t %7 @imux_label issue##2.md") || len(r.calls) != 1 {
-		t.Errorf("calls %q", got)
+	if got := strings.Join(r.calls, "\n"); strings.Contains(got, "@imux_label") || len(r.calls) != 1 {
+		t.Errorf("publish: calls %q", got)
+	}
+	r.calls = nil
+	h.SetLabel("p › a##b")
+	if got := strings.Join(r.calls, "\n"); !strings.Contains(got, "set-option -p -t %7 @imux_label p › a##b") || len(r.calls) != 1 {
+		t.Errorf("set label: calls %q", got)
 	}
 }
 
@@ -318,7 +323,7 @@ func TestOpenInTab(t *testing.T) {
 	}
 	for _, want := range []string{
 		"@imux_moved /dev/pts/3", "new-window -a -t @1 -P -F #{pane_id} -c /home/test/p", "__editor --root /home/test/p --preview -- /home/test/p/a.go",
-		"set-option -p " + OptRole + " " + RoleEditor, "set-option -w " + OptEditorTab + " 1", "set-option -w @imux_tab_auto a.go", "set-option -p @imux_label a.go", "set-option -w @imux_view explorer",
+		"set-option -p " + OptRole + " " + RoleEditor, "set-option -w " + OptEditorTab + " 1", "set-option -w @imux_tab_auto a.go", "set-option -p @imux_label p", "set-option -w @imux_view explorer",
 	} {
 		if !strings.Contains(made, want) {
 			t.Errorf("the Editor tab's call lacks %q:\n%s", want, made)
