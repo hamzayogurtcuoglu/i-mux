@@ -9,8 +9,9 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
-// TestEnvView (T89.4): Env is the rail's seventh view; a row per
-// environment with its number of variables, "● this pane" on the target
+// TestEnvView (T89.4, T163.2): Env is the rail's seventh view; under its
+// title the pane a click applies to, named as Agents names it; a row per
+// environment with its number of variables, "● in use" on the target
 // pane's, ⚠ on one with skipped lines; a click applies one (its menu on
 // the target's own); + and the empty view make one; every row is as wide
 // as the sidebar.
@@ -20,7 +21,10 @@ func TestEnvView(t *testing.T) {
 	if it := top[len(top)-2]; it.view != ViewEnv || it.icon != "🔑" {
 		t.Fatalf("Env's rail item %+v", it)
 	}
-	m := Model{View: ViewEnv, Icons: IconsEmoji, Target: "%1", TargetEnv: "glm", Envs: []EnvRow{
+	m := Model{View: ViewEnv, Icons: IconsEmoji, Target: "%1", TargetEnv: "glm", Panes: []PaneRow{
+		{ID: "%0", Agent: "codex", Label: "Codex"},
+		{ID: "%1", Agent: "claude", Name: "backend fix", Label: "Claude"},
+	}, Envs: []EnvRow{
 		{Name: "glm", Vars: 2},
 		{Name: "openrouter", Vars: 3, Problems: 1},
 	}}
@@ -32,7 +36,8 @@ func TestEnvView(t *testing.T) {
 		}
 	}
 	text := screenText(Render(m, 50, 0, NoItem))
-	for _, want := range []string{"ENV", "🔑 glm", "● this pane", "🔑 openrouter ⚠", "3", "This pane runs with glm"} {
+	sym, _ := icon("claude")
+	for _, want := range []string{"ENV", "Applies to: " + sym + " backend fix", "🔑 glm", "● in use", "🔑 openrouter ⚠", "3", "That pane runs with glm"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q in\n%s", want, text)
 		}
@@ -41,18 +46,33 @@ func TestEnvView(t *testing.T) {
 	if a := rows[0].ActionAt(39); a.Kind != ActEnvNew {
 		t.Errorf("title's + %+v", a)
 	}
-	if a := rows[1].Action; a.Kind != ActEnvMenu || a.Path != "glm" {
+	if a := rows[1].Action; a.Kind != ActNone {
+		t.Errorf("the target's line acts: %+v", a)
+	}
+	if a := rows[2].Action; a.Kind != ActEnvMenu || a.Path != "glm" {
 		t.Errorf("the pane's own %+v", a)
 	}
-	if a := rows[2].Action; a.Kind != ActEnvApply || a.Path != "openrouter" {
+	if a := rows[3].Action; a.Kind != ActEnvApply || a.Path != "openrouter" {
 		t.Errorf("another %+v", a)
 	}
 
 	// No environment on the target: a click applies each.
 	m.TargetEnv = ""
-	if rows, _ := renderEnv(m, 41, 0); rows[1].Action.Kind != ActEnvApply || strings.Contains(screenText(Screen{Lines: rows}), "this pane runs") {
-		t.Errorf("rows %+v", rows[1].Action)
+	if rows, _ := renderEnv(m, 41, 0); rows[2].Action.Kind != ActEnvApply || strings.Contains(screenText(Screen{Lines: rows}), "pane runs") {
+		t.Errorf("rows %+v", rows[2].Action)
 	}
+
+	// A target in another project is named too; none, no line.
+	m.Panes = nil
+	m.Projects = []ProjectRow{{Name: "web", Panes: []PaneRow{{ID: "%1", Agent: "claude", Label: "Claude"}}}}
+	if text := screenText(Render(m, 41, 0, NoItem)); !strings.Contains(text, "Applies to: "+sym+" Claude") {
+		t.Errorf("another project's target:\n%s", text)
+	}
+	m.Target = ""
+	if text := screenText(Render(m, 41, 0, NoItem)); strings.Contains(text, "Applies to") {
+		t.Errorf("no target, yet:\n%s", text)
+	}
+	m.Target = "%1"
 
 	// None yet: what it is for (any program), and New environment….
 	m.Envs = nil

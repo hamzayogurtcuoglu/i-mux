@@ -230,7 +230,7 @@ func BoundKeys(in *ConfInput) []string {
 		}
 	}
 	if t.Mouse {
-		ks = append(ks, "root MouseDown3Border", "root MouseDown1Pane", "root SecondClick1Pane", "root DoubleClick1Pane", "root TripleClick1Pane",
+		ks = append(ks, "root MouseDown3Border", "root MouseDown1Pane", "root MouseDown2Pane", "root MouseDown3Pane", "root SecondClick1Pane", "root DoubleClick1Pane", "root TripleClick1Pane",
 			"root MouseDrag1Control0", "root MouseDown1Control0", "root MouseDown3Control0")
 	}
 	if in.Cfg.Paste.Images {
@@ -480,7 +480,13 @@ func GenerateConf(in *ConfInput) string {
 		const mouse = "#{||:#{pane_in_mode},#{mouse_any_flag}}"
 		const same = "#{==:#{pane_id},#{@imux_press}}"
 		const moved = "#{&&:" + sidebar + ",#{==:#{" + OptMoved + "},#{client_name}}}"
-		w("bind -n MouseDown1Pane if -F -t= %s {} { set -gF @imux_press '#{mouse_pane}'; select-pane -t=; send -M }", Quote(moved))
+		w("# A press on a sidebar does not select it (D186): the pane the user was in keeps the keyboard")
+		w("# and its frame, and the click acts in the panel; the panel selects itself to be typed in. The")
+		w("# middle and right presses too: other panes keep the engine's defaults for them.")
+		w("bind -n MouseDown1Pane if -F -t= %s {} { set -gF @imux_press '#{mouse_pane}'; if -F -t= %s { send -M } { select-pane -t=; send -M } }",
+			Quote(moved), Quote(sidebar))
+		w("bind -n MouseDown2Pane if -F -t= %s { send -M } { %s }", Quote(sidebar), engineMouseDown2Pane)
+		w("bind -n MouseDown3Pane if -F -t= %s { send -M } { %s }", Quote(sidebar), engineMouseDown3Pane)
 		w("bind -n SecondClick1Pane if -F -t= %s { send -M } {}", Quote("#{||:#{!=:#{@imux_role},sidebar},"+same+"}"))
 		for _, c := range []struct{ key, sel, own string }{
 			{"DoubleClick1Pane", "select-word", "send -M"},
@@ -520,6 +526,13 @@ func GenerateConf(in *ConfInput) string {
 	w("source-file -q %s", Quote(in.LocalConf))
 	return b.String()
 }
+
+// engineMouseDown2Pane and engineMouseDown3Pane are the engine's own bindings of the middle and
+// right presses on a pane (i-mux-core's keydefaults, as tmux's), which other panes than a sidebar
+// keep (D186). The e2e test TestPanelClickKeepsFocus compares them with the engine's.
+const engineMouseDown2Pane = `select-pane -t=; if -F '#{||:#{pane_in_mode},#{mouse_any_flag}}' { send -M } { paste -p }`
+
+const engineMouseDown3Pane = `if -Ft= '#{||:#{mouse_any_flag},#{&&:#{pane_in_mode},#{?#{m/r:(copy|view)-mode,#{pane_mode}},0,1}}}' { select-pane -t=; send -M } { display-menu -t= -xM -yM -T '#[align=centre]#{pane_index} (#{pane_id})'  '#{?#{m/r:(copy|view)-mode,#{pane_mode}},Go To Top,}' '<' {send -X history-top} '#{?#{m/r:(copy|view)-mode,#{pane_mode}},Go To Bottom,}' '>' {send -X history-bottom} '' '#{?#{==:#{pane_mode},copy-mode},#{?copy_line_numbers,Hide Line Numbers,Show Line Numbers},}' 'L' {send -X line-numbers-toggle} '#{?#{==:#{pane_mode},copy-mode},#{?refresh_active,Refresh Off,Refresh On},}' 'r' {send -X refresh-toggle} '' '#{?#{&&:#{buffer_size},#{!:#{pane_in_mode}}},Paste #[underscore]#{=/9/...:buffer_sample},}' 'p' {paste-buffer} '' '#{?mouse_word,Search For #[underscore]#{=/9/...:mouse_word},}' 'C-r' {if -F '#{?#{m/r:(copy|view)-mode,#{pane_mode}},0,1}' 'copy-mode -t='; send -Xt= search-backward -- "#{q:mouse_word}"} '#{?mouse_word,Type #[underscore]#{=/9/...:mouse_word},}' 'C-y' {copy-mode -q; send-keys -l -- "#{q:mouse_word}"} '#{?mouse_word,Copy #[underscore]#{=/9/...:mouse_word},}' 'c' {copy-mode -q; set-buffer -- "#{q:mouse_word}"} '#{?mouse_line,Copy Line,}' 'l' {copy-mode -q; set-buffer -- "#{q:mouse_line}"} '' '#{?mouse_hyperlink,Type #[underscore]#{=/9/...:mouse_hyperlink},}' 'C-h' {copy-mode -q; send-keys -l -- "#{q:mouse_hyperlink}"} '#{?mouse_hyperlink,Copy #[underscore]#{=/9/...:mouse_hyperlink},}' 'h' {copy-mode -q; set-buffer -- "#{q:mouse_hyperlink}"} '' '#{?#{#{pane_floating_flag}},Move,}' '' {display-menu -xL -yL -T '#[align=centre]Move'  'Centre' 'c' {move-pane -P centre} '' 'Top Left' '1' {move-pane -P top-left} 'Top Right' '2' {move-pane -P top-right} 'Bottom Left' '3' {move-pane -P bottom-left} 'Bottom Right' '4' {move-pane -P bottom-right} '' 'Top' 't' {move-pane -P top-centre} 'Bottom' 'b' {move-pane -P bottom-centre} 'Left' 'l' {move-pane -P centre-left} 'Right' 'r' {move-pane -P centre-right} } '#{?#{#{pane_floating_flag}},Move & Resize,}' '' {display-menu -xL -yL -T '#[align=centre]Move & Resize'  'Fill' '0' {resize-pane -x100% -y100%; move-pane -P top-left} '' 'Top Left' '1' {resize-pane -x50% -y50%; move-pane -P top-left} 'Top Right' '2' {resize-pane -x50% -y50%; move-pane -P top-right} 'Bottom Left' '3' {resize-pane -x50% -y50%; move-pane -P bottom-left} 'Bottom Right' '4' {resize-pane -x50% -y50%; move-pane -P bottom-right} '' 'Top' 't' {resize-pane -x100% -y50%; move-pane -P top-centre} 'Bottom' 'b' {resize-pane -x100% -y50%; move-pane -P bottom-centre} 'Left' 'l' {resize-pane -x50% -y100%; move-pane -P centre-left} 'Right' 'r' {resize-pane -x50% -y100%; move-pane -P centre-right} } '#{?#{#{pane_floating_flag}},Tile,}' 't' { join-pane } '#{?#{!:#{pane_floating_flag}},Float,}' 'f' { break-pane -W } '#{?#{!:#{pane_floating_flag}},Horizontal Split,}' 'h' {split-window -h} '#{?#{!:#{pane_floating_flag}},Vertical Split,}' 'v' {split-window -v} '' '#{?#{&&:#{!:#{pane_floating_flag}},#{>:#{window_panes},1}},Swap Up,}' 'u' {swap-pane -U} '#{?#{&&:#{!:#{pane_floating_flag}},#{>:#{window_panes},1}},Swap Down,}' 'd' {swap-pane -D} '#{?pane_marked_set,,-}Swap Marked' 's' {swap-pane} '' 'Kill' 'X' {kill-pane} 'Respawn' 'R' {respawn-pane -k} '#{?pane_marked,Unmark,Mark}' 'm' {select-pane -m} '#{?#{>:#{window_panes},1},,-}#{?window_zoomed_flag,Unzoom,Zoom}' 'z' {resize-pane -Z} }`
 
 // PaneLabel is the panes' border label: the pane's name, its agent or
 // program, its environment and its flag, as one control range (D141).

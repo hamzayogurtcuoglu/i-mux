@@ -25,10 +25,11 @@ func gatherEnvs() []EnvRow {
 	return out
 }
 
-// renderEnv is the Env view (D84): ENV and + (a new environment); a row
-// per environment, its number of variables on the right, or "● this pane"
-// for the target pane's. A click applies it to the target pane (on the
-// target's own, its menu); a right-click opens its menu.
+// renderEnv is the Env view (D84): ENV and + (a new environment), under it
+// the pane a click applies to, named as Agents names it (D186); a row per
+// environment, its number of variables on the right, or "● in use" for the
+// target pane's. A click applies it to the target pane (on the target's
+// own, its menu); a right-click opens its menu.
 func renderEnv(m Model, w, h int) ([]Line, ListView) {
 	ic := m.icons()
 	add := button(ic.Add, muted, Action{Kind: ActEnvNew})
@@ -38,6 +39,16 @@ func renderEnv(m Model, w, h int) ([]Line, ListView) {
 		head, style = " "+m.Tip, tipStyle
 	}
 	out := []Line{buttons(w, Cell{Text: style + fit(head, w-add.W) + reset}, add)}
+	if p, ok := m.targetRow(); ok {
+		sym, color := icon(p.Agent)
+		lead := " " + i18n.T("env.applies_to") + " "
+		name := p.Display(i18n.T("sidebar.shell"))
+		sw := DisplayWidth(sym)
+		nw := max(w-runes(lead)-sw-1, 1)
+		name = fit(name, min(runes(name), nw))
+		pad := max(w-runes(lead)-sw-1-DisplayWidth(name), 0)
+		out = append(out, Line{Text: muted + lead + reset + color + sym + reset + " " + bold + name + reset + strings.Repeat(" ", pad)})
+	}
 	var rows []Line
 	if len(m.Envs) == 0 {
 		rows = []Line{{Text: strings.Repeat(" ", w)}}
@@ -69,11 +80,11 @@ func renderEnv(m Model, w, h int) ([]Line, ListView) {
 
 // envRow is an environment's row: 🔑 and its name (bold when it is the
 // target pane's), ⚠ when lines were skipped, and on the right its number
-// of variables or "● this pane".
+// of variables or "● in use".
 func envRow(e EnvRow, here bool, w int) Line {
 	right, color := strconv.Itoa(e.Vars), muted
 	if here {
-		right, color = "● "+i18n.T("env.this_pane"), green
+		right, color = "● "+i18n.T("env.in_use"), green
 	}
 	rw := runes(right)
 	if rw > w/2 {
@@ -95,4 +106,25 @@ func envRow(e EnvRow, here bool, w int) Line {
 		a = Action{Kind: ActEnvMenu, Path: e.Name}
 	}
 	return Line{Text: spread(left, lead+min(runes(e.Name), nw)+ww, color+right+reset+" ", rw+1, w), Action: a}
+}
+
+// targetRow is the target pane's row, as Agents shows it: this window's
+// panes first, then every project's.
+func (m Model) targetRow() (PaneRow, bool) {
+	if m.Target == "" {
+		return PaneRow{}, false
+	}
+	for _, p := range m.Panes {
+		if p.ID == m.Target {
+			return p, true
+		}
+	}
+	for _, pr := range m.Projects {
+		for _, p := range pr.Panes {
+			if p.ID == m.Target {
+				return p, true
+			}
+		}
+	}
+	return PaneRow{}, false
 }

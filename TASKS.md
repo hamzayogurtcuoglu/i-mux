@@ -1056,7 +1056,7 @@ leaving its project (D188). Not started: the design is D188's.
     without a host; the label set once per change. e2e: the border shows the place and not the
     file's name, and the label still drags the pane.
   - Why: the owner saw the file's name three times, one under the other (D185).
-- [ ] **T163.2 A click in the panel leaves the focus where it was** · S · D186
+- [x] **T163.2 A click in the panel leaves the focus where it was** · S · D186
   - AC: a left, right or middle press on a sidebar does not select it: the pane the user was in
     stays active, and the click acts in the panel as before. A click in the panel's search box or
     commit box gives it the keyboard. Other panes keep the engine's defaults for those presses (e2e
@@ -1066,6 +1066,13 @@ leaving its project (D188). Not started: the design is D188's.
     active; a click in the search box makes the sidebar active.
   - Why: a click in the left panel took the frame off the right one, and Env did not say which
     agent a click applies to (D186).
+  - Status: `MouseDown1Pane` passes a sidebar's press on without `select-pane`; `MouseDown2Pane`
+    and `MouseDown3Pane` do so for a sidebar and keep the engine's own bindings for other panes
+    (`engineMouseDown2Pane`, `engineMouseDown3Pane`). The sidebar selects itself for a click in
+    the commit or Search's boxes, and after a click that leaves the cursor in a box (Search's
+    toggles, the commit box asking for a message). Env's `Applies to:` line, `● in use`.
+    `TestPanelClickKeepsFocus` (fails at the rail's click with the old bindings; compares the
+    middle and right presses with a plain engine's), `TestEnvView`.
 
 - [x] **T163.3 The projects keep their order** · XS · D187
   - AC: the sidebar's projects (and their agents) are listed by name, then by session, whatever

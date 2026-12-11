@@ -261,6 +261,12 @@ func Run(ctx context.Context, o Options) error {
 			continue
 		case a := <-s.clicks:
 			s.do(ctx, a)
+			if s.box.Focused || s.find.Focus >= 0 {
+				// The click left the cursor in a box (the commit box, Search's
+				// boxes, kept by their own buttons): the sidebar takes the keys,
+				// as a press on it no longer does (D186).
+				s.takeKeys(ctx)
+			}
 			if isMenu(a.Kind) {
 				continue // nothing changed yet; a redraw would only draw under the menu
 			}
@@ -722,10 +728,12 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 		a := s.screen.Lines[row].ActionAt(ev.X - 1)
 		if a.Kind == ActCommitBox {
 			s.boxClick(a, ev.X)
+			s.takeKeys(ctx)
 			return
 		}
 		if a.Kind == ActSearchBox {
 			s.searchBoxClick(a, ev.X)
+			s.takeKeys(ctx)
 			return
 		}
 		s.box.Focused = false // a click elsewhere: the cursor leaves the box
@@ -888,6 +896,14 @@ func (s *sidebar) listMove(d int) (moved, scrolled bool) {
 	s.sel.Row -= d
 	s.screen = Render(s.model, s.win.Width, s.win.Height, s.sel)
 	return false, true
+}
+
+// takeKeys selects the sidebar, to be typed in: a press on it no longer
+// does (D186), so a click in its search or commit box does it.
+func (s *sidebar) takeKeys(ctx context.Context) {
+	if s.t != nil && s.o.Pane != "" {
+		_, _ = s.t.Run(ctx, engine.Cmd{"select-pane", "-t", s.o.Pane})
+	}
 }
 
 func (s *sidebar) focusTarget(ctx context.Context) {
