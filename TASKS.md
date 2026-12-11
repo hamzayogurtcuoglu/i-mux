@@ -1012,6 +1012,28 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M163: The owner's requests of 2026-12-11
+
+- [ ] **T163.1 An editor names its file once** · S · D185
+  - AC: an editor pane's border label is where its file is: the project's folder and the folders
+    down to it (from home or the root outside the project), cut from the left to the pane's width,
+    a `#` doubled; it follows another tab and a resize. In a pane the editor draws no path row (its
+    text starts under its tabs); in a popup the row shows the same place, without the file's name.
+    The Editor tab keeps the file's name. Unit tests: the place and its cut; the layout with and
+    without a host; the label set once per change. e2e: the border shows the place and not the
+    file's name, and the label still drags the pane.
+  - Why: the owner saw the file's name three times, one under the other (D185).
+- [ ] **T163.2 A click in the panel leaves the focus where it was** · S · D186
+  - AC: a left, right or middle press on a sidebar does not select it: the pane the user was in
+    stays active, and the click acts in the panel as before. A click in the panel's search box or
+    commit box gives it the keyboard. Other panes keep the engine's defaults for those presses (e2e
+    compares the right press's with the engine's own binding). The Env view names its target pane
+    under its title, as Agents does, and marks the environment it runs with `● in use`. Unit test:
+    the Env view's target line. e2e: a click on the rail and on an environment leaves the agent pane
+    active; a click in the search box makes the sidebar active.
+  - Why: a click in the left panel took the frame off the right one, and Env did not say which
+    agent a click applies to (D186).
+
 ## M162: The owner's requests of 2026-12-10
 
 - [x] **T162.1 Alt+wheel scrolls the editor sideways** · XS · D183
