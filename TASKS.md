@@ -1012,6 +1012,39 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M164: A guest agent beside another project's (added 2026-12-11, planned)
+
+The owner wants one project's agent beside another project's, in one tab, without the agent
+leaving its project (D188). Not started: the design is D188's.
+
+- [ ] **T164.1 An agent's home project** · S · D188
+  - AC: every agent pane carries `@imux_home`, the session of the project it was started in (set
+    at start, and for agents running from before by their session at first sight); the sidebar
+    groups agents by it, not by the session their pane is in. Unit tests: a pane in another
+    session's window is listed under its home; without moves nothing changes (the sidebar's
+    tests unchanged).
+- [ ] **T164.2 Move beside…** · M · deps: T164.1
+  - AC: **Move beside…** in an agent's menu lists the other projects' agents; picking one moves
+    the agent's pane into that agent's tab, beside it (`join-pane -h`); dropping an agent's row
+    on another project's pane does the same. Its folder, conversation and Env are unchanged. The
+    sidebar lists it under its own project, marked `↗ <project>`; a click on it goes to the tab
+    it is in. e2e: move, the marks, the click, the agent still answering in its folder.
+- [ ] **T164.3 A guest goes home** · M · deps: T164.2
+  - AC: **Return to its project** in a guest's menu moves it back (`break-pane` into its home
+    session: beside its project's agents, or a tab of its own when it has none); closing the tab
+    a guest is in, or its host project, sends its guests home instead of ending them; closing the
+    guest's own project ends it with the project, as today. e2e for each.
+- [ ] **T164.4 Guests and the rest** · S · deps: T164.3
+  - AC: handoff, fork, worktrees, Env, the bus and the Remote server's lists treat a guest as its
+    home project's agent; a linked computer's agent offers no **Move beside…**; the phone app and
+    linked computers see it under its home. Tests for each that applies.
+- [ ] **T164.5 A board: a tab of no project** · M · deps: T164.3
+  - AC: **New board** makes a tab of no project, where agents of any projects can be moved as
+    guests and laid out side by side; it closes with its guests sent home. Decided after
+    T164.1–T164.4 are in use.
+- [ ] **T164.6 Docs** · XS · deps: T164.3
+  - AC: GUIDE.md: moving an agent beside another project's, and back.
+
 ## M163: The owner's requests of 2026-12-11
 
 - [ ] **T163.1 An editor names its file once** · S · D185
