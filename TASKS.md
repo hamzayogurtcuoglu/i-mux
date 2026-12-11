@@ -1333,6 +1333,10 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
     other panel closed by its icon), 20 runs in a row green here; its waits now name what they
     saw (`H.waitSeen`), and the first checks our client's project, not only tab 0, which the
     other project has too. Open until CI's Windows job is green three runs in a row.
+  - AC (added 2026-12-11, from the second of those runs): `TestRunRelay` (unit) went red on
+    Windows: `ClearRelay` could not remove `relay.json` while the server read it. A file
+    removal is tried again while the file is open elsewhere, as a rename is (`sysx.Remove`,
+    D179), with a Windows test like `TestRenameWaitsForAReader`.
 
 ## M158: Fixes from a review (added 2026-12-06)
 
