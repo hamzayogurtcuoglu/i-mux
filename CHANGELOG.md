@@ -6,6 +6,25 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.103.0] - 2026-12-11
+
+### Changed
+
+- **An editor names its file once.** The file's name showed three times, one under the other:
+  on the pane's border, on the editor's tab and in a path row. The tab names the file; the
+  border now says where it is, as VS Code's breadcrumbs do (`i-mux › internal › editview`,
+  `~ › .imux › env` outside the project, cut from the left when the pane is narrow), and the
+  path row is gone, so the text starts a row higher. The border's label is still the pane's
+  handle: drag it to move the pane, right-click it for its menu. An editor in a popup keeps a
+  path row, with the folders only.
+- **A click in the left panel leaves the focus where it was.** A left, right or middle click on
+  the panel no longer takes the keyboard and the blue frame from the pane you were in, so you
+  can see which agent a click applies to. The panel takes the keyboard only to be typed in (its
+  search box, the commit box); Esc gives it back. The Env view now names the pane it applies to
+  (`Applies to: ✻ claude`) and marks the environment it runs with `● in use`.
+- **The projects keep their order.** Moving to another project no longer takes it, and its
+  agents, to the top of the panel: projects stay listed by name, and keep their colors.
+
 ## [0.102.0] - 2026-12-10
 
 ### Added

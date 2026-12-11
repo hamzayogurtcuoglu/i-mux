@@ -1315,6 +1315,14 @@ T124.9, T90.10, T112.5, T115.7) stay where they are.
   - Status: pinned (f964a53 carries f100553: a client's end runs once; `TestClientEndedOnce`
     fails before it with "-1 attached"). i-mux's `make ci` green against it.
 
+- [ ] **T159.9 Windows: a test's folder still in use at its end** · S
+  - AC: the Windows e2e tests whose temp folder cannot be removed at their end ("being used by
+    another process") find which process still holds it, and the harness ends it (or waits for
+    it) before the folder is removed; CI's Windows job green three runs in a row.
+  - Why: `TestPaneDiedFallbackSpec` went red that way on Windows twice (runs 48390118377 with
+    `TestRecentInPicker`, and 48833449101, v0.103.0's), passing on a rerun; its own checks had
+    passed. `TestLinkedProjectTabs` went red twice too (48517344848, 48828595245): to be read.
+
 ## M158: Fixes from a review (added 2026-12-06)
 
 The owner asked for a review of the app and for each problem found to be fixed, surely and
