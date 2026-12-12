@@ -2,8 +2,27 @@
 
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
-> Last updated 2026-11-06. All tasks are done except the manual (USER) ones: T1.16, T2.13,
-> T6.1 and the Q18 part of T5.6.
+> Last updated 2026-12-12. M0–M45 come first, in order; then the newer milestones, newest first
+> (M164 down to M40). See **What's next** for the open tasks in the order planned.
+
+## What's next (updated 2026-12-12)
+
+M163 is done (0.103.0). The open tasks, in the order the owner and the agents plan to take them:
+
+1. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+   (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
+2. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+   task).
+3. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+4. **Pull requests and CI:** T122.4.
+5. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+   (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
+   T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
+   box, on a server).
+
+The owner's checks (USER): T105.3 (signing certificates), T124.9 (the relay on its own domain),
+T115.7 (a real phone through a real relay), T112.5 and T114.3 (real CLIs), T90.10 (Windows), and
+the old T1.16, T2.13, T6.1, T9.6.
 
 **Hard requirement:** the user switches a conversation between agents **directly from the UI**,
 with one click on the agent bar or one keystroke in the menu. The CLI is secondary. Every
@@ -2595,14 +2614,18 @@ User request: download a project's file to the phone, any kind, and open a PDF (
 
 User request: a list of what similar tools for parallel coding agents offer that i-mux does not,
 to pick from next. Each task gets its decision in ARCHITECTURE.md when it starts. Recommended
-first: T122.1, T122.2 and T122.4.
+first: T122.1, T122.2 and T122.4. Updated 2026-12-12: T122.5 is done by M141 (Fork); T122.2 is
+dropped (the owner does not want one task given to several agents); T122.8 and T122.9 come
+first, being small (see **What's next** at the top).
 
 - [ ] **T122.1 A worktree comes ready** · M
   - Seen in: Conductor, Superset (setup and run scripts per workspace).
   - AC: a project's setup (e.g. `.imux/setup` or a config key) runs when a worktree is made:
     the files it names (`.env` and the like) copied from the main checkout, its install command
     run, and each worktree's dev server given a port of its own; failures shown, not hidden.
-- [ ] **T122.2 One task to several agents, the best one kept** · L · deps: T122.1
+- [ ] ~~**T122.2 One task to several agents, the best one kept** · L · deps: T122.1~~
+  **Dropped (2026-12-12):** the owner does not want one task given to several agents (D105
+  dropped with M110's Arena).
   - Seen in: Cursor (best-of-N).
   - AC: one prompt goes to two or more CLIs at once, each in its own worktree; their results
     side by side (changes, tests, the agents' last words); the one picked is merged and the
@@ -2616,7 +2639,9 @@ first: T122.1, T122.2 and T122.4.
   - AC: a worktree's branch opens a pull request in one step (`gh`); its checks (passing,
     failing, running) show in the sidebar and on the phone; review comments can be sent to
     the agent. Without `gh`, the step says how to get it.
-- [ ] **T122.5 A conversation in two branches** · M
+- [x] **T122.5 A conversation in two branches** · M
+  - **Done by M141 (2026-12-04, D154):** Fork from the sidebar, the pane menu and History
+    (T141.1), forks found and marked in History (T141.2).
   - Seen in: Nimbalyst (sessions branched).
   - AC: from History, a conversation continues as a second one (the CLI's own fork where it
     has one, else a handoff), the first left as it was; both listed, each with its origin.
@@ -2999,19 +3024,22 @@ User request (from a brainstorm): the agents should work together: several on on
 the best result (D105); another CLI reviewing what an agent just did (D106); one task going
 through several agents in turn (D107); and one prompt to many agents at once (D108).
 
-- [ ] **T110.1 Arena: worktrees and start** · M
+**Arena dropped (2026-12-12):** the owner does not want one task given to several agents;
+T110.1–T110.3 (D105) and M122's T122.2 are dropped. Second opinion, recipes and broadcast stay.
+
+- [ ] ~~**T110.1 Arena: worktrees and start** · M~~ **Dropped (2026-12-12):** the Arena (D105).
   - AC: D105: `imux arena new "<task>" --agents a,b[,c,d] [--name N] [--env E]` takes two to
     four installed agents; each gets `<repo>.worktrees/arena-<name>-<agent>` on a new branch
     `arena/<name>/<agent>` from HEAD and starts there with the task as its first message (and the
     environment, D101); the projects are marked as the arena's; a name in use is refused, and
     outside git the worktree message shows. Unit tests (paths, branches, argv, environment) with
     git in a temp folder; e2e with the fake agents.
-- [ ] **T110.2 Arena: the dialog and the group** · M · deps: T110.1
+- [ ] ~~**T110.2 Arena: the dialog and the group** · M · deps: T110.1~~ **Dropped (2026-12-12):** the Arena (D105).
   - AC: D105: Agents' **+** → **⚔ Arena…** opens a popup: the task (several lines), the
     installed agents to tick (a limited one says until when), the name (a slug of the task,
     editable); Enter starts it. PROJECTS lists the contenders under the repository, grouped
     under `⚔ <name>`, each with its state. i18n (en, tr); unit tests (the dialog, the rows).
-- [ ] **T110.3 Arena: compare, pick, clean up** · M · deps: T110.1
+- [ ] ~~**T110.3 Arena: compare, pick, clean up** · M · deps: T110.1~~ **Dropped (2026-12-12):** the Arena (D105).
   - AC: D105: `imux arena compare <name>` and the group's **Compare…**: per contender its state,
     working time and `git diff --stat` against the base (commits and uncommitted changes), and
     `[arena] test`'s result in its worktree when asked; a row opens its diff, two side by side.
@@ -3059,7 +3087,7 @@ through several agents in turn (D107); and one prompt to many agents at once (D1
     the live agents of every project (the current project's ticked, shells not) under a text
     box; Enter sends; a queued pane shows `⏳ queued`; the last selection is kept. i18n; unit
     tests; e2e.
-- [ ] **T110.11 Docs** · XS · deps: T110.3, T110.6, T110.8, T110.10
+- [ ] **T110.11 Docs** · XS · deps: T110.6, T110.8, T110.10
   - AC: README and README.tr, the user guide, docs/AGENT-BUS.md for broadcasts, and the
     CHANGELOG with each release.
 
