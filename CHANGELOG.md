@@ -6,6 +6,19 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.103.1] - 2026-12-12
+
+### Fixed
+
+- **The phone's QR code shows in a smaller window.** In a terminal under about 38 rows, the
+  Connect a device dialog had no room for a relay's code and showed only the link. It now draws
+  the code a third smaller when the usual one does not fit (18 rows instead of 27), so it shows
+  in windows down to about 29 rows; the link stays under it.
+- **On Windows, turning the relay off no longer fails with "being used by another process".**
+  When the Remote server read the relay's settings at that moment, turning the relay off failed,
+  and the relay's old state could stay behind. i-mux now waits a moment and tries again, as it
+  already did when it replaces a file.
+
 ## [0.103.0] - 2026-12-11
 
 ### Changed
