@@ -39,16 +39,19 @@ func (f *fake) Pair(guest bool) (Pairing, error) {
 	return Pairing{URL: "https://relay.example.net/r/AAAAAAAAAAAAAAAAAAAAAA/#p=tok.key-that-is-long-enough-to-cut", Via: "relay", Expires: clockNow.Add(2 * time.Minute)}, nil
 }
 func (f *fake) CancelPairing() { _ = f.do("cancel") }
-func (f *fake) QR(string) ([]string, error) {
+func (f *fake) QR(string) (lines, small []string, err error) {
 	n := f.qrLines
 	if n == 0 {
 		n = 10
 	}
-	var out []string
 	for range n {
-		out = append(out, strings.Repeat("▀", 2*n))
+		lines = append(lines, strings.Repeat("▀", 2*n))
 	}
-	return out, nil
+	// A third of the rows, half the columns (D189).
+	for range (2*n + 2) / 3 {
+		small = append(small, strings.Repeat("🬋", n))
+	}
+	return lines, small, nil
 }
 func (f *fake) Copy(t string) error { f.copied = t; return f.do("copy") }
 func (f *fake) SetOn(on bool) error {
@@ -274,10 +277,11 @@ func TestConnectionPage(t *testing.T) {
 	}
 }
 
-// TestCodeFits (D158): a relay's code (27 rows at level L with a 2-module
-// border) is drawn first, right under the tabs, with the link under it,
-// in a 74×40 popup, the page compacted as it gets shorter; at 74×30 it
-// says the window is too small and keeps the link.
+// TestCodeFits (D158, D189): a relay's code (27 rows at level L with a
+// 2-module border) is drawn first, right under the tabs, with the link
+// under it, in a 74×40 popup, the page compacted as it gets shorter; below
+// 34 rows the code is drawn a third smaller (18 rows), the link still under
+// it; at 74×24 it says the window is too small and keeps the link.
 func TestCodeFits(t *testing.T) {
 	i18n.SetLocale("en")
 	f := &fake{qrLines: 27}
@@ -305,8 +309,32 @@ func TestCodeFits(t *testing.T) {
 			t.Errorf("h=%d: no buttons:\n%s", h, screen(m, 74, h))
 		}
 	}
-	if text := screen(m, 74, 30); !strings.Contains(text, "too small for the code") || strings.Contains(text, "▀▀▀") || !strings.Contains(text, "https://relay") {
-		t.Errorf("30 rows:\n%s", text)
+	// The owner's popup (32 rows inside, D189) and shorter: the small code.
+	for _, h := range []int{33, 32, 28, 25} {
+		rows := m.Render(74, h)
+		first, last, link := -1, -1, -1
+		for i, l := range rows {
+			p := sidebar.Plain(l)
+			if strings.Contains(p, "🬋🬋🬋") {
+				if first < 0 {
+					first = i
+				}
+				last = i
+			}
+			if strings.Contains(p, "https://relay.example.net") {
+				link = i
+			}
+		}
+		text := screen(m, 74, h)
+		if first < 0 || last-first+1 != 18 || link <= last || strings.Contains(text, "▀▀▀") || strings.Contains(text, "too small") {
+			t.Errorf("h=%d: small code at %d–%d, link at %d:\n%s", h, first, last, link, text)
+		}
+		if !strings.Contains(text, "Copy link") {
+			t.Errorf("h=%d: no buttons:\n%s", h, text)
+		}
+	}
+	if text := screen(m, 74, 24); !strings.Contains(text, "too small for the code") || strings.Contains(text, "▀▀▀") || strings.Contains(text, "🬋") || !strings.Contains(text, "https://relay") {
+		t.Errorf("24 rows:\n%s", text)
 	}
 }
 

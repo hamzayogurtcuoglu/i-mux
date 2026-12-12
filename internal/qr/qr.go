@@ -483,3 +483,60 @@ func (c *Code) TerminalQuiet(q int) string {
 	}
 	return b.String()
 }
+
+// sextantCells are a character's six modules, in the bit order of
+// Unicode's sextants: left, right of the top row, then of the middle and
+// the bottom ones.
+var sextantCells = [6][2]int{{0, 0}, {1, 0}, {0, 1}, {1, 1}, {0, 2}, {1, 2}}
+
+// Sextant is the character that draws the modules of mask (bit i dark for
+// sextantCells[i]): one of Unicode's sextants (U+1FB00–U+1FB3B, Symbols
+// for Legacy Computing), or the four patterns that block leaves to Block
+// Elements: none, all, the left column and the right one.
+func Sextant(mask int) rune {
+	switch mask {
+	case 0:
+		return ' '
+	case 63:
+		return '█'
+	case 21:
+		return '▌'
+	case 42:
+		return '▐'
+	}
+	i := mask - 1
+	if mask > 21 {
+		i--
+	}
+	if mask > 42 {
+		i--
+	}
+	return rune(0x1FB00 + i)
+}
+
+// TerminalSmall draws c a third smaller than TerminalQuiet (D189): six
+// modules per character, two across and three down, with Sextant, black
+// on white, q modules of white around it. Its modules are a little taller
+// than wide; a phone's camera reads it as it reads a code seen at an angle.
+func (c *Code) TerminalSmall(q int) string {
+	n := c.Size + 2*q
+	at := func(x, y int) bool {
+		x, y = x-q, y-q
+		return x >= 0 && y >= 0 && x < c.Size && y < c.Size && c.dark[y][x]
+	}
+	var b strings.Builder
+	for y := 0; y < n; y += 3 {
+		b.WriteString("\x1b[38;5;16;48;5;231m")
+		for x := 0; x < n; x += 2 {
+			mask := 0
+			for i, d := range sextantCells {
+				if at(x+d[0], y+d[1]) {
+					mask |= 1 << i
+				}
+			}
+			b.WriteRune(Sextant(mask))
+		}
+		b.WriteString("\x1b[0m\n")
+	}
+	return b.String()
+}

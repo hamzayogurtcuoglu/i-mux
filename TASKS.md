@@ -1034,7 +1034,7 @@ slow (about a second).
 
 ## M165: The owner's requests of 2026-12-12
 
-- [ ] **T165.1 The pairing code fits a smaller window** · S · D189
+- [x] **T165.1 The pairing code fits a smaller window** · S · D189
   - AC: the Connect page draws the code with half blocks where D158's steps fit it, else with
     sextants (`qr.Code.TerminalSmall`: 2×3 modules a character, black on white), else says the
     window is too small; the link is under the code in each case; the printed code is unchanged.
@@ -1043,6 +1043,12 @@ slow (about a second).
     74×32 and 74×28 (the small code, the link under it) and 74×24 (too small, the link kept).
   - Why: the owner's terminal (156×36) was 2 rows short of a relay's code; the dialog showed only
     the link (D189).
+  - Status: `qr.Code.TerminalSmall` and `qr.Sextant`; the Connect page tries D158's steps with
+    the half blocks, then with the small code (`fitStep`). Measured here: a relay-length link
+    (155 characters) is 49 modules, 27 rows in half blocks, 18 rows of 27 columns small; the
+    engine and `cellwidth` take U+1FB00–U+1FB3B as one column. `TestTerminalSmall` (read back
+    module by module), `TestCodeFits` (34 rows and up half blocks, 33 to 25 small, 24 too
+    small). `make ci` green here.
 - [ ] **T165.2 (USER) The small code read by a phone** · XS · deps: T165.1
   - AC: on the owner's terminal, the Connect dialog in a window too short for the half blocks
     shows the small code, and a phone's camera reads it and pairs.

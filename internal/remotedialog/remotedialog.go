@@ -74,8 +74,9 @@ type Backend interface {
 	// the user's devices, or for a guest (D160).
 	Pair(guest bool) (Pairing, error)
 	CancelPairing()
-	// QR is the code of url as terminal lines (each the same width).
-	QR(url string) ([]string, error)
+	// QR is the code of url as terminal lines (each the same width), in
+	// half blocks and a third smaller in sextants (D189).
+	QR(url string) (lines, small []string, err error)
 	Copy(text string) error
 	SetOn(on bool) error
 	SetRelay(link string) error
@@ -101,6 +102,7 @@ type Model struct {
 	pair      *Pairing
 	guest     bool // the code is for someone else (D160)
 	qr        []string
+	qrSmall   []string // the code a third smaller, for a short popup (D189)
 	pairErr   string
 	known     map[string]bool // the devices paired before this code
 	connected string          // the device that paired with it
@@ -152,9 +154,9 @@ func (m *Model) StartPairing() Op {
 	be := m.be
 	return func() func(*Model) {
 		p, err := be.Pair(guest)
-		var lines []string
+		var lines, small []string
 		if err == nil {
-			lines, err = be.QR(p.URL)
+			lines, small, err = be.QR(p.URL)
 		}
 		return func(m *Model) {
 			m.busy = ""
@@ -162,7 +164,7 @@ func (m *Model) StartPairing() Op {
 				m.pairErr, m.pair = err.Error(), nil
 				return
 			}
-			m.pair, m.qr = &p, lines
+			m.pair, m.qr, m.qrSmall = &p, lines, small
 			m.focus = "copy"
 		}
 	}
@@ -348,7 +350,7 @@ func (m *Model) Press(id string) Op {
 			if m.pair != nil {
 				m.be.CancelPairing()
 			}
-			m.pair, m.qr, m.pairErr = nil, nil, ""
+			m.pair, m.qr, m.qrSmall, m.pairErr = nil, nil, nil, ""
 			return m.StartPairing()
 		}
 	case id == "on", id == "off":
@@ -614,24 +616,15 @@ func (m *Model) connectPage(f *frame, h int) {
 	}
 	// The code first, the link under it (D158). When the popup is short the
 	// page drops, in turn, the blank rows and the sentence about scanning,
-	// the link's box, then the keys' hint; only then the code.
-	qw := 0
-	if len(m.qr) > 0 {
-		qw = sidebar.DisplayWidth(sidebar.Plain(m.qr[0]))
-	}
+	// the link's box, then the keys' hint; then it draws the code a third
+	// smaller and tries again (D189); only then it gives up the code.
 	scan := len(sidebar.WrapWords(i18n.T("rd.scan"), w-5))
-	// Rows under the tabs' blank, by step: code, blank, scan, box (3), way,
-	// blank, buttons; then without the blanks and the sentence; then the
-	// link on one line; then without the hint's 2 rows (Render's foot).
-	need := []int{1 + len(m.qr) + 1 + scan + 3 + 1 + 1 + 1, len(m.qr) + 3 + 1 + 1, len(m.qr) + 1 + 1 + 1, len(m.qr) + 1 + 1 + 1 - 2}
 	room := h - len(f.rows) - 2 - m.noteRows()
-	step := -1
-	if len(m.qr) > 0 && qw <= w-2 {
-		for i, n := range need {
-			if n <= room {
-				step = i
-				break
-			}
+	code, qw, step := m.qr, 0, -1
+	for _, c := range [][]string{m.qr, m.qrSmall} {
+		if step = fitStep(c, w, room, scan); step >= 0 {
+			code, qw = c, sidebar.DisplayWidth(sidebar.Plain(c[0]))
+			break
 		}
 	}
 	f.tight = step == 3
@@ -639,7 +632,7 @@ func (m *Model) connectPage(f *frame, h int) {
 		f.add("")
 	}
 	if step >= 0 {
-		for _, l := range m.qr {
+		for _, l := range code {
 			f.add(strings.Repeat(" ", max((w-qw)/2, 0)) + l)
 		}
 	} else {
@@ -682,6 +675,24 @@ func (m *Model) connectPage(f *frame, h int) {
 		copyLabel = "✓ " + i18n.T("rd.copied")
 	}
 	f.buttonRow("   ", 3, false, spec{"copy", copyLabel}, spec{"new", i18n.T("rd.new")}, spec{"close", i18n.T("rd.close")})
+}
+
+// fitStep is the first of D158's steps at which code fits in room rows
+// under the tabs of a page w wide, scan the sentence's rows; -1 for none.
+// Rows by step: code, blank, scan, box (3), way, blank, buttons; then
+// without the blanks and the sentence; then the link on one line; then
+// without the hint's 2 rows (Render's foot).
+func fitStep(code []string, w, room, scan int) int {
+	if len(code) == 0 || sidebar.DisplayWidth(sidebar.Plain(code[0])) > w-2 {
+		return -1
+	}
+	n := len(code)
+	for i, need := range []int{1 + n + 1 + scan + 3 + 1 + 1 + 1, n + 3 + 1 + 1, n + 1 + 1 + 1, n + 1 + 1 + 1 - 2} {
+		if need <= room {
+			return i
+		}
+	}
+	return -1
 }
 
 // connectionPage is access, the relay, Tailscale's https and the devices.

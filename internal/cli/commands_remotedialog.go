@@ -61,13 +61,15 @@ func (b *remoteBackend) CancelPairing() { b.st.CancelPairing() }
 
 // QR is the code's lines: half blocks, dark on light whatever the theme,
 // so a camera reads it; level L and a 2-module border, as small as a
-// screen allows (D158).
-func (b *remoteBackend) QR(url string) ([]string, error) {
+// screen allows (D158); and the same code a third smaller in sextants,
+// for a popup too short for it (D189).
+func (b *remoteBackend) QR(url string) (lines, small []string, err error) {
 	code, err := qr.EncodeCompact(url)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return strings.Split(strings.TrimRight(code.TerminalQuiet(2), "\n"), "\n"), nil
+	split := func(s string) []string { return strings.Split(strings.TrimRight(s, "\n"), "\n") }
+	return split(code.TerminalQuiet(2)), split(code.TerminalSmall(2)), nil
 }
 
 // Copy puts text on this computer's clipboard, as the editor's Copy.

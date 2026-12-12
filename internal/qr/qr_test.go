@@ -2,6 +2,7 @@ package qr
 
 import (
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -154,6 +155,60 @@ func TestTerminal(t *testing.T) {
 	}
 	if !strings.HasPrefix(lines[0], "\x1b[38;5;231;48;5;231m▀") {
 		t.Fatalf("quiet zone: %q", lines[0][:30])
+	}
+}
+
+// TestTerminalSmall (D189): the small drawing read back module by module is
+// the code with its quiet zone, a third of the rows and half the columns,
+// in sextants and the four Block Elements only.
+func TestTerminalSmall(t *testing.T) {
+	// Each mask's character, read back.
+	back := map[rune]int{}
+	for mask := range 64 {
+		r := Sextant(mask)
+		if _, dup := back[r]; dup {
+			t.Fatalf("mask %d: %q drawn for two masks", mask, r)
+		}
+		if sextant := r >= 0x1FB00 && r <= 0x1FB3B; !sextant && r != ' ' && r != '█' && r != '▌' && r != '▐' {
+			t.Fatalf("mask %d: %U is not a sextant", mask, r)
+		}
+		back[r] = mask
+	}
+	if Sextant(1) != 0x1FB00 || Sextant(22) != 0x1FB14 || Sextant(62) != 0x1FB3B {
+		t.Fatalf("sextants: %U %U %U, want U+1FB00 U+1FB14 U+1FB3B", Sextant(1), Sextant(22), Sextant(62))
+	}
+	strip := regexp.MustCompile("\x1b\\[[0-9;]*m")
+	for _, text := range []string{"HELLO", strings.Repeat("a", 155)} {
+		c, err := EncodeCompact(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const q = 2
+		n := c.Size + 2*q
+		out := c.TerminalSmall(q)
+		lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+		if want := (n + 2) / 3; len(lines) != want {
+			t.Fatalf("%q: %d lines, want %d", text, len(lines), want)
+		}
+		if !strings.HasPrefix(lines[0], "\x1b[38;5;16;48;5;231m") {
+			t.Fatalf("not black on white: %q", lines[0][:20])
+		}
+		for y, l := range lines {
+			cells := []rune(strip.ReplaceAllString(l, ""))
+			if want := (n + 1) / 2; len(cells) != want {
+				t.Fatalf("%q line %d: %d characters, want %d", text, y, len(cells), want)
+			}
+			for x, r := range cells {
+				mask := back[r]
+				for i, d := range sextantCells {
+					mx, my := 2*x+d[0]-q, 3*y+d[1]-q
+					want := mx >= 0 && my >= 0 && mx < c.Size && my < c.Size && c.Dark(mx, my)
+					if got := mask&(1<<i) != 0; got != want {
+						t.Fatalf("%q: module %d,%d drawn %v, want %v", text, mx, my, got, want)
+					}
+				}
+			}
+		}
 	}
 }
 
