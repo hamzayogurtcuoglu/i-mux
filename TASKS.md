@@ -3,12 +3,13 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-12. M0–M45 come first, in order; then the newer milestones, newest first
-> (M164 down to M40). See **What's next** for the open tasks in the order planned.
+> (M165 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-12)
 
 M163 is done (0.103.0). The open tasks, in the order the owner and the agents plan to take them:
 
+0. **M165:** T165.1 (the pairing code fits a smaller window).
 1. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
 2. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
@@ -1030,6 +1031,21 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M165: The owner's requests of 2026-12-12
+
+- [ ] **T165.1 The pairing code fits a smaller window** · S · D189
+  - AC: the Connect page draws the code with half blocks where D158's steps fit it, else with
+    sextants (`qr.Code.TerminalSmall`: 2×3 modules a character, black on white), else says the
+    window is too small; the link is under the code in each case; the printed code is unchanged.
+    Unit tests: the small drawing read back module by module equals the code, its quiet zone
+    included, with only sextants, space, `█`, `▌` and `▐`; the page at 74×34 (half blocks),
+    74×32 and 74×28 (the small code, the link under it) and 74×24 (too small, the link kept).
+  - Why: the owner's terminal (156×36) was 2 rows short of a relay's code; the dialog showed only
+    the link (D189).
+- [ ] **T165.2 (USER) The small code read by a phone** · XS · deps: T165.1
+  - AC: on the owner's terminal, the Connect dialog in a window too short for the half blocks
+    shows the small code, and a phone's camera reads it and pairs.
 
 ## M164: A guest agent beside another project's (added 2026-12-11, planned)
 
