@@ -3,19 +3,19 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-13. M0–M45 come first, in order; then the newer milestones, newest first
-> (M168 down to M40). See **What's next** for the open tasks in the order planned.
+> (M169 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-13)
 
 M166 (plugins, the Plugins view and Reviewr) and M167 (an environment applied from the phone)
-are released in 0.104.0, but for T166.9 (i-mux's own plugins in the Plugins view), planned.
+are released in 0.104.0; T166.9 is dropped for D196 (i-mux's plugins in one repository, a collection in DISCOVER).
 The open tasks, in the order the owner and the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), and the plugins on
    Windows (CI's Windows job runs their e2e once pushed).
 1. **The rail:** M168 (an 11-column rail, its items symmetric) is done, for the next release.
-2. **Plugins, small:** T166.9 (i-mux's own plugins first in DISCOVER, empty until authors
-   publish theirs), for the next release.
+2. **Plugins:** M169 (the owner's plugins in `imux-plugins`, collections in DISCOVER, i-mux
+   without `plugins/`), for the next release.
 3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
 4. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
@@ -1038,6 +1038,34 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M169: i-mux's plugins in one repository, collections in DISCOVER (added 2026-12-13, at the owner's request)
+
+The owner's plugins are folders of `hamzayogurtcuoglu/imux-plugins`; DISCOVER lists a
+collection's plugins one by one; i-mux keeps no plugin (D196).
+
+- [ ] **T169.1 DISCOVER lists a collection's plugins** · M · D196
+  - AC: a found repository with the topic `imux-plugin-collection` (five a search at most) is
+    read with one API request (its tree at its default branch) and its top folders'
+    manifests from raw.githubusercontent.com (64 KB each, 50 folders at most); each becomes a
+    `Found` with its folder (`Name` is `owner/repo/folder`) and its manifest's description,
+    the repository's stars; the search box's words filter them (all when none matches); a tree
+    that cannot be read leaves the repository's row. The fake GitHub serves trees and raw
+    files. Unit tests: a collection's rows, the filter, a manifest that does not read, a tree
+    refused, the cache; e2e: the Plugins view lists a collection's plugins and installs one.
+- [ ] **T169.2 imux-plugins** · S · D196 · deps: T169.1
+  - AC: `hamzayogurtcuoglu/imux-plugins` with `notify/` (from `imux-notify`) and `reviewr/`
+    (from i-mux's `plugins/reviewr`, its README with the new address), a README listing them,
+    the MIT license, a CI running each folder's tests on Linux, macOS and Windows, the topics
+    `imux-plugin` and `imux-plugin-collection`, a description; commits by the owner's public
+    address. Both folders linked with `imux plugin link` without an error or a warning.
+- [ ] **T169.3 i-mux without plugins/** · S · D196 · deps: T169.2
+  - AC: `plugins/` removed, with `make plugins-test` (and `ci`'s use of it), CI's steps for it,
+    `TestBundledPlugins` and the e2e `TestReviewr` (and helpers only it used); `make ci` green.
+- [ ] **T169.4 Docs** · XS · deps: T169.3
+  - AC: docs/PLUGINS.md (the collection as the example; publishing a collection: the two
+    topics, a folder per plugin), GUIDE.md's Reviewr line, the CHANGELOG (Added: collections
+    in DISCOVER; Changed: Reviewr's address, installed again from it).
+
 ## M168: A symmetric rail (added 2026-12-13, at the owner's request)
 
 "Plugins" on the activity rail looked pushed left; the owner asked for the rail wider and every
@@ -1288,7 +1316,9 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     Reviewr; README and README.tr: a Plugins row in Features and in Documentation; the
     CHANGELOG's Unreleased: plugins, the Plugins view, `imux notify` / `choose` / `edit`,
     Reviewr.
-- [ ] **T166.9 i-mux's own plugins first in DISCOVER** · S · D192 · deps: T166.6, T166.7
+- [ ] ~~**T166.9 i-mux's own plugins first in DISCOVER** · S · D192 · deps: T166.6, T166.7~~
+  **Dropped (2026-12-13):** i-mux's plugins live in one repository, a collection DISCOVER lists
+  by its folders (D196, M169).
   - AC: DISCOVER lists first, marked as i-mux's, the plugins in i-mux's repository (`plugins/`:
     Reviewr), from a list built into i-mux: shown when no repository carries the topic, with no
     network and when GitHub's search is refused or limited; filtered by the search box's words;
