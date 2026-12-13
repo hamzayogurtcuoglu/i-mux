@@ -426,3 +426,51 @@ func TestReviewr(t *testing.T) {
 		t.Errorf("the comment was not cleared:\n%s", got)
 	}
 }
+
+// TestPluginsViewCollection (D196, T169.1): a collection on GitHub (a fake
+// one) shows each of its plugins as a row of its own in DISCOVER; a row's
+// click opens that plugin's dialog, and Install installs it from its
+// folder.
+func TestPluginsViewCollection(t *testing.T) {
+	g := plugintest.New(t)
+	man := func(id, name, desc string) plugintest.File {
+		return plugintest.File{Body: fmt.Sprintf(
+			"id = \"%s\"\nname = \"%s\"\nversion = \"0.3.0\"\ndescription = \"%s\"\n\n[[command]]\nid = \"go\"\ntitle = \"%s now\"\nin = \"background\"\nrun = [%s, \"-c\", \"exit 0\"]\n",
+			id, name, desc, name, tomlStr(posixShell()))}
+	}
+	g.Push("ann", "kit", "main", map[string]plugintest.File{
+		"README.md":              {Body: "# kit"},
+		"greet/imux-plugin.toml": man("greet", "Greet", "Greets the agent"),
+		"tidy/imux-plugin.toml":  man("tidy", "Tidy", "Tidies the project"),
+	})
+	g.Describe("ann", "kit", "Ann's plugins", 7, "imux-plugin", "imux-plugin-collection")
+	t.Setenv("IMUX_PLUGIN_GITHUB", g.URL) // the sidebars and imux plugin ask it
+	h := newH(t, sidebarConfig)
+	_, bar := h.startWithSidebar()
+	h.run("claude", 1)
+	c, _ := h.attach(140, 40)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+	time.Sleep(500 * time.Millisecond)
+
+	x, y := h.rowOf(bar, "📦")
+	c.Click(0, x, y)
+	h.rowOf(bar, "Tidies the project")
+	x, y = h.rowOf(bar, "ann/kit/greet")
+	if l := h.lineOf(bar, "ann/kit/greet"); !strings.Contains(l, "★ 7") {
+		t.Errorf("DISCOVER row %q", l)
+	}
+	mark := c.Mark()
+	c.Click(0, x, y)
+	c.waitScreenAfter(h, mark, "runs as you", 15*time.Second)
+	if !strings.Contains(stripANSI(c.Output()[mark:]), "Greet 0.3.0 (greet)") {
+		t.Errorf("the dialog: %q", stripANSI(c.Output()[mark:]))
+	}
+	c.Write("\r") // Install has the focus
+	c.waitScreenAfter(h, mark, "Installed Greet 0.3.0.", 15*time.Second)
+	time.Sleep(200 * time.Millisecond)
+	c.Write("\r") // Close
+	h.rowOf(bar, "INSTALLED 1")
+	if out := h.mustImux("plugin", "list"); !strings.Contains(out, "greet") || !strings.Contains(out, "ann/kit/greet@") || strings.Contains(out, "tidy") {
+		t.Errorf("plugin list: %q", out)
+	}
+}

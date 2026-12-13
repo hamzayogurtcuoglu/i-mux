@@ -1,5 +1,6 @@
 // Package plugintest is a fake GitHub for the plugins' tests (D191): the
-// API's repository, commit and tarball answers, and the search of a topic.
+// API's repository, commit, tree and tarball answers, the search of a
+// topic, and the raw host's files under /raw (D196).
 package plugintest
 
 import (
@@ -41,7 +42,9 @@ type GitHub struct {
 	*httptest.Server
 	mu       sync.Mutex
 	repos    map[string]*Repo
-	archives map[string][]byte // owner/repo@commit → its tarball
+	archives map[string][]byte          // owner/repo@commit → its tarball
+	files    map[string]map[string]File // owner/repo@commit → its files
+	untreed  map[string]bool            // owner/repo whose tree is refused
 	// Limited makes every request refused as GitHub's limit does.
 	Limited bool
 	// Requests are the paths asked for, in order.
@@ -51,7 +54,7 @@ type GitHub struct {
 
 // New starts a fake GitHub, closed with the test.
 func New(t testing.TB) *GitHub {
-	g := &GitHub{repos: map[string]*Repo{}, archives: map[string][]byte{}}
+	g := &GitHub{repos: map[string]*Repo{}, archives: map[string][]byte{}, files: map[string]map[string]File{}, untreed: map[string]bool{}}
 	g.Server = httptest.NewServer(http.HandlerFunc(g.serve))
 	t.Cleanup(g.Close)
 	return g
@@ -73,6 +76,7 @@ func (g *GitHub) Push(owner, repo, branch string, files map[string]File) string 
 	commit := hex.EncodeToString(sum[:])
 	r.refs[branch] = commit
 	g.archives[key+"@"+commit] = Tarball(owner+"-"+repo+"-"+commit[:7], files)
+	g.files[key+"@"+commit] = files
 	return commit
 }
 
@@ -99,6 +103,13 @@ func (g *GitHub) Describe(owner, repo, description string, stars int, topics ...
 	if len(topics) > 0 {
 		r.Topics = topics
 	}
+}
+
+// Untree makes owner/repo's tree an error, as a refused request is.
+func (g *GitHub) Untree(owner, repo string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.untreed[owner+"/"+repo] = true
 }
 
 // Asked is how many requests went to paths starting with prefix.
@@ -128,6 +139,10 @@ func (g *GitHub) serve(w http.ResponseWriter, req *http.Request) {
 		g.search(w, req)
 		return
 	}
+	if rest, ok := strings.CutPrefix(req.URL.Path, "/raw/"); ok {
+		g.raw(w, req, rest)
+		return
+	}
 	parts := strings.Split(strings.TrimPrefix(req.URL.Path, "/repos/"), "/")
 	if !strings.HasPrefix(req.URL.Path, "/repos/") || len(parts) < 2 {
 		http.NotFound(w, req)
@@ -152,6 +167,30 @@ func (g *GitHub) serve(w http.ResponseWriter, req *http.Request) {
 			return
 		}
 		writeJSON(w, map[string]any{"sha": commit})
+	case len(rest) >= 3 && rest[0] == "git" && rest[1] == "trees":
+		commit, ok := r.refs[strings.Join(rest[2:], "/")]
+		if !ok || g.untreed[parts[0]+"/"+parts[1]] {
+			http.NotFound(w, req)
+			return
+		}
+		paths := []string{}
+		for p := range g.files[parts[0]+"/"+parts[1]+"@"+commit] {
+			paths = append(paths, p)
+		}
+		slices.Sort(paths)
+		tree := []map[string]any{}
+		dirs := map[string]bool{}
+		for _, p := range paths {
+			segs := strings.Split(p, "/")
+			for k := 1; k < len(segs); k++ {
+				if d := strings.Join(segs[:k], "/"); !dirs[d] {
+					dirs[d] = true
+					tree = append(tree, map[string]any{"path": d, "type": "tree"})
+				}
+			}
+			tree = append(tree, map[string]any{"path": p, "type": "blob"})
+		}
+		writeJSON(w, map[string]any{"sha": commit, "tree": tree, "truncated": false})
 	case len(rest) == 2 && rest[0] == "tarball":
 		b, ok := g.archives[parts[0]+"/"+parts[1]+"@"+rest[1]]
 		if !ok {
@@ -163,6 +202,27 @@ func (g *GitHub) serve(w http.ResponseWriter, req *http.Request) {
 	default:
 		http.NotFound(w, req)
 	}
+}
+
+// raw answers /raw/<owner>/<repo>/<branch>/<path>: a file of the branch's
+// commit, as GitHub's raw host does.
+func (g *GitHub) raw(w http.ResponseWriter, req *http.Request, rest string) {
+	parts := strings.SplitN(rest, "/", 4)
+	if len(parts) < 4 {
+		http.NotFound(w, req)
+		return
+	}
+	r := g.repos[parts[0]+"/"+parts[1]]
+	if r == nil {
+		http.NotFound(w, req)
+		return
+	}
+	f, ok := g.files[parts[0]+"/"+parts[1]+"@"+r.refs[parts[2]]][parts[3]]
+	if !ok || f.Link != "" {
+		http.NotFound(w, req)
+		return
+	}
+	_, _ = w.Write([]byte(f.Body))
 }
 
 // search answers /search/repositories?q=topic:<t> [words], the most stars

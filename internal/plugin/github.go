@@ -29,13 +29,24 @@ const (
 // GitHub is where plugins are installed from: GitHub's API. Tests point it
 // at a fake (httptest); IMUX_PLUGIN_GITHUB does the same for the e2e
 // tests, as IMUX_UPDATE_URL does for updates.
-var GitHub = "https://api.github.com"
+var GitHub = apiGitHub
+
+const apiGitHub = "https://api.github.com"
 
 func githubBase() string {
 	if u := os.Getenv("IMUX_PLUGIN_GITHUB"); u != "" {
 		return strings.TrimRight(u, "/")
 	}
 	return GitHub
+}
+
+// rawBase is where a repository's files are read one by one (D196):
+// GitHub's raw host, or a fake GitHub's /raw.
+func rawBase() string {
+	if b := githubBase(); b != apiGitHub {
+		return b + "/raw"
+	}
+	return "https://raw.githubusercontent.com"
 }
 
 // Source is where a plugin is installed from: a GitHub repository and the

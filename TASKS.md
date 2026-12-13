@@ -1043,7 +1043,7 @@ slow (about a second).
 The owner's plugins are folders of `hamzayogurtcuoglu/imux-plugins`; DISCOVER lists a
 collection's plugins one by one; i-mux keeps no plugin (D196).
 
-- [ ] **T169.1 DISCOVER lists a collection's plugins** · M · D196
+- [x] **T169.1 DISCOVER lists a collection's plugins** · M · D196
   - AC: a found repository with the topic `imux-plugin-collection` (five a search at most) is
     read with one API request (its tree at its default branch) and its top folders'
     manifests from raw.githubusercontent.com (64 KB each, 50 folders at most); each becomes a
@@ -1052,6 +1052,15 @@ collection's plugins one by one; i-mux keeps no plugin (D196).
     that cannot be read leaves the repository's row. The fake GitHub serves trees and raw
     files. Unit tests: a collection's rows, the filter, a manifest that does not read, a tree
     refused, the cache; e2e: the Plugins view lists a collection's plugins and installs one.
+  - Status: `plugin.CollectionTopic`; `Found.Path` (`Name` is `owner/repo/folder`); `Search`
+    reads each item's topics and default branch, a collection through `collection` (the tree
+    with `?recursive=1`, the top folders with a manifest, `pluginFolder`; 30 s for it) and
+    `rawManifest` (`rawBase`: raw.githubusercontent.com, or a fake GitHub's `/raw`); the fake
+    GitHub keeps each commit's files and serves `git/trees` and `/raw`, `Untree` refuses a tree.
+    Tests: `TestSearchCollection` (the rows, their source, the words, a broken, a deeper and a
+    large manifest left out, kept with the search, a refused tree); e2e
+    `TestPluginsViewCollection` (two plugins of a collection listed, one installed from its
+    folder).
 - [ ] **T169.2 imux-plugins** · S · D196 · deps: T169.1
   - AC: `hamzayogurtcuoglu/imux-plugins` with `notify/` (from `imux-notify`) and `reviewr/`
     (from i-mux's `plugins/reviewr`, its README with the new address), a README listing them,

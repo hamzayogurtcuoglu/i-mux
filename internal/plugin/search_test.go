@@ -3,6 +3,8 @@ package plugin
 import (
 	"context"
 	"errors"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -83,5 +85,62 @@ func TestSearchKept(t *testing.T) {
 	}
 	if n := len(s.searches().Searches); n != maxSearches {
 		t.Fatalf("%d searches kept", n)
+	}
+}
+
+// TestSearchCollection (D196): a repository with the collection topic
+// lists its top folders' plugins, each with its manifest's description and
+// the repository's stars, installed from its folder; the search box's
+// words narrow them (all when none matches); a folder whose manifest does
+// not read, a deeper one and a large one are left out; a tree GitHub
+// refuses leaves the repository's row; a repository without the topic is
+// one row.
+func TestSearchCollection(t *testing.T) {
+	g, s := useGitHub(t)
+	man := func(id, name, desc string) plugintest.File {
+		return plugintest.File{Body: "id = \"" + id + "\"\nname = \"" + name + "\"\nversion = \"1.0.0\"\ndescription = \"" + desc + "\"\n"}
+	}
+	g.Push("ann", "imux-plugins", "main", map[string]plugintest.File{
+		"README.md":                  {Body: "# plugins"},
+		"notify/" + ManifestFile:     man("notify", "Notify", "A push notification on your phone"),
+		"notify/notify.py":           {Body: "print()"},
+		"reviewr/" + ManifestFile:    man("reviewr", "Reviewr", "Comment on an agent's changes"),
+		"broken/" + ManifestFile:     {Body: "id = \n"},
+		"large/" + ManifestFile:      {Body: "# " + strings.Repeat("x", maxRawManifest) + "\n" + man("large", "L", "l").Body},
+		"deep/x/" + ManifestFile:     man("deep", "Deep", "too deep"),
+		".github/workflows/test.yml": {Body: "on: push"},
+	})
+	g.Describe("ann", "imux-plugins", "Ann's plugins: phone notifications, reviews", 30, Topic, CollectionTopic)
+	g.Push("bob", "notes", "main", map[string]plugintest.File{ManifestFile: man("notes", "Notes", "Notes")})
+	g.Describe("bob", "notes", "Notes beside the agent, a push away", 90)
+	ctx := context.Background()
+	names := func(fs []Found) string {
+		var out []string
+		for _, f := range fs {
+			out = append(out, f.Name()+" "+strconv.Itoa(f.Stars)+" "+f.Description)
+		}
+		return strings.Join(out, " | ")
+	}
+	found, err := Search(ctx, "")
+	if want := "bob/notes 90 Notes beside the agent, a push away | ann/imux-plugins/notify 30 A push notification on your phone | ann/imux-plugins/reviewr 30 Comment on an agent's changes"; err != nil || names(found) != want {
+		t.Fatalf("found %q %v, want %q", names(found), err, want)
+	}
+	if src, err := ParseSource(found[1].Name()); err != nil || src.Sub != "notify" || src.Repo != "imux-plugins" {
+		t.Fatalf("source %+v %v", src, err)
+	}
+	if found, _ := Search(ctx, "PHONE"); names(found) != "ann/imux-plugins/notify 30 A push notification on your phone" {
+		t.Fatalf("phone: %q", names(found))
+	}
+	if found, _ := Search(ctx, "ann"); !strings.Contains(names(found), "notify") || !strings.Contains(names(found), "reviewr") {
+		t.Fatalf("the repository's own word: %q", names(found))
+	}
+	// Kept with the search's answer, as the rest.
+	if r := s.SearchNow(ctx, ""); len(r.Found) != 3 || s.Cached("").Found[2].Path != "reviewr" {
+		t.Fatalf("kept %+v", s.Cached(""))
+	}
+	// A tree that cannot be read: the repository's row.
+	g.Untree("ann", "imux-plugins")
+	if found, _ := Search(ctx, ""); names(found) != "bob/notes 90 Notes beside the agent, a push away | ann/imux-plugins 30 Ann's plugins: phone notifications, reviews" {
+		t.Fatalf("no tree: %q", names(found))
 	}
 }
