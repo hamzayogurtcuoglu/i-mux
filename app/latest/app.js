@@ -79,7 +79,6 @@ const T = {
   close: TR ? "Kapat" : "Close",
   close_confirm: TR ? "“%s” kapatılsın mı? Agent durur." : "Close “%s”? The agent stops.",
   new_agent: TR ? "Yeni agent" : "New agent",
-  cancel: TR ? "Vazgeç" : "Cancel",
   doing: TR ? "Yapılıyor…" : "Working on it…",
   done: TR ? "Tamam" : "Done",
   act_failed: TR ? "Olmadı" : "That did not work",
@@ -88,7 +87,7 @@ const T = {
   menu: TR ? "i-mux" : "i-mux",
   notifications: TR ? "Bildirimler" : "Notifications",
   notif_when: TR ? "Biri seni beklediğinde" : "When an agent needs you",
-  done: TR ? "İş bitince de bildir" : "Also when an agent finishes",
+  done_too: TR ? "İş bitince de bildir" : "Also when an agent finishes",
   lock: TR ? "Face ID / parmak izi kilidi" : "Face ID / fingerprint lock",
   approve_note: TR ? "İzin sorularına i-mux kendisi evet der" : "i-mux answers permission prompts with yes",
   notif_done: TR ? "Bildirimler açıldı" : "Notifications on",
@@ -126,6 +125,15 @@ const T = {
   terminal: TR ? "Terminal" : "Terminal",
   command: TR ? "Komut" : "Command",
   new_terminal: TR ? "Yeni terminal" : "New terminal",
+  env: TR ? "Ortam" : "Environment",
+  env_none: TR ? "yok" : "none",
+  env_in_use: TR ? "kullanımda" : "in use",
+  env_remove: TR ? "Ortamı kaldır" : "Remove the environment",
+  env_empty: TR ? "Ortam yok: bilgisayarda i-mux'un 🔑 Env görünümünden ekleyin." : "No environments: add one in i-mux's 🔑 Env view on the computer.",
+  env_ask: TR ? "“%a”, 🔑 %e ile yeniden başlatılsın mı? Konuşma devam eder." : "Restart “%a” with 🔑 %e? The conversation continues.",
+  env_ask_clear: TR ? "“%a”, 🔑 %e olmadan yeniden başlatılsın mı? Konuşma devam eder." : "Restart “%a” without 🔑 %e? The conversation continues.",
+  env_working: TR ? "Şu an çalışıyor: yaptığı iş yarıda kesilir." : "It is working: its current turn stops.",
+  env_gone: TR ? "Bu ortam artık yok" : "This environment is gone",
   files: TR ? "Dosyalar" : "Files",
   empty_folder: TR ? "Klasör boş" : "Empty folder",
   binary_file: TR ? "İkili dosya, gösterilmiyor" : "A binary file, not shown",
@@ -473,7 +481,7 @@ let projects = [], watching = null, lines = 0;
 let clis = [], manage = false; // the installed CLIs; whether the server acts (D116)
 // D117, D118: notifications, the lock, and what else the server offers.
 let vapid = "", pushOn = false, hasLock = false, locked = false;
-let approveOn = null, canChanges = false, canLimits = false, canFolders = false, canConv = false;
+let approveOn = null, canChanges = false, canLimits = false, canFolders = false, canConv = false, canEnvs = false;
 // The views over the list or a pane (changes, a diff, files, a file, git):
 // each a step back (D118, D119).
 const views = [];
@@ -510,6 +518,7 @@ function handle(m) {
     canLimits = !!m.limits;
     canFolders = !!m.folders;
     canConv = !!m.conversation;
+    canEnvs = !!m.envs; // an environment from the phone (D194)
     look = m.theme || null;
     applyTheme();
     if (views.length) return;
@@ -643,9 +652,10 @@ function ago(since) {
   return Math.floor(s / 86400) + T.day;
 }
 function stateText(a) {
-  if (a.cli === "shell") return a.cmd || T.terminal;
+  const env = a.env ? " · 🔑 " + a.env : ""; // the environment it runs with (D194)
+  if (a.cli === "shell") return (a.cmd || T.terminal) + env;
   const t = ago(a.since);
-  return T[stateOf(a)] + (t ? " · " + t : "");
+  return T[stateOf(a)] + (t ? " · " + t : "") + env;
 }
 // agents is every agent; all is them and the terminals (D119), as agents
 // with cli "shell".
@@ -655,7 +665,7 @@ function agents() {
   return out;
 }
 function shellsOf(p) {
-  return (p.shells || []).map((x) => ({ pane: x.pane, cli: "shell", name: x.name, cmd: x.cmd, state: "idle" }));
+  return (p.shells || []).map((x) => ({ pane: x.pane, cli: "shell", name: x.name, cmd: x.cmd, env: x.env, state: "idle" }));
 }
 function all() {
   const out = [];
@@ -1267,6 +1277,9 @@ function agentMenu(p, a) {
       label: c.name, mark: c.id, run: () => act({ act: "switch", pane: a.pane, cli: c.id }),
     })) });
   }
+  if (canEnvs) {
+    sections.push({ items: [{ label: "🔑  " + T.env, note: a.env || T.env_none, run: () => envMenu(p, a) }] });
+  }
   sections.push({ items: [
     { label: T.rename, run: () => {
       const name = prompt(T.rename_prompt, a.name || label(a));
@@ -1289,14 +1302,41 @@ function newAgentMenu(p) {
     { items: [{ label: T.new_terminal, mark: "shell", run: () => newTerminal(p) }] },
   ]);
 }
-// act asks the server to do it; true when it did.
-async function act(what) {
+// act asks the server to do it; true when it did. why: what to say for
+// an answer of the action's own (status → text).
+async function act(what, why) {
   toast(T.doing, 30000);
   const code = await cmd(Object.assign({ op: "act" }, what));
   if (code === 204) { toast(T.done); return true; }
   if (code === 423) { connect(); return false; }
-  toast(code === 0 ? T.send_offline : code === 403 ? T.send_readonly : code === 404 ? T.send_gone : T.act_failed);
+  toast((why && why[code]) || (code === 0 ? T.send_offline : code === 403 ? T.send_readonly : code === 404 ? T.send_gone : T.act_failed));
   return false;
+}
+
+// --- D194: an environment, by name, from the phone ---------------------------
+// envMenu lists the computer's environments, by name only (their values
+// never leave it), the one the pane runs with marked.
+async function envMenu(p, a) {
+  const [code, m] = await cmdReply({ op: "envs" });
+  if (code === 423) { connect(); return; }
+  if (code !== 200 || !m) { toast(code === 0 ? T.send_offline : code === 403 ? T.send_readonly : T.act_failed); return; }
+  const names = Array.isArray(m.envs) ? m.envs : [];
+  const sections = [{ items: names.length
+    ? names.map((n) => ({ label: "🔑  " + n, note: n === a.env ? T.env_in_use : "", on: n === a.env, run: () => applyEnv(p, a, n) }))
+    : [{ label: T.env_empty, disabled: true }] }];
+  if (a.env) sections.push({ items: [{ label: T.env_remove, danger: true, run: () => applyEnv(p, a, "") }] });
+  openSheet("🔑 " + label(a) + " · " + p.name, sections);
+}
+// applyEnv gives the pane environment name ("" removes its own): an agent
+// restarts with it, so it asks first, as the computer does (D84).
+function applyEnv(p, a, name) {
+  if (a.cli !== "shell") {
+    const who = label(a) + " · " + p.name;
+    let q = (name ? T.env_ask : T.env_ask_clear).replace("%e", () => name || a.env).replace("%a", () => who);
+    if (stateOf(a) === "working") q += "\n\n" + T.env_working;
+    if (!confirm(q)) return;
+  }
+  act({ act: "env", pane: a.pane, name }, { 422: T.env_gone });
 }
 
 // --- D116: the hints, once ---------------------------------------------------
@@ -1349,7 +1389,7 @@ function appMenu() {
     items.push(why
       ? { label: T.notifications, note: why, toggle: true, disabled: true }
       : { label: T.notifications, note: T.notif_when, toggle: true, on: pushOn, run: () => (pushOn ? pushOff() : pushOnNow()) });
-    if (!why && pushOn) items.push({ label: T.done, toggle: true, on: !(me && me.noDone), run: toggleDone });
+    if (!why && pushOn) items.push({ label: T.done_too, toggle: true, on: !(me && me.noDone), run: toggleDone });
   }
   const lw = lockSupport();
   items.push(lw && !hasLock
