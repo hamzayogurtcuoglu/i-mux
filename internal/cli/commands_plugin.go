@@ -9,14 +9,15 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/plugindialog"
 )
 
-const pluginUsage = "plugin [list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id> | run <id> <command> [--pane P]]"
+const pluginUsage = "plugin [list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id> | run <id> <command> [--pane P] | dialog [<source>] [--id ID | --update ID | --link] | menu <id>]"
 
 func init() {
 	register(&command{
 		Name:    "plugin",
-		Args:    "[list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id> | run <id> <command> [--pane P]]",
+		Args:    "[list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id> | run <id> <command> [--pane P] | dialog [<source>] [--id ID | --update ID | --link] | menu <id>]",
 		Summary: "cmd.plugin",
 		Run:     runPlugin,
 	})
@@ -32,7 +33,10 @@ func runPlugin(e *Env, args []string) error {
 	ref := fl.String("ref", "", "install: the branch, tag or commit (the default branch when absent)")
 	yes := fl.Bool("yes", false, "install, update: without asking")
 	paneF := fl.String("pane", "", "run: the pane it runs for")
-	clientF := fl.String("client", "", "run: the client its popup shows on")
+	clientF := fl.String("client", "", "run, menu: the client its popup or menu shows on")
+	idF := fl.String("id", "", "dialog: an installed plugin's details")
+	updateF := fl.String("update", "", "dialog: an installed plugin's newer commit, with Update")
+	linkF := fl.Bool("link", false, "dialog: a GitHub address asked first")
 	pos, err := parseFlags(fl, args)
 	if err != nil {
 		return err
@@ -66,6 +70,31 @@ func runPlugin(e *Env, args []string) error {
 		return pluginInstall(e, s, source, *ref, *yes)
 	case "update":
 		return pluginUpdate(e, s, pos[1:], *yes)
+	case "dialog":
+		what, arg := "", ""
+		n := 0
+		if len(pos) == 2 {
+			what, arg, n = plugindialog.ForSource, pos[1], n+1
+		}
+		if *idF != "" {
+			what, arg, n = plugindialog.ForInstalled, *idF, n+1
+		}
+		if *updateF != "" {
+			what, arg, n = plugindialog.ForUpdate, *updateF, n+1
+		}
+		if *linkF {
+			what, n = plugindialog.ForLink, n+1
+		}
+		if n != 1 || len(pos) > 2 {
+			return usage
+		}
+		return pluginDialog(e, s, what, arg)
+	case "menu", "confirm-rm":
+		id, err := one()
+		if err != nil {
+			return err
+		}
+		return pluginMenu(e, id, *clientF, pos[0] == "confirm-rm")
 	case "run":
 		if len(pos) != 3 {
 			return usage

@@ -405,8 +405,8 @@ func (s *Store) Install(st *Staged) (Plugin, error) {
 	if err != nil {
 		return Plugin{}, err
 	}
-	if ok && (old.Linked != "" || old.Source != st.Source.String()) {
-		return Plugin{}, fmt.Errorf("a plugin %q is installed already (from %s): remove it first", id, old.From())
+	if err := clash(st, old, ok); err != nil {
+		return Plugin{}, err
 	}
 	dst := s.Dir(id)
 	aside := ""
@@ -434,6 +434,23 @@ func (s *Store) Install(st *Staged) (Plugin, error) {
 		return Plugin{}, err
 	}
 	return s.read(r), nil
+}
+
+// Clash is why st is not installed over the plugin of its id: a linked
+// one, or one from another source (nil: it can be).
+func (s *Store) Clash(st *Staged) error {
+	old, ok, err := s.Get(st.Manifest.ID)
+	if err != nil {
+		return err
+	}
+	return clash(st, old, ok)
+}
+
+func clash(st *Staged, old Plugin, ok bool) error {
+	if ok && (old.Linked != "" || old.Source != st.Source.String()) {
+		return fmt.Errorf("a plugin %q is installed already (from %s): remove it first", st.Manifest.ID, old.From())
+	}
+	return nil
 }
 
 // FetchUpdate downloads the newest commit of installed plugin id's ref and

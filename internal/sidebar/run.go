@@ -81,6 +81,9 @@ type sidebar struct {
 	find    SearchState // the Search view (D140)
 	findRun searchRun
 
+	plug    PluginsState // the Plugins view's box and DISCOVER (D192)
+	plugRun pluginsRun
+
 	geom  Geom          // the pane and window as last seen (a drag changes only the width)
 	saveT *time.Timer   // saves a dragged width when the drag rests
 	save  chan struct{} // ... by sending here
@@ -197,6 +200,7 @@ func Run(ctx context.Context, o Options) error {
 	defer fresh.Stop()
 	s.find.Focus = -1
 	s.findRun.ensure()
+	s.plugRun.ensure()
 	if s.redraw(ctx) {
 		return nil
 	}
@@ -259,9 +263,19 @@ func Run(ctx context.Context, o Options) error {
 			s.tookReplace(ctx, res)
 			s.draw()
 			continue
+		case g := <-s.plugRun.due:
+			if g == s.plugRun.gen {
+				s.startPlugins()
+				s.draw()
+			}
+			continue
+		case res := <-s.plugRun.found:
+			s.takePlugins(res)
+			s.draw()
+			continue
 		case a := <-s.clicks:
 			s.do(ctx, a)
-			if s.box.Focused || s.find.Focus >= 0 {
+			if s.box.Focused || s.find.Focus >= 0 || s.plug.Focus {
 				// The click left the cursor in a box (the commit box, Search's
 				// boxes, kept by their own buttons): the sidebar takes the keys,
 				// as a press on it no longer does (D186).
@@ -319,7 +333,7 @@ var navKeys = map[string]bool{"up": true, "k": true, "down": true, "j": true, "t
 // to gather either (D184): a gather waits for the engine, the disk, git
 // and the agents' lookups, and the next notch waited for it.
 func (s *sidebar) gatherFor(ev Event) (gather, paint bool) {
-	typing := s.box.Focused && (ev.Kind == EvKey || ev.Kind == EvPaste) || s.searchTyping(ev)
+	typing := s.box.Focused && (ev.Kind == EvKey || ev.Kind == EvPaste) || s.searchTyping(ev) || s.pluginsTyping(ev)
 	switch {
 	case ev.Kind == EvMove || ev.Kind == EvRightClick || ev.Kind == EvDrag || ev.Kind == EvRelease || ev.Kind == EvScroll:
 	case ev.Kind == EvClick || ev.Kind == EvFocus || typing:
@@ -371,6 +385,7 @@ func (s *sidebar) redraw(ctx context.Context) bool {
 	s.model, s.win = m, w
 	s.syncBox(ctx)
 	s.syncSearch(ctx)
+	s.syncPlugins()
 	s.keepVisible()
 	s.draw()
 	return false
@@ -430,6 +445,7 @@ func (s *sidebar) draw() {
 	s.model.Selected, s.model.Tip, s.model.Commit = s.selected, "", s.box
 	s.find.Hot = s.hotRow()
 	s.model.Search = s.find
+	s.model.Plugins = s.plug
 	s.model.HotFile = s.hotFile()
 	s.screen = Render(s.model, s.win.Width, s.win.Height, s.sel)
 	if hot, file := s.hotRow(), s.hotFile(); hot != s.find.Hot || file != s.model.HotFile {
@@ -453,7 +469,7 @@ func (s *sidebar) draw() {
 		s.model.Tip = tip
 		s.screen = Render(s.model, s.win.Width, s.win.Height, s.sel)
 	}
-	if k := s.screen.ActionOf(it).Kind; it != NoItem && it != s.sel && k != ActCommitBox && k != ActSearchBox {
+	if k := s.screen.ActionOf(it).Kind; it != NoItem && it != s.sel && k != ActCommitBox && k != ActSearchBox && k != ActPluginBox {
 		Paint(s.screen, it, hoverBg, s.win.Width) // a box keeps its field's look
 	}
 	f := Frame(s.screen, s.win.Width, s.win.Height)
@@ -470,7 +486,7 @@ func (s *sidebar) draw() {
 func isMenu(k ActionKind) bool {
 	switch k {
 	case ActFileMenu, ActSkillMenu, ActProjectMenu, ActAgentMenu, ActSettings, ActSCMMenuAt, ActAutoMenu, ActMachineMenu, ActEnvMenu, ActMCPMenu,
-		ActEditorMenu, ActEditorMore, ActDeviceMenu, ActMachineAdd:
+		ActEditorMenu, ActEditorMore, ActDeviceMenu, ActMachineAdd, ActPluginMenu:
 		return true
 	}
 	return false
@@ -583,6 +599,7 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 	if ev.Kind == EvFocus {
 		s.box.Away = ev.Key == "out" // no cursor in the box while the pane has no focus
 		s.find.Away = s.box.Away
+		s.plug.Away = s.box.Away
 		return
 	}
 	if s.box.Focused && (ev.Kind == EvKey || ev.Kind == EvPaste) {
@@ -591,6 +608,10 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 	}
 	if s.searchTyping(ev) {
 		s.searchKey(ctx, ev)
+		return
+	}
+	if s.pluginsTyping(ev) {
+		s.pluginsKey(ev)
 		return
 	}
 	if s.model.View == ViewSearch && ev.Kind == EvKey && s.searchListKey(ev.Key) {
@@ -654,8 +675,13 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 			menu = a
 		case ActEnvApply, ActEnvMenu:
 			menu = Action{Kind: ActEnvMenu, Path: a.Path}
-		case ActMCPMenu, ActDeviceMenu:
+		case ActMCPMenu, ActDeviceMenu, ActPluginMenu:
 			menu = a
+		case ActPluginOpen:
+			if a.Section != "installed" {
+				return
+			}
+			menu = Action{Kind: ActPluginMenu, Path: a.Path}
 		case ActToggleDir:
 			menu = Action{Kind: ActFileMenu, Path: a.Path, Section: MenuFolder}
 			s.selected = a.Path
@@ -736,7 +762,13 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 			s.takeKeys(ctx)
 			return
 		}
+		if a.Kind == ActPluginBox {
+			s.pluginsBoxClick(a, ev.X)
+			s.takeKeys(ctx)
+			return
+		}
 		s.box.Focused = false // a click elsewhere: the cursor leaves the box
+		s.plug.Focus = false
 		if !keepsSearchFocus(a) {
 			s.find.Focus = -1
 		}
@@ -1155,6 +1187,24 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 		return
 	case ActSearchDo:
 		s.searchDo(ctx, a)
+		return
+	case ActPluginBox:
+		s.plug.Focus, s.plug.Away = true, false // Enter on it (the keyboard selection)
+		return
+	case ActPluginOpen:
+		// A plugin's details (D192): an installed one's, or one GitHub's
+		// search found, downloaded to show it, with Install.
+		args := []string{"plugin", "dialog", a.Path}
+		if a.Section == "installed" {
+			args = []string{"plugin", "dialog", "--id", a.Path}
+		}
+		s.popup(client, PluginDialogW, PluginDialogH, args...)
+		return
+	case ActPluginLink:
+		s.popup(client, PluginDialogW, PluginDialogH, "plugin", "dialog", "--link")
+		return
+	case ActPluginMenu:
+		s.spawn(append([]string{"plugin", "menu", a.Path}, clientArgs(client)...))
 		return
 	case ActSearchBox:
 		s.find.Focus, s.find.Away = boxQuery, false // Enter on it (the keyboard selection)

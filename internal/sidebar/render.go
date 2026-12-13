@@ -76,6 +76,10 @@ const (
 	ActEditorAll                 // ... the title's buttons: operation Section in every editor pane
 	ActEditorMore                // ... "+N more…": a menu of the files the section has no room for
 	ActEditorFocus               // ... a group's row: focus editor pane Pane
+	ActPluginBox                 // the Plugins view: the cursor into its search box, where clicked (Section "first rune:column") (D192)
+	ActPluginOpen                // ... the details of plugin Path (Section "installed": its id; "found": owner/repo) in a dialog
+	ActPluginMenu                // ... the menu of installed plugin Path (⋯)
+	ActPluginLink                // ... Install from a link…: the dialog asks for a GitHub address
 )
 
 // Action is a row's action.
@@ -871,6 +875,8 @@ func Render(m Model, w, h int, sel Item) Screen {
 		content, list = renderEnv(m, cw, h)
 	case ViewMCP:
 		content, list = renderMCP(m, cw, h)
+	case ViewPlugins:
+		content, list = renderPlugins(m, cw, h)
 	case ViewSearch:
 		content, list = renderSearch(m, cw, h)
 	default:

@@ -208,8 +208,12 @@ type Model struct {
 	Envs      []EnvRow        // the environments (Env view, D84)
 	MCP       []MCPRow        // every CLI's MCP servers (MCP view, D123)
 	MCPCLIs   []string        // the installed CLIs, the MCP view's columns
-	TargetEnv string          // the target pane's environment (@imux_env)
-	AutoRoot  string          // the Scheduler's project root
+	// PluginRows are the installed plugins, Plugins the view's box and
+	// DISCOVER (Plugins view, D192).
+	PluginRows []PluginRow
+	Plugins    PluginsState
+	TargetEnv  string // the target pane's environment (@imux_env)
+	AutoRoot   string // the Scheduler's project root
 	// AutoRunning counts the scheduled runs going on, in every project (the
 	// rail's badge).
 	AutoRunning int
@@ -506,7 +510,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		win.SearchIn, win.SearchSaved = strings.TrimSpace(rows[0][21]), strings.TrimSpace(rows[0][22])
 		if v := rows[0][9]; v == "skills" {
 			view = ViewAuto // the Skills view went into Jobs (v0.56, D66)
-		} else if v == ViewExplorer || v == ViewSearch || v == ViewChanges || v == ViewAuto || v == ViewRemote || v == ViewEnv || v == ViewMCP {
+		} else if v == ViewExplorer || v == ViewSearch || v == ViewChanges || v == ViewAuto || v == ViewRemote || v == ViewEnv || v == ViewMCP || v == ViewPlugins {
 			view = v
 		}
 		closed, program = rows[0][10] == "1", rows[0][11]
@@ -868,6 +872,9 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	}
 	if m.View == ViewMCP {
 		m.MCP, m.MCPCLIs = gatherMCP(s.Cfg, bins, cwd)
+	}
+	if m.View == ViewPlugins {
+		m.PluginRows = gatherPlugins()
 	}
 	return m, win, nil
 }

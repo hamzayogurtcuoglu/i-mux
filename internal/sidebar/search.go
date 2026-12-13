@@ -715,18 +715,23 @@ func (s *sidebar) searchBoxClick(a Action, x int) {
 		return
 	}
 	f.Focus, f.Away, f.Confirm = b, false, false
-	fl := &f.Box[b]
-	fl.All = false
-	c, used := min(max(start, 0), len(fl.Text)), 0
-	for c < len(fl.Text) {
-		w := runeWidth(fl.Text[c])
+	f.Box[b].clickAt(start, x0, x)
+}
+
+// clickAt puts the cursor where column x was clicked (the sidebar's, from
+// 1): start is the first rune shown, x0 the column the text starts at.
+func (f *Field) clickAt(start, x0, x int) {
+	f.All = false
+	c, used := min(max(start, 0), len(f.Text)), 0
+	for c < len(f.Text) {
+		w := runeWidth(f.Text[c])
 		if used+w > x-1-x0 {
 			break
 		}
 		used += w
 		c++
 	}
-	fl.Cursor = c
+	f.Cursor = c
 }
 
 // openMatch opens a match where it is (a's Section "line:col:len"): in the

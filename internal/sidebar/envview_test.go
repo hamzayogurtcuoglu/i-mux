@@ -18,7 +18,7 @@ import (
 func TestEnvView(t *testing.T) {
 	i18n.SetLocale("en")
 	top, _ := railItems(IconsEmoji)
-	if it := top[len(top)-2]; it.view != ViewEnv || it.icon != "🔑" {
+	if it := top[len(top)-3]; it.view != ViewEnv || it.icon != "🔑" {
 		t.Fatalf("Env's rail item %+v", it)
 	}
 	m := Model{View: ViewEnv, Icons: IconsEmoji, Target: "%1", TargetEnv: "glm", Panes: []PaneRow{

@@ -1146,7 +1146,7 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     `IMUX_PLUGIN_TERM=1` and clears it for the others. Tests: `TestWaiting`, `TestChosen`,
     `TestChoose`, `TestNotify`, `TestChooseCommand`, `TestReadChoices`, `TestEditFile`,
     `TestArgvAndEnviron`; e2e `TestPluginChooseAndEdit`.
-- [ ] **T166.6 The Plugins view** · L · D192 · deps: T166.2
+- [x] **T166.6 The Plugins view** · L · D192 · deps: T166.2
   - AC: the rail's Plugins view as D192 says: the search box, INSTALLED with ⋯ (Disable /
     Enable, Update, Remove, asked first), DISCOVER from GitHub's search for the topic
     `imux-plugin` (kept 10 minutes; its limit said as such), a row's details dialog with
@@ -1160,6 +1160,23 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     `internal/plugindialog` (`imux plugin dialog [<source>] [--id ID | --update ID |
     --link]`: download, details, Install / Update and Cancel, then closed); the ⋯ menu
     `imux plugin menu <id>` (Details…, Disable / Enable, Update, Remove… asked).
+  - Status: `plugin.Search`, `SearchKey`, `Store.SearchNow` / `Cached` / `Lookup` (`Searched`:
+    the answer, GitHub's limit or the error, `Fresh` for 10 minutes; 20 searches kept, a stopped
+    one not at all); the rail's 📦 (`ViewPlugins`, `renderPlugins`: the title's 🔗, the box on
+    `fieldCell` and `Field.clickAt`, shared with Search's boxes; INSTALLED rows with ⋯ and a
+    right-click, DISCOVER rows with ★ or "installed"); `pluginsRun` (each key a timer of
+    `PluginSearchAfter`, 600 ms, the newest one searching; one search at a time, in the
+    background, its answer to the loop); `internal/plugindialog` (stages link, fetching,
+    details, installing, done or error; Install, Update, Cancel, Close, Next, Back; details
+    scrolled; closed 2.5 s after it installed; closing stops a download and removes it);
+    `imux plugin dialog` (`pluginBackend`: `pluginAbout`, the lines `imux plugin install`
+    prints too, `Store.Clash` refusing one whose id another source has before Install) and
+    `imux plugin menu` / `confirm-rm` (`workspace.PluginRowMenu`, `PluginRemoveMenu`); a change
+    refreshes the sidebars (`pluginChanged`). Tests: `TestSearch`, `TestSearchKept`,
+    `TestInstallRefusesAnotherSource`, `TestPluginsView`, `TestPluginsSearch`, the dialog's
+    `TestDialog*`, `TestPluginDialogBackend`, `TestPluginDialogCommand`, `TestPluginRowMenu`;
+    e2e `TestPluginsView` (found on a fake GitHub, installed from the dialog, in the Plugins…
+    Quick Pick, removed from its menu).
 - [ ] **T166.7 reviewr** · M · D193 · deps: T166.3, T166.5
   - AC: `plugins/reviewr` with its manifest, README and Python 3 program: **Review changes**
     and **Send review** as D193 says. Its tests (Python's unittest) run in CI where Python 3 is;

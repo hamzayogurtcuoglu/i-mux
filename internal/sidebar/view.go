@@ -22,6 +22,7 @@ const (
 	ViewRemote   = "remote"   // this computer from elsewhere, and other computers over SSH (D155, D74)
 	ViewEnv      = "env"      // the environments a pane runs with (D84)
 	ViewMCP      = "mcp"      // every CLI's MCP servers (D123)
+	ViewPlugins  = "plugins"  // plugins installed and found on GitHub (D192)
 	OptView      = "@imux_view"
 	// OptClosed is "1" while the panel is closed (§9.3 "Closing the side
 	// panel"): the sidebar is only the rail.
@@ -327,13 +328,13 @@ const (
 )
 
 // railIcons are the rail's icons per theme: agents, files, search, git,
-// limits, help, settings, jobs, remote (D155), env, MCP. Nerd Font
-// codicons (v3): hubot, files, search, source_control, dashboard, question,
-// settings-gear, watch, remote-explorer, key and plug (every Nerd Font v3
-// has it; codicon mcp is newer).
-var railIcons = map[string][11]string{
-	IconsNerd:  {"\ueb08", "\ueaf0", "\uea6d", "\uea68", "\ueacd", "\ueb32", "\ueb51", "\ueb7c", "\ueb39", "\ueb11", "\ueb2d"},
-	IconsEmoji: {"🤖", "📁", "🔍", "🔀", "📊", "❓", "🔧", "⏰", "📡", "🔑", "🔌"},
+// limits, help, settings, jobs, remote (D155), env, MCP, plugins (D192).
+// Nerd Font codicons (v3): hubot, files, search, source_control,
+// dashboard, question, settings-gear, watch, remote-explorer, key, plug
+// (every Nerd Font v3 has it; codicon mcp is newer) and package.
+var railIcons = map[string][12]string{
+	IconsNerd:  {"\ueb08", "\ueaf0", "\uea6d", "\uea68", "\ueacd", "\ueb32", "\ueb51", "\ueb7c", "\ueb39", "\ueb11", "\ueb2d", "\ueb29"},
+	IconsEmoji: {"🤖", "📁", "🔍", "🔀", "📊", "❓", "🔧", "⏰", "📡", "🔑", "🔌", "📦"},
 }
 
 // railItems are the rail's icons: the views at the top, then the bottom
@@ -351,6 +352,7 @@ func railItems(theme string) (top, bottom []railItem) {
 		{icon: ic[7], label: "rail.schedule", view: ViewAuto},
 		{icon: ic[9], label: "rail.env", view: ViewEnv},
 		{icon: ic[10], label: "rail.mcp", view: ViewMCP},
+		{icon: ic[11], label: "rail.plugins", view: ViewPlugins},
 	}, []railItem{
 		{icon: ic[8], label: "rail.remote", view: ViewRemote}, // D155: what was Phone
 

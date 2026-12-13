@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin/plugintest"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
@@ -237,4 +238,68 @@ mv "$1.tmp" "$1"
 		s := h.screen(ed)
 		return strings.Contains(s, "notes.txt") && strings.Contains(s, "three") && strings.Contains(s, "Ln 3")
 	})
+}
+
+// TestPluginsView (D192, T166.6): the Plugins view (📦 on the rail) finds a
+// plugin on GitHub (a fake one), its click opens the dialog with what it
+// runs, Install installs it: INSTALLED shows it, the Plugins… Quick Pick
+// has its command; its right-click menu's Remove…, asked, removes it.
+func TestPluginsView(t *testing.T) {
+	g := plugintest.New(t)
+	g.Push("acme", "hello", "main", map[string]plugintest.File{"imux-plugin.toml": {Body: fmt.Sprintf(
+		"id = \"hello\"\nname = \"Hello\"\nversion = \"1.2.0\"\ndescription = \"Greets the agent\"\n\n[[command]]\nid = \"greet\"\ntitle = \"Greet the agent\"\nin = \"background\"\nrun = [%s, \"-c\", \"exit 0\"]\n",
+		tomlStr(posixShell()))}})
+	g.Describe("acme", "hello", "Greets the agent", 12)
+	t.Setenv("IMUX_PLUGIN_GITHUB", g.URL) // the sidebars and imux plugin ask it
+	h := newH(t, sidebarConfig)
+	pane, bar := h.startWithSidebar()
+	h.run("claude", 1)
+	c, client := h.attach(140, 40)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+	time.Sleep(500 * time.Millisecond)
+
+	x, y := h.rowOf(bar, "📦")
+	c.Click(0, x, y)
+	h.rowOf(bar, "INSTALLED 0")
+	x, y = h.rowOf(bar, "acme/hello")
+	if l := h.lineOf(bar, "acme/hello"); !strings.Contains(l, "★ 12") {
+		t.Errorf("DISCOVER row %q", l)
+	}
+	mark := c.Mark()
+	c.Click(0, x, y)
+	c.waitScreenAfter(h, mark, "runs as you", 15*time.Second)
+	for _, want := range []string{"Hello 1.2.0 (hello)", "Greet the agent", "Install"} {
+		if !strings.Contains(stripANSI(c.Output()[mark:]), want) {
+			t.Errorf("the dialog lacks %q", want)
+		}
+	}
+	c.Write("\r") // Install has the focus
+	c.waitScreenAfter(h, mark, "Installed Hello 1.2.0.", 15*time.Second)
+	time.Sleep(200 * time.Millisecond)
+	c.Write("\r") // Close
+	h.rowOf(bar, "INSTALLED 1")
+	h.rowOf(bar, "✓ installed")
+	if out := h.mustImux("plugin", "list"); !strings.Contains(out, "hello") || !strings.Contains(out, "acme/hello@") {
+		t.Errorf("plugin list: %q", out)
+	}
+	mark = c.Mark()
+	h.mustImux("__menu", "--plugins", "--pane", pane, "--client", client)
+	c.waitScreenAfter(h, mark, "Greet the agent", 10*time.Second)
+	c.Write("\x1b")
+	time.Sleep(500 * time.Millisecond)
+
+	// Its right-click: Remove…, asked first.
+	x, y = h.rowOf(bar, "Hello 1.2.0")
+	mark = c.Mark()
+	c.Click(2, x, y)
+	c.waitScreenAfter(h, mark, "Remove…", 10*time.Second)
+	time.Sleep(300 * time.Millisecond)
+	c.Write("x")
+	c.waitScreenAfter(h, mark, "Remove plugin hello?", 10*time.Second)
+	time.Sleep(300 * time.Millisecond)
+	c.Write("y")
+	h.rowOf(bar, "INSTALLED 0")
+	if out := h.mustImux("plugin", "list"); strings.Contains(out, "acme/hello") {
+		t.Errorf("still listed: %q", out)
+	}
 }

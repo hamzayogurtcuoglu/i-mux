@@ -30,7 +30,7 @@ func TestRemoteView(t *testing.T) {
 	for _, it := range append(top, bottom...) {
 		views = append(views, it.label)
 	}
-	if strings.Join(views, " ") != "rail.agents rail.files rail.search rail.git rail.schedule rail.env rail.mcp rail.remote rail.limits rail.settings rail.help" {
+	if strings.Join(views, " ") != "rail.agents rail.files rail.search rail.git rail.schedule rail.env rail.mcp rail.plugins rail.remote rail.limits rail.settings rail.help" {
 		t.Fatalf("rail %v", views)
 	}
 	if bottom[0].view != ViewRemote {

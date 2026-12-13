@@ -18,6 +18,7 @@ type Icons struct {
 	Clear, Expand                 string // the Search view's title: Clear Search Results, Expand All (D140)
 	Replace, ReplaceAll, Dismiss  string // ... and its rows' buttons
 	SaveAll, CloseAll             string // OPEN FILES' title (D142)
+	Link                          string // the Plugins view's Install from a link… (D192)
 }
 
 var buttonIcons = map[string]Icons{
@@ -26,7 +27,7 @@ var buttonIcons = map[string]Icons{
 	// history, search, sparkle (Nerd Fonts 3.2+), go-to-file, ellipsis,
 	// cloud-upload, play, debug-stop, extensions, hubot, new-file,
 	// new-folder, collapse-all, clear-all, expand-all, replace,
-	// replace-all, close, save-all, close-all.
+	// replace-all, close, save-all, close-all, link.
 	IconsNerd: {
 		Add: "\uea60", Remove: "\ueb3b", Discard: "\ueae2", Refresh: "\ueb37",
 		Pull: "\uea9a", Push: "\ueaa1", Sync: "\uea77", Commit: "\ueab2",
@@ -36,7 +37,7 @@ var buttonIcons = map[string]Icons{
 		Run: "\ueb2c", Stop: "\uead7", Skill: "\ueae6", Robot: "\ueb08",
 		NewFile: "\uea7f", NewFolder: "\uea80", Collapse: "\ueac5",
 		Clear: "\ueabf", Expand: "\ueb95", Replace: "\ueb3d", ReplaceAll: "\ueb3c", Dismiss: "\uea76",
-		SaveAll: "\ueb4a", CloseAll: "\ueac1",
+		SaveAll: "\ueb4a", CloseAll: "\ueac1", Link: "\ueb15",
 	},
 	IconsEmoji: {
 		Add: "➕", Remove: "➖", Discard: "⏪", Refresh: "🔄",
@@ -47,7 +48,7 @@ var buttonIcons = map[string]Icons{
 		Run: "🚀", Stop: "🛑", Skill: "🧩", Robot: "🤖",
 		NewFile: "📝", NewFolder: "📁", Collapse: "⊟",
 		Clear: "🧹", Expand: "⊞", Replace: "↪", ReplaceAll: "⇉", Dismiss: "×",
-		SaveAll: "💾", CloseAll: "⊠",
+		SaveAll: "💾", CloseAll: "⊠", Link: "🔗",
 	},
 }
 

@@ -8,17 +8,17 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/mcpconf"
 )
 
-// TestMCPView (D123): MCP is the rail's last view, with the plug; a column
+// TestMCPView (D123): MCP is the rail's view before Plugins, with the plug; a column
 // per installed CLI; i-mux's own row first as "i-mux agents"; ✓, ○ and –
 // under each CLI; a project's row marked; every row a click to its menu
 // and as wide as the sidebar.
 func TestMCPView(t *testing.T) {
 	i18n.SetLocale("en")
 	top, _ := railItems(IconsEmoji)
-	if it := top[len(top)-1]; it.view != ViewMCP || it.icon != "🔌" {
-		t.Fatalf("last rail item %+v", it)
+	if it := top[len(top)-2]; it.view != ViewMCP || it.icon != "🔌" {
+		t.Fatalf("MCP's rail item %+v", it)
 	}
-	if nerd, _ := railItems(IconsNerd); nerd[len(nerd)-1].icon != "" {
+	if nerd, _ := railItems(IconsNerd); nerd[len(nerd)-2].icon != "" {
 		t.Fatal("the Nerd Font icon is not codicon plug")
 	}
 	m := Model{View: ViewMCP, Icons: IconsEmoji, MCPCLIs: []string{mcpconf.Claude, mcpconf.Codex, mcpconf.OpenCode}, MCP: []MCPRow{

@@ -1,0 +1,237 @@
+package sidebar
+
+import (
+	"bytes"
+	"context"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin/plugintest"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
+)
+
+// TestPluginsView (D192): Plugins is the rail's last view, with the
+// package; PLUGINS and 🔗, the search box, INSTALLED (version, off, ⚠, ⋯)
+// filtered by the box, DISCOVER (★ and the stars, "installed", the
+// description under) or what GitHub said instead, Install from a link…;
+// every row as wide as the sidebar, each with its action.
+func TestPluginsView(t *testing.T) {
+	i18n.SetLocale("en")
+	top, _ := railItems(IconsEmoji)
+	if it := top[len(top)-1]; it.view != ViewPlugins || it.icon != "📦" || i18n.T(it.label) != "Plugins" {
+		t.Fatalf("last rail item %+v", it)
+	}
+	if nerd, _ := railItems(IconsNerd); nerd[len(nerd)-1].icon != "\ueb29" {
+		t.Fatal("the Nerd Font icon is not codicon package")
+	}
+	m := Model{View: ViewPlugins, Icons: IconsEmoji, PluginRows: []PluginRow{
+		{ID: "notes", Name: "Notes", Version: "1.2.0", Description: "Notes beside the agent", Source: "bob/notes", Off: true},
+		{ID: "reviewr", Name: "Reviewr", Version: "0.1.0", Description: "Review an agent's diff", Source: "acme/reviewr"},
+		{ID: "win", Name: "Win", Version: "1.0.0", Problem: "for windows only"},
+	}, Plugins: PluginsState{Found: []FoundRow{
+		{Name: "acme/reviewr", Description: "Review an agent's diff", Stars: 40},
+		{Name: "carol/timer", Description: "A timer in the status line", Stars: 7},
+	}}}
+	const w = 50
+	text, lines := drawPlugins(t, m, w)
+	for _, want := range []string{
+		"PLUGINS", "Search plugins", "INSTALLED 3", "📦 Notes 1.2.0 · off", "📦 Reviewr 0.1.0", "⚠ Win 1.0.0",
+		"DISCOVER", "acme/reviewr", "✓ installed", "carol/timer", "★ 7", "A timer in the status line", "🔗 Install from a link…",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("view lacks %q:\n%s", want, text)
+		}
+	}
+	acts := map[string]Action{}
+	for _, l := range lines {
+		for x := range w {
+			if a := l.ActionAt(x); a.Kind != ActNone {
+				acts[a.Path+"|"+a.Section+"|"+string(rune('0'+int(a.Kind)%40))] = a
+			}
+		}
+	}
+	has := func(k ActionKind, path, section string) bool {
+		for _, a := range acts {
+			if a.Kind == k && a.Path == path && a.Section == section {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(ActPluginOpen, "reviewr", "installed") || !has(ActPluginMenu, "reviewr", "") || !has(ActPluginOpen, "carol/timer", "found") || !has(ActPluginLink, "", "") {
+		t.Errorf("actions: %+v", acts)
+	}
+
+	// The box's words filter INSTALLED; DISCOVER says what GitHub said.
+	m.Plugins.Box.set("DIFF")
+	m.Plugins.Note = "GitHub's limit for searches without a sign-in is reached until 15:04."
+	text, _ = drawPlugins(t, m, w)
+	if !strings.Contains(text, "INSTALLED 1") || strings.Contains(text, "Notes 1.2.0") || !strings.Contains(text, "until 15:04") || strings.Contains(text, "carol/timer") {
+		t.Errorf("filtered:\n%s", text)
+	}
+	m.Plugins.Box.set("nothing")
+	if text, _ = drawPlugins(t, m, w); !strings.Contains(text, "No installed plugin matches.") {
+		t.Errorf("no match:\n%s", text)
+	}
+	m.PluginRows, m.Plugins = nil, PluginsState{Found: []FoundRow{}}
+	if text, _ = drawPlugins(t, m, w); !strings.Contains(text, "No plugin installed yet") || !strings.Contains(text, "imux-plugin matches") {
+		t.Errorf("empty:\n%s", text)
+	}
+}
+
+// drawPlugins is the Plugins view at w columns: its plain text, and its
+// rows (every one w wide).
+func drawPlugins(t *testing.T, m Model, w int) (string, []Line) {
+	t.Helper()
+	sc := Render(m, w+railW, 0, NoItem)
+	var b strings.Builder
+	var lines []Line
+	for _, l := range sc.Lines {
+		if got := DisplayWidth(Plain(l.Text)); got != w+railW {
+			t.Errorf("row %q is %d wide, want %d", Plain(l.Text), got, w+railW)
+		}
+		b.WriteString(Plain(l.Text) + "\n")
+		lines = append(lines, Line{Text: l.Text, Action: l.Action, Cells: shiftCells(l.Cells, railW)})
+	}
+	return b.String(), lines
+}
+
+// shiftCells is cells moved left by n columns (the rail's).
+func shiftCells(cells []Cell, n int) []Cell {
+	out := make([]Cell, 0, len(cells))
+	for _, c := range cells {
+		c.X -= n
+		out = append(out, c)
+	}
+	return out
+}
+
+// pluginsSidebar is a sidebar on the Plugins view, its plugins in a temp
+// home, GitHub the fake.
+func pluginsSidebar(t *testing.T) (*sidebar, *plugintest.GitHub, *plugin.Store) {
+	t.Helper()
+	testutil.Isolate(t)
+	i18n.SetLocale("en")
+	g := plugintest.New(t)
+	prev, prevAfter := plugin.GitHub, PluginSearchAfter
+	plugin.GitHub, PluginSearchAfter = g.URL, time.Millisecond
+	t.Setenv("IMUX_PLUGIN_GITHUB", "")
+	st := &plugin.Store{Home: filepath.Join(t.TempDir(), ".imux"), System: plugin.System()}
+	prevStore := PluginStore
+	PluginStore = func() *plugin.Store { return st }
+	t.Cleanup(func() { plugin.GitHub, PluginSearchAfter, PluginStore = prev, prevAfter, prevStore })
+	s := &sidebar{
+		t: &engine.Client{Bin: "imux-core", Runner: &cmdRunner{}}, o: Options{Source: &Source{Cfg: config.Default()}, Self: "/opt/imux", Pane: "%0", Out: &bytes.Buffer{}},
+		sel: NoItem, noTip: NoItem, win: Window{Width: 50, Height: 40, Client: "/dev/pts/3"},
+		model: Model{View: ViewPlugins, Target: "%1", Icons: IconsEmoji},
+	}
+	s.find.Focus = -1
+	s.plugRun.ensure()
+	return s, g, st
+}
+
+// TestPluginsSearch (D192): the view searches GitHub in the background
+// when it shows; typing in the box searches again after a pause, for its
+// words; an answer is kept for the other sidebars; GitHub's refusal is said
+// as its limit. Keys reach the box only while it has the cursor.
+func TestPluginsSearch(t *testing.T) {
+	s, g, st := pluginsSidebar(t)
+	files := map[string]plugintest.File{plugin.ManifestFile: {Body: "id = \"x\"\n"}}
+	g.Push("acme", "reviewr", "main", files)
+	g.Describe("acme", "reviewr", "Review an agent's diff", 40)
+	g.Push("bob", "notes", "main", files)
+	g.Describe("bob", "notes", "Notes beside the agent", 90)
+	ctx := context.Background()
+	s.syncPlugins()
+	if !s.plug.Busy || !strings.Contains(screenOf(s), "Searching GitHub…") {
+		t.Fatalf("no search started:\n%s", screenOf(s))
+	}
+	takeFound(t, s)
+	text := screenOf(s)
+	if !strings.Contains(text, "bob/notes") || !strings.Contains(text, "acme/reviewr") || strings.Index(text, "bob/notes") > strings.Index(text, "acme/reviewr") {
+		t.Fatalf("found:\n%s", text)
+	}
+	// Keys go to the box once it has the cursor.
+	typeKeys(s, "d")
+	if s.plug.Box.String() != "" {
+		t.Fatal("a key reached the box without the cursor")
+	}
+	s.do(ctx, Action{Kind: ActPluginBox})
+	typeWord(s, "diff")
+	if s.plug.Box.String() != "diff" || !s.plug.Busy {
+		t.Fatalf("box %q busy %v", s.plug.Box.String(), s.plug.Busy)
+	}
+	waitDue(t, s)
+	takeFound(t, s)
+	if text := screenOf(s); !strings.Contains(text, "acme/reviewr") || strings.Contains(text, "bob/notes") {
+		t.Fatalf("narrowed:\n%s", text)
+	}
+	typeKeys(s, "esc")
+	if s.plug.Focus {
+		t.Fatal("Esc kept the cursor in the box")
+	}
+	// Another sidebar takes the kept answer: GitHub is not asked again.
+	asked := g.Asked("/search")
+	s2, _, _ := pluginsSidebarOf(t, st)
+	s2.syncPlugins()
+	if s2.plugRun.busy || len(s2.plug.Found) != 2 || g.Asked("/search") != asked {
+		t.Fatalf("kept: busy %v found %+v asked %d→%d", s2.plugRun.busy, s2.plug.Found, asked, g.Asked("/search"))
+	}
+	// GitHub's refusal, said as its limit.
+	g.Limited = true
+	s2.plug.Box.set("timer")
+	s2.startPlugins()
+	takeFound(t, s2)
+	if text := screenOf(s2); !strings.Contains(text, "GitHub's limit for searches") || !strings.Contains(text, "is reached until") {
+		t.Fatalf("refused:\n%s", text)
+	}
+}
+
+// waitDue is the loop's side of the box's pause: each key typed has a
+// timer, in no set order; the newest one's searches, the older ones are
+// let go.
+func waitDue(t *testing.T, s *sidebar) {
+	t.Helper()
+	deadline := time.After(10 * time.Second)
+	for {
+		select {
+		case g := <-s.plugRun.due:
+			if g == s.plugRun.gen {
+				s.startPlugins()
+				return
+			}
+		case <-deadline:
+			t.Fatal("no search after the typing paused")
+		}
+	}
+}
+
+// takeFound is the loop taking a search's answer.
+func takeFound(t *testing.T, s *sidebar) {
+	t.Helper()
+	select {
+	case f := <-s.plugRun.found:
+		s.takePlugins(f)
+	case <-time.After(10 * time.Second):
+		t.Fatal("no answer from the search")
+	}
+}
+
+// pluginsSidebarOf is another sidebar on the Plugins view with store st.
+func pluginsSidebarOf(t *testing.T, st *plugin.Store) (*sidebar, *plugintest.GitHub, *plugin.Store) {
+	t.Helper()
+	s := &sidebar{
+		t: &engine.Client{Bin: "imux-core", Runner: &cmdRunner{}}, o: Options{Source: &Source{Cfg: config.Default()}, Self: "/opt/imux", Pane: "%9", Out: &bytes.Buffer{}},
+		sel: NoItem, noTip: NoItem, win: Window{Width: 50, Height: 40},
+		model: Model{View: ViewPlugins, Icons: IconsEmoji},
+	}
+	s.find.Focus = -1
+	s.plugRun.ensure()
+	return s, nil, st
+}

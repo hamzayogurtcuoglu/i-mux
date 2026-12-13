@@ -142,39 +142,16 @@ func pluginRefused(st *plugin.Staged) error {
 // each command and event with what it runs, what it needs, and that it
 // runs as the user.
 func pluginPreview(e *Env, s *plugin.Store, st *plugin.Staged) {
-	m, w := st.Manifest, e.Stdout
-	fmt.Fprintf(w, "\n  %s %s (%s)\n", m.Name, m.Version, m.ID)
-	if m.Description != "" {
-		fmt.Fprintf(w, "  %s\n", m.Description)
-	}
-	ref := st.Ref
-	if ref == "" {
-		ref = i18n.T("plugin.default_branch")
-	}
-	fmt.Fprintf(w, "  %s\n", i18n.T("plugin.preview.from", st.Source, ref, shortCommit(st.Commit)))
-	if len(m.Commands) > 0 {
-		fmt.Fprintf(w, "\n  %s\n", i18n.T("plugin.preview.commands"))
-		for _, c := range m.Commands {
-			line := c.Title
-			if c.Key != "" {
-				line += " · " + i18n.T("plugin.preview.key", c.Key)
-			}
-			fmt.Fprintf(w, "    %s · %s\n      %s\n", line, pluginWhere(c.Where()), pluginRuns(c.For(s.System)))
+	w := e.Stdout
+	fmt.Fprintln(w)
+	for _, l := range pluginAbout(s, st.Manifest, pluginFrom(st.Source.String(), st.Ref, st.Commit), st.Problem) {
+		if l == "" {
+			fmt.Fprintln(w)
+			continue
 		}
+		fmt.Fprintln(w, "  "+l)
 	}
-	if len(m.On) > 0 {
-		fmt.Fprintf(w, "\n  %s\n", i18n.T("plugin.preview.events"))
-		for _, h := range m.On {
-			fmt.Fprintf(w, "    %s\n      %s\n", h.Event, pluginRuns(h.For(s.System)))
-		}
-	}
-	if req := m.RequiresFor(s.System); len(req) > 0 {
-		fmt.Fprintf(w, "\n  %s\n", i18n.T("plugin.preview.requires", strings.Join(req, ", ")))
-	}
-	if st.Problem != nil {
-		fmt.Fprintf(w, "  %s\n", i18n.T("plugin.not_here", st.Problem))
-	}
-	pluginWarnings(e, plugin.Plugin{Installed: plugin.Installed{ID: m.ID}, Warnings: st.Warnings})
+	pluginWarnings(e, plugin.Plugin{Installed: plugin.Installed{ID: st.Manifest.ID}, Warnings: st.Warnings})
 	fmt.Fprintf(w, "\n  %s\n\n", i18n.T("plugin.preview.trust"))
 }
 

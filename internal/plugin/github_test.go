@@ -317,8 +317,18 @@ func TestInstallRefusesAnotherSource(t *testing.T) {
 	if _, err := s.Install(st); err != nil {
 		t.Fatal(err)
 	}
+	// The same source again is an update: no clash.
+	src, _ = ParseSource("acme/hello")
+	again, _ := s.Fetch(ctx, src, "")
+	if err := s.Clash(again); err != nil {
+		t.Errorf("the same source clashes: %v", err)
+	}
+	again.Discard()
 	src, _ = ParseSource("acme/fork")
 	st, _ = s.Fetch(ctx, src, "")
+	if err := s.Clash(st); err == nil || !strings.Contains(err.Error(), "remove it first") {
+		t.Errorf("Clash of another source of the same id: %v", err)
+	}
 	if _, err := s.Install(st); err == nil || !strings.Contains(err.Error(), "remove it first") {
 		t.Errorf("another source of the same id: %v", err)
 	}

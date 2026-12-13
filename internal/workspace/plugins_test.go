@@ -10,6 +10,7 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin/plugintest"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
@@ -175,4 +176,67 @@ func callsWith(f *fakeEngine, word string) string {
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+// TestPluginRowMenu (D192): an installed plugin's ⋯ has Details…, Disable
+// or Enable, Update for one from GitHub (not a linked one) and Remove…,
+// which asks first.
+func TestPluginRowMenu(t *testing.T) {
+	i18n.SetLocale("en")
+	w, _, _ := testWS(t)
+	s := usePlugins(t, notesManifest)
+	g := plugintest.New(t)
+	prev := plugin.GitHub
+	plugin.GitHub = g.URL
+	t.Cleanup(func() { plugin.GitHub = prev })
+	t.Setenv("IMUX_PLUGIN_GITHUB", "")
+	g.Push("acme", "reviewr", "main", map[string]plugintest.File{plugin.ManifestFile: {Body: reviewrManifest}})
+	src, _ := plugin.ParseSource("acme/reviewr")
+	st, err := s.Fetch(context.Background(), src, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Install(st); err != nil {
+		t.Fatal(err)
+	}
+	items := func(m *Menu) string {
+		var b strings.Builder
+		for _, it := range m.Items {
+			b.WriteString(it.Name + " [" + it.Key + "] " + it.Cmd + "\n")
+		}
+		return b.String()
+	}
+	m := w.PluginRowMenu("reviewr", "/dev/pts/3")
+	got := items(m)
+	for _, want := range []string{
+		"Details… [d] display-popup -E -w 84 -h 80% ",
+		"plugin dialog --id reviewr",
+		"Disable [e] ",
+		"plugin disable reviewr",
+		"Update… [u] display-popup -E -w 84 -h 80% ",
+		"plugin dialog --update reviewr",
+		"Remove… [x] ",
+		"plugin confirm-rm reviewr --client /dev/pts/3",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("menu lacks %q:\n%s", want, got)
+		}
+	}
+	if m.Title != "📦 Reviewr 0.1.0" {
+		t.Errorf("title %q", m.Title)
+	}
+	// A linked plugin is not updated; a disabled one is enabled.
+	if err := s.SetEnabled("notes", false); err != nil {
+		t.Fatal(err)
+	}
+	got = items(w.PluginRowMenu("notes", ""))
+	if strings.Contains(got, "Update") || !strings.Contains(got, "Enable [e] ") || !strings.Contains(got, "plugin enable notes") ||
+		strings.Contains(got, "--client") {
+		t.Errorf("linked, disabled:\n%s", got)
+	}
+	rm := w.PluginRemoveMenu("notes", "/dev/pts/3")
+	if got := items(rm); !strings.Contains(rm.Title, "Remove plugin notes?") || !strings.Contains(got, "Yes, remove [y] ") ||
+		!strings.Contains(got, "plugin remove notes") || !strings.Contains(got, "Cancel [n] \n") {
+		t.Errorf("remove: %s\n%s", rm.Title, got)
+	}
 }

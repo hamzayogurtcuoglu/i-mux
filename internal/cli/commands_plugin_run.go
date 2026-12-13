@@ -25,9 +25,11 @@ func init() {
 	})
 	pluginChanged = func(e *Env) {
 		// The plugins' keys follow: the engine's config is written again
-		// and a running engine reloads it (D190).
+		// and a running engine reloads it (D190); the Plugins views too.
 		if w, _, err := newWorkspace(e, false); err == nil {
-			_ = w.EnsureConf(context.Background())
+			ctx := context.Background()
+			_ = w.EnsureConf(ctx)
+			w.RefreshSidebars(ctx)
 		}
 	}
 }

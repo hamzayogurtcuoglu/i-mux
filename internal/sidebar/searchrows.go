@@ -171,9 +171,15 @@ func (f SearchState) boxRows(w int, ic Icons) []Line {
 // it puts the cursor there: its action's Section is the box, its first
 // rune shown and the sidebar's column its text starts at.
 func (f SearchState) field(b, x, fw int, placeholder string) Cell {
-	fl := f.Box[b]
-	focus := f.Focus == b
-	show := focus && !f.Away
+	return fieldCell(f.Box[b], f.Focus == b, f.Focus == b && !f.Away, x, fw, placeholder, func(start int) Action {
+		return Action{Kind: ActSearchBox, Section: strconv.Itoa(b) + ":" + strconv.Itoa(start) + ":" + strconv.Itoa(railW+x+1)}
+	})
+}
+
+// fieldCell draws box fl at column x, fw columns wide (focus: it has the
+// cursor; show: the cursor is drawn); act is a click's action, given the
+// first rune shown.
+func fieldCell(fl Field, focus, show bool, x, fw int, placeholder string, act func(start int) Action) Cell {
 	bg := boxBg
 	if focus {
 		bg = boxFocusBg
@@ -217,11 +223,7 @@ func (f SearchState) field(b, x, fw int, placeholder string) Cell {
 		}
 	}
 	sb.WriteString(strings.Repeat(" ", max(tw-used, 0)))
-	return Cell{
-		X: x, W: fw,
-		Text:   bg + " " + sb.String() + bg + " " + reset,
-		Action: Action{Kind: ActSearchBox, Section: strconv.Itoa(b) + ":" + strconv.Itoa(start) + ":" + strconv.Itoa(railW+x+1)},
-	}
+	return Cell{X: x, W: fw, Text: bg + " " + sb.String() + bg + " " + reset, Action: act(start)}
 }
 
 // fieldStart is the first rune a box tw columns wide shows: the start,

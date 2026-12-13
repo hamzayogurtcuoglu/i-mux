@@ -9,6 +9,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/quickpick"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 )
 
 // PluginStore is the installed plugins (D190); tests replace it.
@@ -172,4 +173,48 @@ func (w *WS) OpenPlugin(ctx context.Context, where, pane, client, cwd, title str
 		return nil
 	}
 	return fmt.Errorf("a plugin's command does not open %q", where)
+}
+
+// PluginRowMenu is an installed plugin's ⋯ in the Plugins view (D192):
+// Details…, Disable or Enable, Update (one installed from GitHub: the
+// dialog shows what the newer commit runs) and Remove…, which asks.
+func (w *WS) PluginRowMenu(id, client string) *Menu {
+	title := "📦 " + id
+	p, ok, err := PluginStore().Get(id)
+	if err == nil && ok && p.Manifest != nil {
+		title = "📦 " + p.Manifest.Name + " " + p.Manifest.Version
+	}
+	dialog := func(args ...string) string {
+		return w.popupCmd(sidebar.PluginDialogW, sidebar.PluginDialogH, append([]string{"plugin", "dialog"}, args...)...)
+	}
+	items := []MenuItem{{Name: i18n.T("plugins.details"), Key: "d", Cmd: dialog("--id", id)}}
+	if ok {
+		if p.Disabled {
+			items = append(items, MenuItem{Name: i18n.T("plugins.enable"), Key: "e", Cmd: w.ui("plugin", "enable", id)})
+		} else {
+			items = append(items, MenuItem{Name: i18n.T("plugins.disable"), Key: "e", Cmd: w.ui("plugin", "disable", id)})
+		}
+		if p.Linked == "" {
+			items = append(items, MenuItem{Name: i18n.T("plugins.update"), Key: "u", Cmd: dialog("--update", id)})
+		}
+	}
+	items = append(items, Separator(),
+		MenuItem{Name: i18n.T("plugins.remove"), Key: "x", Cmd: w.ui(append([]string{"plugin", "confirm-rm", id}, clientTarget(client)...)...)})
+	return &Menu{Title: title, Items: items}
+}
+
+// PluginRemoveMenu asks before removing plugin id.
+func (w *WS) PluginRemoveMenu(id, client string) *Menu {
+	return &Menu{Title: i18n.T("plugins.remove_title", id), Items: []MenuItem{
+		{Name: i18n.T("plugins.remove_yes"), Key: "y", Cmd: w.ui("plugin", "remove", id)},
+		{Name: i18n.T("click.cancel"), Key: "n"},
+	}}
+}
+
+// clientTarget is --client client, nothing without one.
+func clientTarget(client string) []string {
+	if client == "" {
+		return nil
+	}
+	return []string{"--client", client}
 }

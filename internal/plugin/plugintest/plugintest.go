@@ -165,17 +165,22 @@ func (g *GitHub) serve(w http.ResponseWriter, req *http.Request) {
 	}
 }
 
-// search answers /search/repositories?q=topic:<t>, the most stars first.
+// search answers /search/repositories?q=topic:<t> [words], the most stars
+// first: the repositories with the topic whose name or description has
+// every word.
 func (g *GitHub) search(w http.ResponseWriter, req *http.Request) {
-	topic := ""
+	topic, words := "", []string{}
 	for _, f := range strings.Fields(req.URL.Query().Get("q")) {
 		if t, ok := strings.CutPrefix(f, "topic:"); ok {
 			topic = t
+		} else {
+			words = append(words, strings.ToLower(f))
 		}
 	}
 	var found []*Repo
 	for _, r := range g.repos {
-		if slices.Contains(r.Topics, topic) {
+		text := strings.ToLower(r.Owner + "/" + r.Name + " " + r.Description)
+		if slices.Contains(r.Topics, topic) && !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) }) {
 			found = append(found, r)
 		}
 	}
