@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-13. M0–M45 come first, in order; then the newer milestones, newest first
-> (M166 down to M40). See **What's next** for the open tasks in the order planned.
+> (M167 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-13)
 
@@ -13,15 +13,17 @@ the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), and the plugins on
    Windows (CI's Windows job runs their e2e once pushed).
-1. **Plugins, small:** T166.9 (i-mux's own plugins first in DISCOVER, empty until authors
+1. **M167, the owner's request of 2026-12-13:** an environment applied from the phone
+   (T167.1–T167.3), now.
+2. **Plugins, small:** T166.9 (i-mux's own plugins first in DISCOVER, empty until authors
    publish theirs), before the release that brings plugins.
-2. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
-3. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+4. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
    task).
-4. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
-5. **Pull requests and CI:** T122.4.
-6. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+5. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+6. **Pull requests and CI:** T122.4.
+7. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
    (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
    T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
    box, on a server).
@@ -1036,6 +1038,31 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M167: An environment from the phone (added 2026-12-13, at the owner's request)
+
+The phone applies an environment to an agent or a terminal, as the desktop's Env view does,
+without an environment's values ever leaving the computer (D194).
+
+- [ ] **T167.1 The server: environments by name, applied with the desktop's command** · S · D194
+  - AC: `{"op":"envs"}` answers the environments' names (the file names in `~/.imux/env`, no
+    file opened: `envfile.Names`); `act` `env` with a name, or none to remove, on a listed
+    agent's or terminal's pane runs `imux env apply <name> --pane P --yes` (`imux env clear
+    --pane P --yes`); the agents' list carries each pane's `env` (`@imux_env`); hello says
+    `envs` to an owner's phone with control. Refused: a guest (both ops, and no `env` in its
+    list), a phone that only watches (403), a locked one (423), a name that is not valid (400)
+    or not one of the list (422), a pane not listed (404). Unit tests: `envfile.Names`, the
+    ops and each refusal, a guest's list; e2e: from the phone's engine, an agent restarts with
+    the environment's variable and `@imux_env`, then without it; no value in any answer.
+- [ ] **T167.2 The app: 🔑 Environment in an agent's and a terminal's ⋯** · S · D194 · deps: T167.1
+  - AC: the ⋯ sheet's **🔑 Environment** (the one in use under it) opens the environments by
+    name, the one in use marked, and **Remove the environment** when there is one; an agent
+    asks first (and says its turn stops when it is working); the result as a toast ("This
+    environment is gone" for one deleted meanwhile); an agent's row says its environment
+    (`🔑 glm`); none of it without hello's `envs` (a guest, a phone that only watches). English
+    and Turkish.
+- [ ] **T167.3 Docs** · XS · deps: T167.2
+  - AC: GUIDE.md's phone steps, the CHANGELOG.
 
 ## M166: Plugins (added 2026-12-13, at the owner's request)
 
