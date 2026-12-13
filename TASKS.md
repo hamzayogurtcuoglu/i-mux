@@ -1039,13 +1039,20 @@ i-mux extended without changing it, by anyone, as herdr's plugins do: a folder w
 `imux-plugin.toml` (D190), installed from its author's GitHub repository (D191), found and
 managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
 
-- [ ] **T166.1 The manifest and the installed plugins** · M · D190
+- [x] **T166.1 The manifest and the installed plugins** · M · D190
   - AC: `internal/plugin` reads `imux-plugin.toml` (every field of D190; errors with their line:
     a missing or bad `id`, a command without `run`, an unknown `in` or event, a key that is not
     one, a key used twice) and keeps `~/.imux/plugins.json`; `imux plugin list [--json]`, `link <folder>`,
     `remove <id>`, `enable <id>`, `disable <id>`. A plugin for another system, needing a newer
     i-mux or a program not on PATH is listed with why it does not run. Unit tests with synthetic
     manifests and a temp home.
+  - Status: `plugin.Parse` (unknown keys are warnings, errors carry the line of their key or
+    `[[table]]`), `plugin.Store` over `plugins.json` (`List`, `Get`, `Link`, `Remove`,
+    `SetEnabled`, `Check`: the folder, the manifest, the system, `min_imux`, `requires` on
+    PATH), `imux plugin list|ls [--json]|link|remove|rm|enable|disable`; `pluginChanged` is the
+    hook T166.3 fills. misspell ignores `reviewr`. Tests: `TestParse*`, `TestSystem`,
+    `TestLinkAndList`, `TestProblems`, `TestEnableAndRemove`, `TestLinkRefusesAnother`,
+    `TestPluginCommand`, `TestPluginListSaysWhy`.
 - [ ] **T166.2 Install and update from GitHub** · M · D191 · deps: T166.1
   - AC: `imux plugin install owner/repo[/subdir…] [--ref R] [--yes]` and `update [id]` as D191
     says, against a fake GitHub (httptest: the commit API and the archive; the base addresses

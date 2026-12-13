@@ -1350,6 +1350,7 @@ var en = map[string]string{
 	"time.yesterday": "yesterday",
 	"time.days_ago":  "%d days ago",
 	// Environments (D84).
+	"cmd.plugin":          "Plugins: install from GitHub, update, list, link a folder, enable, disable, remove.",
 	"cmd.env":             "Environments a pane runs with (KEY=VALUE files): list, new, edit, delete, apply to a pane, remove",
 	"rail.env":            "Env",
 	"sidebar.env":         "ENV",
@@ -1412,4 +1413,11 @@ var en = map[string]string{
 	"env.agent_with":      "%s · 🔑 %s",
 	"env.new_agent":       "New agent with it…",
 	"env.not_found":       "No environment named %s",
+
+	// Plugins (D190)
+	"plugin.problem.folder":   "its folder is gone: %s",
+	"plugin.problem.manifest": "%s",
+	"plugin.problem.platform": "not made for %s",
+	"plugin.problem.imux":     "needs i-mux %s or newer",
+	"plugin.problem.requires": "needs %s, which is not on PATH",
 }

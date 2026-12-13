@@ -1351,6 +1351,7 @@ var tr = map[string]string{
 	"time.yesterday": "dün",
 	"time.days_ago":  "%d gün önce",
 	// Environments (D84).
+	"cmd.plugin":          "Eklentiler: GitHub'dan kur, güncelle, listele, bir klasörü bağla, aç, kapat, kaldır.",
 	"cmd.env":             "Bir pane'in programlarının çalıştığı ortamlar (KEY=VALUE dosyaları): listele, yeni, düzenle, sil, pane'e uygula, kaldır",
 	"rail.env":            "Env",
 	"sidebar.env":         "ENV",
@@ -1413,4 +1414,11 @@ var tr = map[string]string{
 	"env.agent_with":      "%s · 🔑 %s",
 	"env.new_agent":       "Bununla yeni ajan…",
 	"env.not_found":       "%s adında bir ortam yok",
+
+	// Plugins (D190)
+	"plugin.problem.folder":   "klasörü yok: %s",
+	"plugin.problem.manifest": "%s",
+	"plugin.problem.platform": "%s için yapılmamış",
+	"plugin.problem.imux":     "i-mux %s veya daha yenisi gerekiyor",
+	"plugin.problem.requires": "%s gerekiyor ama PATH'te yok",
 }

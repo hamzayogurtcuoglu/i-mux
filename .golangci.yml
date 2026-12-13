@@ -30,6 +30,8 @@ linters:
       ignore-rules:
         - cancelled
         - centre
+        # The first plugin is named reviewr (D193).
+        - reviewr
   exclusions:
     rules:
       - path: _test\.go
