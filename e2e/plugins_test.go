@@ -40,6 +40,23 @@ func writePlugin(h *H) string {
 	return dir
 }
 
+// pressUntil types keys until cond holds. A popup closes a moment after its
+// program ends, on Windows up to seconds later, and keys typed before that
+// go to it: each try waits a while for cond before the keys are typed again.
+func pressUntil(h *H, c *Client, keys, what string, cond func() bool) {
+	h.t.Helper()
+	try := scaled(6 * time.Second)
+	h.waitFor(what, 40*time.Second, func() bool {
+		c.Write(keys)
+		for end := time.Now().Add(try); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+			if cond() {
+				return true
+			}
+		}
+		return false
+	})
+}
+
 // pluginEnv waits for a command of writePlugin's plugin to have written its
 // variables and reads them.
 func pluginEnv(h *H, cmd string) map[string]string {
@@ -80,12 +97,18 @@ func TestPluginCommands(t *testing.T) {
 	if !strings.HasPrefix(filepath.Base(env["IMUX_BIN"]), "imux") {
 		t.Errorf("IMUX_BIN = %q", env["IMUX_BIN"])
 	}
-	if log, err := os.ReadFile(filepath.Join(h.Homes.Imux, "plugin-data", "e2e", "log")); err != nil || !strings.Contains(string(log), "--- exit 0") {
-		t.Errorf("the plugin's log: %v\n%s", err, log)
-	}
+	// The log says how the run ended once the process is gone, which can
+	// come a while after it wrote its file (on Windows).
+	h.waitSeen("the plugin's log to say the run ended well", 10*time.Second, func() (bool, string) {
+		log, err := os.ReadFile(filepath.Join(h.Homes.Imux, "plugin-data", "e2e", "log"))
+		return err == nil && strings.Contains(string(log), "--- exit 0"), string(log)
+	})
 
-	// Its key: prefix Y.
-	c.Write(keyPrefix + "Y")
+	// Its key: prefix Y, once the Quick Pick's popup has closed.
+	pressUntil(h, c, keyPrefix+"Y", "the key's command", func() bool {
+		_, err := os.Stat(filepath.Join(h.Log, "plugin-key"))
+		return err == nil
+	})
 	if env := pluginEnv(h, "key"); env["IMUX_PANE"] != pane {
 		t.Errorf("from the key: %v", env)
 	}
@@ -217,8 +240,18 @@ mv "$1.tmp" "$1"
 		t.Errorf("in the popup: %q", got)
 	}
 
-	// From the background (its key), a popup on the pane's window.
-	pick(func() { c.Write(keyPrefix + "Y") }, "Choose from the background", "gam")
+	// From the background (its key), a popup on the pane's window, once the
+	// popup command's popup has closed: until then the key goes to it, or
+	// the command's popup is refused over it (exit=1, written at once).
+	mark := c.Mark()
+	pressUntil(h, c, keyPrefix+"Y", "the background command's Quick Pick", func() bool {
+		return strings.Contains(stripANSI(c.Output()[mark:]), "Choose from the background")
+	})
+	os.Remove(filepath.Join(h.Log, "chose-bg")) // a refused try's: this one writes after the choice
+	time.Sleep(300 * time.Millisecond)
+	c.Write("gam")
+	time.Sleep(400 * time.Millisecond)
+	c.Write("\r")
 	if got := chose("bg"); got != "gamma\nexit=0\n" {
 		t.Errorf("from the background: %q", got)
 	}
