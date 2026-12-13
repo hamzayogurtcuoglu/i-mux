@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-13. M0–M45 come first, in order; then the newer milestones, newest first
-> (M171 down to M40). See **What's next** for the open tasks in the order planned.
+> (M172 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-13)
 
@@ -13,15 +13,17 @@ released in 0.105.0. The open tasks, in the order the owner and the agents plan 
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), and a linked computer's
    window seen from the Mac (M171).
-1. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
+1. **A key pressed in an agent:** M172 (`imux keys`, for the Telegram plugin's buttons), at the
+   owner's request, for the next release.
+2. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
    much is left.
-2. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
-3. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+4. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
    task).
-4. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
-5. **Pull requests and CI:** T122.4.
-6. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+5. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+6. **Pull requests and CI:** T122.4.
+7. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
    (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
    T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
    box, on a server).
@@ -1036,6 +1038,20 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M172: A key pressed in an agent, for plugins (added 2026-12-13, at the owner's request)
+
+The Telegram plugin answers an agent's questions from buttons; `imux send` pastes and presses Enter,
+which would take the highlighted choice (D199).
+
+- [ ] **T172.1 `imux keys <target> <key>...`** · S · D199
+  - AC: presses `1`–`9`, `y`, `n`, `a`, `Enter`, `Escape` (`esc`/`enter` in any case), eight at
+    most, in the target agent pane, each its own `send-keys`; anything else refused before a key is
+    pressed; refused when `IMUX_AGENT` is set and for the caller's own pane; the target named as for
+    `send`. Unit tests: the keys allowed and refused, the agent refused, the commands sent. e2e: a
+    key reaches a fake agent as typed, without `[from user]` and without an Enter after it.
+- [ ] **T172.2 Docs** · XS · deps: T172.1
+  - AC: PLUGINS.md's commands, AGENT-BUS.md, the CHANGELOG's Added.
 
 ## M171: A linked computer's window keeps its columns (added 2026-12-13, at the owner's report)
 
