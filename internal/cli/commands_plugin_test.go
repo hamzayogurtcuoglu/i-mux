@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin/plugintest"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
@@ -63,7 +65,7 @@ func TestPluginCommand(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "hello")
 	testutil.WriteFile(t, filepath.Join(dir, plugin.ManifestFile), []byte(testPluginManifest+"\nhomepage = \"x\"\n"))
 	out, errOut, code := runCLI(t, "plugin", "link", dir)
-	if code != ExitOK || !strings.Contains(out, "linked hello (1.2.0)") || !strings.Contains(errOut, "homepage") {
+	if code != ExitOK || !strings.Contains(out, "Linked hello (1.2.0)") || !strings.Contains(errOut, "homepage") {
 		t.Fatalf("link: %d %q %q", code, out, errOut)
 	}
 	if out, _, _ := runCLI(t, "plugin", "list"); !strings.Contains(out, "hello") || !strings.Contains(out, "1.2.0") || !strings.Contains(out, "linked") || !strings.Contains(out, "✓") {
@@ -112,5 +114,94 @@ func TestPluginListSaysWhy(t *testing.T) {
 	}
 	if out, _, _ := runCLI(t, "plugin", "list"); !strings.Contains(out, "✕ needs python3") {
 		t.Errorf("list: %q", out)
+	}
+}
+
+// runCLIIn is runCLI with stdin.
+func runCLIIn(t *testing.T, stdin string, args ...string) (stdout, stderr string, code int) {
+	t.Helper()
+	var o, e bytes.Buffer
+	code = Run(&Env{Stdin: strings.NewReader(stdin), Stdout: &o, Stderr: &e}, args)
+	return o.String(), e.String(), code
+}
+
+// useFakeGitHub points plugin installs at a fake GitHub.
+func useFakeGitHub(t *testing.T) *plugintest.GitHub {
+	t.Helper()
+	g := plugintest.New(t)
+	prev := plugin.GitHub
+	plugin.GitHub = g.URL
+	t.Cleanup(func() { plugin.GitHub = prev })
+	t.Setenv("IMUX_PLUGIN_GITHUB", "")
+	return g
+}
+
+// TestPluginInstall (D191): install shows what the plugin runs and asks;
+// no answer installs nothing and says --yes; yes installs; update says up
+// to date, then installs a newer commit with --yes.
+func TestPluginInstall(t *testing.T) {
+	s, changed := useTestPlugins(t)
+	g := useFakeGitHub(t)
+	v1 := g.Push("acme", "hello", "main", map[string]plugintest.File{
+		plugin.ManifestFile: {Body: "requires = [\"hello\"]\n" + testPluginManifest},
+	})
+	out, errOut, code := runCLIIn(t, "", "plugin", "install", "acme/hello")
+	for _, want := range []string{
+		"Getting acme/hello from GitHub", "Hello 1.2.0 (hello)", "Says hello",
+		"From acme/hello, the default branch, commit " + v1[:7], "Greet · key H · in a popup", "runs: hello",
+		"agent.done", "runs: hello --done", "Needs on PATH: hello", "runs as you", "Install Hello? [y/N]",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("preview lacks %q:\n%s", want, out)
+		}
+	}
+	if code == ExitOK || !strings.Contains(errOut, "--yes") {
+		t.Errorf("no answer: %d %q", code, errOut)
+	}
+	if ps, _ := s.List(); len(ps) != 0 || *changed != 0 {
+		t.Fatalf("installed without a yes: %+v", ps)
+	}
+	if out, _, code := runCLIIn(t, "n\n", "plugin", "install", "acme/hello"); code != ExitOK || !strings.Contains(out, "Left as it was") {
+		t.Errorf("a no: %d %q", code, out)
+	}
+	out, errOut, code = runCLIIn(t, "y\n", "plugin", "install", "acme/hello")
+	if code != ExitOK || !strings.Contains(out, "Installed Hello 1.2.0") || *changed != 1 {
+		t.Fatalf("a yes: %d %q %q", code, out, errOut)
+	}
+	if out, _, _ := runCLI(t, "plugin", "list"); !strings.Contains(out, "acme/hello@"+v1[:7]) {
+		t.Errorf("list: %q", out)
+	}
+	if out, _, code := runCLI(t, "plugin", "update"); code != ExitOK || !strings.Contains(out, "hello is up to date: 1.2.0, commit "+v1[:7]) {
+		t.Errorf("up to date: %d %q", code, out)
+	}
+	v2 := g.Push("acme", "hello", "main", map[string]plugintest.File{
+		plugin.ManifestFile: {Body: strings.Replace(testPluginManifest, "1.2.0", "1.3.0", 1)},
+	})
+	out, errOut, code = runCLI(t, "plugin", "update", "hello", "--yes")
+	if code != ExitOK || !strings.Contains(out, "Updated hello to 1.3.0 (commit "+v2[:7]+")") || *changed != 2 {
+		t.Fatalf("update: %d %q %q", code, out, errOut)
+	}
+}
+
+// TestPluginInstallRefused: a plugin for another system is not installed;
+// a bad source says how to write one.
+func TestPluginInstallRefused(t *testing.T) {
+	s, _ := useTestPlugins(t)
+	g := useFakeGitHub(t)
+	g.Push("acme", "mac", "main", map[string]plugintest.File{
+		plugin.ManifestFile: {Body: "platforms = [\"macos\"]\n" + testPluginManifest},
+	})
+	_, errOut, code := runCLI(t, "plugin", "install", "acme/mac", "--yes")
+	if code == ExitOK || !strings.Contains(errOut, "cannot run here (not made for linux)") {
+		t.Errorf("another system: %d %q", code, errOut)
+	}
+	if ps, _ := s.List(); len(ps) != 0 {
+		t.Errorf("installed: %+v", ps)
+	}
+	if _, errOut, code := runCLI(t, "plugin", "install", "not a repo"); code == ExitOK || !strings.Contains(errOut, "owner/repo") {
+		t.Errorf("a bad source: %d %q", code, errOut)
+	}
+	if _, errOut, code := runCLI(t, "plugin", "install", "acme/hello", "--ref", "nope"); code == ExitOK || !strings.Contains(errOut, "no GitHub repository") {
+		t.Errorf("a missing repository: %d %q", code, errOut)
 	}
 }

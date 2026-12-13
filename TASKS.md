@@ -1053,12 +1053,28 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     hook T166.3 fills. misspell ignores `reviewr`. Tests: `TestParse*`, `TestSystem`,
     `TestLinkAndList`, `TestProblems`, `TestEnableAndRemove`, `TestLinkRefusesAnother`,
     `TestPluginCommand`, `TestPluginListSaysWhy`.
-- [ ] **T166.2 Install and update from GitHub** · M · D191 · deps: T166.1
+- [x] **T166.2 Install and update from GitHub** · M · D191 · deps: T166.1
   - AC: `imux plugin install owner/repo[/subdir…] [--ref R] [--yes]` and `update [id]` as D191
     says, against a fake GitHub (httptest: the commit API and the archive; the base addresses
     overridable only in tests); the preview lists the commands, keys, events and `requires`;
     the limits refuse a large archive, a path out of its folder and a link; a failed download
     leaves the installed plugin as it was. Unit tests for each.
+  - Status: `plugin.ParseSource` (owner/repo[/folder], or a github.com link to the repository,
+    a `tree/<ref>/<folder>` or the manifest's `blob`), `Resolve` (`/repos/o/r` for the default
+    branch, `/repos/o/r/commits/<ref>`: 404 no repository, 422 no such ref), `Store.Fetch` (the
+    `tarball` of that commit, read as it arrives into `plugins/.install-*`: 20 MB downloaded,
+    5,000 files, 200 MB unpacked, no `..` or absolute path, no link, read to gzip's sum),
+    `Install` (the old folder renamed aside, then the new one into place, its being off kept),
+    `FetchUpdate` (nothing downloaded at the same commit; another id refused); GitHub's limit
+    is a `LimitError` with its time. `imux plugin install … [--ref] [--yes]` and `update [id…]
+    [--yes]` show the plugin (commands with key, where and argv; events; requires; that it runs
+    as the user) and ask (`[y/N]`, `[e/H]`); no answer is an error that says `--yes`; another
+    system or a newer i-mux is refused, a program missing from PATH said. The plugin
+    messages are in the catalogs (en, tr). `internal/plugin/plugintest` is a fake GitHub (the
+    API's repository, commits, tarball and topic search); `IMUX_PLUGIN_GITHUB` points a built
+    imux at it (the e2e tests). Tests: `TestParseSource`, `TestInstallFromGitHub`,
+    `TestInstallSubfolderAndRef`, `TestFetchErrors`, `TestArchiveLimits`, `TestUpdate`,
+    `TestInstallRefusesAnotherSource`, `TestPluginInstall`, `TestPluginInstallRefused`.
 - [ ] **T166.3 Commands in the menus and on keys** · M · D190 · deps: T166.1
   - AC: the pane menu and the agent menu have a **Plugins…** item (none enabled: no item) that
     opens a Quick Pick of the enabled plugins' commands grouped by plugin, and the help's list of

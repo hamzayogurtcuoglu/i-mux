@@ -11,12 +11,12 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin"
 )
 
-const pluginUsage = "plugin [list [--json] | link <folder> | remove <id> | enable <id> | disable <id>]"
+const pluginUsage = "plugin [list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id>]"
 
 func init() {
 	register(&command{
 		Name:    "plugin",
-		Args:    "[list [--json] | link <folder> | remove <id> | enable <id> | disable <id>]",
+		Args:    "[list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id>]",
 		Summary: "cmd.plugin",
 		Run:     runPlugin,
 	})
@@ -29,6 +29,8 @@ var pluginStore = plugin.Default
 func runPlugin(e *Env, args []string) error {
 	fl := newFlags(e, "plugin")
 	asJSON := fl.Bool("json", false, "list: as JSON")
+	ref := fl.String("ref", "", "install: the branch, tag or commit (the default branch when absent)")
+	yes := fl.Bool("yes", false, "install, update: without asking")
 	pos, err := parseFlags(fl, args)
 	if err != nil {
 		return err
@@ -54,6 +56,14 @@ func runPlugin(e *Env, args []string) error {
 			return pluginJSON(e, ps)
 		}
 		return pluginTable(e, ps)
+	case "install":
+		source, err := one()
+		if err != nil {
+			return err
+		}
+		return pluginInstall(e, s, source, *ref, *yes)
+	case "update":
+		return pluginUpdate(e, s, pos[1:], *yes)
 	case "link":
 		dir, err := one()
 		if err != nil {
@@ -65,9 +75,9 @@ func runPlugin(e *Env, args []string) error {
 		}
 		pluginChanged(e)
 		pluginWarnings(e, p)
-		fmt.Fprintf(e.Stdout, "linked %s (%s) from %s\n", p.ID, pluginVersion(p), paths.Shorten(p.Dir))
+		fmt.Fprintln(e.Stdout, i18n.T("plugin.linked", p.ID, pluginVersion(p), paths.Shorten(p.Dir)))
 		if p.Problem != nil {
-			fmt.Fprintf(e.Stdout, "it does not run here: %s\n", p.Problem)
+			fmt.Fprintln(e.Stdout, i18n.T("plugin.not_here", p.Problem))
 		}
 		return nil
 	case "remove", "rm", "enable", "disable":
@@ -106,7 +116,7 @@ func pluginVersion(p plugin.Plugin) string {
 func pluginState(p plugin.Plugin) string {
 	switch {
 	case p.Disabled:
-		return "disabled"
+		return i18n.T("plugin.disabled")
 	case p.Problem != nil:
 		return "✕ " + p.Problem.String()
 	}
@@ -116,7 +126,7 @@ func pluginState(p plugin.Plugin) string {
 // pluginTable lists the plugins for a person.
 func pluginTable(e *Env, ps []plugin.Plugin) error {
 	if len(ps) == 0 {
-		fmt.Fprintln(e.Stdout, "No plugins installed.")
+		fmt.Fprintln(e.Stdout, i18n.T("plugin.none"))
 		return nil
 	}
 	tw := tabwriter.NewWriter(e.Stdout, 0, 4, 2, ' ', 0)
@@ -124,7 +134,7 @@ func pluginTable(e *Env, ps []plugin.Plugin) error {
 		from := p.Source
 		switch {
 		case p.Linked != "":
-			from = "linked " + paths.Shorten(p.Linked)
+			from = i18n.T("plugin.linked_from", paths.Shorten(p.Linked))
 		case p.Commit != "":
 			from += "@" + p.Commit[:min(7, len(p.Commit))]
 		}
