@@ -7,26 +7,21 @@
 
 ## What's next (updated 2026-12-13)
 
-M166 (plugins, the Plugins view and Reviewr) and M167 (an environment applied from the phone)
-are released in 0.104.0; T166.9 is dropped for D196 (i-mux's plugins in one repository, a collection in DISCOVER).
-The open tasks, in the order the owner and the agents plan to take them:
+M168 (the wider rail), M169 (plugin collections, i-mux's plugins in `imux-plugins`), M170
+(a linked computer's window answers sooner, but for T170.5) and M171 (it keeps its columns) are
+released in 0.105.0. The open tasks, in the order the owner and the agents plan to take them:
 
-0. **The owner's checks:** T165.2 (the small pairing code on a phone), and the plugins on
-   Windows (CI's Windows job runs their e2e once pushed).
-1. **The rail:** M168 (an 11-column rail, its items symmetric) is done, for the next release.
-2. **Plugins:** M169 (the owner's plugins in `imux-plugins`, collections in DISCOVER, i-mux
-   without `plugins/`) is done, for the next release.
-3. **A linked computer's window keeps its columns:** M171 (the tab's terminal turned line feeds
-   into new lines) is done, for the next release.
-4. **A linked computer's window answers sooner:** M170 (T170.1–T170.4, T170.6) is done, for
-   the next release; T170.5 once `imux peer ping` and use say how much is left.
-5. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+0. **The owner's checks:** T165.2 (the small pairing code on a phone), and a linked computer's
+   window seen from the Mac (M171).
+1. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
+   much is left.
+2. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
-6. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+3. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
    task).
-7. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
-8. **Pull requests and CI:** T122.4.
-9. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+4. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+5. **Pull requests and CI:** T122.4.
+6. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
    (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
    T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
    box, on a server).
