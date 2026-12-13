@@ -1079,8 +1079,10 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
   - AC: the pane menu and the agent menu have a **Plugins…** item (none enabled: no item) that
     opens a Quick Pick of the enabled plugins' commands grouped by plugin, and the help's list of
     keys has them; a command's `key` is bound after the prefix in the engine's config (golden
-    files), and listed in `BoundKeys`, unless i-mux binds it (`plugin list` says so); a command runs in a popup, a pane beside, a tab or the
-    background with D190's environment, argv only, `run_<system>` first; a background run's
+    files), and listed in `BoundKeys`, unless i-mux or the engine binds it, or another plugin took
+    it first (`plugin list` says so); a command runs in a popup (80%, closed when it ends well), a
+    pane beside, a tab or the background with D190's environment, argv only, `run_<system>`
+    first, `${IMUX_PLUGIN_DIR}` and `${IMUX_PLUGIN_DATA}` replaced; a background run's
     output goes to the plugin's `log`, cut to its last 256 KB. Unit tests (argv, environment,
     the menu items, the bindings); e2e: a synthetic plugin's command run from the menu writes
     a file with its environment.
