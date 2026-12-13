@@ -18,6 +18,11 @@ func rawMode(fd int) (func(), error) { return sysx.RawMode(fd) }
 // signalRedraw asks the sidebar process pid to redraw.
 func signalRedraw(pid int) { _ = sysx.Wake(pid) }
 
+// RawOutput makes the console write its output as it is (D198): a line
+// feed keeps the column (DISABLE_NEWLINE_AUTO_RETURN). fd is not used: the
+// console has one output.
+func RawOutput(int) (func(), error) { return sysx.RawOutput() }
+
 // RawMode puts the terminal on fd into raw mode and returns a func that
 // restores it (the folder picker uses it too).
 func RawMode(fd int) (func(), error) { return rawMode(fd) }

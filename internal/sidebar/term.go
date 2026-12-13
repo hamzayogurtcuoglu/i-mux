@@ -30,6 +30,24 @@ func rawMode(fd int) (func(), error) {
 	}, nil
 }
 
+// RawOutput makes the terminal on fd write its output as it is (D198): no
+// output processing (OPOST), so a line feed keeps the column rather than
+// starting a new line. It returns a func that restores it.
+func RawOutput(fd int) (func(), error) {
+	var old syscall.Termios
+	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, uintptr(fd), ioctlGet, uintptr(unsafe.Pointer(&old))); e != 0 {
+		return nil, e
+	}
+	t := old
+	t.Oflag &^= syscall.OPOST
+	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, uintptr(fd), ioctlSet, uintptr(unsafe.Pointer(&t))); e != 0 {
+		return nil, e
+	}
+	return func() {
+		_, _, _ = syscall.Syscall(syscall.SYS_IOCTL, uintptr(fd), ioctlSet, uintptr(unsafe.Pointer(&old)))
+	}, nil
+}
+
 // signalRedraw asks the sidebar process pid to redraw.
 func signalRedraw(pid int) { _ = syscall.Kill(pid, syscall.SIGUSR1) }
 

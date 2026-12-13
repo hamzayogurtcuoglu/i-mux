@@ -31,6 +31,13 @@ func OpenTTY(in, out *os.File) (Term, func(), <-chan struct{}, error) {
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	// The other engine's output as it is (D198): a line feed it sends keeps
+	// the column, so the system must not make it a new line.
+	restoreOut, err := sidebar.RawOutput(int(out.Fd()))
+	if err != nil {
+		restore()
+		return nil, nil, nil, err
+	}
 	winch := make(chan os.Signal, 1)
 	sysx.Notify(winch, sysx.SIGWINCH)
 	resized := make(chan struct{}, 1)
@@ -51,6 +58,7 @@ func OpenTTY(in, out *os.File) (Term, func(), <-chan struct{}, error) {
 	done := func() {
 		close(stop)
 		sysx.Stop(winch)
+		restoreOut()
 		restore()
 	}
 	return &tty{in: in, out: out}, done, resized, nil

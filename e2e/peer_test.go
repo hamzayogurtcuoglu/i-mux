@@ -366,13 +366,21 @@ func TestLinkedNewAgent(t *testing.T) {
 	}
 }
 
-// TestLinkedProjectTabs (T160.2, D178): a linked computer's project tab
-// looks like every tab: its pane reaches the top, the other window's side
-// panel shows over the tab bar's first columns and our tabs start beside it;
-// a click on our first tab comes back; a click on the other panel's icon
-// there, through the tab bar's row, closes that panel and our tabs follow it.
-// The other computer is a second project of this engine.
-func TestLinkedProjectTabs(t *testing.T) {
+// linkedTab is a linked computer's project tab (D168, D178): the other
+// computer is a second project of this engine (codex, with its panel), shown
+// in a tab of the first's client.
+type linkedTab struct {
+	h                  *H
+	c                  *Client
+	client             string
+	agent, sessA       string // this computer's agent and session
+	paneB, barB, sessB string // the other project's agent, panel and session
+	view               string // the tab's pane
+}
+
+// openLinkedTab opens the other project in a tab of a client of cols×rows.
+func openLinkedTab(t *testing.T, cols, rows int) linkedTab {
+	t.Helper()
 	h := newH(t, sidebarConfig)
 	agent, _ := h.startWithSidebar()
 	h.run("claude", 1)
@@ -415,7 +423,7 @@ func TestLinkedProjectTabs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, client := h.attach(150, 36)
+	c, client := h.attach(cols, rows)
 	c.waitScreen(h, "AGENTS", 10*time.Second)
 	sessA := h.paneOpt(agent, "#{session_name}")
 	h.mustEngine("switch-client", "-c", client, "-t", "="+sessA)
@@ -433,6 +441,18 @@ func TestLinkedProjectTabs(t *testing.T) {
 		}
 		return view != ""
 	})
+	return linkedTab{h: h, c: c, client: client, agent: agent, sessA: sessA, paneB: paneB, barB: barB, sessB: sessB, view: view}
+}
+
+// TestLinkedProjectTabs (T160.2, D178): a linked computer's project tab
+// looks like every tab: its pane reaches the top, the other window's side
+// panel shows over the tab bar's first columns and our tabs start beside it;
+// a click on our first tab comes back; a click on the other panel's icon
+// there, through the tab bar's row, closes that panel and our tabs follow it.
+// The other computer is a second project of this engine.
+func TestLinkedProjectTabs(t *testing.T) {
+	lt := openLinkedTab(t, 150, 36)
+	h, c, client, sessA, paneB, barB, view := lt.h, lt.c, lt.client, lt.sessA, lt.paneB, lt.barB, lt.view
 	// Our client's own row: display-message would take the session used last.
 	pad := func() string {
 		return strings.TrimSpace(h.mustEngine("list-clients", "-f", "#{==:#{client_name},"+client+"}", "-F", engine.TabsPad()))
@@ -494,4 +514,103 @@ func num(h *H, pane, f string) int {
 		h.t.Fatalf("%s of %s: %v", f, pane, err)
 	}
 	return n
+}
+
+// TestLinkedTabKeepsColumns (D198, T171.1): in a linked computer's tab, a
+// pane right of the other panel redraws its rows as an agent's answer does
+// (a block rewritten in place, lines that wrap, more lines under it) and is
+// scrolled up and down in copy mode: the other engine moves its client down
+// a row with a bare line feed, which keeps the column, so none of the pane's
+// text lands over the other panel.
+func TestLinkedTabKeepsColumns(t *testing.T) {
+	lt := openLinkedTab(t, 150, 36)
+	h := lt.h
+	h.waitFor("the other window in the tab", 15*time.Second, func() bool {
+		s, _ := h.engine("capture-pane", "-p", "-t", lt.view)
+		return strings.Contains(s, "PROJECTS") && strings.Contains(s, "History")
+	})
+	words := strings.Fields("⏺ Tamam, bundan sonra push ve tag işlerini kendim yapıyorum. Önce macOS hatasına bakıyorum.")
+	line := func(k, n int) string {
+		var b strings.Builder
+		if k%3 == 0 {
+			b.WriteString("⏺ ")
+		} else {
+			b.WriteString("  ")
+		}
+		for j := 0; j < n; j++ {
+			if j > 0 {
+				b.WriteString(" ")
+			}
+			b.WriteString(words[(k+j)%len(words)])
+		}
+		return b.String()
+	}
+	// Frames as an agent's TUI draws them: up over the last block, clear,
+	// draw the next one; every tenth leaves lines above it.
+	dir := t.TempDir()
+	var script strings.Builder
+	prev := 0
+	for f := 0; f < 60; f++ {
+		var b strings.Builder
+		b.WriteString("\x1b[?2026h")
+		if prev > 0 {
+			b.WriteString("\r" + strings.Repeat("\x1b[1A\x1b[2K", prev) + "\x1b[2K")
+		}
+		prev = 0
+		for k := 0; k < f%12+4; k++ {
+			l := line(k+f, (k*7+f)%30+3)
+			b.WriteString(l + "\r\n")
+			prev += max(1, (len([]rune(l))+49)/50) // the pane is about 50 wide: a guess is enough
+		}
+		b.WriteString("\x1b[?2026l")
+		if f%10 == 9 {
+			for j := 0; j < 6; j++ {
+				b.WriteString(line(f+j, 25) + "\r\n")
+			}
+			prev = 0
+		}
+		name := filepath.Join(dir, fmt.Sprintf("%02d", f))
+		if err := os.WriteFile(name, []byte(b.String()), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(&script, "cat '%s'; sleep 0.05\n", filepath.ToSlash(name))
+	}
+	script.WriteString("sleep 600\n")
+	run := filepath.Join(dir, "run.sh")
+	if err := os.WriteFile(run, []byte(script.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	right := strings.TrimSpace(h.mustEngine("split-window", "-h", "-d", "-P", "-F", "#{pane_id}", "-t", lt.paneB,
+		posixShell()+" '"+filepath.ToSlash(run)+"'"))
+	bw := num(h, lt.barB, "#{pane_width}")
+	over := func() []string {
+		s, _ := h.engine("capture-pane", "-p", "-t", lt.view)
+		var bad []string
+		for _, l := range strings.Split(s, "\n") {
+			r := []rune(l)
+			if len(r) > bw {
+				r = r[:bw]
+			}
+			if p := string(r); strings.Contains(p, "Tamam") || strings.Contains(p, "işlerini") || strings.Contains(p, "bundan") || strings.Contains(p, "macOS") {
+				bad = append(bad, l)
+			}
+		}
+		return bad
+	}
+	h.waitFor("the frames drawn", 30*time.Second, func() bool { return strings.Contains(h.screen(right), "bakıyorum") })
+	time.Sleep(4 * time.Second) // the frames take about 3 s
+	if bad := over(); len(bad) > 0 {
+		t.Errorf("the pane's text over the other panel while it drew:\n%s", strings.Join(bad, "\n"))
+	}
+	h.mustEngine("copy-mode", "-t", right)
+	for _, dirn := range []string{"scroll-up", "scroll-down"} {
+		for k := 0; k < 12; k++ {
+			h.mustEngine("send-keys", "-t", right, "-X", "-N", "3", dirn)
+			time.Sleep(60 * time.Millisecond)
+		}
+	}
+	time.Sleep(time.Second)
+	if bad := over(); len(bad) > 0 {
+		t.Errorf("the pane's text over the other panel after scrolling:\n%s", strings.Join(bad, "\n"))
+	}
 }

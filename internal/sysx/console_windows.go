@@ -78,6 +78,21 @@ func ConsoleSize() (cols, rows int) {
 // cpUTF8 is the UTF-8 code page.
 const cpUTF8 = 65001
 
+// RawOutput sets DISABLE_NEWLINE_AUTO_RETURN on the console's output, so
+// a line feed in VT mode keeps the column as a terminal's does (D198), and
+// returns a func that restores the mode. Without a console it does nothing.
+func RawOutput() (func(), error) {
+	out := consoleOut()
+	var old uint32
+	if windows.GetConsoleMode(out, &old) != nil {
+		return func() {}, nil
+	}
+	if err := windows.SetConsoleMode(out, old|windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING|windows.DISABLE_NEWLINE_AUTO_RETURN); err != nil {
+		return nil, err
+	}
+	return func() { _ = windows.SetConsoleMode(out, old) }, nil
+}
+
 // RawMode puts the console into the mode a TUI needs, as raw mode does a
 // Unix terminal: input arrives as VT sequences (keys, the mouse) without
 // echo, line editing or Ctrl+C turning into a signal; output interprets VT
