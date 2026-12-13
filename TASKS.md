@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-13. M0–M45 come first, in order; then the newer milestones, newest first
-> (M172 down to M40). See **What's next** for the open tasks in the order planned.
+> (M173 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-13)
 
@@ -13,15 +13,16 @@ plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), a linked computer's
    window seen from the Mac (M171), and the Telegram plugin with a real bot.
-1. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
+1. **Browse that reads well:** M173, the owner's request of 2026-12-13, planned for 2026-12-14.
+2. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
    much is left.
-2. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
-3. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+4. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
    task).
-4. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
-5. **Pull requests and CI:** T122.4.
-6. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+5. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+6. **Pull requests and CI:** T122.4.
+7. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
    (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
    T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
    box, on a server).
@@ -1036,6 +1037,32 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M173: Browse that reads well (added 2026-12-13, at the owner's report)
+
+The Browse plugin (`imux-plugins/browse`) is hard to read: pictures are half blocks, 47 columns
+beside a sidebar and an agent make a page a blur, text under an overlay is drawn over it, and
+its key, prefix `B`, is one Shift away from prefix `b`, which hides the panel. The owner: "it
+has to be a proper browser, nobody uses this". A decision (D200) comes first: what is drawn as
+text and what as a picture, where it opens, and pictures through sixel.
+
+- [ ] **T173.1 Text under what covers it is not drawn** · S
+  - AC: a run whose middle the page's topmost element at that point does not contain (a dialog,
+    a captcha frame, a sticky bar) is left out; a test page with an overlay shows only it.
+- [ ] **T173.2 A text view** · M
+  - AC: pictures as a one-line `[picture: alt]` in the page's colors, the text and boxes sharp;
+    the default below 80 columns, a key and the palette switch it; the choice is kept.
+- [ ] **T173.3 Where it opens, and its key** · S
+  - AC: the key opens it in a tab at full width (beside the agent from the palette); a key no
+    Shift away from one of i-mux's; the help, the README and i-mux's Plugins view say it.
+- [ ] **T173.4 Pictures through sixel** · L · i-mux-core
+  - AC: i-mux-core keeps a pane's sixel images and draws them to a client whose terminal has
+    `sixel` (Windows Terminal, WezTerm, foot, iTerm2), cleared and moved as the pane's text is;
+    `sixel_support` says so. Browse draws pictures as sixel when the engine has it, half blocks
+    otherwise. Planned in i-mux-core as C12.19; Windows' ConPTY checked.
+- [ ] **T173.5 Pages that refuse a headless browser** · S
+  - AC: a page that answers with a robot check (Google's "unusual traffic") says so in the
+    status line and offers the search engine of the settings or the system's browser.
 
 ## M172: A key pressed in an agent, for plugins (added 2026-12-13, at the owner's request)
 
