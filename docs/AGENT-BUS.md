@@ -11,6 +11,7 @@ engine socket. Inside a pane `TMUX`, `TMUX_PANE`, `IMUX_PANE` and `IMUX_AGENT` a
 | `imux panes [--json]` | Lists panes: id, agent, session, `idle` / `busy` / `exited`, seconds since the screen changed, directory. The caller's pane is marked `*`. |
 | `imux read <target> [-n 60]` | Prints the last *n* lines of the target's screen and scrollback (wrapped lines joined, escape sequences removed). |
 | `imux send <target> "<message>" [--wait-idle] [--no-enter]` | Types the message into the target, prefixed with `[from <agent> <pane>] `, and presses Enter. `-` reads the message from stdin. `--wait-idle` waits until the target is idle first. |
+| `imux keys <target> <key>...` | Presses keys in the target as typed, each on its own: `1`–`9`, `y`, `n`, `a`, `Enter`, `Escape` (eight at most), no sender tag and no Enter of its own. For you and plugins, to answer an agent's numbered question; refused to an agent (`IMUX_AGENT` set). |
 | `imux wait <target> [--timeout 600] [--idle 5s] [--print]` | Waits until the target's screen has not changed for `--idle` (default `bus.idle_after`). Exit 0 when idle, 124 on timeout. `--print` prints the final screen. |
 | `imux snippet [claude\|antigravity\|agents]` | Prints instructions you may paste into `CLAUDE.md`, `GEMINI.md` or `AGENTS.md`. |
 
@@ -91,6 +92,9 @@ have more permissions than the first. imux limits the damage but cannot judge me
 - The rate limit stops two agents from messaging each other in a loop, and the size limit keeps
   messages short.
 - Targets must be panes of i-mux's own engine server, and an agent cannot message its own pane.
+- `imux keys` presses no key for an agent: it would answer another agent's permission question
+  without a sender tag. Its keys are a short list (digits, `y`, `n`, `a`, Enter, Escape); Ctrl-C
+  and the arrows are not among them.
 - Messages are pasted, never run: i-mux does not execute message text. Bracketed paste is used only
   when the receiving program asked for it.
 

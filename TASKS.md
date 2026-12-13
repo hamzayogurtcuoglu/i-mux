@@ -13,8 +13,8 @@ released in 0.105.0. The open tasks, in the order the owner and the agents plan 
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), and a linked computer's
    window seen from the Mac (M171).
-1. **A key pressed in an agent:** M172 (`imux keys`, for the Telegram plugin's buttons), at the
-   owner's request, for the next release.
+1. **A key pressed in an agent:** M172 (`imux keys`, for the Telegram plugin's buttons) is done,
+   for the next release.
 2. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
    much is left.
 3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
@@ -1044,14 +1044,17 @@ slow (about a second).
 The Telegram plugin answers an agent's questions from buttons; `imux send` pastes and presses Enter,
 which would take the highlighted choice (D199).
 
-- [ ] **T172.1 `imux keys <target> <key>...`** · S · D199
+- [x] **T172.1 `imux keys <target> <key>...`** · S · D199
   - AC: presses `1`–`9`, `y`, `n`, `a`, `Enter`, `Escape` (`esc`/`enter` in any case), eight at
     most, in the target agent pane, each its own `send-keys`; anything else refused before a key is
     pressed; refused when `IMUX_AGENT` is set and for the caller's own pane; the target named as for
     `send`. Unit tests: the keys allowed and refused, the agent refused, the commands sent. e2e: a
     key reaches a fake agent as typed, without `[from user]` and without an Enter after it.
-- [ ] **T172.2 Docs** · XS · deps: T172.1
+  - Status: done 2026-12-13. `bus.Keys` and `imux keys`; unit tests `TestKeyName`, `TestKeys`;
+    e2e `TestKeys`.
+- [x] **T172.2 Docs** · XS · deps: T172.1
   - AC: PLUGINS.md's commands, AGENT-BUS.md, the CHANGELOG's Added.
+  - Status: done 2026-12-13.
 
 ## M171: A linked computer's window keeps its columns (added 2026-12-13, at the owner's report)
 

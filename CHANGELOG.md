@@ -6,6 +6,13 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`imux keys <pane> <key>...`** presses keys in an agent as typed: `1`–`9`, `y`, `n`, `a`,
+  `Enter` and `Escape`, eight at most, with no `[from user]` and no Enter of its own. For you
+  and plugins, to answer an agent's numbered question (the Telegram plugin's buttons); an agent
+  cannot use it.
+
 ## [0.105.0] - 2026-12-13
 
 ### Added

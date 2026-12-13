@@ -157,6 +157,7 @@ Everything through `"$IMUX_BIN"`:
 | `choose [--title T]` | A Quick Pick of the lines on its standard input; prints the line chosen, exits 1 when none is. In the plugin's own terminal when it has one, else in a popup on the window that shows `IMUX_PANE`. |
 | `edit <file> [--line N]` | Opens the file where files open: i-mux's editor beside the pane, or your editor. |
 | `send <pane> <text\|->` | Types the text into an agent and presses Enter (`-`: from standard input). |
+| `keys <pane> <key>...` | Presses keys in an agent, as typed: `1`–`9`, `y`, `n`, `a`, `Enter`, `Escape`, eight at most. Answers a question's choices without pasting text or an Enter of its own. |
 | `panes --json` | The agents: pane, agent, project, session, idle or busy. |
 | `read <pane>` · `wait <pane>` | An agent's screen; waits until it is idle. |
 | `ask <agent> <question>` · `task <agent> <task>` | Asks another agent, gives it a task, and prints its answer ([the agent bus](AGENT-BUS.md)). |
