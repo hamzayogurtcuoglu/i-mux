@@ -16,8 +16,8 @@ The open tasks, in the order the owner and the agents plan to take them:
 1. **The rail:** M168 (an 11-column rail, its items symmetric) is done, for the next release.
 2. **Plugins:** M169 (the owner's plugins in `imux-plugins`, collections in DISCOVER, i-mux
    without `plugins/`) is done, for the next release.
-3. **A linked computer's window answers sooner:** M170 (T170.1–T170.4, T170.6; T170.5
-   after measuring), for the next release.
+3. **A linked computer's window answers sooner:** M170 (T170.1–T170.4, T170.6) is done, for
+   the next release; T170.5 once `imux peer ping` and use say how much is left.
 4. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
 5. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
@@ -1045,14 +1045,20 @@ slow (about a second).
 Typing into a linked computer's project tab through a relay showed each letter late; i-mux's
 own share of the delay goes, measured with a ping of its own (D197).
 
-- [ ] **T170.1 `imux peer ping`** · S · D197
+- [x] **T170.1 `imux peer ping`** · S · D197
   - AC: `imux peer ping <name> [-n N]` (10 by default, 1 to 100) prints the first round trip
     (with connecting) and the fastest, median and slowest of the others in ms; the server
     answers `ping` 204 after the device, key and time checks, 423 when locked, and does not
     touch the device's last use; a 400 (an older i-mux) is counted and said. Unit tests: the
     server's answer (paired, unpaired, locked, not touched), the client's numbers with a fake
     server, an older server's 400.
-- [ ] **T170.2 Typing without waiting** · M · D197
+  - Status: `peer.Client.Ping` (a 400 is `older`), `imux peer ping` (`internal/cli/peer_ping.go`);
+    the server answers `ping` after the lock check, before `keepUnlocked`, and `Touch` skips it.
+    Tests: `TestPing` (phone: answered, not touched, an unpaired device refused; peer: direct and
+    through a relay, a forgotten pairing refused, an older server's 400), `TestLock` (a locked
+    phone's ping is 423), `TestIsNoAnswer`, `TestPingPeer` (the numbers, one ping to an older
+    i-mux, a failure).
+- [x] **T170.2 Typing without waiting** · M · D197
   - AC: hello says `term_seq` with `term`; term-open takes `seq`, term-in carries it; the
     server types them in order, one before its turn waiting at most 1 s, drops one at or below
     the last typed; the tab keeps up to 8 on their way (1 when hello does not say it), sends
@@ -1061,22 +1067,43 @@ own share of the delay goes, measured with a ping of its own (D197).
     a gap given up after its wait, an older client without `seq` typed as it comes; the tab
     with a slow fake keeps several on their way in order, retries a failure, and keeps one at a
     time without `term_seq`.
-- [ ] **T170.3 Nothing else on a key's way** · S · D197
+  - Status: `term.input` (a `turn` channel closed at each one typed, `inWait` 1 s); the tab's
+    flushes take their numbers and their room (`inFlight` 8) under one lock, so a message never
+    waits for room behind those numbered after it (8 later ones waiting there for it would
+    otherwise hold every place until the server gave up on it); `peer.IsNoAnswer` (a
+    `*url.Error` that is not this side giving up); the client keeps 8 idle connections for
+    HTTP/1.1. Tests: `TestTermInOrder`, `TestTermInGap`, `TestTermInUnnumbered`,
+    `TestRunWindowNumbered`, `TestRunWindowOneAtATime`, `TestRunWindowRetry`; race detector
+    clean.
+- [x] **T170.3 Nothing else on a key's way** · S · D197
   - AC: the server lists the projects only for a command naming a pane; the window's output
     is sent before its pad is read. Unit tests: term-in makes no listing (a counting engine),
     output reaches the stream while the pad's read is held.
-- [ ] **T170.4 Smaller output** · M · D197
+  - Status: the pane check runs only for `c.Pane != ""`; `sendTerm` sends the output, then reads
+    the pad. Measured here (WSL, 10 projects): the listing is a few ms, git each project's
+    branch under 10 ms; on Windows each git is 20 to 50 ms. Tests: `TestTermInNoListing` (it
+    fails with 6 listings for 5 term-in and a term-size on the code before),
+    `TestTermOutputBeforePad` (no output in 5 s on the code before).
+- [x] **T170.4 Smaller output** · M · D197
   - AC: hello says `term_z` with `term`; term-open's `z: "deflate"` makes the output come in
     `z` (one stream per term-open, level 1, flushed per message); the tab asks when hello says
     it and decodes each message as it comes; `b` otherwise. Unit tests: the server's messages
     decode whole one by one, a new term-open starts a new stream, no `z` without asking; the
     tab shows a compressed window as an uncompressed one, and a reconnect's new stream.
+  - Status: `term.output` (flate level 1, `Flush` per message); the tab's `inflater`
+    (`internal/peerview/inflate.go`: a pipe and a goroutine, one per connection, closed before
+    a term-end is acted on; a stream that does not decode reconnects). `sendTerm` sends only the
+    window whose wake-up is its stream's (D197's last rule), so a stream left behind by a
+    dropped connection never shares the deflate stream. Tests: `TestTermDeflate`,
+    `TestSendTermOwnStream`, `TestRunWindowDeflate` (filtered, part by part),
+    `TestRunWindowDeflateReconnect` (a new stream after a drop, the count going on).
 - [ ] **T170.5 Letters shown before the echo** · L · D197 · deps: T170.1–T170.4
   - AC: to be decided once the numbers are in: a model of the other screen (i-mux-core's),
     guesses at the cursor that the echo confirms or puts back, off by default.
-- [ ] **T170.6 Docs** · XS · deps: T170.1–T170.4
+- [x] **T170.6 Docs** · XS · deps: T170.1–T170.4
   - AC: CHANGELOG (Added: `imux peer ping`; Changed: typing and output of a linked computer's
     window), the CLI's usage, GUIDE.md's linked computers.
+  - Status: CHANGELOG, `peerUsage` and the command's Args, GUIDE.md ("How quick it is").
 
 ## M169: i-mux's plugins in one repository, collections in DISCOVER (added 2026-12-13, at the owner's request)
 

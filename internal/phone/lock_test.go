@@ -172,6 +172,9 @@ func TestLock(t *testing.T) {
 			if code := p.cmd(map[string]any{"op": "lock"}); code != http.StatusNoContent {
 				t.Fatal(code)
 			}
+			if code := p.cmd(map[string]any{"op": "ping"}); code != http.StatusLocked {
+				t.Fatalf("a locked phone's ping: %d (D197)", code)
+			}
 			if code := p.cmd(map[string]any{"op": "act", "act": "close", "pane": "%1"}); code != http.StatusLocked {
 				t.Fatalf("a locked phone's command: %d", code)
 			}

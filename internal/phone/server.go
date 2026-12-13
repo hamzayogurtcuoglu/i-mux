@@ -400,6 +400,11 @@ type Cmd struct {
 	Data string `json:"data,omitempty"`
 	Cols int    `json:"cols,omitempty"`
 	Rows int    `json:"rows,omitempty"`
+	// Seq numbers the whole window's typing (D197): term-in's own, term-open's
+	// the first to come; Z is the output's compression term-open asks for
+	// (Deflate).
+	Seq int64  `json:"seq,omitempty"`
+	Z   string `json:"z,omitempty"`
 	// From, Command and Timeout are the remote work's (D170): rw-read's
 	// first line, rw-exec's command and its timeout in seconds.
 	From    int    `json:"from,omitempty"`
@@ -448,8 +453,8 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "refused", http.StatusUnauthorized)
 		return
 	}
-	if c.Op != "term-in" && c.Op != "term-size" {
-		s.Store.Touch(d.ID, s.now()) // not at every key typed (D168)
+	if c.Op != "term-in" && c.Op != "term-size" && c.Op != "ping" {
+		s.Store.Touch(d.ID, s.now()) // not at every key typed (D168), nor a ping (D197)
 	}
 	ctx := r.Context()
 	// The lock (D117): a locked device may only unlock.
@@ -478,6 +483,12 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.isLocked(d) {
 		http.Error(w, "locked", http.StatusLocked)
+		return
+	}
+	if c.Op == "ping" {
+		// The way there and back, measured (D197): nothing is done, and its
+		// use does not keep a lock open.
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	if d.Lock != nil {
@@ -517,8 +528,9 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 	// A terminal may be watched, typed into, renamed, closed, split (D119)
 	// or given an environment (D194); not by a guest (D160).
 	shellOK := !d.Guest && (c.Op == "watch" || c.Op == "send" || c.Op == "term-open" || c.Op == "act" && (c.Act == "close" || c.Act == "rename" || c.Act == "new" || c.Act == "env"))
-	known := newHere || s.isAgent(ctx, c.Pane) || shellOK && s.isShell(ctx, c.Pane)
-	if c.Pane != "" && !known {
+	// Only a command that names a pane lists the projects: not every key
+	// typed into a whole window (D197).
+	if c.Pane != "" && !newHere && !s.isAgent(ctx, c.Pane) && (!shellOK || !s.isShell(ctx, c.Pane)) {
 		http.Error(w, "no such agent", http.StatusNotFound)
 		return
 	}
@@ -1180,13 +1192,13 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		if gone {
 			return // removed: it sees nothing more (D164)
 		}
-		if stream != "" {
-			msgs = append(msgs, s.termMessages(ctx, key)...)
-		}
 		for _, m := range msgs {
 			if !send(m) {
 				return
 			}
+		}
+		if stream != "" && !s.sendTerm(ctx, key, termWake, send) {
+			return
 		}
 		if now := s.now(); !now.Before(nextBeat) {
 			nextBeat = now.Add(15 * time.Second)
@@ -1208,10 +1220,8 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			case <-termWake:
 				// The whole window's output, at once, without the rest (D168);
 				// its pad may be due sooner now (D178).
-				for _, m := range s.termMessages(ctx, key) {
-					if !send(m) {
-						return
-					}
+				if !s.sendTerm(ctx, key, termWake, send) {
+					return
 				}
 				timer.Reset(s.idleFor(f, key, nextBeat))
 				continue
@@ -1336,6 +1346,8 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) (msgs []any, g
 		_, hello["conversation"] = s.Engine.(Conversationer)
 		if _, ok := s.Engine.(Attacher); ok && !d.Guest {
 			hello["term"] = true // a project's whole window (D168)
+			// Its typing numbered, its output deflated (D197).
+			hello["term_seq"], hello["term_z"] = true, true
 		}
 		if s.Computer != "" {
 			hello["computer"] = s.Computer

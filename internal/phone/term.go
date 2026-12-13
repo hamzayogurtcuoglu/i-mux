@@ -5,6 +5,8 @@ package phone
 // session, one per named stream; its output goes out on that stream.
 
 import (
+	"bytes"
+	"compress/flate"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -54,7 +56,13 @@ const (
 	minRows, maxRows = 3, 500
 	// padEvery is how often a drawing window's pad is read (D178).
 	padEvery = 250 * time.Millisecond
+	// inWait is how long a term-in that came before its turn waits for the
+	// one before it (D197).
+	inWait = time.Second
 )
+
+// Deflate is the output's compression a term-open may ask for (D197).
+const Deflate = "deflate"
 
 var errTooSlow = errors.New("phone: the stream did not take the output")
 
@@ -73,6 +81,75 @@ type term struct {
 	padSent bool
 	padAt   time.Time
 	padDue  bool
+
+	// Typing in order (D197): next is the seq to type next (0: the client
+	// numbers none, and its typing is typed as it comes); turn is closed,
+	// and replaced, each time one is typed, for those that came early.
+	inMu sync.Mutex
+	next int64
+	turn chan struct{}
+
+	// z is the output's deflate stream, when the client asked (D197); only
+	// the stream's own loop uses it.
+	z    *flate.Writer
+	zbuf bytes.Buffer
+}
+
+// input types b, the term-in numbered seq (D197): in seq's order when the
+// client numbers them, one that came early waiting for the one before it at
+// most inWait; one at or below the last typed is not typed again.
+func (t *term) input(ctx context.Context, st engine.Stream, seq int64, b []byte) error {
+	t.inMu.Lock()
+	defer t.inMu.Unlock()
+	if t.next <= 0 || seq <= 0 {
+		return st.Input(b)
+	}
+	if seq > t.next {
+		wait := time.NewTimer(inWait)
+		defer wait.Stop()
+		for seq > t.next {
+			turn := t.turn
+			t.inMu.Unlock()
+			var gone error
+			gaveUp := false
+			select {
+			case <-turn:
+			case <-wait.C:
+				gaveUp = true
+			case <-ctx.Done():
+				gone = ctx.Err()
+			case <-st.Done():
+				gone = errors.New("phone: the window ended")
+			}
+			t.inMu.Lock()
+			if gone != nil {
+				return gone
+			}
+			if gaveUp {
+				break
+			}
+		}
+	}
+	if seq < t.next {
+		return nil // typed already, or given up on
+	}
+	err := st.Input(b)
+	t.next = seq + 1
+	close(t.turn)
+	t.turn = make(chan struct{})
+	return err
+}
+
+// output is a term message of b: deflated in the window's stream when the
+// client asked (z), else as it is (b).
+func (t *term) output(b []byte) map[string]any {
+	if t.z == nil {
+		return map[string]any{"t": "term", "b": base64.StdEncoding.EncodeToString(b)}
+	}
+	t.zbuf.Reset()
+	_, _ = t.z.Write(b) // into a bytes.Buffer: it does not fail
+	_ = t.z.Flush()     // the message decodes whole when it comes
+	return map[string]any{"t": "term", "z": base64.StdEncoding.EncodeToString(t.zbuf.Bytes())}
 }
 
 // Write keeps the engine's output for the stream and wakes it.
@@ -188,7 +265,10 @@ func (s *Server) termCmd(w http.ResponseWriter, ctx context.Context, d *Device, 
 			return
 		}
 		s.closeTerm(key)
-		t := &term{wake: wake, name: "peer-" + c.Stream}
+		t := &term{wake: wake, name: "peer-" + c.Stream, next: max(c.Seq, 0), turn: make(chan struct{})}
+		if c.Z == Deflate {
+			t.z, _ = flate.NewWriter(&t.zbuf, flate.BestSpeed) // a valid level: no error
+		}
 		cols, rows := clamp(c.Cols, minCols, maxCols), clamp(c.Rows, minRows, maxRows)
 		st, err := a.Attach(ctx, c.Project, c.Pane, t.name, cols, rows, t)
 		if err != nil {
@@ -227,7 +307,7 @@ func (s *Server) termCmd(w http.ResponseWriter, ctx context.Context, d *Device, 
 			return
 		}
 		t := s.termOf(key)
-		if t == nil || t.stream() == nil || t.stream().Input(b) != nil {
+		if t == nil || t.stream() == nil || t.input(ctx, t.stream(), c.Seq, b) != nil {
 			http.Error(w, "no window open", http.StatusConflict)
 			return
 		}
@@ -248,13 +328,16 @@ func (s *Server) termCmd(w http.ResponseWriter, ctx context.Context, d *Device, 
 
 func clamp(v, lo, hi int) int { return min(max(v, lo), hi) }
 
-// termMessages is what the stream's client has for it: its output, its pad
+// sendTerm sends what the stream's client has for it: its output, its pad
 // when that changed (D178), then term-end once it has ended (with the
-// engine's reason).
-func (s *Server) termMessages(ctx context.Context, key string) []any {
+// engine's reason). The output goes before the pad is read, so it never
+// waits for that engine call (D197). mine is the stream's wake-up: a window
+// opened on a newer stream of the same name is that one's alone (its
+// output, its deflate stream). false: a send failed.
+func (s *Server) sendTerm(ctx context.Context, key string, mine chan struct{}, send func(any) bool) bool {
 	t := s.termOf(key)
-	if t == nil {
-		return nil
+	if t == nil || t.wake != mine {
+		return true
 	}
 	st := t.stream()
 	ended := st != nil && closed(st.Done()) // every write is in before Done
@@ -274,12 +357,14 @@ func (s *Server) termMessages(ctx context.Context, key string) []any {
 		t.padDue, t.padAt = false, now
 	}
 	t.mu.Unlock()
-	var out []any
 	for len(buf) > 0 {
 		n := min(len(buf), termChunk)
-		out = append(out, map[string]any{"t": "term", "b": base64.StdEncoding.EncodeToString(buf[:n])})
+		if !send(t.output(buf[:n])) {
+			return false
+		}
 		buf = buf[n:]
 	}
+	var out []any
 	if p, ok := s.Engine.(Padder); ok && readPad {
 		if pad, err := p.Pad(ctx, t.name); err == nil && pad.N >= 0 {
 			t.mu.Lock()
@@ -303,5 +388,10 @@ func (s *Server) termMessages(ctx context.Context, key string) []any {
 		}
 		s.mu.Unlock()
 	}
-	return out
+	for _, m := range out {
+		if !send(m) {
+			return false
+		}
+	}
+	return true
 }

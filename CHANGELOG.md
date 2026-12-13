@@ -14,6 +14,9 @@ All notable changes to i-mux are listed here. The format follows
   [imux-plugins](https://github.com/hamzayogurtcuoglu/imux-plugins), with **Notify** (a push
   notification on your phone through ntfy when an agent needs you, finishes or hits its limit)
   and **Reviewr**.
+- **`imux peer ping <name>`** measures the way to a linked computer and back: the first answer,
+  which includes connecting, then the fastest, median and slowest of the others (10 by default,
+  `-n` for more).
 
 ### Changed
 
@@ -24,6 +27,14 @@ All notable changes to i-mux are listed here. The format follows
 - **The left panel's rail is two columns wider**, so its icons and labels sit in the middle:
   "Plugins" and "Settings" no longer touch an edge. The panel's default width is 45 (was 43), so
   the views keep their room; a width you set or dragged stays as it is.
+- **A linked computer's project answers sooner.** What you type into it no longer waits for each
+  key's answer before the next goes: several are on their way at once, and the other computer
+  types them in order (one lost on the way is sent again). Its screen comes back compressed, a
+  fraction of its size, which counts on a slow network. The other computer no longer lists every
+  project (and, every 30 s, runs git for each) at every key you type, and sends its screen
+  before it looks at its panel's width. The typing and the compression need this version on both
+  computers (with an older one on either side they work as before); the rest needs it only on the
+  computer you reach.
 
 ## [0.104.0] - 2026-12-13
 

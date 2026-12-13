@@ -51,7 +51,13 @@ const maxBody = 8 << 20
 // DefaultHTTP is the client the peers use: the environment's proxy, a
 // timeout over a poll's wait.
 func DefaultHTTP() *http.Client {
-	return &http.Client{Timeout: 45 * time.Second, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment}}
+	// A whole window's typing keeps several requests on their way (D197):
+	// as many connections stay open for them where there is no HTTP/2.
+	return &http.Client{Timeout: 45 * time.Second, Transport: &http.Transport{
+		Proxy:               http.ProxyFromEnvironment,
+		MaxIdleConnsPerHost: 8,
+		IdleConnTimeout:     90 * time.Second,
+	}}
 }
 
 func (c *Client) http() *http.Client {
@@ -111,9 +117,15 @@ func status(code int) error {
 		return ErrLocked
 	case code == http.StatusServiceUnavailable || code == http.StatusNotFound:
 		return ErrAway
+	case code == http.StatusBadRequest:
+		return errBadRequest
 	}
 	return fmt.Errorf("the other computer answered %d", code)
 }
+
+// errBadRequest is a 400: the computer did not take the command (an older
+// i-mux, a command it does not know).
+var errBadRequest = errors.New("the other computer answered 400")
 
 // seal is v sealed for the computer, with the time it checks.
 func (c *Client) seal(v map[string]any) (string, error) {
@@ -203,6 +215,10 @@ type Message struct {
 	Computer string `json:"computer"`
 	Version  string `json:"version"`
 	Term     bool   `json:"term"` // it can show a project's whole window (D168)
+	// TermSeq: the window's typing may be numbered and several on their
+	// way; TermZ: its output may come deflated (D197).
+	TermSeq bool `json:"term_seq"`
+	TermZ   bool `json:"term_z"`
 	// Clis are its installed agent CLIs, a new agent's there (D116, D170).
 	Clis []phone.CLI `json:"clis"`
 	// agents
@@ -210,8 +226,10 @@ type Message struct {
 	// screen
 	Pane   string       `json:"pane"`
 	Screen phone.Screen `json:"screen"`
-	// term: the whole window's output (base64); term-end: why it ended (D168)
+	// term: the whole window's output (base64), or in Z the window's
+	// deflate stream's next part (D197); term-end: why it ended (D168)
 	B      string `json:"b"`
+	Z      string `json:"z"`
 	Reason string `json:"reason"`
 	// term-pad: the width of the window's side panel and border, where its
 	// tab bar starts, and whether its status line shows a prompt or a
@@ -282,6 +300,14 @@ func (c *Client) Send(ctx context.Context, pane, text string, keys []string) err
 		v["keys"] = keys
 	}
 	return c.Cmd(ctx, v)
+}
+
+// IsNoAnswer reports whether err is a request that got no answer (the
+// network, a dropped connection), not one the computer refused: one worth
+// sending again (D197).
+func IsNoAnswer(err error) bool {
+	var ue *url.Error
+	return errors.As(err, &ue) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded)
 }
 
 // IsRefused reports an error that means the pairing is gone there.
@@ -355,20 +381,54 @@ func (c *Client) Events(ctx context.Context, stream string, fn func(Message)) er
 	return io.ErrUnexpectedEOF // the computer ended it
 }
 
+// TermOpts are a whole window's options (D197), for a computer whose hello
+// offers them.
+type TermOpts struct {
+	// Seq is the number of the first term-in to come (term_seq); 0: they
+	// are not numbered.
+	Seq int64
+	// Deflate asks for the output deflated (term_z).
+	Deflate bool
+}
+
 // TermOpen opens the project's whole window on the stream named stream
 // (D168): its output then comes on that stream as term messages. pane
 // ("" for none) is selected there first.
-func (c *Client) TermOpen(ctx context.Context, stream, session, pane string, cols, rows int) error {
+func (c *Client) TermOpen(ctx context.Context, stream, session, pane string, cols, rows int, o TermOpts) error {
 	v := map[string]any{"op": "term-open", "stream": stream, "project": session, "cols": cols, "rows": rows}
 	if pane != "" {
 		v["pane"] = pane
 	}
+	if o.Seq > 0 {
+		v["seq"] = o.Seq
+	}
+	if o.Deflate {
+		v["z"] = phone.Deflate
+	}
 	return c.Cmd(ctx, v)
 }
 
-// TermInput types b into the stream's window (at most phone.MaxTermIn).
-func (c *Client) TermInput(ctx context.Context, stream string, b []byte) error {
-	return c.Cmd(ctx, map[string]any{"op": "term-in", "stream": stream, "data": base64.StdEncoding.EncodeToString(b)})
+// TermInput types b into the stream's window (at most phone.MaxTermIn); seq
+// numbers it (D197), 0 for none.
+func (c *Client) TermInput(ctx context.Context, stream string, seq int64, b []byte) error {
+	v := map[string]any{"op": "term-in", "stream": stream, "data": base64.StdEncoding.EncodeToString(b)}
+	if seq > 0 {
+		v["seq"] = seq
+	}
+	return c.Cmd(ctx, v)
+}
+
+// Ping is one way to the computer and back (D197): how long its answer took,
+// and older when its i-mux does not know ping (an older one), whose answer
+// (bad request, after the same checks) is still a way there and back.
+func (c *Client) Ping(ctx context.Context) (d time.Duration, older bool, err error) {
+	start := time.Now()
+	_, err = c.cmd(ctx, map[string]any{"op": "ping"})
+	d = time.Since(start)
+	if errors.Is(err, errBadRequest) {
+		return d, true, nil
+	}
+	return d, false, err
 }
 
 // TermSize gives the stream's window a new size.

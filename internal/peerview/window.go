@@ -23,8 +23,8 @@ import (
 // tests replace it).
 type WinConn interface {
 	Events(ctx context.Context, stream string, fn func(peer.Message)) error
-	TermOpen(ctx context.Context, stream, session, pane string, cols, rows int) error
-	TermInput(ctx context.Context, stream string, b []byte) error
+	TermOpen(ctx context.Context, stream, session, pane string, cols, rows int, o peer.TermOpts) error
+	TermInput(ctx context.Context, stream string, seq int64, b []byte) error
 	TermSize(ctx context.Context, stream string, cols, rows int) error
 	TermClose(ctx context.Context, stream string) error
 }
@@ -61,6 +61,14 @@ const Reset = "\x1b[0m\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?1004l\x1
 
 // gather is how long typing is gathered into one message.
 const gather = 10 * time.Millisecond
+
+// inFlight is how many messages of typing may be on their way at once to a
+// computer that numbers them (D197); one to any other.
+const inFlight = 8
+
+// retries are the waits before a message of typing that got no answer is
+// sent again, to a computer that numbers them (D197).
+var retries = []time.Duration{50 * time.Millisecond, 200 * time.Millisecond}
 
 // RunWindow is the tab until the window is detached there, the terminal
 // goes away, or a key is pressed once it cannot go on. resized says the
@@ -148,13 +156,37 @@ func RunWindow(ctx context.Context, w Window, c WinConn, t Term, resized <-chan 
 
 	givePad()
 
+	// Typing's numbers (D197): numbered once a computer's hello offers it,
+	// seq the next message's; a reopened window counts on.
+	var qmu sync.Mutex
+	numbered, seq := false, int64(1)
+
 	// The stream, again after a drop; the window opened on each.
 	go func() {
 		pane := w.Pane // selected the first time only
 		for ctx.Err() == nil {
 			var f Filter
+			var fmu sync.Mutex // f is the inflater's too
+			show := func(b []byte) {
+				fmu.Lock()
+				out := f.Write(b)
+				fmu.Unlock()
+				if len(out) > 0 {
+					write(string(out))
+				}
+			}
+			// The deflated output's stream (D197): one per connection, the
+			// window being opened anew on each.
+			cctx, ccancel := context.WithCancel(ctx)
+			var inf *inflater
+			closeInf := func() {
+				if inf != nil {
+					inf.Close()
+					inf = nil
+				}
+			}
 			opened, first := false, true
-			err := c.Events(ctx, stream, func(m peer.Message) {
+			err := c.Events(cctx, stream, func(m peer.Message) {
 				switch m.T {
 				case "hello":
 					if m.Guest || !m.Term {
@@ -169,15 +201,26 @@ func RunWindow(ctx context.Context, w Window, c WinConn, t Term, resized <-chan 
 						return // a new hello on the same stream: read only changed
 					}
 					opened = true
+					qmu.Lock()
+					numbered = m.TermSeq
+					o := peer.TermOpts{Deflate: m.TermZ}
+					if numbered {
+						o.Seq = seq
+					}
+					qmu.Unlock()
 					go func(p string) {
 						cols, rows := t.Size()
-						if err := c.TermOpen(ctx, stream, w.Session, p, cols, rows); err != nil && ctx.Err() == nil {
+						if err := c.TermOpen(ctx, stream, w.Session, p, cols, rows, o); err != nil && ctx.Err() == nil {
 							end(i18n.T("peerview.open_failed", peer.Describe(err)))
 						}
 					}(pane)
 					pane = ""
 				case "term":
-					b, err := base64.StdEncoding.DecodeString(m.B)
+					data, zipped := m.B, m.Z != ""
+					if zipped {
+						data = m.Z
+					}
+					b, err := base64.StdEncoding.DecodeString(data)
 					if err != nil {
 						return
 					}
@@ -188,8 +231,15 @@ func RunWindow(ctx context.Context, w Window, c WinConn, t Term, resized <-chan 
 						live = true
 						mu.Unlock()
 					}
-					if out := f.Write(b); len(out) > 0 {
-						write(string(out))
+					if !zipped {
+						show(b)
+						return
+					}
+					if inf == nil {
+						inf = newInflater(show)
+					}
+					if inf.Write(b) != nil {
+						ccancel() // it did not decode: the window opens again
 					}
 				case "term-pad":
 					if m.N < 0 {
@@ -200,6 +250,7 @@ func RunWindow(ctx context.Context, w Window, c WinConn, t Term, resized <-chan 
 					padMu.Unlock()
 					givePad()
 				case "term-end":
+					closeInf() // its output is out first
 					if m.Reason == "detached" {
 						mu.Lock()
 						quit = true
@@ -216,6 +267,8 @@ func RunWindow(ctx context.Context, w Window, c WinConn, t Term, resized <-chan 
 					cancel()
 				}
 			})
+			closeInf()
+			ccancel()
 			if ctx.Err() != nil {
 				return
 			}
@@ -235,25 +288,59 @@ func RunWindow(ctx context.Context, w Window, c WinConn, t Term, resized <-chan 
 		}
 	}()
 
-	// Typing, gathered and sent in order.
-	var qmu sync.Mutex
+	// Typing, gathered and sent in order: to a computer that numbers it,
+	// up to inFlight messages at once, each numbered as typed, which that
+	// computer types in their order (D197); to any other, one at a time.
+	// order makes the flushes take their numbers and send in turn, so a
+	// message never waits for room behind those numbered after it.
 	var queue []byte
 	var timer *time.Timer
-	sending := make(chan struct{}, 1)
-	sending <- struct{}{}
+	var order sync.Mutex
+	slots := make(chan struct{}, inFlight)
+	sendNumbered := func(n int64, b []byte) {
+		defer func() { <-slots }()
+		for i := 0; ; i++ {
+			err := c.TermInput(ctx, stream, n, b)
+			if err == nil || i == len(retries) || !peer.IsNoAnswer(err) {
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(retries[i]):
+			}
+		}
+	}
 	flush := func() {
+		order.Lock()
+		defer order.Unlock()
 		qmu.Lock()
 		b := queue
 		queue, timer = nil, nil
-		qmu.Unlock()
-		<-sending
-		defer func() { sending <- struct{}{} }()
+		var parts [][]byte
 		for len(b) > 0 {
 			n := min(len(b), phone.MaxTermIn)
-			if err := c.TermInput(ctx, stream, b[:n]); err != nil {
+			parts = append(parts, b[:n])
+			b = b[n:]
+		}
+		num, first := numbered, seq
+		if num {
+			seq += int64(len(parts))
+		}
+		qmu.Unlock()
+		for i, p := range parts {
+			if !num {
+				if err := c.TermInput(ctx, stream, 0, p); err != nil {
+					return
+				}
+				continue
+			}
+			select {
+			case slots <- struct{}{}:
+			case <-ctx.Done():
 				return
 			}
-			b = b[n:]
+			go sendNumbered(first+int64(i), p)
 		}
 	}
 

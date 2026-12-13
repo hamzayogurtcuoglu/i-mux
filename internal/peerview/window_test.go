@@ -1,8 +1,13 @@
 package peerview
 
 import (
+	"bytes"
+	"compress/flate"
 	"context"
 	"encoding/base64"
+	"io"
+	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +27,16 @@ type fakeWin struct {
 	closed  bool
 	msgs    chan peer.Message
 	streams int
+	// D197: the hello's offers, the opens' options, each typing's number,
+	// how long each takes, how many fail with no answer first, and how many
+	// were on their way at once at most.
+	seqOn, zOn bool
+	opts       []peer.TermOpts
+	seqs       []int64
+	delay      time.Duration
+	failFirst  int
+	calls      int
+	busy, most int
 }
 
 func newFakeWin(term bool) *fakeWin { return &fakeWin{term: term, msgs: make(chan peer.Message, 16)} }
@@ -30,28 +45,61 @@ func (f *fakeWin) Events(ctx context.Context, stream string, fn func(peer.Messag
 	f.mu.Lock()
 	f.streams++
 	f.mu.Unlock()
-	fn(peer.Message{T: "hello", Term: f.term})
+	fn(peer.Message{T: "hello", Term: f.term, TermSeq: f.seqOn, TermZ: f.zOn})
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case m := <-f.msgs:
+			if m.T == "drop" { // the connection drops (a test's own message)
+				return io.ErrUnexpectedEOF
+			}
 			fn(m)
 		}
 	}
 }
 
-func (f *fakeWin) TermOpen(_ context.Context, stream, session, pane string, cols, rows int) error {
+func (f *fakeWin) TermOpen(_ context.Context, stream, session, pane string, cols, rows int, o peer.TermOpts) error {
 	f.mu.Lock()
 	f.opened = append(f.opened, strings.Join([]string{session, pane, itoa(cols), itoa(rows)}, "|"))
+	f.opts = append(f.opts, o)
 	f.mu.Unlock()
-	f.msgs <- peer.Message{T: "term", B: base64.StdEncoding.EncodeToString([]byte("\x1b]52;c;eA==\x07window \x1b[32mgreen"))}
+	first := "\x1b]52;c;eA==\x07window \x1b[32mgreen"
+	if !o.Deflate {
+		f.msgs <- peer.Message{T: "term", B: base64.StdEncoding.EncodeToString([]byte(first))}
+		return nil
+	}
+	// One deflate stream, flushed at each message, as the server sends it.
+	var buf bytes.Buffer
+	zw, _ := flate.NewWriter(&buf, flate.BestSpeed)
+	for _, part := range []string{first, " and \x1b]0;title\x07more"} {
+		buf.Reset()
+		_, _ = zw.Write([]byte(part))
+		_ = zw.Flush()
+		f.msgs <- peer.Message{T: "term", Z: base64.StdEncoding.EncodeToString(buf.Bytes())}
+	}
 	return nil
 }
 
-func (f *fakeWin) TermInput(_ context.Context, _ string, b []byte) error {
+func (f *fakeWin) TermInput(ctx context.Context, _ string, seq int64, b []byte) error {
 	f.mu.Lock()
+	f.calls++
+	if f.failFirst > 0 {
+		f.failFirst--
+		f.mu.Unlock()
+		return &url.Error{Op: "Post", URL: "http://test/api/cmd", Err: io.ErrUnexpectedEOF}
+	}
+	f.busy++
+	f.most = max(f.most, f.busy)
+	f.mu.Unlock()
+	select {
+	case <-time.After(f.delay):
+	case <-ctx.Done():
+	}
+	f.mu.Lock()
+	f.busy--
 	f.typed = append(f.typed, b...)
+	f.seqs = append(f.seqs, seq)
 	f.mu.Unlock()
 	return nil
 }
@@ -274,4 +322,155 @@ func TestRunWindowGuess(t *testing.T) {
 	term.mu.Unlock()
 	resized <- struct{}{}
 	waitFor(t, "the guess on a wider tab", func() bool { return got() == "40/40 44/44" })
+}
+
+// typeKeys types each key alone, gap apart, once the window shows.
+func typeKeys(t *testing.T, term *fakeTerm, keys string, gap time.Duration) {
+	t.Helper()
+	waitFor(t, "window output", func() bool { return strings.Contains(term.shown(), "window") })
+	for _, k := range keys {
+		term.keys <- []byte(string(k))
+		time.Sleep(gap)
+	}
+}
+
+func runTab(t *testing.T, c *fakeWin, term *fakeTerm) (stop func()) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- RunWindow(ctx, Window{Name: "home", Session: "api-1"}, c, term, make(chan struct{})) }()
+	return func() {
+		c.msgs <- peer.Message{T: "term-end", Reason: "detached"} // as the tab ends
+		defer cancel()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the tab did not end")
+		}
+	}
+}
+
+// TestRunWindowNumbered (D197): to a computer that numbers typing, several
+// messages are on their way at once, numbered in the order typed from the
+// open's seq, and all of it arrives.
+func TestRunWindowNumbered(t *testing.T) {
+	c := newFakeWin(true)
+	c.seqOn, c.delay = true, 150*time.Millisecond
+	term := &fakeTerm{keys: make(chan []byte, 16), cols: 80, rows: 24}
+	stop := runTab(t, c, term)
+	defer stop()
+	typeKeys(t, term, "hello", 30*time.Millisecond)
+	waitFor(t, "all typed", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.typed) == 5 })
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.opts) != 1 || c.opts[0].Seq != 1 {
+		t.Fatalf("opened with %+v, want seq 1", c.opts)
+	}
+	if c.most < 2 {
+		t.Errorf("at most %d on their way at once, want several", c.most)
+	}
+	// Sorted by their numbers they are what was typed (the fake takes them
+	// in the order they finish, as a server's goroutines might).
+	type sent struct {
+		n int64
+		b byte
+	}
+	var got []sent
+	for i, n := range c.seqs {
+		got = append(got, sent{n, c.typed[i]})
+	}
+	slices.SortFunc(got, func(a, b sent) int { return int(a.n - b.n) })
+	var text []byte
+	for i, g := range got {
+		if g.n != int64(i+1) {
+			t.Fatalf("numbers %v, want 1 to 5", c.seqs)
+		}
+		text = append(text, g.b)
+	}
+	if string(text) != "hello" {
+		t.Errorf("typed %q in number order", text)
+	}
+}
+
+// TestRunWindowOneAtATime (D168, D197): a computer that does not number
+// typing gets one message at a time, in order, with no number.
+func TestRunWindowOneAtATime(t *testing.T) {
+	c := newFakeWin(true)
+	c.delay = 60 * time.Millisecond
+	term := &fakeTerm{keys: make(chan []byte, 16), cols: 80, rows: 24}
+	stop := runTab(t, c, term)
+	defer stop()
+	typeKeys(t, term, "hello", 20*time.Millisecond)
+	waitFor(t, "all typed", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.typed) == 5 })
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if string(c.typed) != "hello" || c.most != 1 {
+		t.Errorf("typed %q with %d at once, want hello one at a time", c.typed, c.most)
+	}
+	if c.opts[0].Seq != 0 || slices.ContainsFunc(c.seqs, func(n int64) bool { return n != 0 }) {
+		t.Errorf("numbered for a computer that does not number: %+v %v", c.opts, c.seqs)
+	}
+}
+
+// TestRunWindowRetry (D197): a numbered message that got no answer is sent
+// again, with its number; one at a time, a failure is not sent again.
+func TestRunWindowRetry(t *testing.T) {
+	for _, numbered := range []bool{true, false} {
+		c := newFakeWin(true)
+		c.seqOn, c.failFirst = numbered, 1
+		term := &fakeTerm{keys: make(chan []byte, 16), cols: 80, rows: 24}
+		stop := runTab(t, c, term)
+		typeKeys(t, term, "x", 0)
+		time.Sleep(400 * time.Millisecond)
+		c.mu.Lock()
+		typed, seqs, calls := string(c.typed), slices.Clone(c.seqs), c.calls
+		c.mu.Unlock()
+		stop()
+		if numbered && (typed != "x" || calls != 2 || len(seqs) != 1 || seqs[0] != 1) {
+			t.Errorf("numbered: typed %q in %d calls, numbers %v; want x sent again as 1", typed, calls, seqs)
+		}
+		if !numbered && (typed != "" || calls != 1) {
+			t.Errorf("one at a time: typed %q in %d calls; want it not sent again", typed, calls)
+		}
+	}
+}
+
+// TestRunWindowDeflate (D197): a computer that offers deflate is asked for
+// it, and its window shows as the plain one would, filtered, part by part.
+func TestRunWindowDeflate(t *testing.T) {
+	c := newFakeWin(true)
+	c.zOn = true
+	term := &fakeTerm{keys: make(chan []byte, 16), cols: 80, rows: 24}
+	stop := runTab(t, c, term)
+	defer stop()
+	waitFor(t, "both parts", func() bool { return strings.Contains(term.shown(), "window \x1b[32mgreen and more") })
+	if strings.Contains(term.shown(), "]52;") || strings.Contains(term.shown(), "title") {
+		t.Errorf("the deflated output was not filtered: %q", term.shown())
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.opts[0].Deflate {
+		t.Errorf("opened with %+v, want deflate", c.opts[0])
+	}
+}
+
+// TestRunWindowDeflateReconnect (D197): after a drop the window opens again
+// with a deflate stream of its own, which decodes from its start.
+func TestRunWindowDeflateReconnect(t *testing.T) {
+	c := newFakeWin(true)
+	c.seqOn, c.zOn = true, true
+	term := &fakeTerm{keys: make(chan []byte, 16), cols: 80, rows: 24}
+	stop := runTab(t, c, term)
+	defer stop()
+	const shown = "window \x1b[32mgreen and more"
+	waitFor(t, "the window", func() bool { return strings.Contains(term.shown(), shown) })
+	typeKeys(t, term, "ab", 20*time.Millisecond)
+	waitFor(t, "typing", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.typed) == 2 })
+	c.msgs <- peer.Message{T: "drop"}
+	waitFor(t, "the window again", func() bool { return strings.Count(term.shown(), shown) == 2 })
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.opts) != 2 || !c.opts[1].Deflate || c.opts[1].Seq != 3 {
+		t.Errorf("opened again with %+v, want deflate and the count going on at 3", c.opts)
+	}
 }

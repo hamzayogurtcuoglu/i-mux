@@ -441,6 +441,14 @@ conversations kept in History; a new link is needed to link it again). `imux pee
 disconnect|connect|rm <name>`. Only colors come through from its screen: no other escape
 sequence it sends reaches your terminal.
 
+**How quick it is.** What you type goes out at once, several keys on their way together, and the
+other computer types them in order; its screen comes back compressed. `imux peer ping <name>`
+measures the way there and back (10 times; `-n` for more): the first answer includes connecting,
+the others show the network itself. Typing reaches the screen there and back once, plus the time
+the agent takes to draw. Through a relay every key goes by the relay's server; a computer you reach
+over Tailscale directly, or a machine over SSH (Remote → OTHER COMPUTERS → **+** → **Over SSH…**),
+skips that hop.
+
 ## Pasting images
 
 Copy a screenshot (or image files in Finder / your file manager) and press

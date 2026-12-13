@@ -21,12 +21,12 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 )
 
-const peerUsage = "peer add <link> | ls | connect <name> | disconnect <name> | rm <name> | open <name> <pane> | agent <name> <session> <cli> --there|--here"
+const peerUsage = "peer add <link> | ls | connect <name> | disconnect <name> | rm <name> | open <name> <pane> | ping <name> [-n N] | agent <name> <session> <cli> --there|--here"
 
 func init() {
 	register(&command{
 		Name:    "peer",
-		Args:    "add <link> | ls | connect <name> | disconnect <name> | rm <name> | open <name> <pane>",
+		Args:    "add <link> | ls | connect <name> | disconnect <name> | rm <name> | open <name> <pane> | ping <name> [-n N]",
 		Summary: "cmd.peer",
 		Run:     runPeer,
 	})
@@ -60,6 +60,7 @@ func runPeer(e *Env, args []string) error {
 	screenOnly := fs.Bool("screen", false, "open: only the agent's screen, not its project's window (D162)")
 	there := fs.Bool("there", false, "agent: on the other computer, its CLI and account (D170)")
 	here := fs.Bool("here", false, "agent: on this computer, working on the other's files (D170)")
+	count := fs.Int("n", 10, "ping: how many times (1 to 100)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -206,6 +207,23 @@ func runPeer(e *Env, args []string) error {
 		return nil
 	case "ls":
 		return listPeers(e)
+	case "ping":
+		// The way there and back, measured (D197).
+		p, err := named()
+		if err != nil {
+			return err
+		}
+		if len(pos) != 2 || *count < 1 || *count > 100 {
+			return usage
+		}
+		cl, err := p.Client()
+		if err != nil {
+			return c.fail(err)
+		}
+		if err := pingPeer(c.ctx, e.Stdout, p.Name, cl, *count); err != nil {
+			return c.fail(err)
+		}
+		return nil
 	case "open":
 		p, err := named()
 		if err != nil {
