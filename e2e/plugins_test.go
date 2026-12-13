@@ -3,10 +3,8 @@
 package e2e
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -336,94 +334,6 @@ func TestPluginsView(t *testing.T) {
 	h.rowOf(bar, "INSTALLED 0")
 	if out := h.mustImux("plugin", "list"); strings.Contains(out, "acme/hello") {
 		t.Errorf("still listed: %q", out)
-	}
-}
-
-// TestReviewr (D193, T166.7): reviewr, linked from plugins/reviewr: its key
-// writes the project's changes to a review opened in i-mux's editor beside
-// the agent; a comment written in it goes to the agent with Send review,
-// the user's, and is cleared from the review.
-func TestReviewr(t *testing.T) {
-	h := newH(t, "")
-	// What it needs, with the suite's PATH (newH's): git, and Python 3.8 or
-	// newer as its manifest starts it.
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git is not on the suite's PATH")
-	}
-	py := python3()
-	if out, err := exec.Command(py[0], append(py[1:], "-c", "import sys; sys.exit(sys.version_info < (3, 8))")...).CombinedOutput(); err != nil {
-		t.Skipf("%s does not run Python 3.8 or newer with the suite's PATH: %v %s", strings.Join(py, " "), err, out)
-	}
-	t.Setenv("EDITOR", "vi") // not an editor chosen: files open in i-mux's
-	t.Setenv("VISUAL", "")
-	git := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)...)
-		cmd.Dir = h.Homes.Project
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	app := filepath.Join(h.Homes.Project, "app.py")
-	testutil.WriteFile(t, app, []byte("def main():\n    run(1)\n"))
-	git("init", "-q")
-	git("add", "-A")
-	git("commit", "-q", "-m", "init")
-	testutil.WriteFile(t, app, []byte("def main():\n    run(2)\n    log('done')\n")) // the agent's change
-	pane := h.startSession("claude")
-	h.run("claude", 1)
-	src, err := filepath.Abs(filepath.Join("..", "plugins", "reviewr"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.mustImux("plugin", "link", src)
-	var ps []struct {
-		ID      string `json:"id"`
-		Runs    bool   `json:"runs"`
-		Problem string `json:"problem"`
-	}
-	if err := json.Unmarshal([]byte(h.mustImux("plugin", "list", "--json")), &ps); err != nil || len(ps) != 1 {
-		t.Fatalf("plugin list: %v %+v", err, ps)
-	}
-	if !ps[0].Runs {
-		t.Skipf("reviewr does not run with the suite's PATH: %s", ps[0].Problem)
-	}
-	c, _ := h.attach(uiCols, uiRows)
-	c.waitScreen(h, "fake claude ready", 5*time.Second)
-
-	// Review changes, on its key: the review, opened beside the agent.
-	c.Write(keyPrefix + "R")
-	review := ""
-	h.waitFor("the review", 15*time.Second, func() bool {
-		m, _ := filepath.Glob(filepath.Join(h.Homes.Imux, "plugin-data", "reviewr", "review-*.diff"))
-		if len(m) == 1 {
-			review = m[0]
-		}
-		return review != ""
-	})
-	h.waitFor("the review in i-mux's editor", 15*time.Second, func() bool {
-		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
-			if f := strings.Fields(l); len(f) == 2 && f[1] == "editor" && strings.Contains(h.screen(f[0]), "review-") {
-				return true
-			}
-		}
-		return false
-	})
-	text := h.readFile(review)
-	for _, want := range []string{"# Review of ", "# pane " + pane, "+++ b/app.py", "-    run(1)", "+    log('done')"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("the review lacks %q:\n%s", want, text)
-		}
-	}
-
-	// A comment, then Send review.
-	commented := strings.Replace(text, "+    log('done')\n", "+    log('done')\n> Use the logger here.\n", 1)
-	testutil.WriteFile(t, review, []byte(commented))
-	h.mustImux("plugin", "run", "reviewr", "send", "--pane", pane)
-	want := "[from user] Review comments on your changes (1):\n\n1. app.py:3\n   + log('done')\n   Use the logger here.\n"
-	h.waitFor("the review at claude", 10*time.Second, func() bool { return strings.Contains(h.stdinOf("claude", 1), want) })
-	if got := h.readFile(review); got != text {
-		t.Errorf("the comment was not cleared:\n%s", got)
 	}
 }
 

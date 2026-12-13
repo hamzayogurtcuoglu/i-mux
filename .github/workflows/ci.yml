@@ -55,8 +55,6 @@ jobs:
         run: ./scripts/check-fixtures.sh
       - name: shellcheck
         run: shellcheck -s sh install.sh scripts/*.sh scripts/screenshots/*.sh e2e/fakeagents/fake.sh e2e/fakeagents/fake-* e2e/fakeagents/nvim
-      - name: Bundled plugins' tests (D193)
-        run: make plugins-test
 
   test:
     strategy:
@@ -107,12 +105,6 @@ jobs:
           go-version-file: go.mod
       - name: Unit tests
         run: go test -count=1 ./...
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.x"
-      - name: Bundled plugins' tests (D193)
-        working-directory: plugins/reviewr
-        run: python -m unittest -v
       - name: Build imux and imux-core
         run: |
           go build -o bin/imux.exe ./cmd/imux

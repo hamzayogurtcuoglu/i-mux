@@ -38,9 +38,6 @@ func executable(st os.FileInfo) bool { return st.Mode()&0o111 != 0 }
 // posixShell is the sh of the panes and of the fake agents' scripts.
 func posixShell() string { return "/bin/sh" }
 
-// python3 is how reviewr's manifest starts Python 3 here (D193).
-func python3() []string { return []string{"python3"} }
-
 // basePath is the suite's PATH: the engine and the base system only, never
 // a real agent CLI.
 func basePath(engine string) string { return filepath.Dir(engine) + ":/usr/bin:/bin" }

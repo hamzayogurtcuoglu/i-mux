@@ -30,7 +30,7 @@ linters:
       ignore-rules:
         - cancelled
         - centre
-        # The first plugin is named reviewr (D193).
+        # A plugin is named reviewr (D193), in the tests too.
         - reviewr
   exclusions:
     rules:

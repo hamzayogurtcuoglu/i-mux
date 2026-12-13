@@ -1061,15 +1061,24 @@ collection's plugins one by one; i-mux keeps no plugin (D196).
     large manifest left out, kept with the search, a refused tree); e2e
     `TestPluginsViewCollection` (two plugins of a collection listed, one installed from its
     folder).
-- [ ] **T169.2 imux-plugins** · S · D196 · deps: T169.1
+- [x] **T169.2 imux-plugins** · S · D196 · deps: T169.1
   - AC: `hamzayogurtcuoglu/imux-plugins` with `notify/` (from `imux-notify`) and `reviewr/`
     (from i-mux's `plugins/reviewr`, its README with the new address), a README listing them,
     the MIT license, a CI running each folder's tests on Linux, macOS and Windows, the topics
     `imux-plugin` and `imux-plugin-collection`, a description; commits by the owner's public
     address. Both folders linked with `imux plugin link` without an error or a warning.
-- [ ] **T169.3 i-mux without plugins/** · S · D196 · deps: T169.2
+  - Status: published 2026-12-13 at 284e94c by i-mux/copilot (public; topics `imux-plugin`,
+    `imux-plugin-collection`, `i-mux`, `ntfy`), its CI's six jobs (two plugins, three systems)
+    green; both folders linked without an error or a warning (a throwaway `IMUX_HOME`); against
+    GitHub itself, `plugin.Search` lists `imux-plugins/notify` and `imux-plugins/reviewr`.
+    `imux-notify` stays published until the owner archives or deletes it.
+- [x] **T169.3 i-mux without plugins/** · S · D196 · deps: T169.2
   - AC: `plugins/` removed, with `make plugins-test` (and `ci`'s use of it), CI's steps for it,
     `TestBundledPlugins` and the e2e `TestReviewr` (and helpers only it used); `make ci` green.
+  - Status: `plugins/reviewr` removed; `make plugins-test` and `ci`'s use of it; CI's two steps
+    (the fixtures job's, the Windows job's Python); `TestBundledPlugins`; e2e `TestReviewr` and
+    `python3()` (Unix and Windows); misspell still ignores `reviewr` (the tests' plugin).
+    `make ci` green.
 - [ ] **T169.4 Docs** · XS · deps: T169.3
   - AC: docs/PLUGINS.md (the collection as the example; publishing a collection: the two
     topics, a folder per plugin), GUIDE.md's Reviewr line, the CHANGELOG (Added: collections
