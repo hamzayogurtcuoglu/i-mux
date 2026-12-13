@@ -581,7 +581,7 @@ func TestLinkedTabKeepsColumns(t *testing.T) {
 		t.Fatal(err)
 	}
 	right := strings.TrimSpace(h.mustEngine("split-window", "-h", "-d", "-P", "-F", "#{pane_id}", "-t", lt.paneB,
-		posixShell()+" '"+filepath.ToSlash(run)+"'"))
+		"sh", filepath.ToSlash(run))) // argv: no quoting, Windows' sh is under "Program Files"
 	bw := num(h, lt.barB, "#{pane_width}")
 	over := func() []string {
 		s, _ := h.engine("capture-pane", "-p", "-t", lt.view)
