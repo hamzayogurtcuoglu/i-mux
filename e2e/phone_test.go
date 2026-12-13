@@ -5,6 +5,7 @@ package e2e
 import (
 	"context"
 	"encoding/json"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
 // TestPhoneActions (D116, T109.9): what the phone asks done to an agent
@@ -168,4 +170,69 @@ func TestPhoneActions(t *testing.T) {
 	if now := shown(); now != shownBefore {
 		t.Errorf("a terminal from the phone moved the desktop's tab from %s to %s", shownBefore, now)
 	}
+}
+
+// TestPhoneEnv (D194, T167.1): the phone's server lists the environments
+// by name and applies one with the desktop's own command: the agent
+// restarts with its variable and resumes, the agents' list says it, and
+// removing it restarts the agent without it; no value is in any answer.
+func TestPhoneEnv(t *testing.T) {
+	h := newH(t, "")
+	testutil.WriteFile(t, filepath.Join(h.Homes.Imux, "env", "glm.env"), []byte("E2E_ENV_PROBE="+envSecret+"\n"))
+	t.Setenv("IMUX_HOME", h.Homes.Imux) // the phone server here reads ~/.imux/env as imux does
+	pane := h.startSession("claude")
+	claudeID := h.run("claude", 1)[1]
+	ctx := context.Background()
+	eng := &phone.CoreEngine{T: engine.New(paths.EngineConf()), Self: h.Bin}
+
+	names, err := eng.Envs(ctx)
+	if err != nil || strings.Join(names, " ") != "glm" {
+		t.Fatalf("envs %v %v", names, err)
+	}
+	agentEnv := func() string {
+		ps, err := eng.Projects(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(ps)
+		if strings.Contains(string(b), envSecret) {
+			t.Fatalf("a value in the agents' list: %s", b)
+		}
+		for _, p := range ps {
+			for _, a := range p.Agents {
+				if a.Pane == pane {
+					return a.Env
+				}
+			}
+		}
+		return "?"
+	}
+	if got := agentEnv(); got != "" {
+		t.Fatalf("an environment before any: %q", got)
+	}
+
+	time.Sleep(1100 * time.Millisecond) // whole-second timestamps in the fakes
+	if err := eng.Act(ctx, phone.Action{Op: "env", Pane: pane, Name: "glm"}); err != nil {
+		t.Fatal(err)
+	}
+	if argv := h.run("claude", 2); len(argv) < 2 || argv[0] != "--resume" || argv[1] != claudeID {
+		t.Fatalf("restart argv %q (want --resume %s)", argv, claudeID)
+	}
+	if env := h.runEnv("claude", 2); env["E2E_ENV_PROBE"] != envSecret {
+		t.Fatalf("the restarted agent's environment %v", env)
+	}
+	h.waitFor("the agents' list says glm", 5*time.Second, func() bool { return agentEnv() == "glm" })
+
+	time.Sleep(1100 * time.Millisecond)
+	if err := eng.Act(ctx, phone.Action{Op: "env", Pane: pane}); err != nil {
+		t.Fatal(err)
+	}
+	h.run("claude", 3)
+	if env := h.runEnv("claude", 3); env["E2E_ENV_PROBE"] != "" {
+		t.Fatalf("the agent kept the environment: %v", env)
+	}
+	if got := h.paneOpt(pane, "#{@imux_env}"); got != "" {
+		t.Fatalf("@imux_env after removing it: %q", got)
+	}
+	h.waitFor("the agents' list says none", 5*time.Second, func() bool { return agentEnv() == "" })
 }

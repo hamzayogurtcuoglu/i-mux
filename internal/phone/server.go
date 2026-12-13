@@ -20,6 +20,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 )
 
@@ -30,6 +31,7 @@ type Agent struct {
 	Name  string `json:"name,omitempty"`
 	State string `json:"state,omitempty"` // working, idle or blocked (the watcher's)
 	Since int64  `json:"since,omitempty"` // unix seconds of the state's change
+	Env   string `json:"env,omitempty"`   // the environment its pane runs with, by name (D194)
 }
 
 // Project is a project (an imux session) and its agents.
@@ -50,6 +52,7 @@ type Shell struct {
 	Pane string `json:"pane"`
 	Name string `json:"name,omitempty"`
 	Cmd  string `json:"cmd,omitempty"` // the command it runs now (zsh, npm …)
+	Env  string `json:"env,omitempty"` // the environment its pane runs with, by name (D194)
 }
 
 // Folders gives a project's folder, for its files and git (D119).
@@ -142,6 +145,22 @@ type Action struct {
 type Manager interface {
 	Installed() []CLI
 	Act(ctx context.Context, a Action) error
+}
+
+// Enver is a Manager whose engine has the desktop's environments (D194):
+// the phone lists them by name and applies one with the "env" action
+// (Name: the environment, "" removes the pane's). No value is ever read
+// for the phone.
+type Enver interface {
+	Envs(ctx context.Context) ([]string, error)
+}
+
+// envsFor reports whether device d may list and apply environments
+// (D194): the owner's, with control, on an engine that applies them.
+func (s *Server) envsFor(d *Device) bool {
+	_, en := s.Engine.(Enver)
+	_, m := s.Engine.(Manager)
+	return en && m && !d.Guest && !d.ReadOnly
 }
 
 // MaxName is the longest name the phone may give an agent.
@@ -495,9 +514,9 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	newHere := c.Op == "act" && c.Act == "new" && s.isProjectPane(ctx, c.Pane)
-	// A terminal may be watched, typed into, renamed, closed or split (D119);
-	// not by a guest (D160).
-	shellOK := !d.Guest && (c.Op == "watch" || c.Op == "send" || c.Op == "term-open" || c.Op == "act" && (c.Act == "close" || c.Act == "rename" || c.Act == "new"))
+	// A terminal may be watched, typed into, renamed, closed, split (D119)
+	// or given an environment (D194); not by a guest (D160).
+	shellOK := !d.Guest && (c.Op == "watch" || c.Op == "send" || c.Op == "term-open" || c.Op == "act" && (c.Act == "close" || c.Act == "rename" || c.Act == "new" || c.Act == "env"))
 	known := newHere || s.isAgent(ctx, c.Pane) || shellOK && s.isShell(ctx, c.Pane)
 	if c.Pane != "" && !known {
 		http.Error(w, "no such agent", http.StatusNotFound)
@@ -630,6 +649,27 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		}
 		s.reply(w, k, d.ID, map[string]any{"conversation": raw})
 		return
+	case "envs":
+		// The environments' names (D194), never their values: the owner's
+		// with control only (a guest was refused above).
+		if !s.envsFor(d) {
+			if d.ReadOnly {
+				http.Error(w, "this phone only watches", http.StatusForbidden)
+			} else {
+				http.Error(w, "no environments here", http.StatusNotImplemented)
+			}
+			return
+		}
+		names, err := s.Engine.(Enver).Envs(ctx)
+		if err != nil {
+			http.Error(w, "no environments", http.StatusBadGateway)
+			return
+		}
+		if names == nil {
+			names = []string{}
+		}
+		s.reply(w, k, d.ID, map[string]any{"envs": names})
+		return
 	case "limits":
 		l, ok := s.Engine.(Limiter)
 		if !ok {
@@ -711,11 +751,18 @@ var guestOps = map[string]bool{
 }
 
 // forGuest is the projects as a guest sees them (D160): their agents, no
-// terminals and no pane to start one in.
+// terminals and no pane to start one in, nor the environments the agents
+// run with (D194).
 func forGuest(ps []Project) []Project {
 	out := make([]Project, 0, len(ps))
 	for _, p := range ps {
 		p.Shells, p.Pane = nil, ""
+		agents := make([]Agent, len(p.Agents))
+		for i, a := range p.Agents {
+			a.Env = ""
+			agents[i] = a
+		}
+		p.Agents = agents
 		out = append(out, p)
 	}
 	return out
@@ -752,6 +799,26 @@ func (s *Server) act(ctx context.Context, d *Device, c Cmd) (int, string) {
 			return http.StatusBadRequest, "bad name"
 		}
 		a.Name = name
+	case "env":
+		// An environment by a name the computer lists, or none (D194): no
+		// other word the phone sent reaches the command.
+		en, ok := s.Engine.(Enver)
+		if !ok {
+			return http.StatusNotImplemented, "no environments here"
+		}
+		if c.Name != "" {
+			if !envfile.ValidName(c.Name) {
+				return http.StatusBadRequest, "bad name"
+			}
+			names, err := en.Envs(ctx)
+			if err != nil {
+				return http.StatusBadGateway, "could not do it"
+			}
+			if !slices.Contains(names, c.Name) {
+				return http.StatusUnprocessableEntity, "no such environment"
+			}
+		}
+		a.Name = c.Name
 	default:
 		return http.StatusBadRequest, "bad request"
 	}
@@ -1256,6 +1323,9 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) (msgs []any, g
 		}
 		if a, ok := s.Engine.(ApproveSetter); ok && !d.Guest {
 			hello["approve"] = a.Approving()
+		}
+		if s.envsFor(d) {
+			hello["envs"] = true // an environment applied from the phone (D194)
 		}
 		_, hello["changes"] = s.Engine.(Changer)
 		_, hello["limits"] = s.Engine.(Limiter)

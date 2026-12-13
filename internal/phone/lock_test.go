@@ -175,6 +175,11 @@ func TestLock(t *testing.T) {
 			if code := p.cmd(map[string]any{"op": "act", "act": "close", "pane": "%1"}); code != http.StatusLocked {
 				t.Fatalf("a locked phone's command: %d", code)
 			}
+			for _, c := range []map[string]any{{"op": "envs"}, {"op": "act", "act": "env", "pane": "%1", "name": "glm"}} {
+				if code := p.cmd(c); code != http.StatusLocked {
+					t.Fatalf("a locked phone's %v: %d", c, code) // D194
+				}
+			}
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			ch2, _ := p.events(ctx)

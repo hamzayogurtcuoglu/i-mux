@@ -17,6 +17,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/approve"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	imuxpaths "github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
@@ -59,7 +60,7 @@ type branch struct {
 func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 	out, err := e.T.Run(ctx, engine.Cmd{
 		"list-panes", "-a", "-F",
-		"#{session_name}\t#{session_path}\t#{pane_id}\t#{@imux_agent}\t#{@imux_name}\t#{@imux_state}\t#{@imux_state_at}\t#{@imux_role}\t#{pane_dead}\t#{pane_current_command}\t#{@imux_peer}#{@imux_remote}",
+		"#{session_name}\t#{session_path}\t#{pane_id}\t#{@imux_agent}\t#{@imux_name}\t#{@imux_state}\t#{@imux_state_at}\t#{@imux_role}\t#{pane_dead}\t#{pane_current_command}\t#{@imux_peer}#{@imux_remote}\t#{@imux_env}",
 	})
 	if err != nil {
 		return nil, err
@@ -67,7 +68,7 @@ func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 	byName := map[string]*Project{}
 	var order []string
 	paths := map[string]string{}
-	for _, f := range engine.Rows(out, 11) {
+	for _, f := range engine.Rows(out, 12) {
 		p := byName[f[0]]
 		if p == nil {
 			p = &Project{Name: filepath.Base(f[1]), Session: f[0], Agents: []Agent{}}
@@ -85,11 +86,11 @@ func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 			continue // the UI, "No agents", the editor, a pane that ended, a view of another computer
 		}
 		if f[3] == "" { // a terminal (D119)
-			p.Shells = append(p.Shells, Shell{Pane: f[2], Name: f[4], Cmd: f[9]})
+			p.Shells = append(p.Shells, Shell{Pane: f[2], Name: f[4], Cmd: f[9], Env: f[11]})
 			continue
 		}
 		since, _ := strconv.ParseInt(f[6], 10, 64)
-		p.Agents = append(p.Agents, Agent{Pane: f[2], CLI: f[3], Name: f[4], State: f[5], Since: since})
+		p.Agents = append(p.Agents, Agent{Pane: f[2], CLI: f[3], Name: f[4], State: f[5], Since: since, Env: f[11]})
 	}
 	out2 := make([]Project, 0, len(order))
 	for _, s := range order {
@@ -180,9 +181,20 @@ func (e *CoreEngine) Act(ctx context.Context, a Action) error {
 		return e.imux(ctx, "tab", "--behind", "--pane", a.Pane, a.CLI)
 	case "rename":
 		return e.imux(ctx, "rename", "--pane", a.Pane, a.Name)
+	case "env":
+		// The desktop's own apply (D84, D194): an agent restarts with it and
+		// resumes, a shell at its prompt sources it. --yes: the phone asked.
+		if a.Name == "" {
+			return e.imux(ctx, "env", "clear", "--pane", a.Pane, "--yes")
+		}
+		return e.imux(ctx, "env", "apply", a.Name, "--pane", a.Pane, "--yes")
 	}
 	return fmt.Errorf("phone: no action %q", a.Op)
 }
+
+// Envs is the environments' names, from their files' names: none is
+// opened, so no value is read for the phone (D194).
+func (e *CoreEngine) Envs(context.Context) ([]string, error) { return envfile.Names(), nil }
 
 func (e *CoreEngine) imux(ctx context.Context, args ...string) error {
 	if e.Self == "" {

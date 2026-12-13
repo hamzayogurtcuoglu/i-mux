@@ -1044,7 +1044,7 @@ slow (about a second).
 The phone applies an environment to an agent or a terminal, as the desktop's Env view does,
 without an environment's values ever leaving the computer (D194).
 
-- [ ] **T167.1 The server: environments by name, applied with the desktop's command** · S · D194
+- [x] **T167.1 The server: environments by name, applied with the desktop's command** · S · D194
   - AC: `{"op":"envs"}` answers the environments' names (the file names in `~/.imux/env`, no
     file opened: `envfile.Names`); `act` `env` with a name, or none to remove, on a listed
     agent's or terminal's pane runs `imux env apply <name> --pane P --yes` (`imux env clear
@@ -1054,13 +1054,30 @@ without an environment's values ever leaving the computer (D194).
     or not one of the list (422), a pane not listed (404). Unit tests: `envfile.Names`, the
     ops and each refusal, a guest's list; e2e: from the phone's engine, an agent restarts with
     the environment's variable and `@imux_env`, then without it; no value in any answer.
-- [ ] **T167.2 The app: 🔑 Environment in an agent's and a terminal's ⋯** · S · D194 · deps: T167.1
+  - Status: `envfile.Names` (the `.env` file names, valid names only, sorted; `List` reads
+    those); `phone.Enver` (`Envs`), `Server.envsFor` (an Enver and a Manager, not a guest, not
+    read only: hello's `envs`, and the `envs` op's 403 / 501); `act` `env` (`envfile.ValidName`,
+    then one of `Envs`, else 400 / 422; a terminal's pane allowed as for rename); `forGuest`
+    clears its agents' `env`; `Agent.Env` and `Shell.Env` from `#{@imux_env}`;
+    `CoreEngine.Envs` and `Act` `env` (`imux env apply <name> --pane P --yes`, `imux env clear
+    --pane P --yes`). Tests: `TestEnvs`, `TestEnvsGuest`, `TestNoEnvs`, `TestLock` (both ops
+    423 while locked), `TestFiles` (`Names`); e2e `TestPhoneEnv` (restarted with `--resume`
+    and the variable, the list says `glm`, removed; no value in the list).
+- [x] **T167.2 The app: 🔑 Environment in an agent's and a terminal's ⋯** · S · D194 · deps: T167.1
   - AC: the ⋯ sheet's **🔑 Environment** (the one in use under it) opens the environments by
     name, the one in use marked, and **Remove the environment** when there is one; an agent
     asks first (and says its turn stops when it is working); the result as a toast ("This
     environment is gone" for one deleted meanwhile); an agent's row says its environment
     (`🔑 glm`); none of it without hello's `envs` (a guest, a phone that only watches). English
     and Turkish.
+  - Status: `canEnvs` from hello; the ⋯ sheet's **🔑 Environment** (its note the one in use,
+    or "none"); `envMenu` (the `envs` op; the one in use marked `on`, "in use"; **Remove the
+    environment**; "No environments: add one in i-mux's 🔑 Env view" when there are none);
+    `applyEnv` (an agent asks, with the working warning; a terminal does not), `act`'s answers
+    of its own (422: "This environment is gone"); `stateText` adds `🔑 name`. The success toast
+    said "Also when an agent finishes": `T.done` was defined twice, the second now `done_too`.
+    No JS tests in CI: checked by hand in headless Chromium against the server and a fake
+    engine, in English and Turkish (the rows, the sheets, the questions, the acts sent).
 - [ ] **T167.3 Docs** · XS · deps: T167.2
   - AC: GUIDE.md's phone steps, the CHANGELOG.
 

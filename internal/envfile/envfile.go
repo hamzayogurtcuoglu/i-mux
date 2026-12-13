@@ -256,21 +256,30 @@ func Read(name string) (*Env, error) {
 
 // List reads every environment, by name.
 func List() []*Env {
-	des, err := os.ReadDir(Dir())
-	if err != nil {
-		return nil
-	}
 	var out []*Env
-	for _, d := range des {
-		name, ok := strings.CutSuffix(d.Name(), Ext)
-		if !ok || d.IsDir() || !ValidName(name) {
-			continue
-		}
+	for _, name := range Names() {
 		if e, err := Read(name); err == nil {
 			out = append(out, e)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+// Names is the environments' names, sorted, from their files' names
+// alone: no file is opened, so no value is read (D194: what the phone
+// lists).
+func Names() []string {
+	des, err := os.ReadDir(Dir())
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, d := range des {
+		if name, ok := strings.CutSuffix(d.Name(), Ext); ok && !d.IsDir() && ValidName(name) {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
 	return out
 }
 

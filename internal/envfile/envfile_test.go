@@ -167,6 +167,18 @@ func TestFiles(t *testing.T) {
 	if strings.Join(names, " ") != "alpha glm" {
 		t.Fatalf("list %v", names)
 	}
+	// Names (D194): the same names from the files' names alone, a folder
+	// named like one left out, sorted by name ("glm" before "glm-2").
+	testutil.WriteFile(t, Path("glm-2"), []byte("Y=1\n"))
+	if err := os.Mkdir(filepath.Join(Dir(), "folder.env"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(Names(), " "); got != "alpha glm glm-2" {
+		t.Fatalf("names %q", got)
+	}
+	if err := Delete("glm-2"); err != nil {
+		t.Fatal(err)
+	}
 	if !Exists("alpha") || Exists("nope") || Exists("../x") {
 		t.Fatal("Exists")
 	}
