@@ -7,23 +7,21 @@
 
 ## What's next (updated 2026-12-13)
 
-M168 (the wider rail), M169 (plugin collections, i-mux's plugins in `imux-plugins`), M170
-(a linked computer's window answers sooner, but for T170.5) and M171 (it keeps its columns) are
-released in 0.105.0. The open tasks, in the order the owner and the agents plan to take them:
+M172 (`imux keys`, for the Telegram plugin's buttons) is released in 0.106.0, with the Browse
+and Telegram plugins in `imux-plugins`. The open tasks, in the order the owner and the agents
+plan to take them:
 
-0. **The owner's checks:** T165.2 (the small pairing code on a phone), and a linked computer's
-   window seen from the Mac (M171).
-1. **A key pressed in an agent:** M172 (`imux keys`, for the Telegram plugin's buttons) is done,
-   for the next release.
-2. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
+0. **The owner's checks:** T165.2 (the small pairing code on a phone), a linked computer's
+   window seen from the Mac (M171), and the Telegram plugin with a real bot.
+1. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
    much is left.
-3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+2. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
-4. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+3. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
    task).
-5. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
-6. **Pull requests and CI:** T122.4.
-7. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+4. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+5. **Pull requests and CI:** T122.4.
+6. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
    (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
    T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
    box, on a server).

@@ -6,8 +6,15 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.106.0] - 2026-12-13
+
 ### Added
 
+- **Two new plugins in [imux-plugins](https://github.com/hamzayogurtcuoglu/imux-plugins).**
+  **Browse**: a real browser (Chrome, headless) in a pane, its text as text, with tabs, find and
+  the console; point at an element and send it, the page's errors or a screenshot to an agent.
+  **Telegram**: your agents in a Telegram group, a topic each, their replies, questions and
+  limits there and your answers typed back; the questions' choices are buttons.
 - **`imux keys <pane> <key>...`** presses keys in an agent as typed: `1`–`9`, `y`, `n`, `a`,
   `Enter` and `Escape`, eight at most, with no `[from user]` and no Enter of its own. For you
   and plugins, to answer an agent's numbered question (the Telegram plugin's buttons); an agent
