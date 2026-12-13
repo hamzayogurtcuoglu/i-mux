@@ -1153,6 +1153,13 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     Install and Cancel, **Install from a link…**; i18n (en, tr). Unit tests against a fake
     GitHub; e2e: a synthetic plugin installed from the fake GitHub through the view shows in
     INSTALLED and its command in the Plugins… Quick Pick.
+  - Detail (D192 refined): `plugin.Search` (topic and words, by stars, 50 at most) kept by
+    `Store.SearchNow` / `Cached` in `~/.imux/plugin-search.json` (10 minutes; a refusal until
+    GitHub's limit ends); the view's rows and box in `sidebar` (the search box filters
+    INSTALLED at once and searches DISCOVER after a pause, in the background); the dialog in
+    `internal/plugindialog` (`imux plugin dialog [<source>] [--id ID | --update ID |
+    --link]`: download, details, Install / Update and Cancel, then closed); the ⋯ menu
+    `imux plugin menu <id>` (Details…, Disable / Enable, Update, Remove… asked).
 - [ ] **T166.7 reviewr** · M · D193 · deps: T166.3, T166.5
   - AC: `plugins/reviewr` with its manifest, README and Python 3 program: **Review changes**
     and **Send review** as D193 says. Its tests (Python's unittest) run in CI where Python 3 is;
