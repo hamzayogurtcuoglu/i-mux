@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-13. M0–M45 come first, in order; then the newer milestones, newest first
-> (M169 down to M40). See **What's next** for the open tasks in the order planned.
+> (M170 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-13)
 
@@ -16,13 +16,15 @@ The open tasks, in the order the owner and the agents plan to take them:
 1. **The rail:** M168 (an 11-column rail, its items symmetric) is done, for the next release.
 2. **Plugins:** M169 (the owner's plugins in `imux-plugins`, collections in DISCOVER, i-mux
    without `plugins/`) is done, for the next release.
-3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+3. **A linked computer's window answers sooner:** M170 (T170.1–T170.4, T170.6; T170.5
+   after measuring), for the next release.
+4. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
-4. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+5. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
    task).
-5. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
-6. **Pull requests and CI:** T122.4.
-7. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+6. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+7. **Pull requests and CI:** T122.4.
+8. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
    (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
    T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
    box, on a server).
@@ -1037,6 +1039,44 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M170: A linked computer's window answers sooner (added 2026-12-13, at the owner's request)
+
+Typing into a linked computer's project tab through a relay showed each letter late; i-mux's
+own share of the delay goes, measured with a ping of its own (D197).
+
+- [ ] **T170.1 `imux peer ping`** · S · D197
+  - AC: `imux peer ping <name> [-n N]` (10 by default, 1 to 100) prints the first round trip
+    (with connecting) and the fastest, median and slowest of the others in ms; the server
+    answers `ping` 204 after the device, key and time checks, 423 when locked, and does not
+    touch the device's last use; a 400 (an older i-mux) is counted and said. Unit tests: the
+    server's answer (paired, unpaired, locked, not touched), the client's numbers with a fake
+    server, an older server's 400.
+- [ ] **T170.2 Typing without waiting** · M · D197
+  - AC: hello says `term_seq` with `term`; term-open takes `seq`, term-in carries it; the
+    server types them in order, one before its turn waiting at most 1 s, drops one at or below
+    the last typed; the tab keeps up to 8 on their way (1 when hello does not say it), sends
+    one that failed on the way again after 50 and 200 ms (only with `term_seq`), and a reopened
+    window counts on. Unit tests: out-of-order requests typed in order, a duplicate typed once,
+    a gap given up after its wait, an older client without `seq` typed as it comes; the tab
+    with a slow fake keeps several on their way in order, retries a failure, and keeps one at a
+    time without `term_seq`.
+- [ ] **T170.3 Nothing else on a key's way** · S · D197
+  - AC: the server lists the projects only for a command naming a pane; the window's output
+    is sent before its pad is read. Unit tests: term-in makes no listing (a counting engine),
+    output reaches the stream while the pad's read is held.
+- [ ] **T170.4 Smaller output** · M · D197
+  - AC: hello says `term_z` with `term`; term-open's `z: "deflate"` makes the output come in
+    `z` (one stream per term-open, level 1, flushed per message); the tab asks when hello says
+    it and decodes each message as it comes; `b` otherwise. Unit tests: the server's messages
+    decode whole one by one, a new term-open starts a new stream, no `z` without asking; the
+    tab shows a compressed window as an uncompressed one, and a reconnect's new stream.
+- [ ] **T170.5 Letters shown before the echo** · L · D197 · deps: T170.1–T170.4
+  - AC: to be decided once the numbers are in: a model of the other screen (i-mux-core's),
+    guesses at the cursor that the echo confirms or puts back, off by default.
+- [ ] **T170.6 Docs** · XS · deps: T170.1–T170.4
+  - AC: CHANGELOG (Added: `imux peer ping`; Changed: typing and output of a linked computer's
+    window), the CLI's usage, GUIDE.md's linked computers.
 
 ## M169: i-mux's plugins in one repository, collections in DISCOVER (added 2026-12-13, at the owner's request)
 
