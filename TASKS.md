@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-13. M0–M45 come first, in order; then the newer milestones, newest first
-> (M170 down to M40). See **What's next** for the open tasks in the order planned.
+> (M171 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-13)
 
@@ -16,6 +16,8 @@ The open tasks, in the order the owner and the agents plan to take them:
 1. **The rail:** M168 (an 11-column rail, its items symmetric) is done, for the next release.
 2. **Plugins:** M169 (the owner's plugins in `imux-plugins`, collections in DISCOVER, i-mux
    without `plugins/`) is done, for the next release.
+3. **A linked computer's window keeps its columns:** M171 (the tab's terminal turned line feeds
+   into new lines), at the owner's report, for the next release.
 3. **A linked computer's window answers sooner:** M170 (T170.1–T170.4, T170.6) is done, for
    the next release; T170.5 once `imux peer ping` and use say how much is left.
 4. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
@@ -1039,6 +1041,20 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M171: A linked computer's window keeps its columns (added 2026-12-13, at the owner's report)
+
+An agent's lines showed over the linked computer's side panel while it wrote or while scrolling:
+the tab's terminal turned the other engine's line feeds into new lines (D198).
+
+- [ ] **T171.1 The tab's terminal takes its output as it is** · S · D198
+  - AC: `peerview.OpenTTY` also puts its output's terminal in raw output: `OPOST` cleared on macOS
+    and Linux, `DISABLE_NEWLINE_AUTO_RETURN` on Windows' console; restored when the tab ends.
+    e2e: in a linked tab, a pane right of the other panel redraws rows as an agent does and is
+    scrolled in copy mode; the tab shows the other panel's rows as they are, none of the pane's
+    text over them.
+- [ ] **T171.2 Docs** · XS · deps: T171.1
+  - AC: the CHANGELOG's Fixed.
 
 ## M170: A linked computer's window answers sooner (added 2026-12-13, at the owner's request)
 
