@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The left panel's rail is two columns wider**, so its icons and labels sit in the middle:
+  "Plugins" and "Settings" no longer touch an edge. The panel's default width is 45 (was 43), so
+  the views keep their room; a width you set or dragged stays as it is.
+
 ## [0.104.0] - 2026-12-13
 
 ### Added

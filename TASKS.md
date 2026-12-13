@@ -13,7 +13,7 @@ The open tasks, in the order the owner and the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), and the plugins on
    Windows (CI's Windows job runs their e2e once pushed).
-1. **The rail, small:** M168 (an 11-column rail, its items symmetric), at the owner's request.
+1. **The rail:** M168 (an 11-column rail, its items symmetric) is done, for the next release.
 2. **Plugins, small:** T166.9 (i-mux's own plugins first in DISCOVER, empty until authors
    publish theirs), for the next release.
 3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
@@ -1059,8 +1059,10 @@ item on it symmetric (D195).
     columns two further right; the e2e tests' widths (45; the edge dragged 15 columns to 60).
     `TestDropFiles` read the agent's screen line by line, and its typed path, two columns
     narrower, now wraps: it reads the lines joined (`capture-pane -J`).
-- [ ] **T168.2 Docs** · XS · deps: T168.1
+- [x] **T168.2 Docs** · XS · deps: T168.1
   - AC: CONFIG.md's default width, the CHANGELOG.
+  - Status: CONFIG.md's default (45, generated in T168.1); the CHANGELOG's Unreleased: Changed,
+    the wider rail.
 
 ## M167: An environment from the phone (added 2026-12-13, at the owner's request)
 
