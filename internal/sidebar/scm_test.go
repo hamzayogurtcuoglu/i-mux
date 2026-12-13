@@ -118,7 +118,7 @@ func TestSourceControlLikeVSCode(t *testing.T) {
 		t.Errorf("upstream:\n%s", text)
 	}
 	// Narrow: no hash, and only the refs that fit.
-	if text := screenText(Render(m, 43, 0, NoItem)); strings.Contains(text, "1a2b3c4") || !strings.Contains(text, "● ↑ (main) mine") ||
+	if text := screenText(Render(m, 45, 0, NoItem)); strings.Contains(text, "1a2b3c4") || !strings.Contains(text, "● ↑ (main) mine") ||
 		!strings.Contains(text, "│ ● ↓ (origin/main) theirs") {
 		t.Errorf("narrow graph:\n%s", text)
 	}
@@ -131,8 +131,8 @@ func TestSourceControlTreeAndSort(t *testing.T) {
 	i18n.SetLocale("en")
 	m := scmModel()
 	m.SCMView = "tree"
-	for _, l := range Render(m, 43, 30, NoItem).Lines {
-		if n := DisplayWidth(Plain(l.Text)); n != 43 {
+	for _, l := range Render(m, 45, 30, NoItem).Lines {
+		if n := DisplayWidth(Plain(l.Text)); n != 45 {
 			t.Errorf("%d columns: %q", n, Plain(l.Text))
 		}
 	}

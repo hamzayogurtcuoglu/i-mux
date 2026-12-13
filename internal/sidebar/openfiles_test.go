@@ -68,7 +68,7 @@ func lineOf(sc Screen, sub string) (int, Line) {
 func TestOpenFilesSection(t *testing.T) {
 	i18n.SetLocale("en")
 	m := openModel()
-	sc := Render(m, 43, 0, NoItem)
+	sc := Render(m, 45, 0, NoItem)
 	text := screenText(sc)
 	t.Logf("\n%s", text)
 	if a, o := strings.Index(text, "AGENTS"), strings.Index(text, "OPEN FILES"); a < 0 || o < a {
@@ -80,7 +80,7 @@ func TestOpenFilesSection(t *testing.T) {
 		}
 	}
 	for _, l := range sc.Lines {
-		if w := DisplayWidth(Plain(l.Text)); w != 43 {
+		if w := DisplayWidth(Plain(l.Text)); w != 45 {
 			t.Errorf("%d columns: %q", w, Plain(l.Text))
 		}
 	}
@@ -102,27 +102,27 @@ func TestOpenFilesSection(t *testing.T) {
 		t.Errorf("a group's row: %q", Plain(at.Text))
 	}
 	_, title := lineOf(sc, "OPEN FILES")
-	if a := title.ActionAt(40); a.Kind != ActEditorAll || a.Section != editpane.OpCloseAll {
+	if a := title.ActionAt(42); a.Kind != ActEditorAll || a.Section != editpane.OpCloseAll {
 		t.Errorf("the title's last button: %+v", a)
 	}
 
 	m.HotFile = openKey("%5", m.OpenFiles[0].Files[0].Path)
-	_, main = lineOf(Render(m, 43, 0, NoItem), "main.go")
+	_, main = lineOf(Render(m, 45, 0, NoItem), "main.go")
 	if c := main.Cells[len(main.Cells)-1]; c.Action.Kind != ActEditorClose || c.Action.Status != openDirty || !strings.Contains(Plain(c.Text), "×") {
 		t.Errorf("under the pointer: %+v %q", c.Action, Plain(c.Text))
 	}
-	_, readme = lineOf(Render(m, 43, 0, NoItem), "README.md")
+	_, readme = lineOf(Render(m, 45, 0, NoItem), "README.md")
 	if strings.Contains(Plain(readme.Text), "×") || readme.Cells[len(readme.Cells)-1].Action.Kind != ActNone {
 		t.Errorf("× on a row away from the pointer: %q", Plain(readme.Text))
 	}
 
 	m.Fold = map[string]bool{SecOpenFiles: true}
-	sc = Render(m, 43, 0, NoItem)
+	sc = Render(m, 45, 0, NoItem)
 	if _, l := lineOf(sc, "OPEN FILES"); !strings.Contains(strings.Join(strings.Fields(Plain(l.Text)), " "), "OPEN FILES 3") || strings.Contains(screenText(sc), "main.go") {
 		t.Errorf("folded: %q", screenText(sc))
 	}
 	m.OpenFiles = nil
-	if strings.Contains(screenText(Render(m, 43, 0, NoItem)), "OPEN FILES") {
+	if strings.Contains(screenText(Render(m, 45, 0, NoItem)), "OPEN FILES") {
 		t.Error("a section with no file open")
 	}
 }
@@ -141,7 +141,7 @@ func TestOpenFilesRoom(t *testing.T) {
 	lines, _ := renderAgents(m, 43-railW, 0)
 	full := len(lines) // the rail's rows aside
 	for _, h := range []int{full - 6, full - 12} {
-		sc := Render(m, 43, h, NoItem)
+		sc := Render(m, 45, h, NoItem)
 		text := screenText(sc)
 		if len(sc.Lines) != h || !strings.Contains(text, "History") {
 			t.Fatalf("height %d: %d lines\n%s", h, len(sc.Lines), text)
@@ -208,7 +208,7 @@ func TestOpenFilesActions(t *testing.T) {
 	s.draw()
 	y, _ := lineOf(s.screen, "README.md")
 	r.calls = nil
-	s.handle(ctx, Event{Kind: EvRightClick, X: 10, Y: y + 1})
+	s.handle(ctx, Event{Kind: EvRightClick, X: 12, Y: y + 1})
 	got = strings.Join(r.calls, "\n")
 	for _, want := range []string{"display-menu", "__editor-op close --pane %5 --from %0 --slot ", "__editor-op reveal", "_file " + readme, "Close Saved"} {
 		if !strings.Contains(got, want) {
@@ -387,7 +387,7 @@ func TestGatherEditorTab(t *testing.T) {
 	if got := pane(c.Run(ctx, engine.Cmd{"show-options", "-wqv", "-t", ed, OptTabAuto})); got != "notes##1.md" {
 		t.Errorf("the tab's name %q, want the file of the editor used last", got)
 	}
-	if strings.Contains(screenText(Render(m, 43, 0, NoItem)), "Continue this chat in") {
+	if strings.Contains(screenText(Render(m, 45, 0, NoItem)), "Continue this chat in") {
 		t.Error("a chat to go on in the Editor tab")
 	}
 	// A project left with only its Editor tab stays listed.

@@ -238,7 +238,7 @@ func TestRender(t *testing.T) {
 			}
 		}
 	}
-	sc := Render(model(), 41, 0, NoItem)
+	sc := Render(model(), 43, 0, NoItem)
 	text := screenText(sc)
 	t.Logf("\n%s", text)
 	for _, want := range []string{
@@ -246,7 +246,7 @@ func TestRender(t *testing.T) {
 		"▾ AGENTS", "acme-api", "✻  backend fix", "<1m ⠋", "◎  og tags", "4m  15:00", "▲  Antigravity", "2h  Needs you", "›  Terminal",
 		"blog", "▲  blog pass", "9m ○", "✻  Claude", "3d ○",
 		"Continue this chat in", "▲ Antigravity", "◉ Copilot", "◎ Codex",
-		"📜 History", "▌  🤖", "Agents", "📁", "Files", "🔍", "Search", "🔀", "Git 3", "📊", "Limits", "❓", "Help",
+		"📜 History", "▌   🤖", "Agents", "📁", "Files", "🔍", "Search", "🔀", "Git 3", "📊", "Limits", "❓", "Help",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("sidebar lacks %q:\n%s", want, text)
@@ -295,16 +295,16 @@ func TestRender(t *testing.T) {
 		t.Errorf("an Image button: %q", Plain(l.Text))
 	}
 	// The "+" of the headers.
-	if l, _ := find(sc, "PROJECTS"); l.ActionAt(40) != (Action{Kind: ActOpen}) || l.ActionAt(10) != (Action{Kind: ActFold, Section: SecProjects}) {
+	if l, _ := find(sc, "PROJECTS"); l.ActionAt(42) != (Action{Kind: ActOpen}) || l.ActionAt(12) != (Action{Kind: ActFold, Section: SecProjects}) {
 		t.Error("Projects +")
 	}
-	if l, _ := find(sc, "AGENTS"); l.ActionAt(39) != (Action{Kind: ActNewAgent}) {
+	if l, _ := find(sc, "AGENTS"); l.ActionAt(41) != (Action{Kind: ActNewAgent}) {
 		t.Error("Agents +")
 	}
-	if l, _ := find(sc, " A  acme-api"); l.ActionAt(10) != (Action{Kind: ActProjectMenu, Session: "acme-api-1a2b"}) || !strings.Contains(l.Text, selBg) {
+	if l, _ := find(sc, " A  acme-api"); l.ActionAt(12) != (Action{Kind: ActProjectMenu, Session: "acme-api-1a2b"}) || !strings.Contains(l.Text, selBg) {
 		t.Error("the current project is highlighted and opens its menu")
 	}
-	if l, _ := find(sc, "backend fix"); !strings.Contains(l.Text, selBg) || l.ActionAt(10) != (Action{Kind: ActAgentMenu, Pane: "%1"}) {
+	if l, _ := find(sc, "backend fix"); !strings.Contains(l.Text, selBg) || l.ActionAt(12) != (Action{Kind: ActAgentMenu, Pane: "%1"}) {
 		t.Error("the target agent is highlighted and opens its menu")
 	}
 	// The rail: views and the bottom buttons.
@@ -319,7 +319,7 @@ func TestRender(t *testing.T) {
 	}
 
 	// Short: blank rows go, then other projects fold; the bottom blocks stay.
-	short := Render(model(), 41, 16, NoItem)
+	short := Render(model(), 43, 16, NoItem)
 	stext := screenText(short)
 	t.Logf("\n%s", stext)
 	for _, want := range []string{"AGENTS", "backend fix", "Continue this chat in", "📜 History"} {
@@ -331,8 +331,8 @@ func TestRender(t *testing.T) {
 		t.Errorf("the other project should be folded:\n%s", stext)
 	}
 	// Tall: the toolbar and the rail's Help are on the last row.
-	tall := Render(model(), 41, 50, NoItem)
-	if last := Plain(tall.Lines[49].Text); !strings.Contains(last, "📜 History") || !strings.HasPrefix(last, "  Help  │") ||
+	tall := Render(model(), 43, 50, NoItem)
+	if last := Plain(tall.Lines[49].Text); !strings.Contains(last, "📜 History") || !strings.HasPrefix(last, "   Help   │") ||
 		strings.Trim(Plain(tall.Lines[30].Text), " │") != "" {
 		t.Errorf("toolbar not at the bottom:\n%s", screenText(tall))
 	}
@@ -354,8 +354,8 @@ func TestRender(t *testing.T) {
 			break
 		}
 	}
-	sel := Render(model(), 41, 0, focus)
-	if lt := sel.Lines[focus.Row].Text; !strings.Contains(lt, rev) || DisplayWidth(Plain(lt)) != 41 {
+	sel := Render(model(), 43, 0, focus)
+	if lt := sel.Lines[focus.Row].Text; !strings.Contains(lt, rev) || DisplayWidth(Plain(lt)) != 43 {
 		t.Errorf("selection %q", lt)
 	}
 	last := items[len(items)-1]
@@ -427,10 +427,10 @@ func TestExplorer(t *testing.T) {
 			}
 		}
 	}
-	sc := Render(m, 41, 12, NoItem)
+	sc := Render(m, 43, 12, NoItem)
 	text := screenText(sc)
 	t.Logf("\n%s", text)
-	for _, want := range []string{"EXPLORER · a", "▸ 📁 docs", "▾ 📂 src", "│ ▸ 📁 auth", "│   🟦 main.ts", "  📖 README.md", "▌  📁"} {
+	for _, want := range []string{"EXPLORER · a", "▸ 📁 docs", "▾ 📂 src", "│ ▸ 📁 auth", "│   🟦 main.ts", "  📖 README.md", "▌   📁"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("explorer lacks %q", want)
 		}
@@ -499,7 +499,7 @@ func TestExplorerTitle(t *testing.T) {
 		m := model()
 		m.View, m.Icons, m.Project = ViewExplorer, theme, "sil-simulator"
 		m.Tree = []TreeRow{{Path: ".github", Name: ".github", Dir: true}, {Path: ".env", Name: ".env"}}
-		navFrom := map[string]int{IconsEmoji: 47, IconsNerd: 43}[theme]
+		navFrom := map[string]int{IconsEmoji: 49, IconsNerd: 45}[theme]
 		for w := config.MinSidebarWidth; w <= config.MaxSidebarWidth; w++ {
 			sc := Render(m, w, 6, NoItem)
 			for _, l := range sc.Lines {
@@ -530,14 +530,14 @@ func TestExplorerTitle(t *testing.T) {
 					t.Errorf("%s %d: %q in ⋯ beside a %d-column title", theme, w, next, DisplayWidth(text))
 				}
 			}
-			if w == 43 && (shown != 4 || !strings.HasPrefix(text, " EXPLORER · sil")) {
+			if w == 45 && (shown != 4 || !strings.HasPrefix(text, " EXPLORER · sil")) {
 				t.Errorf("%s at the default width: %q, %d of VS Code's buttons", theme, text, shown)
 			}
 		}
 		// The label of a button in the title's place; the buttons stay.
-		before, _ := title(Render(m, 43, 6, NoItem))
+		before, _ := title(Render(m, 45, 6, NoItem))
 		m.Tip = "New Folder…"
-		sc := Render(m, 43, 6, NoItem)
+		sc := Render(m, 45, 6, NoItem)
 		after, text := title(sc)
 		if text != " New Folder…"+strings.Repeat(" ", DisplayWidth(text)-12) || strings.Contains(Plain(sc.Lines[0].Text), "EXPLORER") {
 			t.Errorf("%s: the label in the title: %q", theme, text)
@@ -549,7 +549,7 @@ func TestExplorerTitle(t *testing.T) {
 	// The editor's icons: new-file, new-folder, refresh, collapse-all, ellipsis.
 	m := model()
 	m.View, m.Icons = ViewExplorer, IconsNerd
-	line := Plain(Render(m, 43, 6, NoItem).Lines[0].Text)
+	line := Plain(Render(m, 45, 6, NoItem).Lines[0].Text)
 	if !strings.HasSuffix(line, " \uea7f  \uea80  \ueb37  \ueac5  \uea7c ") {
 		t.Errorf("nerd title %q", line)
 	}
@@ -565,7 +565,7 @@ func TestExplorerTitleLabel(t *testing.T) {
 	m.View = ViewExplorer
 	m.Tree = []TreeRow{{Path: "src", Name: "src", Dir: true}}
 	var out strings.Builder
-	s := &sidebar{o: Options{Out: &out}, model: m, win: Window{Width: 43, Height: 8}, sel: NoItem, noTip: NoItem, clicks: make(chan Action, 4)}
+	s := &sidebar{o: Options{Out: &out}, model: m, win: Window{Width: 45, Height: 8}, sel: NoItem, noTip: NoItem, clicks: make(chan Action, 4)}
 	s.draw()
 	at := func(kind ActionKind) (Item, int) {
 		for j, c := range s.screen.Lines[0].Cells {
@@ -677,7 +677,7 @@ func TestChangesView(t *testing.T) {
 	t.Logf("\n%s", text)
 	for _, want := range []string{
 		"SOURCE CONTROL", "🔄", "🌿 main ▾", "↑1 ↓0", "🔃", "Message (Enter to commit)", "✅ Commit", "▾ STAGED CHANGES  1", "M  a.go", "+3 −1",
-		"▾ CHANGES  2", "M  b.go", "U  c.txt", "▾ HISTORY  1", "feat: login", "2h", "▌  🔀",
+		"▾ CHANGES  2", "M  b.go", "U  c.txt", "▾ HISTORY  1", "feat: login", "2h", "▌   🔀",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("lacks %q", want)
@@ -796,7 +796,7 @@ func TestParseStatus(t *testing.T) {
 
 func TestMoveWraps(t *testing.T) {
 	i18n.SetLocale("en")
-	s := &sidebar{screen: Render(model(), 41, 0, NoItem), sel: NoItem}
+	s := &sidebar{screen: Render(model(), 43, 0, NoItem), sel: NoItem}
 	rows := s.screen.Items()
 	s.move(1)
 	if s.sel != rows[0] {
@@ -1305,7 +1305,7 @@ func TestButtonSizes(t *testing.T) {
 // TestNoToolbarRename: renaming is on the agent's row, not in the toolbar.
 func TestNoToolbarRename(t *testing.T) {
 	i18n.SetLocale("en")
-	sc := Render(model(), 41, 40, NoItem)
+	sc := Render(model(), 43, 40, NoItem)
 	for _, l := range sc.Lines {
 		for _, c := range l.Cells {
 			if c.Action.Kind == ActRename {
@@ -1335,7 +1335,7 @@ func TestWideText(t *testing.T) {
 	}
 	for _, theme := range []string{IconsEmoji, IconsNerd} {
 		m.Icons = theme
-		for _, w := range []int{43, 30} {
+		for _, w := range []int{45, 32} {
 			for _, l := range Render(m, w, 30, NoItem).Lines {
 				if n := DisplayWidth(Plain(l.Text)); n != w {
 					t.Errorf("%s %d: %d columns: %q", theme, w, n, Plain(l.Text))

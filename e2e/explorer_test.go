@@ -202,7 +202,7 @@ func TestFilesWheelIsLocal(t *testing.T) {
 	}
 	before := calls()
 	for range 10 {
-		c.Write(sgrMouse(65, 10, 20, 'M'))
+		c.Write(sgrMouse(65, 20, 20, 'M'))
 		time.Sleep(30 * time.Millisecond)
 	}
 	h.waitFor("f0050.txt the list's first file", 5*time.Second, func() bool {

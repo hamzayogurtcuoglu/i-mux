@@ -1043,13 +1043,22 @@ slow (about a second).
 "Plugins" on the activity rail looked pushed left; the owner asked for the rail wider and every
 item on it symmetric (D195).
 
-- [ ] **T168.1 The rail: 11 columns, icons and labels centered** · S · D195
+- [x] **T168.1 The rail: 11 columns, icons and labels centered** · S · D195
   - AC: `railW` 11 (a 10-column item and the line); the icon in the item's 5th and 6th columns,
     the badge in its 8th and 9th; each label centered with a column or more on each side
     ("Settings", "Plugins", "Eklenti"); the closed panel 10 columns; the default
     `sidebar_width` 45; the click on the rail and the boxes placed after it follow `railW`.
     Unit tests: every rail label of both languages and both icon themes has a blank on each
     side, the icon's middle is the item's; e2e widths follow.
+  - Status: `railW` 11; `badgeAt` follows the icon (`(railW-1-2)/2 + 3`); the default
+    `sidebar_width` 45 (`Default()`, `default.toml`, CONFIG.md generated); an explorer row that
+    cannot fit the narrowest panel (20 columns: a 9-column view with emoji) is cut to it. Tests:
+    `TestRailSymmetric` (every rail item, English and Turkish, emoji and Nerd Font icons: a
+    blank on each side of the label, the icon in the middle; it fails on the 9-column rail with
+    "Plugins" and "Settings"); the sidebar's and the workspace's tests at 45 columns and their
+    columns two further right; the e2e tests' widths (45; the edge dragged 15 columns to 60).
+    `TestDropFiles` read the agent's screen line by line, and its typed path, two columns
+    narrower, now wraps: it reads the lines joined (`capture-pane -J`).
 - [ ] **T168.2 Docs** · XS · deps: T168.1
   - AC: CONFIG.md's default width, the CHANGELOG.
 

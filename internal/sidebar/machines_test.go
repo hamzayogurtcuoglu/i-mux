@@ -242,9 +242,9 @@ func TestLinkedComputers(t *testing.T) {
 	// Watching only: no + on its project. Allowed to act: a + at the
 	// row's end is New agent… (D171); the rest of the row still opens it.
 	plusAt := func() (Action, Action) {
-		for _, l := range Render(m, 50, 0, NoItem).Lines {
+		for _, l := range Render(m, 52, 0, NoItem).Lines {
 			if strings.Contains(Plain(l.Text), "📁 shop") {
-				return l.ActionAt(48), l.ActionAt(10)
+				return l.ActionAt(50), l.ActionAt(12)
 			}
 		}
 		return Action{}, Action{}

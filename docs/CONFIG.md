@@ -60,7 +60,7 @@ line number.
 | `workspace.menu_key_prefix` | `"a"` | prefix + key opens the pane menu. |
 | `workspace.picker_key_prefix` | `"S"` | prefix + key opens the session picker. |
 | `workspace.sidebar` | `true` | Sidebar on the left of each window: panes, agents to continue in, split buttons, sessions, limits and keys, all clickable (ARCHITECTURE §9.3). |
-| `workspace.sidebar_width` | `43` | The sidebar's width in columns (20-80); dragging the panel's edge sets it. |
+| `workspace.sidebar_width` | `45` | The sidebar's width in columns (20-80); dragging the panel's edge sets it. |
 | `workspace.sidebar_key_prefix` | `"b"` | prefix + key shows or hides the sidebar. |
 | `workspace.split_right_key_prefix` | `"v"` | prefix + key splits the active pane (asks which agent to start). |
 | `workspace.split_down_key_prefix` | `"-"` |  |
@@ -299,7 +299,7 @@ picker_key_prefix = "S"
 # buttons, sessions, limits and keys, all clickable (ARCHITECTURE §9.3).
 sidebar           = true
 # The sidebar's width in columns (20-80); dragging the panel's edge sets it.
-sidebar_width     = 43
+sidebar_width     = 45
 # prefix + key shows or hides the sidebar.
 sidebar_key_prefix = "b"
 # prefix + key splits the active pane (asks which agent to start).

@@ -91,7 +91,7 @@ func TestSearchView(t *testing.T) {
 		}
 	}
 	m.Search.Confirm = false
-	text := screenText(Render(m, 43, 24, NoItem))
+	text := screenText(Render(m, 45, 24, NoItem))
 	t.Logf("\n%s", text)
 	for _, want := range []string{
 		"SEARCH", "🔄", "🧹", "⊟", "▾  needle", "Aa ab .*", "pin", "⇉", "./src", "files to exclude", "3 results in 2 files", "⋯",
@@ -109,16 +109,16 @@ func TestSearchView(t *testing.T) {
 		t.Errorf("narrow: the toggles are not on their own row:\n%s", narrow)
 	}
 	m.Search.Confirm = true
-	if text := screenText(Render(m, 43, 24, NoItem)); !strings.Contains(text, `Replace 3 occurrences across 2`) || !strings.Contains(text, "Cancel") {
+	if text := screenText(Render(m, 45, 24, NoItem)); !strings.Contains(text, `Replace 3 occurrences across 2`) || !strings.Contains(text, "Cancel") {
 		t.Errorf("Replace All's question:\n%s", text)
 	}
 	// Empty: the placeholder, no message; an invalid query says so.
 	m.Search = SearchState{Focus: -1}
-	if text := screenText(Render(m, 43, 24, NoItem)); !strings.Contains(text, "Search ") || strings.Contains(text, "results") {
+	if text := screenText(Render(m, 45, 24, NoItem)); !strings.Contains(text, "Search ") || strings.Contains(text, "results") {
 		t.Errorf("empty:\n%s", text)
 	}
 	m.Search.Err = i18n.T("search.bad_regex")
-	if text := screenText(Render(m, 43, 24, NoItem)); !strings.Contains(text, "Invalid regular expression") {
+	if text := screenText(Render(m, 45, 24, NoItem)); !strings.Contains(text, "Invalid regular expression") {
 		t.Errorf("error:\n%s", text)
 	}
 }
@@ -392,7 +392,7 @@ func TestSearchPreviewControls(t *testing.T) {
 	f.Box[boxWith].set("<$1>")
 	f.Results = []search.Match{{Path: "x.log", Line: 1, Col: 0, Len: 13, Text: "a\x1b[?1000l\rzb"}}
 	m.Search = f
-	for _, l := range Render(m, 43, 20, NoItem).Lines {
+	for _, l := range Render(m, 45, 20, NoItem).Lines {
 		if strings.Contains(l.Text, "\x1b[?1000l") || strings.ContainsRune(l.Text, '\r') {
 			t.Fatalf("a control character drawn: %q", l.Text)
 		}

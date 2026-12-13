@@ -63,8 +63,8 @@ func TestChangesViewNames(t *testing.T) {
 		{Status: "M", Path: "automation-framework/src/collector/run_and_collect.py", Added: 65},
 	}}
 	for w, wants := range map[int][]string{
-		43: {"U  automatio…ramework/", "M  .env.example     +4", "M  blim_s…ps.py +47 −3", "M  run_and…lect.py +65"},
-		60: {
+		45: {"U  automatio…ramework/", "M  .env.example     +4", "M  blim_s…ps.py +47 −3", "M  run_and…lect.py +65"},
+		62: {
 			"U  automation-framework/", "M  .env.example automation-framewor… +4",
 			"M  blim_steps.py automation-fra… +47 −3", "M  run_and_collect.py automation-f… +65",
 		},

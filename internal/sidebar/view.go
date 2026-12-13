@@ -29,9 +29,10 @@ const (
 	OptClosed = "@imux_collapsed"
 )
 
-// railW is the activity rail's width: an icon with room around it and a
-// short label under it (6 columns), then the separator line.
-const railW = 9
+// railW is the activity rail's width: a 10-column item (an icon in its
+// middle, a label under it with room on each side; D195), then the
+// separator line.
+const railW = 11
 
 // ClosedWidth is the sidebar's width while the panel is closed: the rail's
 // item without its line (the pane border is the line).
@@ -173,6 +174,9 @@ func treeRow(r TreeRow, w int, ic Icons, theme string, selected bool) Line {
 		text += "  "
 	}
 	text += " "
+	if DisplayWidth(Plain(text)) > w { // the narrowest panel: no room for a name's column
+		text = Cut(text, 0, w)
+	}
 	if selected {
 		text = onBg(text, selectBg)
 	}
@@ -410,7 +414,7 @@ func railCells(it railItem, m Model) (icon, label Cell) {
 		bg = selBg
 	}
 	// The Agents icon's badge (D46): how many agents work, in the item's
-	// 7th and 8th columns, one blank after the icon's two. The Schedule
+	// 8th and 9th columns, one blank after the icon's two. The Schedule
 	// icon's: how many scheduled runs go on (D61).
 	n := 0
 	switch it.view {
@@ -441,10 +445,10 @@ func railCells(it railItem, m Model) (icon, label Cell) {
 		Cell{X: 0, W: cw, Text: color + lt + reset + line, Action: a}
 }
 
-// The badge of a rail icon: its column in the item, and its colors (bold
-// white on the editor's blue).
+// The badge of a rail icon: its column in the item (one blank after the
+// icon's two), and its colors (bold white on the editor's blue).
 const (
-	badgeAt    = 6
+	badgeAt    = (railW-1-2)/2 + 3
 	badgeStyle = "\x1b[1;38;5;231;48;5;25m"
 )
 

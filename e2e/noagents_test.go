@@ -69,7 +69,7 @@ func TestNoAgents(t *testing.T) {
 		}
 	}
 	// The sidebar keeps its width beside it.
-	h.waitFor("sidebar width", 5*time.Second, func() bool { return h.paneOpt(bar, "#{pane_width}") == "43" })
+	h.waitFor("sidebar width", 5*time.Second, func() bool { return h.paneOpt(bar, "#{pane_width}") == "45" })
 
 	// The + of AGENTS (imux split on the target) also starts in its place.
 	h.mustImux("split", "codex", "-h", "--pane", bar)

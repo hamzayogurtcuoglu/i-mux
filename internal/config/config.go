@@ -390,7 +390,7 @@ func Default() *Config {
 			PickerKeyPrefix:  "S",
 			AgentBar:         false,
 			Sidebar:          true,
-			SidebarWidth:     43,
+			SidebarWidth:     45,
 			SidebarKey:       "b",
 			SplitRightKey:    "v",
 			SplitDownKey:     "-",

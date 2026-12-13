@@ -140,11 +140,11 @@ func TestDragPanelEdge(t *testing.T) {
 		n, _ := strconv.Atoi(strings.TrimSpace(h.mustEngine("display-message", "-p", "-t", p, "#{pane_width}")))
 		return n
 	}
-	if w := width(bar); w != 43 {
+	if w := width(bar); w != 45 {
 		t.Fatalf("width before the drag %d", w)
 	}
 
-	// Press on the edge (the border column right of the panel), move 17
+	// Press on the edge (the border column right of the panel), move 15
 	// columns right with the button down, release.
 	pos := strings.Fields(h.mustEngine("display-message", "-p", "-t", bar, "#{pane_left} #{pane_top} #{status-position}"))
 	left, _ := strconv.Atoi(pos[0])
@@ -152,15 +152,15 @@ func TestDragPanelEdge(t *testing.T) {
 	if pos[2] == "top" {
 		top++
 	}
-	x, y := left+43+1, top+10
+	x, y := left+45+1, top+10
 	time.Sleep(500 * time.Millisecond)
 	c.Write(sgrMouse(0, x, y, 'M'))
-	for i := 1; i <= 17; i++ {
+	for i := 1; i <= 15; i++ {
 		time.Sleep(15 * time.Millisecond)
 		c.Write(sgrMouse(32, x+i, y, 'M'))
 	}
 	time.Sleep(15 * time.Millisecond)
-	c.Write(sgrMouse(0, x+17, y, 'm'))
+	c.Write(sgrMouse(0, x+15, y, 'm'))
 	h.waitFor("panel dragged to 60", 5*time.Second, func() bool { return width(bar) == 60 })
 	h.waitFor("panel drawn at 60", 5*time.Second, func() bool {
 		first, _, _ := strings.Cut(h.screen(bar), "\n")

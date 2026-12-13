@@ -86,7 +86,7 @@ func TestNoAgentsSidebar(t *testing.T) {
 	m := model()
 	m.Projects[0].Panes = nil
 	m.Panes, m.NoAgents = nil, true
-	sc := Render(m, 43, 40, NoItem)
+	sc := Render(m, 45, 40, NoItem)
 	text := screenText(sc)
 	t.Logf("\n%s", text)
 	lines := strings.Split(text, "\n")

@@ -125,11 +125,11 @@ func TestAutoView(t *testing.T) {
 	}
 	m.Fold = nil
 	m.Auto = m.Auto[5:]
-	if text := screenText(Render(m, 43, 40, NoItem)); !strings.Contains(text, "🚀 run now or on a schedule") || m.autoRunning() {
+	if text := screenText(Render(m, 45, 40, NoItem)); !strings.Contains(text, "🚀 run now or on a schedule") || m.autoRunning() {
 		t.Errorf("no schedules:\n%s", text)
 	}
 	m.Auto = nil
-	text = screenText(Render(m, 43, 30, NoItem))
+	text = screenText(Render(m, 45, 30, NoItem))
 	for _, want := range []string{"No agents or skills yet", ".claude/agents/<name>.md", ".agents/skills/<name>/SKILL.md"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("empty view lacks %q:\n%s", want, text)

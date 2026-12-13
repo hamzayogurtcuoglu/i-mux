@@ -199,14 +199,14 @@ func TestCommitBoxView(t *testing.T) {
 		t.Errorf("warn %q", l.Text)
 	}
 	m.Commit.Ask = "commit-push"
-	if p := Plain(boxLines(Render(m, 43, 40, NoItem))[0].Text); !strings.Contains(p, "Message (Commit & Push) ") {
+	if p := Plain(boxLines(Render(m, 45, 40, NoItem))[0].Text); !strings.Contains(p, "Message (Commit & Push) ") {
 		t.Errorf("ask %q", p)
 	}
 
 	// Text: wrapped at a space (34 columns: 29 of text, one for the
 	// cursor at a row's end), the cursor on its character; away: none.
 	m.Commit = CommitBox{Text: []rune("fix: keep the sidebar's width when a client attaches"), Cursor: 5, Focused: true}
-	ls := boxLines(Render(m, 43, 40, NoItem))
+	ls := boxLines(Render(m, 45, 40, NoItem))
 	var rows []string
 	for _, l := range ls {
 		rows = append(rows, strings.TrimSpace(Plain(l.Text)))
@@ -221,7 +221,7 @@ func TestCommitBoxView(t *testing.T) {
 		t.Errorf("actions %+v %+v", ls[0].Action, ls[1].Action)
 	}
 	m.Commit.Away = true
-	if strings.Contains(boxLines(Render(m, 43, 40, NoItem))[0].Text, rev) {
+	if strings.Contains(boxLines(Render(m, 45, 40, NoItem))[0].Text, rev) {
 		t.Error("a cursor while the pane is away")
 	}
 
@@ -229,16 +229,16 @@ func TestCommitBoxView(t *testing.T) {
 	// a short sidebar: fewer rows.
 	long := strings.TrimSpace(strings.Repeat("word ", 80))
 	m.Commit = CommitBox{Text: []rune(long), Cursor: 0, Focused: true}
-	ls = boxLines(Render(m, 43, 40, NoItem))
+	ls = boxLines(Render(m, 45, 40, NoItem))
 	if len(ls) != maxBoxRows || !strings.HasSuffix(strings.TrimRight(Plain(ls[5].Text), " "), "…") || !strings.Contains(ls[0].Text, rev+"w") {
 		t.Errorf("long, cursor at the top: %d rows %q", len(ls), Plain(ls[len(ls)-1].Text))
 	}
 	m.Commit.Cursor = len(m.Commit.Text)
-	ls = boxLines(Render(m, 43, 40, NoItem))
+	ls = boxLines(Render(m, 45, 40, NoItem))
 	if !strings.Contains(ls[5].Text, rev+" "+revOff) || !strings.HasSuffix(strings.TrimRight(Plain(ls[0].Text), " "), "…") {
 		t.Errorf("long, cursor at the end: %q / %q", Plain(ls[0].Text), Plain(ls[5].Text))
 	}
-	if n := len(boxLines(Render(m, 43, 14, NoItem))); n != 2 {
+	if n := len(boxLines(Render(m, 45, 14, NoItem))); n != 2 {
 		t.Errorf("a short sidebar: %d rows", n)
 	}
 

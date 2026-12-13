@@ -414,7 +414,8 @@ func TestDropFiles(t *testing.T) {
 	x1, y1 := middle(agent)
 	drag(x0, y0, x1, y1)
 	h.waitFor("the path typed into the agent", 10*time.Second, func() bool {
-		return strings.Contains(h.screen(agent), "notes.txt")
+		joined, _ := h.engine("capture-pane", "-p", "-J", "-t", agent) // a long path wraps in the agent's pane
+		return strings.Contains(joined, "notes.txt")
 	})
 	if !strings.Contains(h.paneOpt(ed, "#{@imux_editor_files}"), "notes.txt") || h.paneOpt(agent, "#{pane_active}") != "1" {
 		t.Errorf("after the drop on the agent: files %q, agent focused %s", h.paneOpt(ed, "#{@imux_editor_files}"), h.paneOpt(agent, "#{pane_active}"))
