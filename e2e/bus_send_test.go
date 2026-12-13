@@ -112,3 +112,38 @@ func TestBusConfirm(t *testing.T) {
 		t.Fatalf("parked messages left: %v", m)
 	}
 }
+
+// TestKeys (D199, T172.1): imux keys presses keys in an agent as typed, no
+// "[from user]", no Enter of its own; an agent is refused, and so is a key
+// outside the list, before anything is pressed.
+func TestKeys(t *testing.T) {
+	h := newH(t, "")
+	a := h.startSession("claude")
+	h.run("claude", 1)
+	b := strings.TrimSpace(h.mustImux("split", "antigravity", "-h", "--pane", a))
+	h.run("antigravity", 1)
+	user := []string{"IMUX_AGENT="} // a person or a plugin, whatever runs the test
+	if out, e, err := h.imuxEnv(user, "keys", "antigravity", "3", "y"); err != nil || !strings.Contains(out, "pressed in "+b) {
+		t.Fatalf("keys: %v %q %q", err, out, e)
+	}
+	if _, e, err := h.imuxEnv(append(h.inside(a), "IMUX_AGENT=claude"), "keys", "antigravity", "1"); err == nil ||
+		!strings.Contains(e, "an agent cannot") {
+		t.Fatalf("an agent pressed keys: %v %q", err, e)
+	}
+	if _, e, err := h.imuxEnv(user, "keys", "antigravity", "1", "C-c"); err == nil || !strings.Contains(e, "cannot be pressed") {
+		t.Fatalf("C-c pressed: %v %q", err, e)
+	}
+	if _, e, err := h.imuxEnv(user, "keys", b, "enter"); err != nil {
+		t.Fatalf("Enter: %v %q", err, e)
+	}
+	// One line: the keys of the first call, then the Enter of the last; no
+	// Enter came with the first, nothing from the refused ones.
+	h.waitFor("the keys typed", 5*time.Second, func() bool {
+		s := h.stdinOf("antigravity", 1)
+		return strings.TrimRight(s, "\r\n") == "3y" && strings.Count(s, "\n") == 1
+	})
+	time.Sleep(500 * time.Millisecond)
+	if s := h.stdinOf("antigravity", 1); strings.TrimRight(s, "\r\n") != "3y" || strings.Contains(s, "[from") {
+		t.Fatalf("the agent read %q", s)
+	}
+}
