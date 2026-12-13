@@ -1122,10 +1122,16 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     `TestEventRunner`, `TestProjects`, `TestPluginWatch`; e2e `TestPluginEvents` (agent.done
     after the fake's 13 s turn, agent.needs_you, project.open for a project opened after).
 - [ ] **T166.5 What plugins call: notify, choose, edit** · S · D190
-  - AC: `imux notify <text> [--title T]` shows i-mux's notification; `imux choose [--title T]`
-    opens a Quick Pick on the attached client with stdin's lines and prints the one chosen
-    (exit 1 when none); `imux edit <file> [--line N]` opens the file in i-mux's editor of the
-    current project as a click in Files does. Unit tests; e2e for `edit` and `choose`.
+  - AC: `imux notify <text> [--title T]` shows the text on the attached windows' status line,
+    and as i-mux's notification when notifications are on; `imux choose [--title T] [--pane P]
+    [--client C]` shows stdin's lines in a Quick Pick and prints the one chosen (exit 1 when
+    none): in the plugin's own terminal (`IMUX_PLUGIN_TERM=1`, which `__plugin-exec` sets for
+    popup, pane and tab commands), else in a popup on the window that shows the pane
+    (`--pane`, `IMUX_PANE`), or the one used last; `imux edit <file> [--line N] [--pane P]
+    [--client C]` opens the file as a click in Files does, in the pane's project: i-mux's
+    editor beside it or in the Editor tab, another editor in a popup (in the plugin's own
+    terminal when it has one); with no pane, here. The terminal is `/dev/tty`, or `CONIN$` and
+    `CONOUT$` on Windows (`sysx.OpenTerminal`). Unit tests; e2e for `edit` and `choose`.
 - [ ] **T166.6 The Plugins view** · L · D192 · deps: T166.2
   - AC: the rail's Plugins view as D192 says: the search box, INSTALLED with ⋯ (Disable /
     Enable, Update, Remove, asked first), DISCOVER from GitHub's search for the topic
