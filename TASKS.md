@@ -17,16 +17,16 @@ The open tasks, in the order the owner and the agents plan to take them:
 2. **Plugins:** M169 (the owner's plugins in `imux-plugins`, collections in DISCOVER, i-mux
    without `plugins/`) is done, for the next release.
 3. **A linked computer's window keeps its columns:** M171 (the tab's terminal turned line feeds
-   into new lines), at the owner's report, for the next release.
-3. **A linked computer's window answers sooner:** M170 (T170.1–T170.4, T170.6) is done, for
+   into new lines) is done, for the next release.
+4. **A linked computer's window answers sooner:** M170 (T170.1–T170.4, T170.6) is done, for
    the next release; T170.5 once `imux peer ping` and use say how much is left.
-4. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+5. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
-5. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+6. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
    task).
-6. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
-7. **Pull requests and CI:** T122.4.
-8. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+7. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+8. **Pull requests and CI:** T122.4.
+9. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
    (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
    T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
    box, on a server).
@@ -1047,14 +1047,17 @@ slow (about a second).
 An agent's lines showed over the linked computer's side panel while it wrote or while scrolling:
 the tab's terminal turned the other engine's line feeds into new lines (D198).
 
-- [ ] **T171.1 The tab's terminal takes its output as it is** · S · D198
+- [x] **T171.1 The tab's terminal takes its output as it is** · S · D198
   - AC: `peerview.OpenTTY` also puts its output's terminal in raw output: `OPOST` cleared on macOS
     and Linux, `DISABLE_NEWLINE_AUTO_RETURN` on Windows' console; restored when the tab ends.
     e2e: in a linked tab, a pane right of the other panel redraws rows as an agent does and is
     scrolled in copy mode; the tab shows the other panel's rows as they are, none of the pane's
     text over them.
-- [ ] **T171.2 Docs** · XS · deps: T171.1
+  - Status: done 2026-12-13. `sidebar.RawOutput` (termios `OPOST` on macOS and Linux,
+    `sysx.RawOutput` on Windows); e2e `TestLinkedTabKeepsColumns`, which fails without it.
+- [x] **T171.2 Docs** · XS · deps: T171.1
   - AC: the CHANGELOG's Fixed.
+  - Status: done 2026-12-13.
 
 ## M170: A linked computer's window answers sooner (added 2026-12-13, at the owner's request)
 

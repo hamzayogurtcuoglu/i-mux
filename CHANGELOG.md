@@ -36,6 +36,13 @@ All notable changes to i-mux are listed here. The format follows
   computers (with an older one on either side they work as before); the rest needs it only on the
   computer you reach.
 
+### Fixed
+
+- **A linked computer's window no longer writes over its side panel.** While an agent there wrote
+  or you scrolled, its lines could start at the window's left edge, over the other computer's
+  panel: the tab's terminal turned each line feed into a new line. Needs this version on the
+  computer you look from.
+
 ## [0.104.0] - 2026-12-13
 
 ### Added
