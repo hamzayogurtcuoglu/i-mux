@@ -68,6 +68,7 @@ func runMenu(e *Env, args []string) error {
 	placeF := fs.String("place", "", "ask where agent (or shell) opens: right, left, down, up or a new tab")
 	envF := fs.String("env", "", "with --new, --place, --split, --tab: the new agent starts with this environment")
 	keysF := fs.Bool("keys", false, "show the keys")
+	pluginsF := fs.Bool("plugins", false, "show the plugins' commands (D190)")
 	limitsF := fs.Bool("limits", false, "open the limits popup")
 	phoneF := fs.Bool("phone", false, "open the Phone popup (D104)")
 	changesF := fs.Bool("changes", false, "menu of the changed files")
@@ -110,6 +111,8 @@ func runMenu(e *Env, args []string) error {
 		return showPhone(w, client)
 	case *keysF:
 		return w.ShowKeys(ctx, p, client)
+	case *pluginsF:
+		return w.ShowPlugins(ctx, p, client)
 	case *tabF:
 		m = w.TabMenu(p, client, env)
 	case *projectF != "":

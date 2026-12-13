@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -189,6 +190,7 @@ func TestConfLoadsInEngine(t *testing.T) {
 	in := confInput(v.Raw)
 	in.Version = v
 	in.Cfg.Theme.Name = "nord" // every theme line, the terminal's background too (D77)
+	in.PluginKeys = []PluginKey{{Key: "R", Plugin: "p", Command: "a"}, {Key: "M-r", Plugin: "p", Command: "b"}, {Key: "F5", Plugin: "p", Command: "c"}}
 	in.LocalConf = filepath.Join(dir, "engine.local.conf")
 	if err := os.WriteFile(in.LocalConf, []byte("set -g @imux_local_loaded yes\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -234,6 +236,9 @@ func TestConfLoadsInEngine(t *testing.T) {
 	}
 	if n := strings.Count(to, "Enfcs="); n != 1 || !strings.Contains(to, "[90]") || !strings.Contains(to, "rgb::27/2c/36") {
 		t.Fatalf("the terminal's background appears %d times:\n%s", n, to)
+	}
+	if pk, _ := c.Do(Cmd{"list-keys", "-T", "prefix"}); strings.Count(pk, "plugin run p ") != 3 {
+		t.Fatalf("the plugins' keys (D190) not bound:\n%s", pk)
 	}
 	keys, _ := c.Do(Cmd{"list-keys", "-T", "root"})
 	if !strings.Contains(keys, "__menu") {
@@ -340,4 +345,55 @@ func TestStatusNear(t *testing.T) {
 			t.Errorf("%s at %s after c1 at 10: %q, want %s", tc.client, tc.x, got, tc.want)
 		}
 	}
+}
+
+// TestPluginKeys (D190): a plugin's key is bound after the prefix unless
+// i-mux, the engine or an earlier plugin has it; BoundKeys lists the bound
+// ones, so a reload unbinds them once the plugin goes.
+func TestPluginKeys(t *testing.T) {
+	in := confInput("3.8")
+	in.PluginKeys = []PluginKey{
+		{Key: "R", Plugin: "reviewr", Command: "review"},
+		{Key: "d", Plugin: "x", Command: "detach"},  // the engine's
+		{Key: "b", Plugin: "x", Command: "sidebar"}, // i-mux's sidebar key
+		{Key: "R", Plugin: "other", Command: "r"},   // reviewr's
+		{Key: "M-r", Plugin: "other", Command: "r2"},
+		{Key: `"`, Plugin: "other", Command: "q"}, // the engine's
+		{Key: "#", Plugin: "other", Command: "h"}, // the engine's
+		{Key: "F5", Plugin: "other", Command: "f"},
+	}
+	want := map[string]string{
+		"reviewr/review": "", "x/detach": KeyEngine, "x/sidebar": KeyIMux, "other/r": "reviewr",
+		"other/r2": "", "other/q": KeyEngine, "other/h": KeyEngine, "other/f": "",
+	}
+	for _, k := range in.PluginKeys {
+		if got := KeyTakenBy(in, k); got != want[k.Plugin+"/"+k.Command] {
+			t.Errorf("KeyTakenBy(%+v) = %q, want %q", k, got, want[k.Plugin+"/"+k.Command])
+		}
+	}
+	conf := GenerateConf(in)
+	for _, line := range []string{
+		"bind    R run-shell -b '/opt/imux/bin/imux plugin run reviewr review --pane #{pane_id} --client #{client_name} --ui",
+		"bind    M-r run-shell -b '/opt/imux/bin/imux plugin run other r2 --pane #{pane_id} --client #{client_name} --ui",
+		"bind    F5 run-shell -b '/opt/imux/bin/imux plugin run other f --pane #{pane_id} --client #{client_name} --ui",
+	} {
+		if !strings.Contains(conf, line) {
+			t.Errorf("missing %q", line)
+		}
+	}
+	for _, bad := range []string{"plugin run x ", "plugin run other r ", "plugin run other q", "plugin run other h"} {
+		if strings.Contains(conf, bad) {
+			t.Errorf("a taken key bound: %q", bad)
+		}
+	}
+	keys := BoundKeys(in)
+	for _, k := range []string{"prefix R", "prefix M-r", "prefix F5"} {
+		if !slices.Contains(keys, k) {
+			t.Errorf("BoundKeys lacks %q", k)
+		}
+	}
+	if n := strings.Count(strings.Join(keys, ","), "prefix R"); n != 1 {
+		t.Errorf("prefix R listed %d times", n)
+	}
+	golden(t, "engine.plugins.conf.golden", conf)
 }

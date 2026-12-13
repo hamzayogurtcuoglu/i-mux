@@ -13,6 +13,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin/plugintest"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
 const testPluginManifest = `id = "hello"
@@ -48,10 +49,11 @@ func useTestPlugins(t *testing.T) (*plugin.Store, *int) {
 		Now: func() time.Time { return time.Unix(1_800_000_000, 0) },
 	}
 	changed := 0
-	oldStore, oldChanged := pluginStore, pluginChanged
+	oldStore, oldWS, oldChanged := pluginStore, workspace.PluginStore, pluginChanged
 	pluginStore = func() *plugin.Store { return s }
+	workspace.PluginStore = pluginStore
 	pluginChanged = func(*Env) { changed++ }
-	t.Cleanup(func() { pluginStore, pluginChanged = oldStore, oldChanged })
+	t.Cleanup(func() { pluginStore, workspace.PluginStore, pluginChanged = oldStore, oldWS, oldChanged })
 	return s, &changed
 }
 

@@ -65,7 +65,7 @@ func (a Argv) For(system string) []string {
 	return a.Run
 }
 
-// Command is a [[command]]: an entry of the Extensions menus, on a key.
+// Command is a [[command]]: a row of the Plugins… Quick Pick, on a key.
 type Command struct {
 	ID    string `toml:"id"`
 	Title string `toml:"title"`

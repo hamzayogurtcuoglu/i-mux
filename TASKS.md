@@ -1075,7 +1075,7 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     imux at it (the e2e tests). Tests: `TestParseSource`, `TestInstallFromGitHub`,
     `TestInstallSubfolderAndRef`, `TestFetchErrors`, `TestArchiveLimits`, `TestUpdate`,
     `TestInstallRefusesAnotherSource`, `TestPluginInstall`, `TestPluginInstallRefused`.
-- [ ] **T166.3 Commands in the menus and on keys** · M · D190 · deps: T166.1
+- [x] **T166.3 Commands in the menus and on keys** · M · D190 · deps: T166.1
   - AC: the pane menu and the agent menu have a **Plugins…** item (none enabled: no item) that
     opens a Quick Pick of the enabled plugins' commands grouped by plugin, and the help's list of
     keys has them; a command's `key` is bound after the prefix in the engine's config (golden
@@ -1086,6 +1086,23 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     output goes to the plugin's `log`, cut to its last 256 KB. Unit tests (argv, environment,
     the menu items, the bindings); e2e: a synthetic plugin's command run from the menu writes
     a file with its environment.
+  - Status: the pane menu and the agent menu's **Plugins…** (`i`, `__menu --plugins`) open
+    `WS.PluginsPick`; the help's Plugins group lists the bound keys. `engine.ConfInput.PluginKeys`
+    are bound after the prefix (`plugin run <id> <command> --pane --client`) and listed in
+    `BoundKeys`, unless `KeyTakenBy` says i-mux, the engine (`engine.EngineKeys`, tmux's
+    defaults from i-mux-core) or an earlier plugin has the key; `plugin list` and `--json`
+    (`key_taken_by`) say so. `imux plugin run` runs a command: `background` here, through
+    `plugin.Run` (stdin, timeout, the process group stopped) into the plugin's `log`
+    (`plugin.Log`: cut to its last 256 KB once twice that); `popup` (`display-popup -EE`, 80%),
+    `pane` (beside) and `tab` (named, with a sidebar) through `WS.OpenPlugin`, whose program
+    is `imux __plugin-exec --dir --env… -- argv` (no shell; an npm shim's program; sysx.Exec).
+    `pluginChanged` writes the engine's config again (`EnsureConf`), which a running engine
+    reloads. The workspace and cli tests' plugins are a store in a temp folder. Tests:
+    `TestPluginKeys` (and `engine.plugins.conf.golden`), `TestConfLoadsInEngine` (the keys
+    bound in the engine), `TestArgvAndEnviron`, `TestCommands`, `TestRun`, `TestLogCut`,
+    `TestPluginsMenus`, `TestOpenPlugin`, `TestPluginRunBackground`, `TestPluginRunNeedsPane`,
+    `TestPluginExec`, `TestPluginKeyTaken`; e2e `TestPluginCommands` (from the menu's Quick
+    Pick, from prefix Y, in a popup).
 - [ ] **T166.4 Events** · M · D190 · deps: T166.1
   - AC: the watcher runs the `on` entries of enabled plugins for `agent.done`,
     `agent.needs_you`, `limit.hit` and `project.open`, the event as JSON on stdin (its kind,

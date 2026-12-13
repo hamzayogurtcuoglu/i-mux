@@ -134,6 +134,9 @@ func (w *WS) PaneMenu(p *Pane, client string) *Menu {
 	if it, ok := w.forkItem(p, client); ok {
 		m.Items = append(m.Items, it) // D154
 	}
+	if it, ok := w.pluginsItem(p, client); ok {
+		m.Items = append(m.Items, it) // D190
+	}
 	m.Items = append(m.Items, Separator())
 	for _, a := range agent.Ordered(w.Cfg) {
 		if !w.Installed(a.ID) {

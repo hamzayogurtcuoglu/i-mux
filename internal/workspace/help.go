@@ -2,7 +2,6 @@ package workspace
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
@@ -128,6 +127,8 @@ func (w *WS) KeysPick(p *Pane, client, prefix string) *quickpick.Pick {
 		add(i18n.T("help.close_tab"), "×", nil)
 	}
 
+	pick.Items = append(pick.Items, w.pluginKeyItems(p, client)...) // D190
+
 	group = i18n.T("help.group_sidebar")
 	add(i18n.T("help.sidebar"), prefixedOr(t.SidebarKey), argv("sidebar", "toggle"))
 	add(i18n.T("help.views"), "1  2  3  4  5", nil)
@@ -158,12 +159,7 @@ func (w *WS) ShowKeys(ctx context.Context, p *Pane, client string) error {
 	if out, err := w.T.Run(ctx, engine.Cmd{"show-options", "-gv", "prefix"}); err == nil && strings.TrimSpace(out) != "" {
 		prefix = strings.TrimSpace(out)
 	}
-	cw, ch := 0, 0
-	if client != "" {
-		if out, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-c", client, "#{client_width}\t#{client_height}"}); err == nil {
-			_, _ = fmt.Sscanf(strings.TrimSpace(out), "%d\t%d", &cw, &ch)
-		}
-	}
+	cw, ch := w.clientSize(ctx, client)
 	return quickpick.Show(ctx, w.T, w.Self, w.KeysPick(p, client, prefix), cw, ch)
 }
 

@@ -523,7 +523,7 @@ func (w *WS) EnsureConf(ctx context.Context) error {
 	_ = paths.MoveOldConfs()
 	in := &engine.ConfInput{
 		Self: w.Self, Cfg: w.Cfg, Version: v, Terminal: engine.DefaultTerminal(),
-		AgentBar: agentBar(w, v), LocalConf: paths.EngineLocal(),
+		AgentBar: agentBar(w, v), LocalConf: paths.EngineLocal(), PluginKeys: PluginKeys(pluginCommands()),
 	}
 	if w.Cfg.Theme.AutoSwitch {
 		in.Appearance = Appearance(ctx, w.T)

@@ -292,6 +292,9 @@ func (w *WS) AgentMenu(ctx context.Context, p *Pane, client string) (*Menu, erro
 	if it, ok := w.forkItem(p, client); ok {
 		items = append(items, it) // D154
 	}
+	if it, ok := w.pluginsItem(p, client); ok {
+		items = append(items, it) // D190
+	}
 	items = append(items, MenuItem{Name: i18n.T("agent.close"), Key: "x", Cmd: w.ui(append([]string{"__menu", "--close-agent"}, uiTarget(p.ID, client)...)...)})
 	return &Menu{Title: name, Items: items}, nil
 }

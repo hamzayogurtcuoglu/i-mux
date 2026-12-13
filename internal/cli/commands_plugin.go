@@ -11,12 +11,12 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin"
 )
 
-const pluginUsage = "plugin [list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id>]"
+const pluginUsage = "plugin [list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id> | run <id> <command> [--pane P]]"
 
 func init() {
 	register(&command{
 		Name:    "plugin",
-		Args:    "[list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id>]",
+		Args:    "[list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id> | run <id> <command> [--pane P]]",
 		Summary: "cmd.plugin",
 		Run:     runPlugin,
 	})
@@ -31,6 +31,8 @@ func runPlugin(e *Env, args []string) error {
 	asJSON := fl.Bool("json", false, "list: as JSON")
 	ref := fl.String("ref", "", "install: the branch, tag or commit (the default branch when absent)")
 	yes := fl.Bool("yes", false, "install, update: without asking")
+	paneF := fl.String("pane", "", "run: the pane it runs for")
+	clientF := fl.String("client", "", "run: the client its popup shows on")
 	pos, err := parseFlags(fl, args)
 	if err != nil {
 		return err
@@ -64,6 +66,11 @@ func runPlugin(e *Env, args []string) error {
 		return pluginInstall(e, s, source, *ref, *yes)
 	case "update":
 		return pluginUpdate(e, s, pos[1:], *yes)
+	case "run":
+		if len(pos) != 3 {
+			return usage
+		}
+		return pluginRunCommand(e, s, pos[1], pos[2], *paneF, *clientF)
 	case "link":
 		dir, err := one()
 		if err != nil {
@@ -129,6 +136,7 @@ func pluginTable(e *Env, ps []plugin.Plugin) error {
 		fmt.Fprintln(e.Stdout, i18n.T("plugin.none"))
 		return nil
 	}
+	taken := pluginTaken(e, ps)
 	tw := tabwriter.NewWriter(e.Stdout, 0, 4, 2, ' ', 0)
 	for _, p := range ps {
 		from := p.Source
@@ -140,7 +148,13 @@ func pluginTable(e *Env, ps []plugin.Plugin) error {
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", p.ID, pluginVersion(p), from, pluginState(p))
 	}
-	return tw.Flush()
+	if err := tw.Flush(); err != nil {
+		return err
+	}
+	for _, p := range ps {
+		pluginKeyNotes(e, p, taken)
+	}
+	return nil
 }
 
 // pluginRow is a plugin as `imux plugin list --json` prints it.
@@ -165,11 +179,15 @@ type pluginCommand struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	Key   string `json:"key,omitempty"`
-	In    string `json:"in"`
+	// KeyTakenBy is who has Key instead (i-mux, engine or a plugin's id):
+	// the command runs from the menu only.
+	KeyTakenBy string `json:"key_taken_by,omitempty"`
+	In         string `json:"in"`
 }
 
 // pluginJSON lists the plugins for a program.
 func pluginJSON(e *Env, ps []plugin.Plugin) error {
+	taken := pluginTaken(e, ps)
 	rows := make([]pluginRow, 0, len(ps))
 	for _, p := range ps {
 		r := pluginRow{
@@ -182,7 +200,7 @@ func pluginJSON(e *Env, ps []plugin.Plugin) error {
 		if m := p.Manifest; m != nil {
 			r.Name, r.Version, r.Description = m.Name, m.Version, m.Description
 			for _, c := range m.Commands {
-				r.Commands = append(r.Commands, pluginCommand{ID: c.ID, Title: c.Title, Key: c.Key, In: c.Where()})
+				r.Commands = append(r.Commands, pluginCommand{ID: c.ID, Title: c.Title, Key: c.Key, KeyTakenBy: taken[p.ID+"/"+c.ID], In: c.Where()})
 			}
 			for _, h := range m.On {
 				r.Events = append(r.Events, h.Event)

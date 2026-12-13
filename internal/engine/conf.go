@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
@@ -29,6 +30,65 @@ type ConfInput struct {
 	Terminal   string         // default-terminal; "" = TermType
 	AgentBar   string         // status-format[1]; "" = no agent bar
 	LocalConf  string         // the user's engine.local.conf, sourced last
+	// PluginKeys are the enabled plugins' commands with a key (D190), in
+	// their order: bound after the prefix unless the key is taken.
+	PluginKeys []PluginKey
+}
+
+// PluginKey is a plugin's command on a key after the prefix (D190).
+type PluginKey struct {
+	Key, Plugin, Command string
+}
+
+// EngineKeys are the engine's own keys after the prefix, tmux's defaults
+// (i-mux-core's key-bindings defaults): a plugin does not take them.
+var EngineKeys = []string{
+	"C-b", "C-o", "C-z", "Space", "!", `"`, "#", "$", "%", "&", "'", "*", "@", "(", ")", ",", "-", ".", "/",
+	"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ":", ";", "<", "=", ">", "?", "C", "D", "E", "L", "M", "T",
+	"[", "]", "c", "d", "f", "g", "i", "l", "m", "n", "o", "p", "q", "r", "s", "t", "w", "x", "z", "{", "}", "~",
+	"Tab", "BTab", "DC", "PPage", "Up", "Down", "Left", "Right", "S-Up", "S-Down", "S-Left", "S-Right",
+	"M-1", "M-2", "M-3", "M-4", "M-5", "M-6", "M-7", "M-n", "M-o", "M-p",
+	"M-Up", "M-Down", "M-Left", "M-Right", "C-Up", "C-Down", "C-Left", "C-Right",
+}
+
+// Plugin key owners (KeyTakenBy).
+const (
+	KeyIMux   = "i-mux"
+	KeyEngine = "engine"
+)
+
+// KeyTakenBy says who has plugin key k instead of it: KeyIMux (one of
+// i-mux's own keys), KeyEngine (the engine's defaults), another plugin's
+// id (it came first), or "" when k is bound for its command.
+func KeyTakenBy(in *ConfInput, k PluginKey) string {
+	for _, b := range BoundKeys(&ConfInput{Cfg: in.Cfg, AgentBar: in.AgentBar}) {
+		if b == "prefix "+k.Key {
+			return KeyIMux
+		}
+	}
+	if slices.Contains(EngineKeys, k.Key) {
+		return KeyEngine
+	}
+	for _, o := range in.PluginKeys {
+		if o == k {
+			break
+		}
+		if o.Key == k.Key {
+			return o.Plugin
+		}
+	}
+	return ""
+}
+
+// PluginBinds are the plugin keys bound: PluginKeys less the taken ones.
+func PluginBinds(in *ConfInput) []PluginKey {
+	var out []PluginKey
+	for _, k := range in.PluginKeys {
+		if KeyTakenBy(in, k) == "" {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 // Clickable reports whether the status line (agent bar, tab bar) gets
@@ -236,6 +296,9 @@ func BoundKeys(in *ConfInput) []string {
 	if in.Cfg.Paste.Images {
 		ks = append(ks, "root C-v", "root M-v")
 	}
+	for _, k := range PluginBinds(in) {
+		ks = append(ks, "prefix "+k.Key)
+	}
 	return ks
 }
 
@@ -402,6 +465,12 @@ func GenerateConf(in *ConfInput) string {
 		if k := cfg.Workspace.RenameTabKey; k != "" {
 			w("bind    %s command-prompt -I %s -p %s %s", Quote(k), Quote("#{@imux_tab}"), Quote(i18n.T("prompt.tab")),
 				Quote("set-option -w @imux_tab \"%%%\""))
+		}
+	}
+	if binds := PluginBinds(in); len(binds) > 0 {
+		w("# Plugins' commands on their keys (D190).")
+		for _, k := range binds {
+			w("bind    %s %s", Quote(k.Key), runShell(in.Self, "plugin", "run", k.Plugin, k.Command, pane))
 		}
 	}
 	if in.Clickable() {
