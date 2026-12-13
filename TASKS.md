@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-13. M0–M45 come first, in order; then the newer milestones, newest first
-> (M167 down to M40). See **What's next** for the open tasks in the order planned.
+> (M168 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-13)
 
@@ -13,15 +13,16 @@ The open tasks, in the order the owner and the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), and the plugins on
    Windows (CI's Windows job runs their e2e once pushed).
-1. **Plugins, small:** T166.9 (i-mux's own plugins first in DISCOVER, empty until authors
+1. **The rail, small:** M168 (an 11-column rail, its items symmetric), at the owner's request.
+2. **Plugins, small:** T166.9 (i-mux's own plugins first in DISCOVER, empty until authors
    publish theirs), for the next release.
-2. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
-3. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+4. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
    task).
-4. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
-5. **Pull requests and CI:** T122.4.
-6. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+5. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+6. **Pull requests and CI:** T122.4.
+7. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
    (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
    T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
    box, on a server).
@@ -1036,6 +1037,21 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M168: A symmetric rail (added 2026-12-13, at the owner's request)
+
+"Plugins" on the activity rail looked pushed left; the owner asked for the rail wider and every
+item on it symmetric (D195).
+
+- [ ] **T168.1 The rail: 11 columns, icons and labels centered** · S · D195
+  - AC: `railW` 11 (a 10-column item and the line); the icon in the item's 5th and 6th columns,
+    the badge in its 8th and 9th; each label centered with a column or more on each side
+    ("Settings", "Plugins", "Eklenti"); the closed panel 10 columns; the default
+    `sidebar_width` 45; the click on the rail and the boxes placed after it follow `railW`.
+    Unit tests: every rail label of both languages and both icon themes has a blank on each
+    side, the icon's middle is the item's; e2e widths follow.
+- [ ] **T168.2 Docs** · XS · deps: T168.1
+  - AC: CONFIG.md's default width, the CHANGELOG.
 
 ## M167: An environment from the phone (added 2026-12-13, at the owner's request)
 
