@@ -141,6 +141,16 @@ and where the work stopped. No re-explaining, no copy-paste.
       Every CLI's MCP servers in one table: copy one to the CLIs without it in a click.
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/images/icons/package.svg" width="16" alt=""> <b>Plugins</b><br>
+      Find, install and manage plugins from the panel, or write your own in any language.
+    </td>
+    <td valign="top">
+      <img src="docs/images/icons/git.svg" width="16" alt=""> <b>Review like a pull request</b><br>
+      Comment on an agent's changes and send the comments back to it (the Reviewr plugin).
+    </td>
+  </tr>
 </table>
 
 ## Installation
@@ -352,6 +362,7 @@ Details: [Handoff format](docs/HANDOFF.md).
 | [Handoff format](docs/HANDOFF.md) | What the next agent receives |
 | [Limits](docs/LIMITS.md) | How usage and limits are read |
 | [Agent bus](docs/AGENT-BUS.md) | Messages between agents |
+| [Plugins](docs/PLUGINS.md) | Installing plugins, and writing one |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common problems and fixes |
 | [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) | For developers |
 

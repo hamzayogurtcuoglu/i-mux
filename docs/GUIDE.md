@@ -14,6 +14,8 @@ Everything i-mux does, view by view. For installation and a short tour, see the
 - [The editor](#the-editor)
 - [Web pages, live](#web-pages-live)
 - [Notifications](#notifications)
+- [Agents ask each other](#agents-ask-each-other)
+- [Plugins](#plugins)
 - [Your phone, or another computer](#your-phone-or-another-computer)
 - [Someone else's i-mux, from a link](#someone-elses-i-mux-from-a-link)
 - [Pasting images](#pasting-images)
@@ -54,6 +56,7 @@ its search box or the commit message box to type there; `prefix ←` moves the k
 | ⏰ | **Jobs:** the project's own agents (Claude Code's `.claude/agents/`, Copilot's `.github/agents/`, OpenCode's, `.agents/agents/` for any CLI, and your personal ones) and its skills, run now or on a schedule while i-mux is open, with nothing to fill in: what to do is in the agent or skill already written. **🚀** opens one Run panel where everything is chosen already: the installed CLI (Claude, Antigravity, Copilot, Codex, OpenCode; the agent's own first), the model (the CLI's list, or a name you type), when (now, every 5 or 15 minutes, every hour, every day at 09:00, or one such as `10m`, `2h`, `09:00 18:30`) and the access; **Enter** runs it. Its output opens and follows the run: each tool it calls with its result, then its answer; **s** stops it, **Esc** leaves it running. It runs headless in the project; the sidebar shows each one's time, CLI and model, its last report's first line (✓, or ✗ when it failed) and its next run, with a spinner and a badge on ⏰ while one runs; a click shows its output. A report notifies you; "nothing new" does not. **⋯** on every row (or a right-click): Run / Stop, Output, History, Continue in a pane, Schedule (or Change schedule), Pause, Open definition, Remove; for a skill also Add to Agent, Improve with Agent, Share with all agents and Delete skill. **✨** in the title writes a new skill (an agent you pick, or a blank `SKILL.md`); a skill whose front matter has a problem shows ⚠ and what is wrong |
 | 🔑 | **Env:** environments: sets of variables for any program in a pane, such as an API key or a token, a proxy, or another endpoint for an agent, each a `KEY=VALUE` file in `~/.imux/env/` (values are never shown). **+** opens a popup that asks the new one's name, then the editor in that popup, with examples (a token, a proxy; Claude Code on Z.ai's GLM Coding Plan or on OpenRouter, beside your own Claude subscription in other panes). Click one to apply it to the pane you are in, which the view names at its top (Applies to: ✻ claude; from the editor, the agent you were last in): an agent asks first, then restarts with it and continues the same conversation; a shell at its prompt gets it at once. Everything i-mux starts in that pane later (a switch, the shell an agent exits to, a restored session) keeps it, and its border shows `🔑 name`. Click the pane's own (● in use), or right-click any, for its menu: Remove from this pane, **New agent with it…**, Edit, Delete. A new agent can also start with one from the start: Agents' **+** → the agent → **🔑 With name…** → where (no restart). Also `imux env ls`, `imux env apply <name>`, `imux env clear`, `imux split <agent> --env <name>` |
 | 🔌 | **MCP:** every CLI's MCP servers in one table: a row per server, a column per installed CLI (✓ on, ○ off, – not there); the project's own (`.mcp.json`, `opencode.json`) are marked and only shown. A click opens a row's menu: **Copy to** the CLIs without it (one or all) or **Remove from** one; **+** adds a server (a command or a URL, its variables or headers) to the CLIs you pick. Each CLI's own `mcp` command writes its settings, so nothing else in them changes (OpenCode has no remove: i-mux takes the entry out of `opencode.json`, keeping a `.bak`). The first row, **i-mux agents**, is i-mux's own server: turn it on and your agents can ask each other (below) |
+| 📦 | **Plugins:** plugins found on GitHub and those installed ([below](#plugins)). Its box filters **INSTALLED** as you type and searches GitHub's topic `imux-plugin` after a pause (**DISCOVER**, the most stars first, each with its description; "installed" when it is). A click on one shows what it adds and runs, where it comes from and what it needs, with **Install**; 🔗 in the title installs one from a link. An installed one's **⋯** (or a right-click): **Details…**, **Disable** / **Enable**, **Update…** (shows what the newer commit runs) and **Remove…** (asks) |
 | 📡 | **Remote** (above Limits): this computer from a phone or another computer (its access, its devices, Connect a device…), and your other computers over SSH (below) |
 | 📊 · ❓ | usage limits · every key |
 
@@ -292,6 +295,25 @@ read from that agent's own conversation, not its screen; a task's reply ends wit
 of its project. A request to **another project** waits for you: a menu on that project's screen,
 **Deliver** or **Discard** (`[bus] cross_project`: `ask` by default, `allow`, `off`). A task's
 target may hand on a task once more, no further. Details: [the agent bus](AGENT-BUS.md).
+
+## Plugins
+
+Plugins add commands to i-mux, and can act when an agent finishes, asks you something, hits its
+limit, or a project opens. Each lives in its author's GitHub repository. The **📦 Plugins** view
+finds them (the topic `imux-plugin`), shows what one runs before you install it, and manages
+those installed; their commands are in the pane menu's **Plugins…** and on their keys after the
+prefix (❓ lists them). From a terminal: `imux plugin install owner/repo`, `imux plugin list`,
+`imux plugin update`, `imux plugin remove <id>`. A plugin runs as you, unreviewed and not
+fenced in: install only what you trust.
+
+**Reviewr**, the first one, reviews an agent's changes like a pull request: **prefix R** writes
+them (`git diff HEAD` and the new files) to a review opened in the editor; write comments on lines
+that start with `>`, under the lines they are about; **Plugins… → Send review** sends them to the
+agent, each with its file and line, and clears them. Install it with
+`imux plugin install hamzayogurtcuoglu/i-mux/plugins/reviewr` (it needs Python 3 and git).
+
+Writing one, its manifest, the variables it gets and the commands it calls:
+[Plugins](PLUGINS.md).
 
 ## Your phone, or another computer
 

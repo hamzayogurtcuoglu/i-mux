@@ -2,15 +2,16 @@
 
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
-> Last updated 2026-12-12. M0–M45 come first, in order; then the newer milestones, newest first
+> Last updated 2026-12-13. M0–M45 come first, in order; then the newer milestones, newest first
 > (M166 down to M40). See **What's next** for the open tasks in the order planned.
 
-## What's next (updated 2026-12-12)
+## What's next (updated 2026-12-13)
 
-M163 is done (0.103.0). The open tasks, in the order the owner and the agents plan to take them:
+M166 (plugins, the Plugins view and Reviewr) is done, for the next release. The open tasks, in
+the order the owner and the agents plan to take them:
 
-0. **M166, plugins:** T166.1–T166.8 (the owner asked to start them on 2026-12-13); T165.2 is
-   the owner's check of the small pairing code.
+0. **The owner's checks:** T165.2 (the small pairing code on a phone), and the plugins on
+   Windows (CI's Windows job runs their e2e once pushed).
 1. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
 2. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
@@ -1200,10 +1201,18 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     Tests: 13 in `test_reviewr.py`, `TestBundledPlugins` (the manifests under `plugins/` read
     without a warning, each with a README), `TestArgvAndEnviron`; e2e `TestReviewr` (skipped
     when git or Python 3.8 is not on the suite's PATH).
-- [ ] **T166.8 Docs** · S · deps: T166.6, T166.7
+- [x] **T166.8 Docs** · S · deps: T166.6, T166.7
   - AC: docs/PLUGINS.md (writing a plugin: the manifest, the environment, the commands, the
     events, publishing with the topic), GUIDE.md's Plugins view, README and README.tr, the
     CHANGELOG.
+  - Status: docs/PLUGINS.md (installing and managing, from the panel and a terminal; writing
+    one, with a Python example that runs on every system; the manifest's fields, `in`, keys and
+    `run`; the variables, `IMUX_AGENT` empty; the commands it calls; the events and their JSON;
+    publishing with the topic `imux-plugin`; every system; `IMUX_PLUGIN_GITHUB` for i-mux's
+    tests only); GUIDE.md's 📦 row in the sidebar's table and its Plugins section, with
+    Reviewr; README and README.tr: a Plugins row in Features and in Documentation; the
+    CHANGELOG's Unreleased: plugins, the Plugins view, `imux notify` / `choose` / `edit`,
+    Reviewr.
 
 ## M165: The owner's requests of 2026-12-12
 

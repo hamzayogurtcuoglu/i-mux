@@ -141,6 +141,16 @@ işin kaldığı yer. Yeniden anlatmak yok, kopyala-yapıştır yok.
       Bütün CLI'ların MCP sunucuları tek tabloda: olmayanlara tek tıkla kopyalayın.
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/images/icons/package.svg" width="16" alt=""> <b>Eklentiler</b><br>
+      Eklentileri panelden bulun, kurun ve yönetin; ya da kendinizinkini istediğiniz dilde yazın.
+    </td>
+    <td valign="top">
+      <img src="docs/images/icons/git.svg" width="16" alt=""> <b>Pull request gibi inceleme</b><br>
+      Bir agent'ın değişikliklerine yorum yazın, yorumları ona geri gönderin (Reviewr eklentisi).
+    </td>
+  </tr>
 </table>
 
 ## Kurulum
@@ -351,6 +361,7 @@ Ayrıntılar: [Handoff format](docs/HANDOFF.md).
 | [Handoff format](docs/HANDOFF.md) | Yeni agent'a ne gider |
 | [Limits](docs/LIMITS.md) | Kullanım ve limitler nasıl okunur |
 | [Agent bus](docs/AGENT-BUS.md) | Agent'lar arası mesajlar |
+| [Plugins](docs/PLUGINS.md) | Eklenti kurmak ve yazmak |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Sık sorunlar ve çözümleri |
 | [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) | Geliştiriciler için |
 

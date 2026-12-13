@@ -6,6 +6,27 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Plugins.** A plugin adds commands to i-mux, and can act when an agent finishes, asks you
+  something, hits its limit, or a project opens. It is a folder with an `imux-plugin.toml` and
+  any program, kept in its author's GitHub repository, and it works through the `imux` command
+  line, so any language will do. Its commands are in the pane menu's **Plugins…** and on their
+  keys after the prefix, and run in a popup, a pane, a tab or the background. `imux plugin
+  install owner/repo` shows what a plugin runs before it asks; `list`, `update`, `link` (while
+  writing one), `disable`, `enable` and `remove` do the rest. A plugin runs as you, unreviewed
+  and not fenced in. How to write one: [docs/PLUGINS.md](docs/PLUGINS.md).
+- **The Plugins view.** 📦 on the left panel's rail finds plugins on GitHub (the topic
+  `imux-plugin`, the most stars first), shows one's details with **Install**, installs one from a
+  link, and manages those installed: Details…, Disable / Enable, Update…, Remove….
+- **`imux notify`, `imux choose` and `imux edit`**, for plugins and your own scripts: a message
+  on the status line (and the system's notification, when notifications are on), a Quick Pick of
+  the lines on standard input that prints the one chosen, and a file opened where files open.
+- **Reviewr**, the first plugin, reviews an agent's changes like a pull request: prefix R writes
+  them to a review in the editor, you write comments on lines that start with `>`, and **Send
+  review** sends them to the agent, each with its file and line. Install it with
+  `imux plugin install hamzayogurtcuoglu/i-mux/plugins/reviewr`.
+
 ## [0.103.1] - 2026-12-12
 
 ### Fixed
