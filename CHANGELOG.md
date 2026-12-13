@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.104.0] - 2026-12-13
+
 ### Added
 
 - **Plugins.** A plugin adds commands to i-mux, and can act when an agent finishes, asks you

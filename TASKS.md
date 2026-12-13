@@ -8,13 +8,13 @@
 ## What's next (updated 2026-12-13)
 
 M166 (plugins, the Plugins view and Reviewr) and M167 (an environment applied from the phone)
-are done, for the next release, but for T166.9 (i-mux's own plugins in the Plugins view),
-planned. The open tasks, in the order the owner and the agents plan to take them:
+are released in 0.104.0, but for T166.9 (i-mux's own plugins in the Plugins view), planned.
+The open tasks, in the order the owner and the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), and the plugins on
    Windows (CI's Windows job runs their e2e once pushed).
 1. **Plugins, small:** T166.9 (i-mux's own plugins first in DISCOVER, empty until authors
-   publish theirs), before the release that brings plugins.
+   publish theirs), for the next release.
 2. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
 3. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
