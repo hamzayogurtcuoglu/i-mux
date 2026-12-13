@@ -7,18 +7,21 @@
 
 ## What's next (updated 2026-12-13)
 
-M166 (plugins, the Plugins view and Reviewr) is done, for the next release. The open tasks, in
-the order the owner and the agents plan to take them:
+M166 (plugins, the Plugins view and Reviewr) is done, for the next release, but for T166.9
+(i-mux's own plugins in the Plugins view), planned. The open tasks, in the order the owner and
+the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), and the plugins on
    Windows (CI's Windows job runs their e2e once pushed).
-1. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+1. **Plugins, small:** T166.9 (i-mux's own plugins first in DISCOVER, empty until authors
+   publish theirs), before the release that brings plugins.
+2. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
-2. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+3. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
    task).
-3. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
-4. **Pull requests and CI:** T122.4.
-5. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+4. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+5. **Pull requests and CI:** T122.4.
+6. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
    (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
    T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
    box, on a server).
@@ -1213,6 +1216,19 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     Reviewr; README and README.tr: a Plugins row in Features and in Documentation; the
     CHANGELOG's Unreleased: plugins, the Plugins view, `imux notify` / `choose` / `edit`,
     Reviewr.
+- [ ] **T166.9 i-mux's own plugins first in DISCOVER** · S · D192 · deps: T166.6, T166.7
+  - AC: DISCOVER lists first, marked as i-mux's, the plugins in i-mux's repository (`plugins/`:
+    Reviewr), from a list built into i-mux: shown when no repository carries the topic, with no
+    network and when GitHub's search is refused or limited; filtered by the search box's words;
+    "installed" when installed; a click or **Install** opens the dialog for its folder
+    (`hamzayogurtcuoglu/i-mux/plugins/<id>`, the default branch). A test checks the list against
+    the manifests under `plugins/` (id, name, description), so one added there is listed. Unit
+    tests; e2e: on a fake GitHub where no repository carries the topic, the view shows Reviewr
+    and installs it from the dialog.
+  - Why: DISCOVER finds repositories with the topic `imux-plugin` and installs one from its
+    top; none carries it yet, and Reviewr lives in a folder of i-mux's repository, so after a
+    push the view would show nothing to install and Reviewr would install only from a link
+    (found 2026-12-13, after T166.8).
 
 ## M165: The owner's requests of 2026-12-12
 
