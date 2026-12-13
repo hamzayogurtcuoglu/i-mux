@@ -33,6 +33,7 @@ type fakeWin struct {
 	seqOn, zOn bool
 	opts       []peer.TermOpts
 	seqs       []int64
+	sent       [][]byte // each typing's bytes, beside its number
 	delay      time.Duration
 	failFirst  int
 	calls      int
@@ -100,6 +101,7 @@ func (f *fakeWin) TermInput(ctx context.Context, _ string, seq int64, b []byte) 
 	f.busy--
 	f.typed = append(f.typed, b...)
 	f.seqs = append(f.seqs, seq)
+	f.sent = append(f.sent, slices.Clone(b))
 	f.mu.Unlock()
 	return nil
 }
@@ -370,22 +372,23 @@ func TestRunWindowNumbered(t *testing.T) {
 		t.Errorf("at most %d on their way at once, want several", c.most)
 	}
 	// Sorted by their numbers they are what was typed (the fake takes them
-	// in the order they finish, as a server's goroutines might).
+	// in the order they finish, as a server's goroutines might; a slow
+	// system may send two keys in one).
 	type sent struct {
 		n int64
-		b byte
+		b []byte
 	}
 	var got []sent
 	for i, n := range c.seqs {
-		got = append(got, sent{n, c.typed[i]})
+		got = append(got, sent{n, c.sent[i]})
 	}
 	slices.SortFunc(got, func(a, b sent) int { return int(a.n - b.n) })
 	var text []byte
 	for i, g := range got {
 		if g.n != int64(i+1) {
-			t.Fatalf("numbers %v, want 1 to 5", c.seqs)
+			t.Fatalf("numbers %v, want 1 on, one each", c.seqs)
 		}
-		text = append(text, g.b)
+		text = append(text, g.b...)
 	}
 	if string(text) != "hello" {
 		t.Errorf("typed %q in number order", text)
