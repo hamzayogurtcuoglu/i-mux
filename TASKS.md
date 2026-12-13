@@ -3,13 +3,14 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-12. M0–M45 come first, in order; then the newer milestones, newest first
-> (M165 down to M40). See **What's next** for the open tasks in the order planned.
+> (M166 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-12)
 
 M163 is done (0.103.0). The open tasks, in the order the owner and the agents plan to take them:
 
-0. **M165:** T165.1 (the pairing code fits a smaller window).
+0. **M166, plugins:** T166.1–T166.8 (the owner asked to start them on 2026-12-13); T165.2 is
+   the owner's check of the small pairing code.
 1. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
 2. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
@@ -1031,6 +1032,61 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M166: Plugins (added 2026-12-13, at the owner's request)
+
+i-mux extended without changing it, by anyone, as herdr's plugins do: a folder with an
+`imux-plugin.toml` (D190), installed from its author's GitHub repository (D191), found and
+managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
+
+- [ ] **T166.1 The manifest and the installed plugins** · M · D190
+  - AC: `internal/plugin` reads `imux-plugin.toml` (every field of D190; errors with their line:
+    a missing or bad `id`, a command without `run`, an unknown `in` or event, a key that is not
+    one, a key used twice) and keeps `~/.imux/plugins.json`; `imux plugin list [--json]`, `link <folder>`,
+    `remove <id>`, `enable <id>`, `disable <id>`. A plugin for another system, needing a newer
+    i-mux or a program not on PATH is listed with why it does not run. Unit tests with synthetic
+    manifests and a temp home.
+- [ ] **T166.2 Install and update from GitHub** · M · D191 · deps: T166.1
+  - AC: `imux plugin install owner/repo[/subdir…] [--ref R] [--yes]` and `update [id]` as D191
+    says, against a fake GitHub (httptest: the commit API and the archive; the base addresses
+    overridable only in tests); the preview lists the commands, keys, events and `requires`;
+    the limits refuse a large archive, a path out of its folder and a link; a failed download
+    leaves the installed plugin as it was. Unit tests for each.
+- [ ] **T166.3 Commands in the menus and on keys** · M · D190 · deps: T166.1
+  - AC: the pane menu and the agent menu have a **Plugins…** item (none enabled: no item) that
+    opens a Quick Pick of the enabled plugins' commands grouped by plugin, and the help's list of
+    keys has them; a command's `key` is bound after the prefix in the engine's config (golden
+    files), and listed in `BoundKeys`, unless i-mux binds it (`plugin list` says so); a command runs in a popup, a pane beside, a tab or the
+    background with D190's environment, argv only, `run_<system>` first; a background run's
+    output goes to the plugin's `log`, cut to its last 256 KB. Unit tests (argv, environment,
+    the menu items, the bindings); e2e: a synthetic plugin's command run from the menu writes
+    a file with its environment.
+- [ ] **T166.4 Events** · M · D190 · deps: T166.1
+  - AC: the watcher runs the `on` entries of enabled plugins for `agent.done`,
+    `agent.needs_you`, `limit.hit` and `project.open`, the event as JSON on stdin (its kind,
+    pane, agent, project, and for a limit its until), in the background, one run per entry at a
+    time, stopped after 60 s, logged. Unit tests with a fake runner; e2e: a fake agent's turn
+    ending runs a synthetic plugin's `agent.done` entry.
+- [ ] **T166.5 What plugins call: notify, choose, edit** · S · D190
+  - AC: `imux notify <text> [--title T]` shows i-mux's notification; `imux choose [--title T]`
+    opens a Quick Pick on the attached client with stdin's lines and prints the one chosen
+    (exit 1 when none); `imux edit <file> [--line N]` opens the file in i-mux's editor of the
+    current project as a click in Files does. Unit tests; e2e for `edit` and `choose`.
+- [ ] **T166.6 The Plugins view** · L · D192 · deps: T166.2
+  - AC: the rail's Plugins view as D192 says: the search box, INSTALLED with ⋯ (Disable /
+    Enable, Update, Remove, asked first), DISCOVER from GitHub's search for the topic
+    `imux-plugin` (kept 10 minutes; its limit said as such), a row's details dialog with
+    Install and Cancel, **Install from a link…**; i18n (en, tr). Unit tests against a fake
+    GitHub; e2e: a synthetic plugin installed from the fake GitHub through the view shows in
+    INSTALLED and its command in the Plugins… Quick Pick.
+- [ ] **T166.7 reviewr** · M · D193 · deps: T166.3, T166.5
+  - AC: `plugins/reviewr` with its manifest, README and Python 3 program: **Review changes**
+    and **Send review** as D193 says. Its tests (Python's unittest) run in CI where Python 3 is;
+    e2e: installed with `link`, a change reviewed and a comment sent to a fake agent.
+- [ ] **T166.8 Docs** · S · deps: T166.6, T166.7
+  - AC: docs/PLUGINS.md (writing a plugin: the manifest, the environment, the commands, the
+    events, publishing with the topic), GUIDE.md's Plugins view, README and README.tr, the
+    CHANGELOG.
 
 ## M165: The owner's requests of 2026-12-12
 
