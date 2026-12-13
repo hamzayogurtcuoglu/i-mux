@@ -1181,6 +1181,13 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
   - AC: `plugins/reviewr` with its manifest, README and Python 3 program: **Review changes**
     and **Send review** as D193 says. Its tests (Python's unittest) run in CI where Python 3 is;
     e2e: installed with `link`, a change reviewed and a comment sent to a fake agent.
+  - Detail (D193 refined): `plugins/reviewr/imux-plugin.toml` (Review changes on prefix R,
+    in the background; Send review, no key), `reviewr.py` (the review file in the plugin's data,
+    `#` header lines with the pane it was made for, comments as runs of `>` lines read with each
+    diff line's file and line, kept across reviews by the line's text; the message, or a file
+    over 15,000 bytes; the agent: the pane, else the review's, else the session's only one),
+    `test_reviewr.py`; `make plugins-test` in `make ci` and CI's Linux and Windows jobs; i-mux
+    clears `IMUX_AGENT` in a plugin's environment (D190), so what it sends is the user's.
 - [ ] **T166.8 Docs** · S · deps: T166.6, T166.7
   - AC: docs/PLUGINS.md (writing a plugin: the manifest, the environment, the commands, the
     events, publishing with the topic), GUIDE.md's Plugins view, README and README.tr, the
