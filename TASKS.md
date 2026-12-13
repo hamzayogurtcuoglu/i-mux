@@ -7,23 +7,21 @@
 
 ## What's next (updated 2026-12-13)
 
-M166 (plugins, the Plugins view and Reviewr) is done, for the next release, but for T166.9
-(i-mux's own plugins in the Plugins view), planned. The open tasks, in the order the owner and
-the agents plan to take them:
+M166 (plugins, the Plugins view and Reviewr) and M167 (an environment applied from the phone)
+are done, for the next release, but for T166.9 (i-mux's own plugins in the Plugins view),
+planned. The open tasks, in the order the owner and the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), and the plugins on
    Windows (CI's Windows job runs their e2e once pushed).
-1. **M167, the owner's request of 2026-12-13:** an environment applied from the phone
-   (T167.1–T167.3), now.
-2. **Plugins, small:** T166.9 (i-mux's own plugins first in DISCOVER, empty until authors
+1. **Plugins, small:** T166.9 (i-mux's own plugins first in DISCOVER, empty until authors
    publish theirs), before the release that brings plugins.
-3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+2. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
-4. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+3. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
    task).
-5. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
-6. **Pull requests and CI:** T122.4.
-7. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+4. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+5. **Pull requests and CI:** T122.4.
+6. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
    (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
    T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
    box, on a server).
@@ -1078,8 +1076,11 @@ without an environment's values ever leaving the computer (D194).
     said "Also when an agent finishes": `T.done` was defined twice, the second now `done_too`.
     No JS tests in CI: checked by hand in headless Chromium against the server and a fake
     engine, in English and Turkish (the rows, the sheets, the questions, the acts sent).
-- [ ] **T167.3 Docs** · XS · deps: T167.2
+- [x] **T167.3 Docs** · XS · deps: T167.2
   - AC: GUIDE.md's phone steps, the CHANGELOG.
+  - Status: GUIDE.md's phone step 3 (**🔑 Environment** in an agent's or a terminal's ⋯, names
+    only) and its Env row (from the phone too); the CHANGELOG's Unreleased: Added, an
+    environment from the phone; Fixed, the phone's "Done".
 
 ## M166: Plugins (added 2026-12-13, at the owner's request)
 

@@ -26,6 +26,17 @@ All notable changes to i-mux are listed here. The format follows
   them to a review in the editor, you write comments on lines that start with `>`, and **Send
   review** sends them to the agent, each with its file and line. Install it with
   `imux plugin install hamzayogurtcuoglu/i-mux/plugins/reviewr`.
+- **An environment from your phone.** **🔑 Environment** in an agent's or a terminal's **⋯** on
+  the phone gives it one of your computer's environments, or removes its own, as the Env view
+  does: an agent asks first, then restarts with it and continues its conversation. An agent's row
+  on the phone says the environment it runs with. Only the names reach the phone: the values
+  never leave your computer, and a guest or a phone that only watches gets none of it.
+
+### Fixed
+
+- **The phone says "Done" after an action again.** Renaming, closing or switching an agent from
+  the phone, and a git action with no output, ended with "Also when an agent finishes" (a
+  notification setting's name) instead of "Done".
 
 ## [0.103.1] - 2026-12-12
 
