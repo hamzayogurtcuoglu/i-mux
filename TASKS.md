@@ -15,7 +15,7 @@ The open tasks, in the order the owner and the agents plan to take them:
    Windows (CI's Windows job runs their e2e once pushed).
 1. **The rail:** M168 (an 11-column rail, its items symmetric) is done, for the next release.
 2. **Plugins:** M169 (the owner's plugins in `imux-plugins`, collections in DISCOVER, i-mux
-   without `plugins/`), for the next release.
+   without `plugins/`) is done, for the next release.
 3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
 4. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
@@ -1079,10 +1079,15 @@ collection's plugins one by one; i-mux keeps no plugin (D196).
     (the fixtures job's, the Windows job's Python); `TestBundledPlugins`; e2e `TestReviewr` and
     `python3()` (Unix and Windows); misspell still ignores `reviewr` (the tests' plugin).
     `make ci` green.
-- [ ] **T169.4 Docs** · XS · deps: T169.3
+- [x] **T169.4 Docs** · XS · deps: T169.3
   - AC: docs/PLUGINS.md (the collection as the example; publishing a collection: the two
     topics, a folder per plugin), GUIDE.md's Reviewr line, the CHANGELOG (Added: collections
     in DISCOVER; Changed: Reviewr's address, installed again from it).
+  - Status: PLUGINS.md (DISCOVER lists a collection's plugins; imux-plugins as the example;
+    Publishing: a collection, its two topics and a folder each, the plugins' names in the
+    description; any other folder from its address), GUIDE.md (Notify and Reviewr from
+    imux-plugins), the CHANGELOG's Unreleased (Added: plugin collections; Changed: Reviewr
+    moved, installed again).
 
 ## M168: A symmetric rail (added 2026-12-13, at the owner's request)
 

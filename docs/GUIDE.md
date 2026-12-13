@@ -306,11 +306,15 @@ prefix (❓ lists them). From a terminal: `imux plugin install owner/repo`, `imu
 `imux plugin update`, `imux plugin remove <id>`. A plugin runs as you, unreviewed and not
 fenced in: install only what you trust.
 
-**Reviewr**, the first one, reviews an agent's changes like a pull request: **prefix R** writes
+i-mux's own are in [imux-plugins](https://github.com/hamzayogurtcuoglu/imux-plugins), listed
+in the view: **Notify** sends a push notification to your phone ([ntfy](https://ntfy.sh)) when an
+agent needs you, finishes or hits its limit (`imux plugin install
+hamzayogurtcuoglu/imux-plugins/notify`, then **Plugins… → Notify → Set up notifications**).
+**Reviewr** reviews an agent's changes like a pull request: **prefix R** writes
 them (`git diff HEAD` and the new files) to a review opened in the editor; write comments on lines
 that start with `>`, under the lines they are about; **Plugins… → Send review** sends them to the
 agent, each with its file and line, and clears them. Install it with
-`imux plugin install hamzayogurtcuoglu/i-mux/plugins/reviewr` (it needs Python 3 and git).
+`imux plugin install hamzayogurtcuoglu/imux-plugins/reviewr` (both need Python 3; Reviewr, git).
 
 Writing one, its manifest, the variables it gets and the commands it calls:
 [Plugins](PLUGINS.md).

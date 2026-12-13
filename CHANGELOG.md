@@ -6,7 +6,20 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Plugin collections.** A repository with several plugins, a folder each and the topics
+  `imux-plugin` and `imux-plugin-collection`, shows each of them on its own row in the Plugins
+  view, installed from its folder. i-mux's own are one:
+  [imux-plugins](https://github.com/hamzayogurtcuoglu/imux-plugins), with **Notify** (a push
+  notification on your phone through ntfy when an agent needs you, finishes or hits its limit)
+  and **Reviewr**.
+
 ### Changed
+
+- **Reviewr moved** to `hamzayogurtcuoglu/imux-plugins/reviewr`. Installed from its old address
+  (`hamzayogurtcuoglu/i-mux/plugins/reviewr`), it no longer updates: `imux plugin remove
+  reviewr`, then `imux plugin install hamzayogurtcuoglu/imux-plugins/reviewr`.
 
 - **The left panel's rail is two columns wider**, so its icons and labels sit in the middle:
   "Plugins" and "Settings" no longer touch an edge. The panel's default width is 45 (was 43), so

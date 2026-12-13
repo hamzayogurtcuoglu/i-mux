@@ -23,7 +23,8 @@ script, a binary. It lives in its author's own GitHub repository and does its wo
 **From the panel.** 📦 on the left panel's rail opens the **Plugins** view. Its search box filters
 **INSTALLED** as you type and, after a pause, searches GitHub for public repositories with the
 topic `imux-plugin` (**DISCOVER**, the most stars first; answers are kept 10 minutes, and
-GitHub's limit for searches without a sign-in is said as such). A click on a found plugin
+GitHub's limit for searches without a sign-in is said as such; a collection's plugins are listed
+one by one, see [Publishing](#publishing)). A click on a found plugin
 downloads it and shows what it adds and runs, where it comes from, and what it needs: **Install**
 installs it. 🔗 in the view's title (**Install from a link…**) takes a GitHub address. An
 installed plugin's **⋯** (or a right-click) has **Details…**, **Disable** / **Enable**,
@@ -92,8 +93,10 @@ link` again). `imux plugin list` reports a manifest's errors with their line; `l
 its warnings (a field i-mux does not know is a warning, not an error, so a newer i-mux's fields
 do not break an older one).
 
-A complete example is [Reviewr](../plugins/reviewr), in this repository: Python, two commands,
-its own tests.
+Complete examples are in [imux-plugins](https://github.com/hamzayogurtcuoglu/imux-plugins), i-mux's
+own collection: [Notify](https://github.com/hamzayogurtcuoglu/imux-plugins/tree/main/notify) (events,
+a setup in a popup) and [Reviewr](https://github.com/hamzayogurtcuoglu/imux-plugins/tree/main/reviewr)
+(two commands, i-mux's editor), each in Python with its own tests.
 
 ## The manifest
 
@@ -195,9 +198,16 @@ run = ["python3", "${IMUX_PLUGIN_DIR}/on_done.py"]
    `README.md`.
 2. Add the topic `imux-plugin` to the repository, so the Plugins view finds it, and give the
    repository a description: the view shows it.
-3. A plugin in a folder of a repository (as [Reviewr](../plugins/reviewr) is) installs from its
-   address, `owner/repo/folder`, with `imux plugin install` or **Install from a link…**: the
-   view's search finds repositories, and installs one from its top.
+3. **Several plugins in one repository** (a collection, as
+   [imux-plugins](https://github.com/hamzayogurtcuoglu/imux-plugins) is): a folder each at the
+   repository's top, with its `imux-plugin.toml` and `README.md`, and the topics `imux-plugin`
+   and `imux-plugin-collection`. The Plugins view lists each of them on its own row, with its
+   manifest's description (50 folders at most); each installs from its address,
+   `owner/repo/folder`. Put the plugins' names in the repository's description: the view's
+   search finds a repository by its own words, then keeps the plugins that have them.
+4. A plugin in any other folder of a repository installs from its address, `owner/repo/folder`
+   (or `owner/repo/a/b`), with `imux plugin install` or **Install from a link…**; the view does
+   not list it.
 
 i-mux installs a plugin at a commit and updates it only when asked, showing what the newer
 commit runs. Tag releases if you want people to pin one (`--ref v1.0.0`).
