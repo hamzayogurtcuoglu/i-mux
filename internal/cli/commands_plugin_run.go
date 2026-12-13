@@ -108,8 +108,9 @@ func pluginRunCommand(e *Env, s *plugin.Store, id, cmd, paneFlag, client string)
 			return err
 		}
 	}
-	env := s.Environ(p, at)
 	where := c.Where()
+	at.Term = where != plugin.InBackground
+	env := s.Environ(p, at)
 	if where == plugin.InBackground {
 		o := plugin.Run(ctx, argv, plugin.Merge(os.Environ(), env), at.Project, nil, s.LogFile(p.ID), "command "+c.ID, 0)
 		switch {

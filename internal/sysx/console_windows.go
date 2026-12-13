@@ -4,6 +4,7 @@ package sysx
 
 import (
 	"io"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -31,6 +32,32 @@ func consoleOut() windows.Handle {
 		}
 	})
 	return conOut
+}
+
+// OpenTerminal opens the process's console for a dialog of its own when
+// its input and output are pipes (imux choose in a plugin's popup, D190):
+// CONIN$ to read, CONOUT$ to write.
+func OpenTerminal() (in, out *os.File, err error) {
+	open := func(name string) (*os.File, error) {
+		p, err := windows.UTF16PtrFromString(name)
+		if err != nil {
+			return nil, err
+		}
+		h, err := windows.CreateFile(p, windows.GENERIC_READ|windows.GENERIC_WRITE,
+			windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, 0, 0)
+		if err != nil {
+			return nil, err
+		}
+		return os.NewFile(uintptr(h), name), nil
+	}
+	if in, err = open("CONIN$"); err != nil {
+		return nil, nil, err
+	}
+	if out, err = open("CONOUT$"); err != nil {
+		_ = in.Close()
+		return nil, nil, err
+	}
+	return in, out, nil
 }
 
 // ConsoleSize returns the console window's columns and rows (80x24 without

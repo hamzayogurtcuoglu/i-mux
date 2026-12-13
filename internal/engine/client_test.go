@@ -64,6 +64,29 @@ func TestStartingCommandWaits(t *testing.T) {
 	}
 }
 
+// TestWaiting (D190): a client for a command that waits on the user gives
+// each run its own limit, with the same engine, socket, config and runner;
+// the client it came from keeps its own.
+func TestWaiting(t *testing.T) {
+	r := &limitRunner{}
+	c := &Client{Bin: "imux-core", Socket: "s", Config: "/conf", Record: "/rec", Runner: r}
+	w := c.Waiting(time.Hour)
+	if w.Bin != c.Bin || w.Socket != c.Socket || w.Config != c.Config || w.Record != c.Record || w.Runner != c.Runner {
+		t.Fatalf("waiting client: %+v", w)
+	}
+	for _, cl := range []*Client{w, c} {
+		if _, err := cl.Run(context.Background(), Cmd{"display-popup", "-E", "x"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := r.limits[0]; got < time.Hour-time.Minute || got > time.Hour {
+		t.Errorf("waiting: %v", got)
+	}
+	if got := r.limits[1]; got > 5*time.Second {
+		t.Errorf("the client it came from: %v", got)
+	}
+}
+
 func TestArgvBatchingAndEscaping(t *testing.T) {
 	c := &Client{Socket: "s", Config: "/conf"}
 	got := c.Argv(Cmd{"set", "-p", "@x", "a;"}, Cmd{"display", "-p", "mid;dle"})

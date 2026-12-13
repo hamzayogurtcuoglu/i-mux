@@ -256,6 +256,12 @@ func EscapeArg(a string) string {
 	return a
 }
 
+// Waiting is c with d per exec instead of its Timeout: for commands that
+// wait on the user, as a display-popup that returns when its popup closes.
+func (c *Client) Waiting(d time.Duration) *Client {
+	return &Client{Bin: c.Bin, Socket: c.Socket, Config: c.Config, Runner: c.Runner, Spawner: c.Spawner, Record: c.Record, Timeout: d}
+}
+
 // Run executes cmds in one the engine invocation and returns stdout.
 func (c *Client) Run(ctx context.Context, cmds ...Cmd) (string, error) {
 	noteSaid(cmds)

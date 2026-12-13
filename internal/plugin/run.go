@@ -25,7 +25,13 @@ type Where struct {
 	Pane    string // IMUX_PANE
 	Project string // the project's folder (IMUX_PROJECT), where it runs
 	Session string // IMUX_SESSION
+	Term    bool   // it has a terminal of its own: a popup, a pane, a tab (EnvTerm)
 }
+
+// EnvTerm is "1" for a command with a terminal of its own (Where.Term):
+// imux choose shows its Quick Pick there, as a popup does not open over
+// another (D190).
+const EnvTerm = "IMUX_PLUGIN_TERM"
 
 // Entry is an enabled plugin's command.
 type Entry struct {
@@ -88,6 +94,10 @@ func (s *Store) Argv(p Plugin, a Argv) []string {
 
 // Environ is the variables p runs with (D190), as KEY=value.
 func (s *Store) Environ(p Plugin, at Where) []string {
+	term := ""
+	if at.Term {
+		term = "1"
+	}
 	return []string{
 		"IMUX_BIN=" + at.Bin,
 		"IMUX_PANE=" + at.Pane,
@@ -96,6 +106,7 @@ func (s *Store) Environ(p Plugin, at Where) []string {
 		"IMUX_PLUGIN_ID=" + p.ID,
 		"IMUX_PLUGIN_DIR=" + p.Dir,
 		"IMUX_PLUGIN_DATA=" + s.DataDir(p.ID),
+		EnvTerm + "=" + term,
 	}
 }
 

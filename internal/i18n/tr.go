@@ -1463,4 +1463,13 @@ var tr = map[string]string{
 	"plugin.key_imux":          "%s tuşu i-mux'un: %s yalnızca Eklentiler… menüsünden çalışır",
 	"plugin.key_engine":        "%s tuşu motorun: %s yalnızca Eklentiler… menüsünden çalışır",
 	"plugin.key_plugin":        "%s tuşu %s eklentisinin: %s yalnızca Eklentiler… menüsünden çalışır",
+	"cmd.notify":               "Bir eklentinin bildirimi: durum satırında ve bildirimler açıksa i-mux bildirimi olarak.",
+	"cmd.choose":               "Standart girdinin satırlarından birini Hızlı Seçim'de seçtirir; seçileni yazar (seçilmezse çıkış 1).",
+	"cmd.edit":                 "Bir dosyayı, Dosyalar'da tıklanınca açıldığı gibi dosyaların açıldığı düzenleyicide açar.",
+	"choose.title":             "Birini seçin",
+	"choose.placeholder":       "Süzmek için yazın, Enter seçer",
+	"choose.empty":             "Eşleşen yok",
+	"choose.no_window":         "Seçimi gösterecek açık bir i-mux penceresi yok",
+	"choose.popup_open":        "O pencerede bir açılır pencere açık: kapatıp yeniden deneyin",
+	"edit.folder":              "%s bir klasör: imux edit bir dosya açar",
 }

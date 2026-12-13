@@ -1462,4 +1462,13 @@ var en = map[string]string{
 	"plugin.key_imux":          "key %s is i-mux's: %s runs from the Plugins… menu only",
 	"plugin.key_engine":        "key %s is the engine's: %s runs from the Plugins… menu only",
 	"plugin.key_plugin":        "key %s is plugin %s's: %s runs from the Plugins… menu only",
+	"cmd.notify":               "A plugin's notification: on the status line, and as i-mux's notification when they are on.",
+	"cmd.choose":               "Choose one of stdin's lines in a Quick Pick; prints it (exit 1 when none).",
+	"cmd.edit":                 "Open a file in the editor files open in, as a click in Files does.",
+	"choose.title":             "Choose one",
+	"choose.placeholder":       "Type to filter, Enter chooses",
+	"choose.empty":             "Nothing matches",
+	"choose.no_window":         "No i-mux window is open to show the choice in",
+	"choose.popup_open":        "A popup is open in that window: close it, then try again",
+	"edit.folder":              "%s is a folder: imux edit opens a file",
 }

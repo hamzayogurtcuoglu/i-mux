@@ -156,3 +156,85 @@ func pluginEnvFile(h *H, file string, timeout time.Duration) map[string]string {
 	}
 	return env
 }
+
+// TestPluginChooseAndEdit (D190, T166.5): imux choose shows stdin's lines in
+// a popup command's own terminal, and for a command in the background in a
+// popup on its pane's window, and prints the line chosen; imux edit opens a
+// file in i-mux's editor beside the agent, at its line.
+func TestPluginChooseAndEdit(t *testing.T) {
+	h := newH(t, "")
+	t.Setenv("EDITOR", "vi") // not an editor chosen: files open in i-mux's
+	t.Setenv("VISUAL", "")
+	pane := h.startSession("claude")
+	h.run("claude", 1)
+	dir := filepath.Join(h.Homes.Root, "plugins-src", "pick")
+	testutil.WriteFile(t, filepath.Join(dir, "pick.sh"), []byte(`printf 'alpha\nbeta\ngamma\n' | "$IMUX_BIN" choose --title "$2" > "$1.tmp"
+echo "exit=$?" >> "$1.tmp"
+mv "$1.tmp" "$1"
+`))
+	manifest := "id = \"pick\"\nname = \"Pick\"\nversion = \"1.0.0\"\n"
+	for _, c := range []struct{ id, in, key, title string }{
+		{"pop", "popup", "", "Choose in the popup"},
+		{"bg", "background", "Y", "Choose from the background"},
+	} {
+		manifest += fmt.Sprintf("\n[[command]]\nid = %q\ntitle = %q\nin = %q\n", c.id, c.title, c.in)
+		if c.key != "" {
+			manifest += fmt.Sprintf("key = %q\n", c.key)
+		}
+		manifest += fmt.Sprintf("run = [%s, \"${IMUX_PLUGIN_DIR}/pick.sh\", %s, %q]\n", tomlStr(posixShell()), tomlStr(filepath.Join(h.Log, "chose-"+c.id)), c.title)
+	}
+	testutil.WriteFile(t, filepath.Join(dir, "imux-plugin.toml"), []byte(manifest))
+	h.mustImux("plugin", "link", dir)
+	c, client := h.attach(uiCols, uiRows)
+	c.waitScreen(h, "fake claude ready", 5*time.Second)
+	chose := func(id string) string {
+		h.t.Helper()
+		f := filepath.Join(h.Log, "chose-"+id)
+		h.waitFor(filepath.Base(f), 15*time.Second, func() bool {
+			_, err := os.Stat(f)
+			return err == nil
+		})
+		return strings.ReplaceAll(h.readFile(f), "\r", "")
+	}
+	// pick starts a command, waits for its Quick Pick and chooses by typing.
+	pick := func(start func(), title, typed string) {
+		h.t.Helper()
+		mark := c.Mark()
+		start()
+		c.waitScreenAfter(h, mark, title, 10*time.Second)
+		time.Sleep(300 * time.Millisecond)
+		c.Write(typed)
+		time.Sleep(400 * time.Millisecond)
+		c.Write("\r")
+	}
+
+	// In the popup command's own terminal.
+	pick(func() { h.mustImux("plugin", "run", "pick", "pop", "--pane", pane, "--client", client) }, "Choose in the popup", "bet")
+	if got := chose("pop"); got != "beta\nexit=0\n" {
+		t.Errorf("in the popup: %q", got)
+	}
+
+	// From the background (its key), a popup on the pane's window.
+	pick(func() { c.Write(keyPrefix + "Y") }, "Choose from the background", "gam")
+	if got := chose("bg"); got != "gamma\nexit=0\n" {
+		t.Errorf("from the background: %q", got)
+	}
+
+	// imux edit: i-mux's editor beside the agent, at the line.
+	notes := filepath.Join(h.Homes.Project, "notes.txt")
+	testutil.WriteFile(t, notes, []byte("one\ntwo\nthree\n"))
+	h.mustImux("edit", notes, "--line", "3", "--pane", pane)
+	ed := ""
+	h.waitFor("the editor pane", 10*time.Second, func() bool {
+		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_role}"), "\n") {
+			if f := strings.Fields(l); len(f) == 2 && f[1] == "editor" {
+				ed = f[0]
+			}
+		}
+		return ed != ""
+	})
+	h.waitFor("notes.txt at line 3", 10*time.Second, func() bool {
+		s := h.screen(ed)
+		return strings.Contains(s, "notes.txt") && strings.Contains(s, "three") && strings.Contains(s, "Ln 3")
+	})
+}

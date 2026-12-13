@@ -1121,17 +1121,31 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     agent's event as the watcher started (as with notifications on, the default). Tests:
     `TestEventRunner`, `TestProjects`, `TestPluginWatch`; e2e `TestPluginEvents` (agent.done
     after the fake's 13 s turn, agent.needs_you, project.open for a project opened after).
-- [ ] **T166.5 What plugins call: notify, choose, edit** · S · D190
+- [x] **T166.5 What plugins call: notify, choose, edit** · S · D190
   - AC: `imux notify <text> [--title T]` shows the text on the attached windows' status line,
     and as i-mux's notification when notifications are on; `imux choose [--title T] [--pane P]
     [--client C]` shows stdin's lines in a Quick Pick and prints the one chosen (exit 1 when
-    none): in the plugin's own terminal (`IMUX_PLUGIN_TERM=1`, which `__plugin-exec` sets for
-    popup, pane and tab commands), else in a popup on the window that shows the pane
+    none): in the plugin's own terminal (`IMUX_PLUGIN_TERM=1`, which popup, pane and tab
+    commands get), else in a popup on the window that shows the pane
     (`--pane`, `IMUX_PANE`), or the one used last; `imux edit <file> [--line N] [--pane P]
     [--client C]` opens the file as a click in Files does, in the pane's project: i-mux's
     editor beside it or in the Editor tab, another editor in a popup (in the plugin's own
     terminal when it has one); with no pane, here. The terminal is `/dev/tty`, or `CONIN$` and
     `CONOUT$` on Windows (`sysx.OpenTerminal`). Unit tests; e2e for `edit` and `choose`.
+  - Status: `imux notify` (`notifyAll`: the status line of every client but control-mode ones;
+    `notifySystem`, the system notification else the terminals' as `notifier.Send` does, when
+    `notify.enabled`, titled i-mux unless given a title); `imux choose` (`readChoices`: blank
+    lines left out, 10,000 at most, labels on one line without control characters; with
+    `IMUX_PLUGIN_TERM=1`, `chooseTerminal` on `sysx.OpenTerminal`, on the alternate screen;
+    else `workspace.Choose`: `quickpick.Save`, a popup over the pane on `ClientFor`'s client
+    running `imux __choose <id>`, waited on with `engine.Client.Waiting(ChooseWait)` (an hour),
+    `quickpick.SetChosen` / `Chosen` telling what was chosen and whether the popup showed:
+    `choose.popup_open` when another was open); `imux edit` (i-mux's editor through
+    `editBuiltin`; another editor in Files' popup, `editPopup`, or here with no pane or in the
+    plugin's own terminal); `plugin.Where.Term` gives popup, pane and tab commands
+    `IMUX_PLUGIN_TERM=1` and clears it for the others. Tests: `TestWaiting`, `TestChosen`,
+    `TestChoose`, `TestNotify`, `TestChooseCommand`, `TestReadChoices`, `TestEditFile`,
+    `TestArgvAndEnviron`; e2e `TestPluginChooseAndEdit`.
 - [ ] **T166.6 The Plugins view** · L · D192 · deps: T166.2
   - AC: the rail's Plugins view as D192 says: the search box, INSTALLED with ⋯ (Disable /
     Enable, Update, Remove, asked first), DISCOVER from GitHub's search for the topic

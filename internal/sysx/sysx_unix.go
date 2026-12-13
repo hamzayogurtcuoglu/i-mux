@@ -167,3 +167,14 @@ func ConsoleFont() (string, bool) { return "", false }
 // SetConsoleFont switches the console window's font; on Unix it does
 // nothing.
 func SetConsoleFont(string) bool { return false }
+
+// OpenTerminal opens the process's terminal for a dialog of its own when
+// its input and output are pipes (imux choose in a plugin's popup, D190):
+// /dev/tty, to read and to write.
+func OpenTerminal() (in, out *os.File, err error) {
+	f, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	return f, f, nil
+}

@@ -240,3 +240,40 @@ func TestLater(t *testing.T) {
 		t.Fatal("a bad id")
 	}
 }
+
+// TestChosen (D190): a popup that waits on the user (imux choose) keeps
+// -1 when it shows and the index once one is chosen; a popup that never
+// showed kept nothing; Discard removes what is left of the popup.
+func TestChosen(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("IMUX_HOME", home)
+	id, err := Save(pick())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := Chosen(id); ok {
+		t.Fatal("chosen before the popup showed")
+	}
+	if err := SetChosen(id, -1); err != nil {
+		t.Fatal(err)
+	}
+	if i, ok := Chosen(id); !ok || i != -1 {
+		t.Fatalf("shown, nothing chosen: %d %v", i, ok)
+	}
+	if err := SetChosen(id, 2); err != nil {
+		t.Fatal(err)
+	}
+	if i, ok := Chosen(id); !ok || i != 2 {
+		t.Fatalf("chosen: %d %v", i, ok)
+	}
+	Discard(id)
+	if left, _ := filepath.Glob(filepath.Join(home, "menus", id+"*")); len(left) != 0 {
+		t.Fatalf("left behind: %q", left)
+	}
+	if err := SetChosen("../x", 1); err == nil {
+		t.Fatal("a bad id")
+	}
+	if _, ok := Chosen("../x"); ok {
+		t.Fatal("a bad id read")
+	}
+}

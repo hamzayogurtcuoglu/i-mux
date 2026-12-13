@@ -12,6 +12,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
@@ -72,15 +74,8 @@ func Size(p *Pick, cw, ch int) (w, h int) {
 
 // Show writes p for the popup and shows it on p.Client, without waiting.
 func Show(ctx context.Context, c *engine.Client, self string, p *Pick, cw, ch int) error {
-	id, err := popmenu.NewID()
+	id, err := Save(p)
 	if err != nil {
-		return err
-	}
-	b, err := json.Marshal(p)
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(file(id), b, 0o600); err != nil {
 		return err
 	}
 	w, h := Size(p, cw, ch)
@@ -88,9 +83,60 @@ func Show(ctx context.Context, c *engine.Client, self string, p *Pick, cw, ch in
 		engine.Cmd{"run-shell", "-b", engine.EscapeFormat(engine.ShellLine(self, "__quickpick", "--run", id))})
 }
 
+// Save writes p for a popup that Loads it, under a new id.
+func Save(p *Pick) (string, error) {
+	id, err := popmenu.NewID()
+	if err != nil {
+		return "", err
+	}
+	b, err := json.Marshal(p)
+	if err != nil {
+		return "", err
+	}
+	return id, os.WriteFile(file(id), b, 0o600)
+}
+
 func file(id string) string { return filepath.Join(paths.Menus(), id+".pick.json") }
 
 func laterFile(id string) string { return filepath.Join(paths.Menus(), id+".run.json") }
+
+func chosenFile(id string) string { return filepath.Join(paths.Menus(), id+".chosen") }
+
+// SetChosen keeps i, the item chosen in the popup id, for the command that
+// waits on it (imux choose, D190); -1 says the popup showed and nothing is
+// chosen yet.
+func SetChosen(id string, i int) error {
+	if !popmenu.ValidID(id) {
+		return errors.New("quickpick: bad id")
+	}
+	return os.WriteFile(chosenFile(id), []byte(strconv.Itoa(i)+"\n"), 0o600)
+}
+
+// Chosen is what SetChosen kept for the popup id: -1 when nothing was
+// chosen; ok false when the popup never showed (another was open on the
+// client: one does not open over another).
+func Chosen(id string) (i int, ok bool) {
+	if !popmenu.ValidID(id) {
+		return -1, false
+	}
+	b, err := os.ReadFile(chosenFile(id))
+	if err != nil {
+		return -1, false
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil || n < 0 {
+		return -1, true
+	}
+	return n, true
+}
+
+// Discard removes what Save and SetChosen wrote for the popup id.
+func Discard(id string) {
+	if popmenu.ValidID(id) {
+		_ = os.Remove(file(id))
+		_ = os.Remove(chosenFile(id))
+	}
+}
 
 // Load reads (and removes) the Quick Pick Show wrote as id.
 func Load(id string) (*Pick, error) {

@@ -44,10 +44,15 @@ func TestArgvAndEnviron(t *testing.T) {
 		t.Errorf("Argv on windows = %q", got)
 	}
 	env := s.Environ(p, Where{Bin: "/bin/imux", Pane: "%1", Project: "/w", Session: "w-1"})
-	for _, kv := range []string{"IMUX_BIN=/bin/imux", "IMUX_PANE=%1", "IMUX_PROJECT=/w", "IMUX_SESSION=w-1", "IMUX_PLUGIN_ID=x", "IMUX_PLUGIN_DIR=/p/x", "IMUX_PLUGIN_DATA=" + s.DataDir("x")} {
+	for _, kv := range []string{"IMUX_BIN=/bin/imux", "IMUX_PANE=%1", "IMUX_PROJECT=/w", "IMUX_SESSION=w-1", "IMUX_PLUGIN_ID=x", "IMUX_PLUGIN_DIR=/p/x", "IMUX_PLUGIN_DATA=" + s.DataDir("x"), "IMUX_PLUGIN_TERM="} {
 		if !slices.Contains(env, kv) {
 			t.Errorf("Environ lacks %q: %q", kv, env)
 		}
+	}
+	// A popup's, a pane's or a tab's command has a terminal of its own; one
+	// in the background clears what it would inherit.
+	if env := s.Environ(p, Where{Term: true}); !slices.Contains(env, EnvTerm+"=1") {
+		t.Errorf("with a terminal: %q", env)
 	}
 	merged := Merge([]string{"PATH=/bin", "imux_pane=old", "IMUX_PANE=old", "HOME=/h"}, []string{"IMUX_PANE=%1"})
 	if !slices.Equal(merged, []string{"PATH=/bin", "HOME=/h", "IMUX_PANE=%1"}) {
