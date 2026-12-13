@@ -46,6 +46,10 @@ func posixShell() string {
 	return `C:\Program Files\Git\usr\bin\sh.exe`
 }
 
+// python3 is how reviewr's manifest starts Python 3 here (D193): the py
+// launcher.
+func python3() []string { return []string{"py", "-3"} }
+
 // basePath is the suite's PATH: the engine, sh and its tools, and Windows'
 // own programs; never a real agent CLI.
 func basePath(engine string) string {

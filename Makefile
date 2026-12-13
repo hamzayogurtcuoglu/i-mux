@@ -17,7 +17,7 @@ PKGS      ?= ./...
 export CGO_ENABLED = 0
 
 .PHONY: all build install test race e2e e2e-core-argv lint fmt bench fuzz-short check-fixtures size clean generate \
-	ci lint-all generate-check shellcheck test-macos fresh-check
+	ci lint-all generate-check shellcheck plugins-test test-macos fresh-check
 
 all: lint test build
 
@@ -50,7 +50,7 @@ race: ## Unit tests with the race detector (needs cgo)
 # CI runs the unit tests on Linux and macOS; a test that passes here can
 # fail there. `make ci` runs what CI runs, as close as this machine can: run
 # it before a push (.agents/skills/check-before-push).
-ci: fresh-check lint-all generate-check check-fixtures shellcheck race test-macos size e2e ## Every check CI runs, here: run it before a push
+ci: fresh-check lint-all generate-check check-fixtures shellcheck plugins-test race test-macos size e2e ## Every check CI runs, here: run it before a push
 
 # The Windows build (D85), its e2e tests included (T90.9).
 WINDOWS_LINT ?= ./...
@@ -74,6 +74,15 @@ shellcheck: ## shellcheck the shell scripts as CI does (skipped, and said, when 
 		shellcheck -s sh install.sh scripts/*.sh scripts/screenshots/*.sh e2e/fakeagents/fake.sh e2e/fakeagents/fake-* e2e/fakeagents/nvim; \
 	else \
 		echo "shellcheck: not installed, scripts NOT checked (CI checks them; pip install shellcheck-py)"; \
+	fi
+
+# The plugins this repository has (D193): their own tests, in their own
+# language. CI runs them on Linux and Windows.
+plugins-test: ## The bundled plugins' tests (plugins/reviewr: Python's unittest; skipped, and said, without python3)
+	@if command -v python3 >/dev/null; then \
+		cd plugins/reviewr && python3 -m unittest; \
+	else \
+		echo "plugins-test: python3 not installed, plugins/reviewr NOT tested (CI tests it)"; \
 	fi
 
 # macOS's temp folder is behind a symlink (/var is /private/var) and git,

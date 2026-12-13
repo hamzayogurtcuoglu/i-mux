@@ -92,7 +92,9 @@ func (s *Store) Argv(p Plugin, a Argv) []string {
 	return out
 }
 
-// Environ is the variables p runs with (D190), as KEY=value.
+// Environ is the variables p runs with (D190), as KEY=value. IMUX_AGENT
+// is cleared: a plugin is not an agent, and what it sends with imux send
+// is the user's (the engine's environment can carry the first agent's).
 func (s *Store) Environ(p Plugin, at Where) []string {
 	term := ""
 	if at.Term {
@@ -107,6 +109,7 @@ func (s *Store) Environ(p Plugin, at Where) []string {
 		"IMUX_PLUGIN_DIR=" + p.Dir,
 		"IMUX_PLUGIN_DATA=" + s.DataDir(p.ID),
 		EnvTerm + "=" + term,
+		"IMUX_AGENT=",
 	}
 }
 

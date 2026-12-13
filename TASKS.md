@@ -1177,7 +1177,7 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     `TestDialog*`, `TestPluginDialogBackend`, `TestPluginDialogCommand`, `TestPluginRowMenu`;
     e2e `TestPluginsView` (found on a fake GitHub, installed from the dialog, in the Plugins…
     Quick Pick, removed from its menu).
-- [ ] **T166.7 reviewr** · M · D193 · deps: T166.3, T166.5
+- [x] **T166.7 reviewr** · M · D193 · deps: T166.3, T166.5
   - AC: `plugins/reviewr` with its manifest, README and Python 3 program: **Review changes**
     and **Send review** as D193 says. Its tests (Python's unittest) run in CI where Python 3 is;
     e2e: installed with `link`, a change reviewed and a comment sent to a fake agent.
@@ -1188,6 +1188,18 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     over 15,000 bytes; the agent: the pane, else the review's, else the session's only one),
     `test_reviewr.py`; `make plugins-test` in `make ci` and CI's Linux and Windows jobs; i-mux
     clears `IMUX_AGENT` in a plugin's environment (D190), so what it sends is the user's.
+  - Status: `plugins/reviewr` (`imux-plugin.toml`, `reviewr.py`, `README.md`, `test_reviewr.py`):
+    `changes` (`git diff HEAD` with `--no-ext-diff --no-textconv` and fixed prefixes, the empty
+    tree before a first commit, each new file with `--no-index`), `walk` / `parse` (lines on
+    `\n` only, each diff line's file and line from the hunk's counts, renames and quoted paths
+    read, an edited hunk read on as headers), `place` (a kept comment under the same file, kind
+    and text, the nearest of several; one with no place at the top), `message`, `agent_for`
+    (`imux panes --json`), `review` / `send` (`imux edit`, `imux send` without `TMUX_PANE` and
+    `IMUX_AGENT`, `imux notify`); `plugin.Store.Environ` gives `IMUX_AGENT=`; `make
+    plugins-test` (in `make ci`, CI's fixtures job, and the Windows job with setup-python).
+    Tests: 13 in `test_reviewr.py`, `TestBundledPlugins` (the manifests under `plugins/` read
+    without a warning, each with a README), `TestArgvAndEnviron`; e2e `TestReviewr` (skipped
+    when git or Python 3.8 is not on the suite's PATH).
 - [ ] **T166.8 Docs** · S · deps: T166.6, T166.7
   - AC: docs/PLUGINS.md (writing a plugin: the manifest, the environment, the commands, the
     events, publishing with the topic), GUIDE.md's Plugins view, README and README.tr, the
