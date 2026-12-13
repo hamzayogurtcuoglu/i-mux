@@ -1103,12 +1103,24 @@ managed in a Plugins view (D192); the first plugin, reviewr, is ours (D193).
     `TestPluginsMenus`, `TestOpenPlugin`, `TestPluginRunBackground`, `TestPluginRunNeedsPane`,
     `TestPluginExec`, `TestPluginKeyTaken`; e2e `TestPluginCommands` (from the menu's Quick
     Pick, from prefix Y, in a popup).
-- [ ] **T166.4 Events** · M · D190 · deps: T166.1
+- [x] **T166.4 Events** · M · D190 · deps: T166.1
   - AC: the watcher runs the `on` entries of enabled plugins for `agent.done`,
     `agent.needs_you`, `limit.hit` and `project.open`, the event as JSON on stdin (its kind,
     pane, agent, project, and for a limit its until), in the background, one run per entry at a
     time, stopped after 60 s, logged. Unit tests with a fake runner; e2e: a fake agent's turn
     ending runs a synthetic plugin's `agent.done` entry.
+  - Status: `plugin.EventRunner` (`Wants`, `Fire`: every enabled plugin's entries for the
+    event, the `plugin.Event` as JSON on stdin, D190's variables, in the project's folder,
+    stopped after `EventTimeout`, one run per entry at a time, a drop said in the plugin's log
+    and the watcher's) and `plugin.Projects` (the sessions new since the last look). The
+    watcher's `pluginWatch`: PaneStates' finished and needs-you events (the ones notifications
+    get: a turn of 10 s or more) are `agent.done` and `agent.needs_you` with the pane's agent,
+    session and folder; a limit the Actor had not recorded, and not over, is `limit.hit` with
+    its reset as `until`; a session the last tick had not is `project.open` (none for the
+    sessions open when the watcher starts). Detached sessions are watched when a plugin had an
+    agent's event as the watcher started (as with notifications on, the default). Tests:
+    `TestEventRunner`, `TestProjects`, `TestPluginWatch`; e2e `TestPluginEvents` (agent.done
+    after the fake's 13 s turn, agent.needs_you, project.open for a project opened after).
 - [ ] **T166.5 What plugins call: notify, choose, edit** · S · D190
   - AC: `imux notify <text> [--title T]` shows i-mux's notification; `imux choose [--title T]`
     opens a Quick Pick on the attached client with stdin's lines and prints the one chosen

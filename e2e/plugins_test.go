@@ -41,20 +41,7 @@ func writePlugin(h *H) string {
 // variables and reads them.
 func pluginEnv(h *H, cmd string) map[string]string {
 	h.t.Helper()
-	file := filepath.Join(h.Log, "plugin-"+cmd)
-	var b []byte
-	h.waitFor("plugin command "+cmd, 10*time.Second, func() bool {
-		var err error
-		b, err = os.ReadFile(file)
-		return err == nil
-	})
-	env := map[string]string{}
-	for _, l := range strings.Split(strings.ReplaceAll(string(b), "\r", ""), "\n") {
-		if k, v, ok := strings.Cut(l, "="); ok {
-			env[k] = v
-		}
-	}
-	return env
+	return pluginEnvFile(h, filepath.Join(h.Log, "plugin-"+cmd), 10*time.Second)
 }
 
 // TestPluginCommands (D190, T166.3): a linked plugin's command runs from the
@@ -105,4 +92,67 @@ func TestPluginCommands(t *testing.T) {
 	if env := pluginEnv(h, "pop"); env["IMUX_PANE"] != pane || env["IMUX_PLUGIN_ID"] != "e2e" {
 		t.Errorf("in the popup: %v", env)
 	}
+}
+
+// TestPluginEvents (D190, T166.4): the watcher runs a linked plugin's
+// entries: agent.done when the fake agent's turn of 13 s ends, then
+// agent.needs_you when it asks, project.open for a project opened after,
+// each with the event as JSON on stdin and D190's variables.
+func TestPluginEvents(t *testing.T) {
+	h := newH(t, "")
+	dir := filepath.Join(h.Homes.Root, "plugins-src", "ev")
+	testutil.WriteFile(t, filepath.Join(dir, "on.sh"), []byte("cat > \"$1.json\"\nenv | grep '^IMUX_' > \"$1.tmp\"\nmv \"$1.tmp\" \"$1\"\n"))
+	var on strings.Builder
+	for _, ev := range []string{"agent.done", "agent.needs_you", "project.open"} {
+		fmt.Fprintf(&on, "\n[[on]]\nevent = %q\nrun = [%s, \"${IMUX_PLUGIN_DIR}/on.sh\", %s]\n", ev, tomlStr(posixShell()), tomlStr(filepath.Join(h.Log, "on-"+ev)))
+	}
+	testutil.WriteFile(t, filepath.Join(dir, "imux-plugin.toml"), []byte("id = \"ev\"\nname = \"Ev\"\nversion = \"1.0.0\"\n"+on.String()))
+	h.mustImux("plugin", "link", dir) // before the watcher starts: it watches the detached session for it
+	h.control("claude", workThenAsk)
+	pane := h.startSession("claude")
+	h.run("claude", 1)
+	read := func(ev string) (map[string]string, string) {
+		h.t.Helper()
+		env := pluginEnvFile(h, filepath.Join(h.Log, "on-"+ev), 40*time.Second)
+		b, _ := os.ReadFile(filepath.Join(h.Log, "on-"+ev+".json"))
+		return env, string(b)
+	}
+	env, js := read("agent.done")
+	if env["IMUX_PANE"] != pane || env["IMUX_PLUGIN_ID"] != "ev" || env["IMUX_PROJECT"] != h.Homes.Project {
+		t.Errorf("agent.done's variables: %v", env)
+	}
+	for _, want := range []string{`"kind":"agent.done"`, `"pane":"` + pane + `"`, `"agent":"claude"`, `"project":` + tomlStr(h.Homes.Project)} {
+		if !strings.Contains(js, want) {
+			t.Errorf("agent.done's stdin lacks %s: %s", want, js)
+		}
+	}
+	if _, js := read("agent.needs_you"); !strings.Contains(js, `"kind":"agent.needs_you"`) {
+		t.Errorf("agent.needs_you's stdin: %s", js)
+	}
+	other := filepath.Join(h.Homes.Home, "other")
+	if err := os.MkdirAll(other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h.mustImux("open", other, "-d")
+	if _, js := read("project.open"); !strings.Contains(js, `"kind":"project.open"`) || !strings.Contains(js, `"project":`+tomlStr(other)) {
+		t.Errorf("project.open's stdin: %s", js)
+	}
+}
+
+// pluginEnvFile waits for file, written by a plugin, and reads its KEY=value lines.
+func pluginEnvFile(h *H, file string, timeout time.Duration) map[string]string {
+	h.t.Helper()
+	var b []byte
+	h.waitFor(filepath.Base(file), timeout, func() bool {
+		var err error
+		b, err = os.ReadFile(file)
+		return err == nil
+	})
+	env := map[string]string{}
+	for _, l := range strings.Split(strings.ReplaceAll(string(b), "\r", ""), "\n") {
+		if k, v, ok := strings.Cut(l, "="); ok {
+			env[k] = v
+		}
+	}
+	return env
 }

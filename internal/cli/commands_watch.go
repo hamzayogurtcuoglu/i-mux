@@ -14,6 +14,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/limits"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/watch"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/webview"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
@@ -136,7 +137,14 @@ var newTicker = func(cfg *config.Config, logger *log.Logger) (watch.Ticker, *eng
 	go keepSchedules(w.Self, logger)
 	actor := &watch.Actor{W: w, Log: logger}
 	keeper := &watch.StatusKeeper{W: w}
-	states := &watch.PaneStates{T: tc, Notify: newNotifier(cfg.Notify, tc).Send}
+	// The plugins' [[on]] entries (D190) get the events notifications do,
+	// the limits read and the projects opened.
+	pw := &pluginWatch{T: tc, Runner: &plugin.EventRunner{Store: workspace.PluginStore, Bin: w.Self, Log: logger}, Now: time.Now}
+	notify := newNotifier(cfg.Notify, tc).Send
+	states := &watch.PaneStates{T: tc, Notify: func(ctx context.Context, evs []watch.PaneEvent) {
+		notify(ctx, evs)
+		pw.panes(ctx, evs)
+	}}
 	states.Load(context.Background())
 	// Auto-approve (D112): the watcher answers the agents' permission prompts
 	// from the screens it already reads; with no client attached it keeps
@@ -165,13 +173,25 @@ var newTicker = func(cfg *config.Config, logger *log.Logger) (watch.Ticker, *eng
 	}
 	return &watch.Detector{
 		T: tc, Patterns: set, Cfg: cfg.Limits, Now: time.Now, Log: logger, Seed: seed,
-		OnEvent: actor.OnEvent,
-		OnTick: func(_ context.Context, panes []watch.PaneRow, _ []watch.Client) []engine.Cmd {
+		OnEvent: func(ctx context.Context, ev watch.Event, clients []watch.Client) bool {
+			fresh := newLimit(ev) // before the Actor records it
+			cooled := actor.OnEvent(ctx, ev, clients)
+			if fresh {
+				pw.limit(ctx, ev)
+			}
+			return cooled
+		},
+		OnTick: func(ctx context.Context, panes []watch.PaneRow, _ []watch.Client) []engine.Cmd {
+			pw.tick(ctx, panes)
 			return keeper.Commands(panes)
 		},
-		OnTickFailed:  keeper.Forget,
-		WatchDetached: cfg.Notify.Enabled || cfg.OnPermission == "approve",
-		Approve:       approver,
+		OnTickFailed: keeper.Forget,
+		// Detached sessions too when something is told of their agents:
+		// notifications, auto-approve, or a plugin's entry for an agent's
+		// event when the watcher started.
+		WatchDetached: cfg.Notify.Enabled || cfg.OnPermission == "approve" || pw.Runner.Wants(plugin.EventAgentDone) ||
+			pw.Runner.Wants(plugin.EventAgentNeedsYou) || pw.Runner.Wants(plugin.EventLimitHit),
+		Approve: approver,
 		OnActivity: func(at time.Time, changed map[string]time.Time, asking map[string]bool) {
 			a := &bus.Activity{At: at.UnixMilli(), Changed: map[string]int64{}}
 			for p, t := range changed {
