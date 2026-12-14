@@ -1046,7 +1046,7 @@ slow (about a second).
 The owner, after Browse 0.3.5: "still not what I wanted"; then asked which browsers run in a
 terminal and chose Termium: "make Termium the browser plugin, remove ours, agents open it". D204.
 
-- [ ] **T177.1 Browse runs Termium** · M · D204 · imux-plugins
+- [x] **T177.1 Browse runs Termium** · M · D204 · imux-plugins
   - AC: the pane execs an installed Termium, else asks and installs the pinned v0.2.4 (its
     SHA-256, no unsafe member, Termium's `--install-bundle` without a profile edit, libraries
     that need a newer glibc than the system's set aside); `about:termium`, no splash, the pane's
@@ -1055,12 +1055,29 @@ terminal and chose Termium: "make Termium the browser plugin, remove ours, agent
     engine through a client like the owner's Windows Terminal, Termium installed in a scratch
     home: the page sharp. Tests: the pinned SHA-256, unsafe members, the glibc check, Termium's
     environment.
-- [ ] **T177.2 An agent drives Termium's browser** · M · D204 · imux-plugins
+  - Status: done 2026-12-14 in imux-plugins 49b6a79 and 44763d4 (Browse 0.4.0); CI green on
+    Linux, macOS and Windows. Checked on Ubuntu 22.04 with Termium installed by Browse in a
+    scratch home (glibc 2.35: libcups, libexpat and libstdc++ set aside; Termium's own checks
+    pass; no shell profile written), then through a client like the owner's Windows Terminal in
+    an isolated engine: the page sharp as sixel, the pane's title kept; a client without sixel
+    gets Termium's page in characters, not the engine's placeholder. Left: the engine drops a sixel string over 1 MiB (tmux's
+    `input-buffer-size`, which the engine does not read yet): at 1880x880 pixels a photo-like
+    texture is 750 KB, noise 1.5 MB (not shown). Tests: 40, among them the pinned SHA-256,
+    unsafe members, the glibc check, an install from a fake release, the client's sixel.
+- [x] **T177.2 An agent drives Termium's browser** · M · D204 · imux-plugins
   - AC: Browse's launcher shares Termium's Chromium pipe (Browse's ids from 2^30, its browser
     session, each side its own answers and events); D200's actions on the tab Termium shows, a
     new tab and `tab n` shown by Termium; the agent's action outlined on the page; checked: an
     agent opens a page, clicks and types while Termium shows it, and Termium's own keys go on
     working. Tests: the routing (pipes), the actions in a real Chromium.
+  - Status: done 2026-12-14 in imux-plugins 49b6a79. Checked in the same engine: 16 actions
+    (url, open, fill, select, click, wait, screenshot, console, open --new, tabs, tab, eval,
+    close, tabs again, press, scroll) while Termium shows each, the first during Termium's
+    start; after `tab n` Termium shows the tab in 0.2 to 0.4 s (3 s before its hidden page's
+    capture was refused); the owner's own keys (Ctrl+L, an address) between the agent's steps. Tests: the mux (order
+    kept while Browse attaches, Termium's messages unchanged, Browse's session and events,
+    messages over 64 KB, the hidden page's capture, either end closing), the actions in a real
+    Chromium (Chrome 159 and Termium's Chromium 152).
 
 ## M176: Browse drawn right with sixel, its rail icon a Nerd Font glyph (added 2026-12-14, at the owner's request)
 

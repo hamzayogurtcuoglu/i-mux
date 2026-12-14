@@ -6,6 +6,14 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Browse 0.4.0 (`imux plugin update browse`): Browse runs [Termium](https://github.com/codr1/termium),
+  which sends the whole page to the terminal as one sharp picture (sixel), Chromium as on the
+  desktop, with tabs, the mouse and Vimium's keys; it offers to install Termium the first time it
+  opens (Linux x86-64, WSL included, and macOS; native Windows points to WSL). Your agent drives
+  it as before, on the tab Termium shows. Browse's own drawing of pages is gone (T177.1, T177.2).
+
 ### Fixed
 
 - Browse 0.3.4 (`imux plugin update browse`): a picture's image takes the cells its edges cross
