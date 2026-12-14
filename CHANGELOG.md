@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A plugin command an agent can run:** `in = "here"` runs a command in the terminal that runs
+  `imux plugin run <id> <command> [-- args…]`, with those arguments, its output and its exit
+  status. An agent uses a plugin from its shell this way (Browse's `agent` command).
+
 ## [0.106.0] - 2026-12-13
 
 ### Added

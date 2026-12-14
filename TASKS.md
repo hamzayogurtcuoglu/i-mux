@@ -1062,12 +1062,16 @@ agent drives it (clicks, types, reads), D200.
     `sixel` (Windows Terminal, WezTerm, foot, iTerm2), cleared and moved as the pane's text is;
     `sixel_support` says so. Browse draws pictures as sixel when the engine has it, half blocks
     otherwise. Planned in i-mux-core as C12.19; Windows' ConPTY checked.
-- [ ] **T173.6 `in = "here"`: a plugin command in the caller's terminal** · S · D200
+- [x] **T173.6 `in = "here"`: a plugin command in the caller's terminal** · S · D200
   - AC: `imux plugin run <id> <cmd> [-- args…]` runs a `here` command with the args appended,
     the caller's standard input, output and error and exit status, no time limit, `IMUX_PANE` the
     caller's pane; the manifest refuses a key on it; **Plugins…** does not list it. Unit tests:
     the manifest, the args, the exit status, the environment. e2e: a fake plugin's `here` command
     prints its args and `IMUX_PANE` and exits 3. PLUGINS.md, the CHANGELOG.
+  - Status: done 2026-12-14. `plugin.InHere`; `pluginRunHere`; the menus leave it out
+    (`pluginCommands`); `parseFlags` keeps what follows `--` as arguments. Tests:
+    `TestPluginRunHere`, `TestPluginRunArgs`, `TestPluginCommandsLeaveHere`, the manifest's "key
+    in here"; e2e `TestPluginRunHere`.
 - [ ] **T173.7 An agent drives Browse** · M · D200
   - AC: Browse listens on `127.0.0.1` with a token file (0600); `imux plugin run browse agent --
     <action>` opens, snapshots (numbered `[n]`), clicks, types, presses, selects, scrolls, waits,

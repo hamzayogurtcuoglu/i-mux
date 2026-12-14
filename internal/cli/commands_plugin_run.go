@@ -77,9 +77,9 @@ func runPluginExec(e *Env, args []string) error {
 }
 
 // pluginRunCommand runs command cmd of plugin id for pane (D190): in a
-// popup on client, a pane beside, a tab, or here in the background with its
-// output in the plugin's log.
-func pluginRunCommand(e *Env, s *plugin.Store, id, cmd, paneFlag, client string) error {
+// popup on client, a pane beside, a tab, here in the background with its
+// output in the plugin's log, or in this terminal with args (D200).
+func pluginRunCommand(e *Env, s *plugin.Store, id, cmd, paneFlag, client string, args []string) error {
 	p, c, err := s.Command(id, cmd)
 	if err != nil {
 		return err
@@ -88,6 +88,11 @@ func pluginRunCommand(e *Env, s *plugin.Store, id, cmd, paneFlag, client string)
 	if len(argv) == 0 {
 		return errors.New(i18n.T("plugin.run.nothing", id, cmd))
 	}
+	where := c.Where()
+	if len(args) > 0 && where != plugin.InHere {
+		return &UsageError{Msg: i18n.T("plugin.run.args", id, cmd)}
+	}
+	argv = append(argv, args...)
 	ctx := context.Background()
 	self, _ := workspace.Self()
 	at := plugin.Where{Bin: self}
@@ -110,9 +115,11 @@ func pluginRunCommand(e *Env, s *plugin.Store, id, cmd, paneFlag, client string)
 			return err
 		}
 	}
-	where := c.Where()
 	at.Term = where != plugin.InBackground
 	env := s.Environ(p, at)
+	if where == plugin.InHere {
+		return pluginRunHere(e, argv, plugin.Merge(os.Environ(), env), at.Project)
+	}
 	if where == plugin.InBackground {
 		o := plugin.Run(ctx, argv, plugin.Merge(os.Environ(), env), at.Project, nil, s.LogFile(p.ID), "command "+c.ID, 0)
 		switch {
@@ -136,6 +143,26 @@ func pluginRunCommand(e *Env, s *plugin.Store, id, cmd, paneFlag, client string)
 		title = p.Manifest.Name + " · " + c.Title
 	}
 	return w.OpenPlugin(ctx, where, at.Pane, client, at.Project, title, prog)
+}
+
+// pluginRunHere runs argv in dir with env in this terminal (D200): the
+// caller's standard input, output and error, its exit status the caller's,
+// no time limit.
+func pluginRunHere(e *Env, argv, env []string, dir string) error {
+	argv = sysx.Command(argv[0], argv[1:]...) // an npm shim's program (§7.9)
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Dir, cmd.Env = dir, env
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = e.Stdin, e.Stdout, e.Stderr
+	err := cmd.Run()
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		code := ee.ExitCode()
+		if code <= 0 {
+			code = ExitError
+		}
+		return &ExitCodeError{Code: code}
+	}
+	return err
 }
 
 // pluginTaken is who has each plugin command's key instead of it

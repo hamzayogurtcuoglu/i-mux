@@ -195,6 +195,7 @@ func pluginWhere(in string) string {
 		plugin.InPane:       i18n.T("plugin.in.pane"),
 		plugin.InTab:        i18n.T("plugin.in.tab"),
 		plugin.InBackground: i18n.T("plugin.in.background"),
+		plugin.InHere:       i18n.T("plugin.in.here"),
 	}[in]; w != "" {
 		return w
 	}

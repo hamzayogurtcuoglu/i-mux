@@ -23,6 +23,9 @@ const (
 	InPane       = "pane"
 	InTab        = "tab"
 	InBackground = "background"
+	// InHere runs in the caller's own terminal, `imux plugin run <id>
+	// <command> [-- args…]` (D200): no key, not in the menus.
+	InHere = "here"
 )
 
 // The events a plugin's on entries run on (D190).
@@ -71,7 +74,7 @@ type Command struct {
 	Title string `toml:"title"`
 	// Key is bound after the engine's prefix ("R", "M-r"); "" for none.
 	Key string `toml:"key"`
-	In  string `toml:"in"` // InPopup (the default), InPane, InTab, InBackground
+	In  string `toml:"in"` // InPopup (the default), InPane, InTab, InBackground, InHere
 	Argv
 }
 
@@ -185,8 +188,10 @@ func Parse(data []byte) (*Manifest, []string, error) {
 			return nil, nil, bad(line, "command %q has no title", c.ID)
 		case !c.any():
 			return nil, nil, bad(line, "command %q has no run", c.ID)
-		case !slices.Contains([]string{"", InPopup, InPane, InTab, InBackground}, c.In):
-			return nil, nil, bad(line, "command %q: in %q is not popup, pane, tab or background", c.ID, c.In)
+		case !slices.Contains([]string{"", InPopup, InPane, InTab, InBackground, InHere}, c.In):
+			return nil, nil, bad(line, "command %q: in %q is not popup, pane, tab, background or here", c.ID, c.In)
+		case c.Key != "" && c.In == InHere:
+			return nil, nil, bad(line, "command %q: a command in here has no key (it runs in the terminal that runs it)", c.ID)
 		case c.Key != "" && !keyRE.MatchString(c.Key):
 			return nil, nil, bad(line, "command %q: key %q is not a key (R, M-r, C-F5)", c.ID, c.Key)
 		case c.Key != "" && keys[c.Key]:

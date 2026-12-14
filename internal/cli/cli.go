@@ -157,6 +157,11 @@ func newFlags(e *Env, c string) *flag.FlagSet {
 func parseFlags(fs *flag.FlagSet, args []string) ([]string, error) {
 	var pos []string
 	for {
+		// Everything after "--" is an argument (the flag package would take
+		// the "--" itself and parse what follows the next argument).
+		if len(args) > 0 && args[0] == "--" {
+			return append(pos, args[1:]...), nil
+		}
 		if err := fs.Parse(args); err != nil {
 			if errors.Is(err, flag.ErrHelp) {
 				return nil, err

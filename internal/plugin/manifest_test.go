@@ -88,6 +88,7 @@ func TestParseErrors(t *testing.T) {
 		{"no title", head + "[[command]]\nid = \"a\"\nrun = [\"a\"]\n", 4, "no title"},
 		{"in", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nin = \"window\"\n", 4, "in \"window\""},
 		{"key", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nkey = \"Ctrl+R\"\n", 4, "key \"Ctrl+R\""},
+		{"key in here", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nin = \"here\"\nkey = \"R\"\n", 4, "a command in here has no key"},
 		{"key twice", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nkey = \"R\"\n[[command]]\nid = \"b\"\ntitle = \"B\"\nrun = [\"b\"]\nkey = \"R\"\n", 9, "key \"R\" is used twice"},
 		{"event", head + "[[on]]\nevent = \"agent.started\"\nrun = [\"a\"]\n", 4, "event \"agent.started\""},
 		{"on without run", head + "[[on]]\nevent = \"agent.done\"\n", 4, "no run"},

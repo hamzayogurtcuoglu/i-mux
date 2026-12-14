@@ -118,6 +118,11 @@ a setup in a popup) and [Reviewr](https://github.com/hamzayogurtcuoglu/imux-plug
 - `pane`: in a pane beside the current one.
 - `tab`: in a new tab of the project.
 - `background`: on its own, without a terminal. Its output goes to the plugin's `log`.
+- `here`: in the terminal that runs `imux plugin run <id> <command> [-- args…]`, with the args
+  after `--` added to its `run`, that terminal's input, output and exit status, and no time
+  limit; `IMUX_PANE` is the pane it is run from. It has no key and is not in **Plugins…**: it is
+  how an agent, which runs commands in its shell, uses a plugin
+  (`imux plugin run browse agent -- click 12`).
 
 **`key`**: a key after the prefix: `R`, `M-r` (Alt), `C-F5`; the function keys, the arrows,
 `Home`, `End`, `PageUp`, `PageDown`, `Tab`, `Space`, `Enter`.

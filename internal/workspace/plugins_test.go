@@ -240,3 +240,20 @@ func TestPluginRowMenu(t *testing.T) {
 		t.Errorf("remove: %s\n%s", rm.Title, got)
 	}
 }
+
+// TestPluginCommandsLeaveHere (D200): a command in here runs from a
+// terminal only, so the menus, the Plugins… Quick Pick and the keys do not
+// list it.
+func TestPluginCommandsLeaveHere(t *testing.T) {
+	usePlugins(t, notesManifest+`
+[[command]]
+id = "agent"
+title = "For an agent"
+in = "here"
+run = ["vim", "--version"]
+`)
+	es := pluginCommands()
+	if len(es) != 1 || es[0].Command.ID != "open" {
+		t.Errorf("commands: %+v", es)
+	}
+}

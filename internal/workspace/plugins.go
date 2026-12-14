@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
@@ -22,7 +23,8 @@ func pluginCommands() []plugin.Entry {
 	if err != nil {
 		return nil
 	}
-	return es
+	// A command in here runs from a terminal only (D200).
+	return slices.DeleteFunc(es, func(e plugin.Entry) bool { return e.Command.Where() == plugin.InHere })
 }
 
 // PluginKeys are the plugins' commands with a key, for the engine's config.

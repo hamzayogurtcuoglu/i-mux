@@ -3,8 +3,10 @@
 package e2e
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -382,5 +384,31 @@ func TestPluginsViewCollection(t *testing.T) {
 	h.rowOf(bar, "INSTALLED 1")
 	if out := h.mustImux("plugin", "list"); !strings.Contains(out, "greet") || !strings.Contains(out, "ann/kit/greet@") || strings.Contains(out, "tidy") {
 		t.Errorf("plugin list: %q", out)
+	}
+}
+
+// TestPluginRunHere (D200, T173.6): a command in here, run by an agent from
+// its pane, gets the arguments after --, the caller's pane as IMUX_PANE and
+// its output and exit status back.
+func TestPluginRunHere(t *testing.T) {
+	h := newH(t, "")
+	pane := h.startSession("claude")
+	h.run("claude", 1)
+	dir := filepath.Join(h.Homes.Root, "plugins-src", "here")
+	testutil.WriteFile(t, filepath.Join(dir, "say.sh"), []byte("echo \"args=$*\"\necho \"pane=$IMUX_PANE agent=$IMUX_AGENT\"\nexit 3\n"))
+	testutil.WriteFile(t, filepath.Join(dir, "imux-plugin.toml"), []byte(fmt.Sprintf(
+		"id = \"here\"\nname = \"Here\"\nversion = \"1.0.0\"\n\n[[command]]\nid = \"agent\"\ntitle = \"For agents\"\nin = \"here\"\nrun = [%s, \"${IMUX_PLUGIN_DIR}/say.sh\", \"first\"]\n",
+		tomlStr(posixShell()))))
+	h.mustImux("plugin", "link", dir)
+	out, errOut, err := h.imuxEnv(append(h.inside(pane), "IMUX_AGENT=claude"), "plugin", "run", "here", "agent", "--", "click", "-x", "two words")
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) || ee.ExitCode() != 3 {
+		t.Fatalf("%v, want exit 3: %q %q", err, out, errOut)
+	}
+	if !strings.Contains(out, "args=first click -x two words") || !strings.Contains(out, "pane="+pane+" agent=\n") {
+		t.Errorf("the command printed %q (stderr %q)", out, errOut)
+	}
+	if strings.Contains(errOut, "imux:") {
+		t.Errorf("i-mux added to its exit: %q", errOut)
 	}
 }

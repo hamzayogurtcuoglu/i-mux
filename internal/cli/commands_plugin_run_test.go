@@ -123,6 +123,40 @@ func TestPluginRunBackground(t *testing.T) {
 	}
 }
 
+// TestPluginRunHere (D200): a command in here runs in the caller's terminal
+// with the arguments after its own, the caller's input and output and exit
+// status, IMUX_PANE the caller's pane; another command takes no arguments.
+func TestPluginRunHere(t *testing.T) {
+	useTestPlugins(t)
+	dir, out := helperPlugin(t, plugin.InHere, "")
+	work := t.TempDir()
+	t.Chdir(work)
+	stdout, stderr, code := runCLI(t, "plugin", "run", "helper", "go", "--", "click", "-x", "12")
+	if code != ExitOK || stdout != "plugin says out\n" || stderr != "plugin says err\n" {
+		t.Fatalf("run: %d %q %q", code, stdout, stderr)
+	}
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "args=two words|" + dir + "/x|"; !strings.Contains(string(b), want) || !strings.Contains(string(b), "|click|-x|12\n") {
+		t.Errorf("the plugin saw:\n%s", b)
+	}
+	t.Setenv("IMUX_TEST_PLUGIN_EXIT", "3")
+	if _, stderr, code := runCLI(t, "plugin", "run", "helper", "go"); code != 3 || strings.Contains(stderr, "imux:") {
+		t.Errorf("exit 3: %d %q", code, stderr)
+	}
+}
+
+// TestPluginRunArgs (D200): only a command in here takes arguments.
+func TestPluginRunArgs(t *testing.T) {
+	useTestPlugins(t)
+	helperPlugin(t, plugin.InBackground, "")
+	if _, stderr, code := runCLI(t, "plugin", "run", "helper", "go", "--", "x"); code != ExitUsage || !strings.Contains(stderr, "takes no arguments") {
+		t.Errorf("args to a background command: %d %q", code, stderr)
+	}
+}
+
 // sameDir reports whether a and b are one folder (macOS's /var is
 // /private/var).
 func sameDir(t *testing.T, a, b string) bool {

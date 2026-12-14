@@ -12,12 +12,12 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/plugindialog"
 )
 
-const pluginUsage = "plugin [list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id> | run <id> <command> [--pane P] | dialog [<source>] [--id ID | --update ID | --link] | menu <id>]"
+const pluginUsage = "plugin [list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id> | run <id> <command> [--pane P] [-- args…] | dialog [<source>] [--id ID | --update ID | --link] | menu <id>]"
 
 func init() {
 	register(&command{
 		Name:    "plugin",
-		Args:    "[list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id> | run <id> <command> [--pane P] | dialog [<source>] [--id ID | --update ID | --link] | menu <id>]",
+		Args:    "[list [--json] | install <owner/repo[/folder]> [--ref R] [--yes] | update [id…] [--yes] | link <folder> | remove <id> | enable <id> | disable <id> | run <id> <command> [--pane P] [-- args…] | dialog [<source>] [--id ID | --update ID | --link] | menu <id>]",
 		Summary: "cmd.plugin",
 		Run:     runPlugin,
 	})
@@ -96,10 +96,10 @@ func runPlugin(e *Env, args []string) error {
 		}
 		return pluginMenu(e, id, *clientF, pos[0] == "confirm-rm")
 	case "run":
-		if len(pos) != 3 {
+		if len(pos) < 3 {
 			return usage
 		}
-		return pluginRunCommand(e, s, pos[1], pos[2], *paneF, *clientF)
+		return pluginRunCommand(e, s, pos[1], pos[2], *paneF, *clientF, pos[3:])
 	case "link":
 		dir, err := one()
 		if err != nil {
