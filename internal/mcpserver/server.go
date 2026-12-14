@@ -54,6 +54,9 @@ type Server struct {
 	// Remote is the linked computer's project the agent works on (D170);
 	// nil for none, as almost always.
 	Remote Remote
+	// Plugins are the plugins' agent commands, each a tool (D202); nil for
+	// none.
+	Plugins Plugins
 
 	mu       sync.Mutex
 	requests map[string]*tracked
@@ -151,10 +154,11 @@ func (s *Server) handle(ctx context.Context, m message) (any, *rpcError) {
 	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
+		list := append([]map[string]any{}, tools...)
 		if s.Remote != nil {
-			return map[string]any{"tools": append(append([]map[string]any{}, remoteTools...), tools...)}, nil
+			list = append(append([]map[string]any{}, remoteTools...), tools...)
 		}
-		return map[string]any{"tools": tools}, nil
+		return map[string]any{"tools": append(list, s.pluginTools()...)}, nil
 	case "tools/call":
 		var p struct {
 			Name      string         `json:"name"`
@@ -223,15 +227,26 @@ func schema(field, desc string) map[string]any {
 // instructions are the server's: a linked computer's project first when the
 // agent works on one (D170).
 func (s *Server) instructions() string {
+	text := instructions
 	if s.Remote != nil {
-		return remoteInstructions(s.Remote.Where()) + " " + instructions
+		text = remoteInstructions(s.Remote.Where()) + " " + text
 	}
-	return instructions
+	if len(s.pluginTools()) > 0 {
+		text += " " + pluginInstructions
+	}
+	return text
 }
+
+const pluginInstructions = "The tools named <plugin>_<command> are the installed i-mux plugins' commands for agents " +
+	"(browse_agent drives a real browser beside you that your user sees): use them when they help your task, " +
+	"and call one with args [\"help\"] first to learn its commands."
 
 // call runs a tool: its text, and whether it is an error.
 func (s *Server) call(ctx context.Context, name string, args map[string]any) (string, bool) {
 	if out, isErr, ok := s.callRemote(ctx, name, args); ok {
+		return out, isErr
+	}
+	if out, isErr, ok := s.callPlugin(ctx, name, args); ok {
 		return out, isErr
 	}
 	str := func(k string) string { v, _ := args[k].(string); return strings.TrimSpace(v) }

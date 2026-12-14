@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Agents find Browse on their own.** A plugin's commands for agents (`in = "here"`) are tools
+  of i-mux's MCP server: an agent sees `browse_agent` among its tools and can open a browser
+  beside itself, read pages, click and type, while you watch (D202).
+
 ## [0.109.0] - 2026-12-14
 
 ### Added

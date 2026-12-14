@@ -124,6 +124,11 @@ a setup in a popup) and [Reviewr](https://github.com/hamzayogurtcuoglu/imux-plug
   limit; `IMUX_PANE` is the pane it is run from. It has no key and is not in **Plugins…**: it is
   how an agent, which runs commands in its shell, uses a plugin
   (`imux plugin run browse agent -- click 12`).
+  Each one is also a tool of i-mux's MCP server (`imux mcp serve`), named `<id>_<command>`
+  (`browse_agent`) and described by its title and the plugin's description, so an agent finds
+  it among its tools; its one input, `args`, is the words after `--`. A call returns the
+  command's output (64 KB at most) and fails when its exit status is not 0 or it runs past
+  50 s. Give the command a `help` that says its actions: an agent is told to start there.
 
 **`key`**: a key after the prefix: `R`, `M-r` (Alt), `C-F5`; the function keys, the arrows,
 `Home`, `End`, `PageUp`, `PageDown`, `Tab`, `Space`, `Enter`.

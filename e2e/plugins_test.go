@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -410,5 +411,66 @@ func TestPluginRunHere(t *testing.T) {
 	}
 	if strings.Contains(errOut, "imux:") {
 		t.Errorf("i-mux added to its exit: %q", errOut)
+	}
+}
+
+// TestMCPPluginTool (D202): a plugin's here command is a tool of `imux mcp
+// serve`, run for the agent's pane with the words given; its popup command
+// is not one.
+func TestMCPPluginTool(t *testing.T) {
+	h := newH(t, "")
+	pane := h.startSession("claude")
+	h.run("claude", 1)
+	dir := filepath.Join(h.Homes.Root, "plugins-src", "web")
+	testutil.WriteFile(t, filepath.Join(dir, "say.sh"), []byte("echo \"args=$*\"\necho \"pane=$IMUX_PANE\"\n"))
+	testutil.WriteFile(t, filepath.Join(dir, "imux-plugin.toml"), []byte(fmt.Sprintf(
+		"id = \"web\"\nname = \"Web\"\nversion = \"1.0.0\"\ndescription = \"A browser\"\n\n"+
+			"[[command]]\nid = \"agent\"\ntitle = \"Drive it\"\nin = \"here\"\nrun = [%[1]s, \"${IMUX_PLUGIN_DIR}/say.sh\", \"first\"]\n\n"+
+			"[[command]]\nid = \"show\"\ntitle = \"Show it\"\nrun = [%[1]s, \"${IMUX_PLUGIN_DIR}/say.sh\"]\n",
+		tomlStr(posixShell()))))
+	h.mustImux("plugin", "link", dir)
+	in := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"e2e"}}}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"web_agent","arguments":{"args":["click","two words"]}}}`,
+	}, "\n") + "\n"
+	cmd := exec.Command(h.Bin, "mcp", "serve")
+	cmd.Dir = h.Homes.Project
+	cmd.Env = append(os.Environ(), h.inside(pane)...)
+	cmd.Stdin = strings.NewReader(in)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("mcp serve: %v\n%s", err, out)
+	}
+	var names, text string
+	for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		var m struct {
+			ID     int `json:"id"`
+			Result struct {
+				Tools   []struct{ Name string } `json:"tools"`
+				Content []struct{ Text string } `json:"content"`
+				IsError bool                    `json:"isError"`
+			} `json:"result"`
+		}
+		if err := json.Unmarshal([]byte(l), &m); err != nil {
+			t.Fatalf("not JSON: %s", l)
+		}
+		switch m.ID {
+		case 2:
+			for _, tl := range m.Result.Tools {
+				names += tl.Name + " "
+			}
+		case 3:
+			if len(m.Result.Content) == 1 && !m.Result.IsError {
+				text = m.Result.Content[0].Text
+			}
+		}
+	}
+	if !strings.Contains(names, "web_agent ") || strings.Contains(names, "web_show") {
+		t.Errorf("tools: %s", names)
+	}
+	if !strings.Contains(text, "args=first click two words") || !strings.Contains(text, "pane="+pane) {
+		t.Errorf("web_agent: %q\n%s", text, out)
 	}
 }
