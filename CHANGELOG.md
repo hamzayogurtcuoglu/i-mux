@@ -11,6 +11,9 @@ All notable changes to i-mux are listed here. The format follows
 - Browse 0.3.4 (`imux plugin update browse`): a picture's image takes the cells its edges cross
   where no text is drawn, so icons are sharp to their edges instead of ringed with half blocks;
   up to 12 pictures a page; it draws everything again when its pane is shown again (T176.4).
+- Browse 0.3.5: icons a page draws with CSS (Google's banana chip, Wikipedia's icons) are pictures,
+  one that loads late is taken again, and an invisible checkbox no longer hides what is under it
+  (T176.5).
 
 ## [0.111.0] - 2026-12-14
 

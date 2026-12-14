@@ -1075,7 +1075,7 @@ made), D203 (the icon).
   - Status: done 2026-12-14 (0.111.0): `Command.RailNerd`, `plugin.NerdIcon`,
     `PluginRailItem.Nerd`, `pluginRail(items, theme)`. Tests: manifest cases, `TestNerdIcon`,
     `TestPluginRail` (both themes).
-- [ ] **T176.5 Icons drawn with CSS are pictures, and a late one is taken again** · S · D200 · imux-plugins
+- [x] **T176.5 Icons drawn with CSS are pictures, and a late one is taken again** · S · D200 · imux-plugins
   - AC: the owner's check of 0.3.4: "still the same". Seen through a client like the owner's
     (an isolated engine, 188 x 46 cells of 10 x 20, sixel, Browse beside a 56-column pane, the
     stream drawn as a sixel terminal draws it): Google sometimes gives its first chip a banana
@@ -1088,6 +1088,12 @@ made), D203 (the icon).
     small differences change neither the cells nor a picture (on Wikipedia a capture asked for
     the next: 126 images in 16 seconds). Tests: the icons in a real browser, the invisible
     checkbox, the paint asked for, the noise.
+  - Status: done 2026-12-14 in imux-plugins f2cb6af (Browse 0.3.5); CI green on Linux, macOS and
+    Windows. Checked through that client: Google's banana and every icon sharp, Wikipedia's
+    menu, contents, appearance, language and tools icons sharp and "56 languages" back, 21
+    images in 16 seconds there; the 62-second engine run without a problem. Left: the soft
+    edges of boxes, buttons and shadows are half blocks (two pixels a cell); only a page drawn
+    as pictures would make them sharp, which Python encodes in about a second a view.
 - [x] **T176.4 Pictures sharp to their edges, and more of them** · S · D200 · imux-plugins
   - AC: the owner's check of 0.111.0 in Windows Terminal: the page whole, but grey half blocks
     at the edges of Google's icons and two icons still blurred (8 images a page at most). An
