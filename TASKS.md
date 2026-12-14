@@ -1075,7 +1075,7 @@ made), D203 (the icon).
   - Status: done 2026-12-14 (0.111.0): `Command.RailNerd`, `plugin.NerdIcon`,
     `PluginRailItem.Nerd`, `pluginRail(items, theme)`. Tests: manifest cases, `TestNerdIcon`,
     `TestPluginRail` (both themes).
-- [ ] **T176.4 Pictures sharp to their edges, and more of them** · S · D200 · imux-plugins
+- [x] **T176.4 Pictures sharp to their edges, and more of them** · S · D200 · imux-plugins
   - AC: the owner's check of 0.111.0 in Windows Terminal: the page whole, but grey half blocks
     at the edges of Google's icons and two icons still blurred (8 images a page at most). An
     image also covers the cells its picture's edges cross where no text is drawn there (a
@@ -1084,6 +1084,14 @@ made), D203 (the icon).
     when its pane is shown again, draws everything again, its images too (the engine keeps 20
     images for all its panes and frees the oldest). Tests: an edge taken, an edge left for
     text, an overlap falling back, a repaint on focus. Checked on google.com.
+  - Status: done 2026-12-14 in imux-plugins 6944080 (Browse 0.3.4). The text as drawn decides
+    (the images' cells are placed after it), so a label right after an icon leaves it its edge.
+    The colour of the cells under a shown image now stays through the screencast's small
+    changes (48 at most over the three channels): writing them again removed the image and
+    sent it again, 273 images to the client in the 62-second engine run against 75 before;
+    now 122, most of the rest a page's first seconds (the engine writes again the cells
+    between two changed ones up to 6 apart, an image's too). Checked: google.com drawn as a
+    sixel terminal shows it, every icon sharp to its edges; the engine run, the bars whole.
 - [x] **T176.3 Browse's rail icon is the codicon globe** · XS · D203 · imux-plugins
   - AC: Browse's `show` says `rail_nerd = "\ueb01"`; its version and `min_imux` follow.
   - Status: done 2026-12-14 in imux-plugins fc519b5 (Browse 0.3.3); `min_imux` stays 0.108.0:

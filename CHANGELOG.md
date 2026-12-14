@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Browse 0.3.4 (`imux plugin update browse`): a picture's image takes the cells its edges cross
+  where no text is drawn, so icons are sharp to their edges instead of ringed with half blocks;
+  up to 12 pictures a page; it draws everything again when its pane is shown again (T176.4).
+
 ## [0.111.0] - 2026-12-14
 
 ### Added
