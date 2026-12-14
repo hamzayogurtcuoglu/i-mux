@@ -1075,6 +1075,19 @@ made), D203 (the icon).
   - Status: done 2026-12-14 (0.111.0): `Command.RailNerd`, `plugin.NerdIcon`,
     `PluginRailItem.Nerd`, `pluginRail(items, theme)`. Tests: manifest cases, `TestNerdIcon`,
     `TestPluginRail` (both themes).
+- [ ] **T176.5 Icons drawn with CSS are pictures, and a late one is taken again** · S · D200 · imux-plugins
+  - AC: the owner's check of 0.3.4: "still the same". Seen through a client like the owner's
+    (an isolated engine, 188 x 46 cells of 10 x 20, sixel, Browse beside a 56-column pane, the
+    stream drawn as a sixel terminal draws it): Google sometimes gives its first chip a banana
+    icon in a 20-pixel element's `background-image`, which Browse did not take (a background
+    picture had to be 40 pixels); Wikipedia's icons are `mask-image`s, under an invisible checkbox
+    that also hid "56 languages". Icons drawn by a background or a mask (an element of 12 to 64
+    pixels without words, or its `::before`/`::after`) are pictures; an element one cannot see
+    covers nothing; a picture whose cells changed is captured again when its second is up even
+    on a still page (the banana loaded after its capture, and the picture stayed empty); frames'
+    small differences change neither the cells nor a picture (on Wikipedia a capture asked for
+    the next: 126 images in 16 seconds). Tests: the icons in a real browser, the invisible
+    checkbox, the paint asked for, the noise.
 - [x] **T176.4 Pictures sharp to their edges, and more of them** · S · D200 · imux-plugins
   - AC: the owner's check of 0.111.0 in Windows Terminal: the page whole, but grey half blocks
     at the edges of Google's icons and two icons still blurred (8 images a page at most). An
