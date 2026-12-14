@@ -2,16 +2,17 @@
 
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
-> Last updated 2026-12-13. M0–M45 come first, in order; then the newer milestones, newest first
-> (M175 down to M40). See **What's next** for the open tasks in the order planned.
+> Last updated 2026-12-14. M0–M45 come first, in order; then the newer milestones, newest first
+> (M176 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-14)
 
 M172 (`imux keys`) is released in 0.106.0, with the Browse and Telegram plugins; M173's
 `in = "here"` in 0.107.0, with Browse 0.2.0 (an agent drives it); M174 (a plugin says how it
 is used, its icon on the rail) in 0.108.0; Browse's pictures as sixel (T173.4) in 0.109.0; M175
-(agents find Browse among their tools) in 0.110.0. The open tasks, in the order the owner and
-the agents plan to take them:
+(agents find Browse among their tools) in 0.110.0. M176 (Browse drawn right with sixel, its rail
+icon in the nerd theme) is next. The open tasks, in the order the owner and the agents plan to take
+them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), a linked computer's
    window seen from the Mac (M171), the Telegram plugin with a real bot, and Browse's pictures
@@ -1039,6 +1040,33 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M176: Browse drawn right with sixel, its rail icon a Nerd Font glyph (added 2026-12-14, at the owner's request)
+
+The owner, in Windows Terminal with the nerd icon theme: Browse on google.com drawn in pieces
+(the page's pixels shifted and zoomed against its text and pictures, the bars gone), and its 🌐 a
+blue emoji among the rail's one-colour icons. Cause: each sixel picture was a screenshot of its
+own part of the page, and while Chrome takes one it shows the view zoomed to that part; the
+screencast sent that zoomed view as a frame, drawn as the whole page. D200 (how a picture is
+made), D203 (the icon).
+
+- [ ] **T176.1 Browse's pictures from one screenshot of the whole view** · M · D200 · imux-plugins
+  - AC: the pictures waiting are cut from one screenshot of the whole view (its page position from
+    the visual viewport, at the terminal's pixels, twice the CSS pixels at most); a frame of
+    another shape than the view is skipped (a second at most); an image is made for the cell size
+    the pane's pixels give, one made for another size is dropped, and none reaches the screen's
+    last line; a picture is captured again only when what the screencast shows of it changed, and
+    sent again only when its pixels did; the agent's screenshot is the view where the page is
+    scrolled. Checked in an engine at the owner's size (137×44, cells 10×20, a client that answers
+    14t) on google.com and a scrolled Wikipedia page: the grid whole, the logo's image right.
+    Tests: the cut, one screenshot for two pictures, a frame's shape, a new cell size, the last
+    line, the same picture not sent again.
+- [ ] **T176.2 A plugin's rail icon in the nerd theme** · S · D203
+  - AC: `rail_nerd` (one private-use character) is drawn in the nerd theme, `rail` in the emoji
+    theme; refused without `rail`, on a `here` command, or when it is not one private-use
+    character; tests (manifest, the rail in both themes); PLUGINS.md, the CHANGELOG.
+- [ ] **T176.3 Browse's rail icon is the codicon globe** · XS · D203 · imux-plugins
+  - AC: Browse's `show` says `rail_nerd = "\ueb01"`; its version and `min_imux` follow.
 
 ## M175: A 10/10 browser that agents use on their own (added 2026-12-14, at the owner's request)
 
