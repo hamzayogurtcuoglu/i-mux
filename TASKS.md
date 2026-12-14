@@ -1058,7 +1058,7 @@ the left panel. D201.
     Update; another source keeps Install. Tests: the three, in `plugindialog`.
 - [ ] **T174.3 A plugin's icon on the rail** · M · D201
   - AC: `rail = "…"` on a `[[command]]` (one emoji or symbol, two columns at most, no control
-    characters, else refused); the rail shows up to four below Plugins with the title as label;
+    characters, else refused); the rail shows up to four below Plugins, labeled with the plugin's name (each title when it has more);
     a click runs the command for the sidebar's pane; none for a disabled plugin or one that
     cannot run here; PLUGINS.md; Browse's `open` gets one. Tests: the manifest, the rail's
     cells and action, the sidebar's run arguments.
