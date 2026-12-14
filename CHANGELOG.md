@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.110.0] - 2026-12-14
+
 ### Added
 
 - **Agents find Browse on their own.** A plugin's commands for agents (`in = "here"`) are tools
