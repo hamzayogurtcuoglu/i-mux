@@ -10,13 +10,13 @@
 M172 (`imux keys`) is released in 0.106.0, with the Browse and Telegram plugins; M173's
 `in = "here"` in 0.107.0, with Browse 0.2.0 (an agent drives it); M174 (a plugin says how it
 is used, its icon on the rail) in 0.108.0; Browse's pictures as sixel (T173.4) in 0.109.0; M175
-(agents find Browse among their tools) in 0.110.0. M176 (Browse drawn right with sixel, its rail
-icon in the nerd theme) is next. The open tasks, in the order the owner and the agents plan to take
-them:
+(agents find Browse among their tools) in 0.110.0; M176 (Browse drawn right with sixel, its rail
+icon in the nerd theme) in 0.111.0, with Browse 0.3.3. The open tasks, in the order the owner and
+the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), a linked computer's
    window seen from the Mac (M171), the Telegram plugin with a real bot, and Browse's pictures
-   as sixel in Windows Terminal (T173.4).
+   as sixel in Windows Terminal (T173.4, M176: the page whole, the pictures where they belong).
 1. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
    much is left.
 2. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
@@ -1050,7 +1050,7 @@ own part of the page, and while Chrome takes one it shows the view zoomed to tha
 screencast sent that zoomed view as a frame, drawn as the whole page. D200 (how a picture is
 made), D203 (the icon).
 
-- [ ] **T176.1 Browse's pictures from one screenshot of the whole view** · M · D200 · imux-plugins
+- [x] **T176.1 Browse's pictures from one screenshot of the whole view** · M · D200 · imux-plugins
   - AC: the pictures waiting are cut from one screenshot of the whole view (its page position from
     the visual viewport, at the terminal's pixels, twice the CSS pixels at most); a frame of
     another shape than the view is skipped (a second at most); an image is made for the cell size
@@ -1061,12 +1061,24 @@ made), D203 (the icon).
     14t) on google.com and a scrolled Wikipedia page: the grid whole, the logo's image right.
     Tests: the cut, one screenshot for two pictures, a frame's shape, a new cell size, the last
     line, the same picture not sent again.
-- [ ] **T176.2 A plugin's rail icon in the nerd theme** · S · D203
+  - Status: done 2026-12-14 in imux-plugins 2f1d1ab (Browse 0.3.1): `_pic_capture` (one
+    screenshot of the view, a full-view clip at a scale, its rows only decoded), `frame_fits`,
+    `pic_cell_check` (the pane's pixels), the last line kept free. Checked in an isolated engine at
+    137×44 with a client that answers 14t: Google whole with its logo's image (8 images in 20 s,
+    322 before), a scrolled Wikipedia page whole, a new cell size (9×18) mid-run giving new images;
+    the old Browse drew the zoomed map behind the page there. 0aa11ec: the tests end cleanly on
+    Windows (a closed WebSocket is shut down first), CI green on the three systems.
+- [x] **T176.2 A plugin's rail icon in the nerd theme** · S · D203
   - AC: `rail_nerd` (one private-use character) is drawn in the nerd theme, `rail` in the emoji
     theme; refused without `rail`, on a `here` command, or when it is not one private-use
     character; tests (manifest, the rail in both themes); PLUGINS.md, the CHANGELOG.
-- [ ] **T176.3 Browse's rail icon is the codicon globe** · XS · D203 · imux-plugins
+  - Status: done 2026-12-14 (0.111.0): `Command.RailNerd`, `plugin.NerdIcon`,
+    `PluginRailItem.Nerd`, `pluginRail(items, theme)`. Tests: manifest cases, `TestNerdIcon`,
+    `TestPluginRail` (both themes).
+- [x] **T176.3 Browse's rail icon is the codicon globe** · XS · D203 · imux-plugins
   - AC: Browse's `show` says `rail_nerd = "\ueb01"`; its version and `min_imux` follow.
+  - Status: done 2026-12-14 in imux-plugins fc519b5 (Browse 0.3.3); `min_imux` stays 0.108.0:
+    an older i-mux warns that it does not know the key and shows 🌐 (checked with 0.110.0).
 
 ## M175: A 10/10 browser that agents use on their own (added 2026-12-14, at the owner's request)
 
