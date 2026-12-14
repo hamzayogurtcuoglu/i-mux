@@ -3,9 +3,9 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-13. M0–M45 come first, in order; then the newer milestones, newest first
-> (M173 down to M40). See **What's next** for the open tasks in the order planned.
+> (M174 down to M40). See **What's next** for the open tasks in the order planned.
 
-## What's next (updated 2026-12-13)
+## What's next (updated 2026-12-14)
 
 M172 (`imux keys`) is released in 0.106.0, with the Browse and Telegram plugins; M173's
 `in = "here"` in 0.107.0, with Browse 0.2.0 (an agent drives it). The open tasks, in the order
@@ -13,17 +13,18 @@ the owner and the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), a linked computer's
    window seen from the Mac (M171), and the Telegram plugin with a real bot.
-1. **Browse's pictures as pictures:** T173.4 with i-mux-core's C12.19 (sixel in panes); the rest
+1. **A plugin says how it is used (M174):** how to use first, Installed or Update, a rail icon.
+2. **Browse's pictures as pictures:** T173.4 with i-mux-core's C12.19 (sixel in panes); the rest
    of M173 is done (Browse 0.2.0, `in = "here"` in 0.107.0).
-2. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
+3. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
    much is left.
-3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+4. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
-4. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+5. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
    task).
-5. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
-6. **Pull requests and CI:** T122.4.
-7. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+6. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+7. **Pull requests and CI:** T122.4.
+8. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
    (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
    T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
    box, on a server).
@@ -1038,6 +1039,29 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M174: A plugin says how it is used (added 2026-12-14, at the owner's request)
+
+The owner opened Browse's details: `runs: python3 …` everywhere, not which key opens it; an
+installed plugin found in DISCOVER still said **Install**; and a plugin could have an icon on
+the left panel. D201.
+
+- [ ] **T174.1 How to use first, the details after** · S · D201
+  - AC: the dialog and `imux plugin install`'s preview lead with each command's key as the
+    prefix spells it ("Ctrl+b, then u"), **Plugins…** when it has none or its key is taken, a
+    `here` command as what an agent runs, an event as running by itself; source, runs, PATH and
+    folder follow under **Details**, dimmed; control characters are left out. Tests: the lines of
+    a fake plugin with a key, without one, a `here` command and an event.
+- [ ] **T174.2 Installed, Update or Install** · S · D201
+  - AC: a plugin downloaded from DISCOVER that is installed from the same source at the same
+    commit says "✓ Installed, up to date" with Close only; another commit makes the button
+    Update; another source keeps Install. Tests: the three, in `plugindialog`.
+- [ ] **T174.3 A plugin's icon on the rail** · M · D201
+  - AC: `rail = "…"` on a `[[command]]` (one emoji or symbol, two columns at most, no control
+    characters, else refused); the rail shows up to four below Plugins with the title as label;
+    a click runs the command for the sidebar's pane; none for a disabled plugin or one that
+    cannot run here; PLUGINS.md; Browse's `open` gets one. Tests: the manifest, the rail's
+    cells and action, the sidebar's run arguments.
 
 ## M173: Browse that reads well (added 2026-12-13, at the owner's report)
 
