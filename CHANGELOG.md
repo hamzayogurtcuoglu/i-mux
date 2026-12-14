@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.108.0] - 2026-12-14
+
 ### Added
 
 - A plugin command can put its icon on the left panel's rail (`rail = "🌐"` in its manifest): a
