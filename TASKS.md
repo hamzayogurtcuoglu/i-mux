@@ -1041,6 +1041,27 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M177: Browse is Termium (added 2026-12-14, at the owner's request)
+
+The owner, after Browse 0.3.5: "still not what I wanted"; then asked which browsers run in a
+terminal and chose Termium: "make Termium the browser plugin, remove ours, agents open it". D204.
+
+- [ ] **T177.1 Browse runs Termium** · M · D204 · imux-plugins
+  - AC: the pane execs an installed Termium, else asks and installs the pinned v0.2.4 (its
+    SHA-256, no unsafe member, Termium's `--install-bundle` without a profile edit, libraries
+    that need a newer glibc than the system's set aside); `about:termium`, no splash, the pane's
+    title kept; on native Windows a message; the text, half-block and sixel drawing and its
+    key-driven tools removed; `show` and `doctor` kept. Checked on Ubuntu 22.04 in an isolated
+    engine through a client like the owner's Windows Terminal, Termium installed in a scratch
+    home: the page sharp. Tests: the pinned SHA-256, unsafe members, the glibc check, Termium's
+    environment.
+- [ ] **T177.2 An agent drives Termium's browser** · M · D204 · imux-plugins
+  - AC: Browse's launcher shares Termium's Chromium pipe (Browse's ids from 2^30, its browser
+    session, each side its own answers and events); D200's actions on the tab Termium shows, a
+    new tab and `tab n` shown by Termium; the agent's action outlined on the page; checked: an
+    agent opens a page, clicks and types while Termium shows it, and Termium's own keys go on
+    working. Tests: the routing (pipes), the actions in a real Chromium.
+
 ## M176: Browse drawn right with sixel, its rail icon a Nerd Font glyph (added 2026-12-14, at the owner's request)
 
 The owner, in Windows Terminal with the nerd icon theme: Browse on google.com drawn in pieces
