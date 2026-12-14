@@ -1075,6 +1075,15 @@ made), D203 (the icon).
   - Status: done 2026-12-14 (0.111.0): `Command.RailNerd`, `plugin.NerdIcon`,
     `PluginRailItem.Nerd`, `pluginRail(items, theme)`. Tests: manifest cases, `TestNerdIcon`,
     `TestPluginRail` (both themes).
+- [ ] **T176.4 Pictures sharp to their edges, and more of them** · S · D200 · imux-plugins
+  - AC: the owner's check of 0.111.0 in Windows Terminal: the page whole, but grey half blocks
+    at the edges of Google's icons and two icons still blurred (8 images a page at most). An
+    image also covers the cells its picture's edges cross where no text is drawn there (a
+    caption sharing the row keeps its text); one that would then overlap another picture keeps
+    to the cells wholly inside; 12 images a page at most; Browse asks for focus reports and,
+    when its pane is shown again, draws everything again, its images too (the engine keeps 20
+    images for all its panes and frees the oldest). Tests: an edge taken, an edge left for
+    text, an overlap falling back, a repaint on focus. Checked on google.com.
 - [x] **T176.3 Browse's rail icon is the codicon globe** · XS · D203 · imux-plugins
   - AC: Browse's `show` says `rail_nerd = "\ueb01"`; its version and `min_imux` follow.
   - Status: done 2026-12-14 in imux-plugins fc519b5 (Browse 0.3.3); `min_imux` stays 0.108.0:
