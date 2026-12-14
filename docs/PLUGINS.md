@@ -109,7 +109,7 @@ a setup in a popup) and [Reviewr](https://github.com/hamzayogurtcuoglu/imux-plug
 | `platforms` | `macos`, `linux`, `windows`; every system when absent. |
 | `min_imux` | The oldest i-mux it runs on (`"0.104.0"`). |
 | `requires` | Programs that must be on `PATH` (`["python3", "git"]`); `requires_windows`, `requires_macos`, `requires_linux` for one system. |
-| `[[command]]` | A command: `id`, `title`, `run` (an argv; `run_windows`, `run_macos`, `run_linux` for one system), `in`, an optional `key` and an optional `rail`. |
+| `[[command]]` | A command: `id`, `title`, `run` (an argv; `run_windows`, `run_macos`, `run_linux` for one system), `in`, an optional `key`, an optional `rail` and `rail_nerd`. |
 | `[[on]]` | An entry for an event: `event` and `run` (with the same per-system forms). |
 
 **`in`**, where a command runs:
@@ -137,6 +137,12 @@ a setup in a popup) and [Reviewr](https://github.com/hamzayogurtcuoglu/imux-plug
 with the plugin's name as its label (each command's title when it has more than one). A click runs the command for the panel's pane, as
 **Plugins…** does. The rail shows four plugin icons at most, by plugin id; a disabled plugin, or
 one that does not run here, shows none; a `here` command has none.
+
+**`rail_nerd`**: the icon in the nerd icon theme, where the rail's own icons are Nerd Font glyphs
+of one colour: one Nerd Font glyph, written as its code (`rail_nerd = "\ueb01"`, the codicon
+globe; any private-use character, as Nerd Fonts' are). It needs `rail`, which the emoji theme
+keeps showing; without it, the nerd theme shows `rail` too. i-mux 0.111.0 or newer; an older one
+warns that it does not know the key, and shows `rail`.
 
 **`run`** is an argv, never a shell line: `["python3", "${IMUX_PLUGIN_DIR}/x.py", "--fast"]`.
 `${IMUX_PLUGIN_DIR}` and `${IMUX_PLUGIN_DATA}` stand for the plugin's folder and its data

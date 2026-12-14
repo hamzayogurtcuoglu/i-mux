@@ -92,6 +92,9 @@ func TestParseErrors(t *testing.T) {
 		{"rail in here", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nin = \"here\"\nrail = \"🌐\"\n", 4, "a command in here has no rail icon"},
 		{"rail word", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nrail = \"web\"\n", 4, "rail \"web\" is not one emoji or symbol"},
 		{"rail escape", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nrail = \"\\u001b[2J\"\n", 4, "is not one emoji or symbol"},
+		{"rail_nerd alone", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nrail_nerd = \"\\ueb01\"\n", 4, "rail_nerd needs rail"},
+		{"rail_nerd emoji", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nrail = \"🌐\"\nrail_nerd = \"🌐\"\n", 4, "is not one Nerd Font glyph"},
+		{"rail_nerd two", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nrail = \"🌐\"\nrail_nerd = \"\\ueb01\\ueb01\"\n", 4, "is not one Nerd Font glyph"},
 		{"key twice", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nkey = \"R\"\n[[command]]\nid = \"b\"\ntitle = \"B\"\nrun = [\"b\"]\nkey = \"R\"\n", 9, "key \"R\" is used twice"},
 		{"event", head + "[[on]]\nevent = \"agent.started\"\nrun = [\"a\"]\n", 4, "event \"agent.started\""},
 		{"on without run", head + "[[on]]\nevent = \"agent.done\"\n", 4, "no run"},
@@ -154,5 +157,22 @@ func TestRailIcon(t *testing.T) {
 	m, _, err := Parse([]byte("id = \"web\"\nname = \"Web\"\nversion = \"1\"\n[[command]]\nid = \"open\"\ntitle = \"Open\"\nrun = [\"w\"]\nrail = \"🌐\"\n"))
 	if err != nil || m.Commands[0].Rail != "🌐" {
 		t.Errorf("rail: %v %+v", err, m)
+	}
+}
+
+// TestNerdIcon (D203): a nerd theme rail icon is one private-use
+// character, the BMP's or planes 15 and 16 (Material Design).
+func TestNerdIcon(t *testing.T) {
+	for s, ok := range map[string]bool{
+		"\ueb01": true, "\U000F0001": true, "\U00100000": true, "": false, "a": false, "🌐": false,
+		"\ueb01\ueb01": false, "\ueb01\uFE0F": false, "\x1b": false, "\xff": false, "\u202e": false,
+	} {
+		if NerdIcon(s) != ok {
+			t.Errorf("NerdIcon(%q) = %v", s, !ok)
+		}
+	}
+	m, warns, err := Parse([]byte("id = \"web\"\nname = \"Web\"\nversion = \"1\"\n[[command]]\nid = \"open\"\ntitle = \"Open\"\nrun = [\"w\"]\nrail = \"🌐\"\nrail_nerd = \"\\ueb01\"\n"))
+	if err != nil || len(warns) != 0 || m.Commands[0].RailNerd != "\ueb01" {
+		t.Errorf("rail_nerd: %v %v %+v", err, warns, m)
 	}
 }

@@ -369,17 +369,22 @@ func railItems(theme string) (top, bottom []railItem) {
 }
 
 // pluginRail is the plugins' rail items (D201): each icon with its
-// command's title as label, without control characters.
-func pluginRail(ps []PluginRailItem) []railItem {
+// command's title as label, without control characters; in the nerd theme
+// a command's Nerd Font glyph where it has one (D203).
+func pluginRail(ps []PluginRailItem, theme string) []railItem {
 	out := make([]railItem, 0, len(ps))
 	for _, p := range ps {
+		icon := p.Icon
+		if theme == IconsNerd && p.Nerd != "" {
+			icon = p.Nerd // a Nerd Font glyph, drawn as the rail's own icons (D203)
+		}
 		label := strings.Map(func(r rune) rune {
 			if unicode.IsControl(r) {
 				return -1
 			}
 			return r
 		}, p.Label)
-		out = append(out, railItem{icon: p.Icon, text: label, action: Action{Kind: ActPluginRail, Path: p.Plugin, Section: p.Cmd}})
+		out = append(out, railItem{icon: icon, text: label, action: Action{Kind: ActPluginRail, Path: p.Plugin, Section: p.Cmd}})
 	}
 	return out
 }
@@ -478,7 +483,7 @@ const (
 // sidebar is tall enough.
 func withRail(content []Line, m Model, w, h int) []Line {
 	top, bottom := railItems(m.Icons)
-	top = append(top, pluginRail(m.PluginRail)...)
+	top = append(top, pluginRail(m.PluginRail, m.Icons)...)
 	// Labels only where every item fits with its label: else the icons
 	// alone, so the bottom items (Help last) never fall off the pane.
 	tall := h == 0 || h >= max(railTall, (len(top)+len(bottom))*3)

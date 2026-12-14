@@ -80,6 +80,9 @@ type Command struct {
 	// Rail is its icon on the sidebar's rail (D201): one emoji or symbol;
 	// "" for none.
 	Rail string `toml:"rail"`
+	// RailNerd is its rail icon in the nerd icon theme (D203): one Nerd
+	// Font glyph; Rail stays the emoji theme's. "" shows Rail in both.
+	RailNerd string `toml:"rail_nerd"`
 	Argv
 }
 
@@ -92,6 +95,14 @@ func RailIcon(s string) bool {
 		return false
 	}
 	return len(r) == 1 || r[1] == '\uFE0F'
+}
+
+// NerdIcon reports whether s may be a command's rail icon in the nerd
+// theme (D203): one private-use character, where Nerd Fonts keep their
+// glyphs (U+E000–U+F8FF, and planes 15 and 16 for Material Design).
+func NerdIcon(s string) bool {
+	r := []rune(s)
+	return utf8.ValidString(s) && len(r) == 1 && unicode.Is(unicode.Co, r[0])
 }
 
 // Where is where c runs: In, or a popup.
@@ -214,6 +225,10 @@ func Parse(data []byte) (*Manifest, []string, error) {
 			return nil, nil, bad(line, "command %q: a command in here has no rail icon (it runs in the terminal that runs it)", c.ID)
 		case c.Rail != "" && !RailIcon(c.Rail):
 			return nil, nil, bad(line, "command %q: rail %q is not one emoji or symbol", c.ID, c.Rail)
+		case c.RailNerd != "" && c.Rail == "":
+			return nil, nil, bad(line, "command %q: rail_nerd needs rail, the icon of the emoji theme", c.ID)
+		case c.RailNerd != "" && !NerdIcon(c.RailNerd):
+			return nil, nil, bad(line, "command %q: rail_nerd %q is not one Nerd Font glyph (a private-use character)", c.ID, c.RailNerd)
 		case c.Key != "" && keys[c.Key]:
 			return nil, nil, bad(line, "command %q: key %q is used twice", c.ID, c.Key)
 		}

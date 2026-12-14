@@ -6,6 +6,18 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A plugin's rail icon can be a Nerd Font glyph in the nerd icon theme (`rail_nerd = "\ueb01"`),
+  drawn in the colours of the rail's own icons; `rail` stays the emoji theme's (D203). Browse 0.3.2
+  uses the codicon globe, instead of a blue 🌐 among one-colour icons.
+
+### Fixed
+
+- Browse (0.3.1) no longer draws a page in pieces with sixel pictures: it cuts them from one
+  screenshot of the whole view, since a screenshot of a part made Chrome show that part zoomed,
+  and the page was drawn from it (D200, M176).
+
 ## [0.110.0] - 2026-12-14
 
 ### Added

@@ -39,6 +39,7 @@ type PluginRow struct {
 // PluginRailItem is a plugin command's icon on the rail (D201).
 type PluginRailItem struct {
 	Icon, Label string
+	Nerd        string // its icon in the nerd theme (D203); "" for Icon
 	Plugin, Cmd string // the plugin's id and the command's
 }
 
@@ -96,7 +97,11 @@ func gatherPluginRail() []PluginRailItem {
 				label = c.Title
 			}
 			if len(railCache) < PluginRailMax {
-				railCache = append(railCache, PluginRailItem{Icon: c.Rail, Label: label, Plugin: p.ID, Cmd: c.ID})
+				it := PluginRailItem{Icon: c.Rail, Label: label, Plugin: p.ID, Cmd: c.ID}
+				if plugin.NerdIcon(c.RailNerd) {
+					it.Nerd = c.RailNerd
+				}
+				railCache = append(railCache, it)
 			}
 		}
 	}

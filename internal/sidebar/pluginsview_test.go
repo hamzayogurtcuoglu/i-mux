@@ -290,6 +290,32 @@ func TestPluginRail(t *testing.T) {
 	if err := st.Remove("aaa"); err != nil {
 		t.Fatal(err)
 	}
+	// A Nerd Font glyph in the nerd theme, the emoji in the emoji theme (D203).
+	nerd := t.TempDir()
+	if err := os.WriteFile(filepath.Join(nerd, plugin.ManifestFile), []byte("id = \"aab\"\nname = \"Browse\"\nversion = \"1\"\n[[command]]\nid = \"open\"\ntitle = \"Open the browser\"\nrun = [\"w\"]\nrail = \"🌐\"\nrail_nerd = \"\\ueb01\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Link(nerd); err != nil {
+		t.Fatal(err)
+	}
+	railMu.Lock()
+	railKey = "" // plugins.json may keep its size and time across the change
+	railMu.Unlock()
+	items = gatherPluginRail()
+	if items[0] != (PluginRailItem{Icon: "🌐", Nerd: "\ueb01", Label: "Browse", Plugin: "aab", Cmd: "open"}) {
+		t.Fatalf("nerd icon: %+v", items)
+	}
+	for theme, want := range map[string]string{IconsNerd: "\ueb01", IconsEmoji: "🌐"} {
+		m := Model{View: ViewAgents, Icons: theme, PluginRail: items[:1]}
+		top, _ := railItems(theme)
+		got := Plain(withRail(nil, m, 40, 60)[len(top)*3].Text)
+		if !strings.Contains(got, want) || strings.Contains(got, map[string]string{IconsNerd: "🌐", IconsEmoji: "\ueb01"}[theme]) {
+			t.Errorf("%s theme: icon row %q, want %q", theme, got, want)
+		}
+	}
+	if err := st.Remove("aab"); err != nil {
+		t.Fatal(err)
+	}
 	if err := st.SetEnabled("web", false); err != nil {
 		t.Fatal(err)
 	}
