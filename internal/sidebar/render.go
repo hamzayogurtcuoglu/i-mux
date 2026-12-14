@@ -80,6 +80,7 @@ const (
 	ActPluginOpen                // ... the details of plugin Path (Section "installed": its id; "found": owner/repo) in a dialog
 	ActPluginMenu                // ... the menu of installed plugin Path (⋯)
 	ActPluginLink                // ... Install from a link…: the dialog asks for a GitHub address
+	ActPluginRail                // a plugin's rail icon: run command Section of plugin Path for the target pane (D201)
 )
 
 // Action is a row's action.

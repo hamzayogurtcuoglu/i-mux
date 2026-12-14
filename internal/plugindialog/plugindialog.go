@@ -75,7 +75,20 @@ type Backend struct {
 	Refused func(st *plugin.Staged) error
 	// Installed is the lines that show an installed plugin.
 	Installed func(id string) ([]string, error)
+	// State is how a downloaded plugin stands to the installed one (D201):
+	// StateNew, StateCurrent or StateNewer. nil: StateNew.
+	State func(st *plugin.Staged) string
 }
+
+// How a downloaded plugin stands to the installed one of its id (D201).
+const (
+	StateNew     = ""        // not installed, or from another source: Install
+	StateCurrent = "current" // installed from this source at this commit: Close only
+	StateNewer   = "newer"   // installed from this source at another commit: Update
+)
+
+// Dim starts a line drawn faint: the details after how to use (D201).
+const Dim = "\x01"
 
 // button is a button where it was drawn.
 type button struct {
@@ -92,6 +105,7 @@ type Model struct {
 	stage   string
 	field   []rune // the address (ForLink)
 	staged  *plugin.Staged
+	state   string // StateNew …
 	lines   []string
 	scroll  int
 	err     string
@@ -189,7 +203,14 @@ func (m *Model) fetched(st *plugin.Staged, err error) {
 		return
 	}
 	m.staged, m.lines, m.stage = st, m.be.Describe(st), stDetails
-	m.refused, m.focus = "", "install"
+	m.refused, m.focus, m.state = "", "install", StateNew
+	if m.be.State != nil {
+		m.state = m.be.State(st)
+	}
+	if m.state == StateCurrent {
+		m.ok, m.focus = i18n.T("pd.current"), "close"
+		return
+	}
 	if err := m.be.Refused(st); err != nil {
 		m.refused, m.focus = err.Error(), "cancel"
 	}
@@ -215,7 +236,7 @@ func (m *Model) buttonIDs() []string {
 	case stFetching:
 		return []string{"cancel"}
 	case stDetails:
-		if m.what == ForInstalled {
+		if m.what == ForInstalled || m.state == StateCurrent {
 			return []string{"close"}
 		}
 		if m.refused != "" {
@@ -356,7 +377,7 @@ func (m *Model) Press(id string) Op {
 		m.arg = src
 		return m.fetch(src)
 	case "install":
-		if m.stage != stDetails || m.staged == nil || m.refused != "" || m.what == ForInstalled {
+		if m.stage != stDetails || m.staged == nil || m.refused != "" || m.what == ForInstalled || m.state == StateCurrent {
 			return nil
 		}
 		m.stage, m.focus = stWorking, ""
@@ -417,13 +438,18 @@ func (m *Model) Render(w, h int) []string {
 		body = []string{"", "   " + muted + "⋯ " + sidebar.Fit(i18n.T("plugin.fetching", m.arg), w-7) + reset}
 	default:
 		for _, l := range m.lines {
-			if l == "" {
+			color, end := "", ""
+			if rest, ok := strings.CutPrefix(l, Dim); ok {
+				l, color, end = rest, faint, reset
+			}
+			l = printable(l)
+			if strings.TrimSpace(l) == "" {
 				body = append(body, "")
 				continue
 			}
 			lead := len(l) - len(strings.TrimLeft(l, " "))
 			for _, part := range sidebar.WrapWords(strings.TrimLeft(l, " "), w-lead-3) {
-				body = append(body, " "+strings.Repeat(" ", lead)+sidebar.Fit(part, w-lead-3))
+				body = append(body, " "+strings.Repeat(" ", lead)+color+sidebar.Fit(part, w-lead-3)+end)
 			}
 		}
 	}
@@ -478,6 +504,21 @@ func (m *Model) Render(w, h int) []string {
 	return rows
 }
 
+// printable is l without control characters (a manifest's words could
+// hold escapes that would move the cursor or retitle the terminal); a tab
+// is a space.
+func printable(l string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\t':
+			return ' '
+		case unicode.IsControl(r):
+			return -1
+		}
+		return r
+	}, l)
+}
+
 // label is button id's word: Install is Update for a newer commit.
 func (m *Model) label(id string) string {
 	switch id {
@@ -486,7 +527,7 @@ func (m *Model) label(id string) string {
 	case "back":
 		return i18n.T("pd.btn_back")
 	case "install":
-		if m.what == ForUpdate {
+		if m.what == ForUpdate || m.state == StateNewer {
 			return i18n.T("pd.btn_update")
 		}
 		return i18n.T("pd.btn_install")

@@ -3,8 +3,11 @@ package sidebar
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -31,6 +34,79 @@ type PluginRow struct {
 	Source                         string // owner/repo[/folder]; "" when linked
 	Off                            bool   // disabled
 	Problem                        string // why it does not run here ("" when it does)
+}
+
+// PluginRailItem is a plugin command's icon on the rail (D201).
+type PluginRailItem struct {
+	Icon, Label string
+	Plugin, Cmd string // the plugin's id and the command's
+}
+
+// PluginRailMax is how many plugin icons the rail shows at most: the
+// rail's own views stay on screen.
+const PluginRailMax = 4
+
+// The rail's plugin icons, read again when plugins.json changes or after
+// pluginRailTTL (a linked plugin's manifest changes without it).
+var (
+	railMu    sync.Mutex
+	railKey   string
+	railAt    time.Time
+	railCache []PluginRailItem
+)
+
+const pluginRailTTL = 10 * time.Second
+
+// gatherPluginRail is the rail's plugin icons: the commands with a rail
+// icon of the plugins that run here, by plugin id then command order, at
+// most PluginRailMax.
+func gatherPluginRail() []PluginRailItem {
+	st := PluginStore()
+	key := ""
+	if fi, err := os.Stat(filepath.Join(st.Home, "plugins.json")); err == nil {
+		key = st.Home + "/" + fi.ModTime().String() + "/" + strconv.FormatInt(fi.Size(), 10)
+	}
+	railMu.Lock()
+	defer railMu.Unlock()
+	if key == railKey && time.Since(railAt) < pluginRailTTL {
+		return railCache
+	}
+	railKey, railAt, railCache = key, time.Now(), nil
+	if key == "" {
+		return nil
+	}
+	ps, err := st.List()
+	if err != nil {
+		return nil
+	}
+	for _, p := range ps {
+		if !p.Runs() {
+			continue
+		}
+		var cs []plugin.Command
+		for _, c := range p.Manifest.Commands {
+			if c.Rail != "" && c.In != plugin.InHere && plugin.RailIcon(c.Rail) {
+				cs = append(cs, c)
+			}
+		}
+		for _, c := range cs {
+			// The plugin's name for its only icon, else each command's title.
+			label := p.Manifest.Name
+			if len(cs) > 1 {
+				label = c.Title
+			}
+			if len(railCache) < PluginRailMax {
+				railCache = append(railCache, PluginRailItem{Icon: c.Rail, Label: label, Plugin: p.ID, Cmd: c.ID})
+			}
+		}
+	}
+	return railCache
+}
+
+// pluginRailArgs is imux's arguments that run a rail icon's command for
+// pane on client.
+func pluginRailArgs(a Action, pane, client string) []string {
+	return append([]string{"plugin", "run", a.Path, a.Section, "--pane", pane}, clientArgs(client)...)
 }
 
 // FoundRow is a repository GitHub's search found (DISCOVER).

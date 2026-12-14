@@ -89,6 +89,9 @@ func TestParseErrors(t *testing.T) {
 		{"in", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nin = \"window\"\n", 4, "in \"window\""},
 		{"key", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nkey = \"Ctrl+R\"\n", 4, "key \"Ctrl+R\""},
 		{"key in here", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nin = \"here\"\nkey = \"R\"\n", 4, "a command in here has no key"},
+		{"rail in here", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nin = \"here\"\nrail = \"🌐\"\n", 4, "a command in here has no rail icon"},
+		{"rail word", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nrail = \"web\"\n", 4, "rail \"web\" is not one emoji or symbol"},
+		{"rail escape", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nrail = \"\\u001b[2J\"\n", 4, "is not one emoji or symbol"},
 		{"key twice", head + "[[command]]\nid = \"a\"\ntitle = \"A\"\nrun = [\"a\"]\nkey = \"R\"\n[[command]]\nid = \"b\"\ntitle = \"B\"\nrun = [\"b\"]\nkey = \"R\"\n", 9, "key \"R\" is used twice"},
 		{"event", head + "[[on]]\nevent = \"agent.started\"\nrun = [\"a\"]\n", 4, "event \"agent.started\""},
 		{"on without run", head + "[[on]]\nevent = \"agent.done\"\n", 4, "no run"},
@@ -135,5 +138,21 @@ func TestSystem(t *testing.T) {
 		if got := System(); got != want {
 			t.Errorf("%s: %q, want %q", g, got, want)
 		}
+	}
+}
+
+// TestRailIcon (D201): one symbol, maybe with the emoji selector.
+func TestRailIcon(t *testing.T) {
+	for s, ok := range map[string]bool{
+		"🌐": true, "☀\uFE0F": true, "★": true, "": false, "a": false, "🌐🌐": false,
+		"\x1b": false, "☀\x07": false, "\u202e": false, "\xff": false,
+	} {
+		if RailIcon(s) != ok {
+			t.Errorf("RailIcon(%q) = %v", s, !ok)
+		}
+	}
+	m, _, err := Parse([]byte("id = \"web\"\nname = \"Web\"\nversion = \"1\"\n[[command]]\nid = \"open\"\ntitle = \"Open\"\nrun = [\"w\"]\nrail = \"🌐\"\n"))
+	if err != nil || m.Commands[0].Rail != "🌐" {
+		t.Errorf("rail: %v %+v", err, m)
 	}
 }

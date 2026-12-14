@@ -6,9 +6,36 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin/plugintest"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/plugindialog"
 )
+
+// TestPluginHow (D201): how to use a plugin, in plain words: a key after
+// the prefix, the Plugins… menu without one, a taken key, what an agent
+// runs, a rail icon, an event.
+func TestPluginHow(t *testing.T) {
+	i18n.SetLocale("en")
+	m := &plugin.Manifest{ID: "web", Commands: []plugin.Command{
+		{ID: "open", Title: "Open a page", Key: "u", In: plugin.InTab, Rail: "🌐"},
+		{ID: "side", Title: "Open beside", In: plugin.InPane},
+		{ID: "find", Title: "Find", Key: "f"},
+		{ID: "agent", Title: "Drive it", In: plugin.InHere},
+	}, On: []plugin.Handler{{Event: plugin.EventProjectOpen}}}
+	got := pluginHow(m, "C-a", map[string]string{"web/find": "other"})
+	want := []string{
+		"Press Ctrl+A, then u: Open a page, in a new tab",
+		"🌐 on the left panel: Open a page",
+		"Open beside, in a pane beside: from the Plugins… menu",
+		"key f is plugin other's: Find runs from the Plugins… menu only",
+		"Drive it: your agent runs imux plugin run web agent -- …",
+		"It runs by itself when a project opens",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("how:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
 
 // TestPluginDialogBackend (D192): the Plugins view's dialog downloads and
 // shows what `imux plugin install` shows, refuses what it refuses (and one
@@ -33,8 +60,10 @@ func TestPluginDialogBackend(t *testing.T) {
 	}
 	text := strings.Join(be.Describe(st), "\n")
 	for _, want := range []string{
-		"Hello 1.2.0 (hello)", "Says hello", "From acme/hello, the default branch, commit " + v1[:7],
-		"  Greet · key H · in a popup", "    runs: hello", "agent.done", "runs as you",
+		"Hello 1.2.0 (hello)", "Says hello", "How to use it:", "  key H is i-mux's: Greet runs from the Plugins… menu only",
+		"  It runs by itself when an agent finishes", plugindialog.Dim + "Details:",
+		plugindialog.Dim + "  From acme/hello, the default branch, commit " + v1[:7], plugindialog.Dim + "  Greet · runs: hello",
+		plugindialog.Dim + "  agent.done · runs: hello --done", "runs as you",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("details lack %q:\n%s", want, text)
@@ -43,14 +72,29 @@ func TestPluginDialogBackend(t *testing.T) {
 	if err := be.Refused(st); err != nil {
 		t.Errorf("refused: %v", err)
 	}
+	if got := be.State(st); got != plugindialog.StateNew {
+		t.Errorf("not installed: state %q", got)
+	}
 	msg, err := be.Install(st)
 	if err != nil || msg != "Installed Hello 1.2.0." || *changed != 1 {
 		t.Fatalf("install: %q %v (changed %d)", msg, err, *changed)
 	}
+	// Found again (DISCOVER, D201): installed and up to date.
+	again, err := be.Fetch(ctx, "acme/hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := be.State(again); got != plugindialog.StateCurrent {
+		t.Errorf("installed at this commit: state %q", got)
+	}
+	again.Discard()
 	// Another source with the same id is refused before Install.
 	other, err := be.Fetch(ctx, "bob/hello")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := be.State(other); got != plugindialog.StateNew {
+		t.Errorf("another source: state %q", got)
 	}
 	if err := be.Refused(other); err == nil || !strings.Contains(err.Error(), "remove it first") {
 		t.Errorf("another source: %v", err)
@@ -72,6 +116,9 @@ func TestPluginDialogBackend(t *testing.T) {
 	st, err = be.FetchUpdate(ctx, "hello")
 	if err != nil || st == nil {
 		t.Fatalf("newer: %v %v", st, err)
+	}
+	if got := be.State(st); got != plugindialog.StateNewer {
+		t.Errorf("a newer commit: state %q", got)
 	}
 	if text := strings.Join(be.Describe(st), "\n"); !strings.Contains(text, "It replaces the installed 1.2.0 (commit "+v1[:7]+")") {
 		t.Errorf("update details:\n%s", text)

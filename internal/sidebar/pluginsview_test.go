@@ -3,6 +3,8 @@ package sidebar
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -234,4 +236,64 @@ func pluginsSidebarOf(t *testing.T, st *plugin.Store) (*sidebar, *plugintest.Git
 	s.find.Focus = -1
 	s.plugRun.ensure()
 	return s, nil, st
+}
+
+// TestPluginRail (D201): a plugin command's rail icon shows below Plugins
+// with its title as label and runs the command for the target pane; a
+// disabled plugin shows none; four at most.
+func TestPluginRail(t *testing.T) {
+	_, _, st := pluginsSidebar(t)
+	dir := t.TempDir()
+	manifest := "id = \"web\"\nname = \"Web\"\nversion = \"1\"\n"
+	for i, title := range []string{"Open a page", "Two", "Three", "Four", "Five"} {
+		manifest += fmt.Sprintf("[[command]]\nid = \"c%d\"\ntitle = %q\nrun = [\"w\"]\nrail = \"🌐\"\n", i, title)
+	}
+	if err := os.WriteFile(filepath.Join(dir, plugin.ManifestFile), []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Link(dir); err != nil {
+		t.Fatal(err)
+	}
+	items := gatherPluginRail()
+	if len(items) != PluginRailMax || items[0] != (PluginRailItem{Icon: "🌐", Label: "Open a page", Plugin: "web", Cmd: "c0"}) {
+		t.Fatalf("rail items %+v", items)
+	}
+	m := Model{View: ViewAgents, Icons: IconsEmoji, PluginRail: items[:1]}
+	lines := withRail(nil, m, 40, 60)
+	top, _ := railItems(IconsEmoji)
+	row := len(top) * 3 // below Plugins, labels shown
+	if got := Plain(lines[row].Text); !strings.Contains(got, "🌐") {
+		t.Errorf("icon row %q", got)
+	}
+	if got := Plain(lines[row+1].Text); !strings.Contains(got, "Open a pa") {
+		t.Errorf("label row %q", got)
+	}
+	a := lines[row].ActionAt(2)
+	if a.Kind != ActPluginRail || a.Path != "web" || a.Section != "c0" {
+		t.Errorf("action %+v", a)
+	}
+	want := []string{"plugin", "run", "web", "c0", "--pane", "%1", "--client", "/dev/pts/3"}
+	if got := pluginRailArgs(a, "%1", "/dev/pts/3"); strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("args %v", got)
+	}
+	// Its only icon is labeled with the plugin's name.
+	one := t.TempDir()
+	if err := os.WriteFile(filepath.Join(one, plugin.ManifestFile), []byte("id = \"aaa\"\nname = \"Browse\"\nversion = \"1\"\n[[command]]\nid = \"open\"\ntitle = \"Open the browser\"\nrun = [\"w\"]\nrail = \"🌐\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Link(one); err != nil {
+		t.Fatal(err)
+	}
+	if items := gatherPluginRail(); items[0] != (PluginRailItem{Icon: "🌐", Label: "Browse", Plugin: "aaa", Cmd: "open"}) {
+		t.Errorf("one icon: %+v", items)
+	}
+	if err := st.Remove("aaa"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetEnabled("web", false); err != nil {
+		t.Fatal(err)
+	}
+	if items := gatherPluginRail(); len(items) != 0 {
+		t.Errorf("a disabled plugin's icons: %+v", items)
+	}
 }

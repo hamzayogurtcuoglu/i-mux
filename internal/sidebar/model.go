@@ -212,6 +212,8 @@ type Model struct {
 	// DISCOVER (Plugins view, D192).
 	PluginRows []PluginRow
 	Plugins    PluginsState
+	// PluginRail is the plugins' icons on the rail (D201).
+	PluginRail []PluginRailItem
 	TargetEnv  string // the target pane's environment (@imux_env)
 	AutoRoot   string // the Scheduler's project root
 	// AutoRunning counts the scheduled runs going on, in every project (the
@@ -876,6 +878,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	if m.View == ViewPlugins {
 		m.PluginRows = gatherPlugins()
 	}
+	m.PluginRail = gatherPluginRail()
 	return m, win, nil
 }
 

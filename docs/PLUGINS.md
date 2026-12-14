@@ -25,8 +25,9 @@ script, a binary. It lives in its author's own GitHub repository and does its wo
 topic `imux-plugin` (**DISCOVER**, the most stars first; answers are kept 10 minutes, and
 GitHub's limit for searches without a sign-in is said as such; a collection's plugins are listed
 one by one, see [Publishing](#publishing)). A click on a found plugin
-downloads it and shows what it adds and runs, where it comes from, and what it needs: **Install**
-installs it. 🔗 in the view's title (**Install from a link…**) takes a GitHub address. An
+downloads it and shows how to use it (its keys, **Plugins…**, its icon on the rail, what runs by
+itself), then, dimmed, where it comes from, what it runs and what it needs: **Install** installs
+it, **Update** when an older commit of it is installed; one installed at that commit says so. 🔗 in the view's title (**Install from a link…**) takes a GitHub address. An
 installed plugin's **⋯** (or a right-click) has **Details…**, **Disable** / **Enable**,
 **Update…** and **Remove…**.
 
@@ -108,7 +109,7 @@ a setup in a popup) and [Reviewr](https://github.com/hamzayogurtcuoglu/imux-plug
 | `platforms` | `macos`, `linux`, `windows`; every system when absent. |
 | `min_imux` | The oldest i-mux it runs on (`"0.104.0"`). |
 | `requires` | Programs that must be on `PATH` (`["python3", "git"]`); `requires_windows`, `requires_macos`, `requires_linux` for one system. |
-| `[[command]]` | A command: `id`, `title`, `run` (an argv; `run_windows`, `run_macos`, `run_linux` for one system), `in` and an optional `key`. |
+| `[[command]]` | A command: `id`, `title`, `run` (an argv; `run_windows`, `run_macos`, `run_linux` for one system), `in`, an optional `key` and an optional `rail`. |
 | `[[on]]` | An entry for an event: `event` and `run` (with the same per-system forms). |
 
 **`in`**, where a command runs:
@@ -126,6 +127,11 @@ a setup in a popup) and [Reviewr](https://github.com/hamzayogurtcuoglu/imux-plug
 
 **`key`**: a key after the prefix: `R`, `M-r` (Alt), `C-F5`; the function keys, the arrows,
 `Home`, `End`, `PageUp`, `PageDown`, `Tab`, `Space`, `Enter`.
+
+**`rail`**: an icon on the left panel's rail, below **Plugins**: one emoji or symbol (`"🌐"`),
+with the plugin's name as its label (each command's title when it has more than one). A click runs the command for the panel's pane, as
+**Plugins…** does. The rail shows four plugin icons at most, by plugin id; a disabled plugin, or
+one that does not run here, shows none; a `here` command has none.
 
 **`run`** is an argv, never a shell line: `["python3", "${IMUX_PLUGIN_DIR}/x.py", "--fast"]`.
 `${IMUX_PLUGIN_DIR}` and `${IMUX_PLUGIN_DATA}` stand for the plugin's folder and its data

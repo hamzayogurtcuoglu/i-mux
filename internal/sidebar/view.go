@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/folders"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -321,6 +322,7 @@ func buttons(w int, main Cell, btns ...Cell) Line {
 type railItem struct {
 	icon   string // an emoji: 2 columns wide
 	label  string // i18n key of its label
+	text   string // its label as is, when label is "" (a plugin's, D201)
 	view   string // the view it shows ("" for an action)
 	action Action
 }
@@ -366,6 +368,22 @@ func railItems(theme string) (top, bottom []railItem) {
 	}
 }
 
+// pluginRail is the plugins' rail items (D201): each icon with its
+// command's title as label, without control characters.
+func pluginRail(ps []PluginRailItem) []railItem {
+	out := make([]railItem, 0, len(ps))
+	for _, p := range ps {
+		label := strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) {
+				return -1
+			}
+			return r
+		}, p.Label)
+		out = append(out, railItem{icon: p.Icon, text: label, action: Action{Kind: ActPluginRail, Path: p.Plugin, Section: p.Cmd}})
+	}
+	return out
+}
+
 // railCells draws a rail item: its icon row and its label row.
 func railCells(it railItem, m Model) (icon, label Cell) {
 	cur := m.View
@@ -377,7 +395,10 @@ func railCells(it railItem, m Model) (icon, label Cell) {
 	if it.view != "" {
 		a = Action{Kind: ActView, Section: it.view}
 	}
-	text := i18n.T(it.label)
+	text := it.text
+	if it.label != "" {
+		text = i18n.T(it.label)
+	}
 	color := muted
 	if it.view == ViewChanges && m.Changed > 0 {
 		text += " " + strconv.Itoa(min(m.Changed, 99))
@@ -393,10 +414,10 @@ func railCells(it railItem, m Model) (icon, label Cell) {
 	}
 	const iw = railW - 1 // the item's columns; the last one is the line
 	r := []rune(text)
-	if len(r) > iw {
-		r = r[:iw]
+	for len(r) > 0 && DisplayWidth(string(r)) > iw {
+		r = r[:len(r)-1]
 	}
-	pad := iw - len(r)
+	pad := iw - DisplayWidth(string(r))
 	lt := strings.Repeat(" ", pad/2) + string(r) + strings.Repeat(" ", pad-pad/2)
 	// The icon centered as 2 columns: an emoji takes 2, a Nerd Font icon 1
 	// (drawn wider, into the next).
@@ -457,6 +478,7 @@ const (
 // sidebar is tall enough.
 func withRail(content []Line, m Model, w, h int) []Line {
 	top, bottom := railItems(m.Icons)
+	top = append(top, pluginRail(m.PluginRail)...)
 	// Labels only where every item fits with its label: else the icons
 	// alone, so the bottom items (Help last) never fall off the pane.
 	tall := h == 0 || h >= max(railTall, (len(top)+len(bottom))*3)

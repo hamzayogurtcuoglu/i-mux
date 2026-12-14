@@ -19,6 +19,7 @@ type fakeBackend struct {
 	fetchErr  error
 	refuse    error
 	newer     bool // FetchUpdate finds a newer commit
+	state     string
 	ctx       context.Context
 }
 
@@ -52,6 +53,7 @@ func (f *fakeBackend) backend() Backend {
 			return []string{st.Manifest.Name + " " + st.Manifest.Version, "", "Commands:", "  Greet · key H", "    runs: hello"}
 		},
 		Refused: func(*plugin.Staged) error { return f.refuse },
+		State:   func(*plugin.Staged) string { return f.state },
 		Installed: func(id string) ([]string, error) {
 			if id != "hello" {
 				return nil, errors.New("no plugin \"" + id + "\" is installed")
@@ -321,5 +323,54 @@ func TestDialogScroll(t *testing.T) {
 	m.Key("tab")
 	if m.focus != "install" {
 		t.Errorf("focus %q after two Tabs", m.focus)
+	}
+}
+
+// TestDialogInstalledState (D201): a plugin found again that is installed
+// at this commit says so with Close only; at another commit its button is
+// Update.
+func TestDialogInstalledState(t *testing.T) {
+	i18n.SetLocale("en")
+	f := &fakeBackend{state: StateCurrent}
+	m := New(f.backend(), ForSource, "acme/hello", time.Now)
+	run(m, m.Start())
+	text := screen(m, 70, 20)
+	if !strings.Contains(text, "✓ Installed, up to date.") || !strings.Contains(text, "Close") || strings.Contains(text, "Install ") {
+		t.Errorf("up to date:\n%s", text)
+	}
+	if ids := m.buttonIDs(); len(ids) != 1 || ids[0] != "close" || m.focus != "close" {
+		t.Errorf("buttons %v focus %q", ids, m.focus)
+	}
+	if run(m, m.Press("install")); len(f.installed) != 0 {
+		t.Errorf("installed again: %v", f.installed)
+	}
+	f = &fakeBackend{state: StateNewer}
+	m = New(f.backend(), ForSource, "acme/hello", time.Now)
+	run(m, m.Start())
+	if text := screen(m, 70, 20); !strings.Contains(text, " Update ") || strings.Contains(text, "Install") {
+		t.Errorf("newer:\n%s", text)
+	}
+	run(m, m.Key("enter"))
+	if len(f.installed) != 1 {
+		t.Errorf("update: %v", f.installed)
+	}
+}
+
+// TestDialogDimAndControls (D201): a Dim line is drawn faint, and control
+// characters in a manifest's words are left out.
+func TestDialogDimAndControls(t *testing.T) {
+	i18n.SetLocale("en")
+	be := (&fakeBackend{}).backend()
+	be.Describe = func(*plugin.Staged) []string {
+		return []string{"Hello\x1b]0;owned\x07 there", Dim + "Details:"}
+	}
+	m := New(be, ForSource, "acme/hello", time.Now)
+	run(m, m.Start())
+	rows := strings.Join(m.Render(70, 20), "\n")
+	if strings.Contains(rows, "\x1b]") || strings.Contains(rows, "\x07") || !strings.Contains(rows, "Hello]0;owned there") {
+		t.Errorf("a control character drawn: %q", rows)
+	}
+	if !strings.Contains(rows, faint+"Details:") || strings.Contains(rows, Dim) {
+		t.Errorf("details not faint: %q", rows)
 	}
 }

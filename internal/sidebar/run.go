@@ -1335,6 +1335,9 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 	switch a.Kind {
 	case ActSwitch:
 		s.spawn(append([]string{"__click", "imux:" + string(a.Agent)}, tgt...))
+	case ActPluginRail:
+		// A plugin's rail icon (D201): its command, as Plugins… runs it.
+		s.spawn(pluginRailArgs(a, target, client))
 	case ActSplitH:
 		s.spawn(append([]string{"__menu", "--split", "h"}, tgt...))
 	case ActSplitV:

@@ -11,6 +11,7 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/plugindialog"
 )
 
 // pluginTimeout bounds a plugin's download, as Fetch's client does.
@@ -144,7 +145,8 @@ func pluginRefused(st *plugin.Staged) error {
 func pluginPreview(e *Env, s *plugin.Store, st *plugin.Staged) {
 	w := e.Stdout
 	fmt.Fprintln(w)
-	for _, l := range pluginAbout(s, st.Manifest, pluginFrom(st.Source.String(), st.Ref, st.Commit), st.Problem) {
+	for _, l := range pluginAbout(s, st.Manifest, pluginFrom(st.Source.String(), st.Ref, st.Commit), st.Problem, pluginHowOf(e, s, st.Manifest)) {
+		l = strings.TrimPrefix(l, plugindialog.Dim)
 		if l == "" {
 			fmt.Fprintln(w)
 			continue

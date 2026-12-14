@@ -10,6 +10,8 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/BurntSushi/toml"
 )
@@ -75,7 +77,21 @@ type Command struct {
 	// Key is bound after the engine's prefix ("R", "M-r"); "" for none.
 	Key string `toml:"key"`
 	In  string `toml:"in"` // InPopup (the default), InPane, InTab, InBackground, InHere
+	// Rail is its icon on the sidebar's rail (D201): one emoji or symbol;
+	// "" for none.
+	Rail string `toml:"rail"`
 	Argv
+}
+
+// RailIcon reports whether s may be a command's rail icon (D201): one
+// symbol (an emoji is one), maybe with the emoji presentation selector;
+// nothing a terminal would take as a control.
+func RailIcon(s string) bool {
+	r := []rune(s)
+	if !utf8.ValidString(s) || len(r) == 0 || len(r) > 2 || !unicode.Is(unicode.S, r[0]) {
+		return false
+	}
+	return len(r) == 1 || r[1] == '\uFE0F'
 }
 
 // Where is where c runs: In, or a popup.
@@ -194,6 +210,10 @@ func Parse(data []byte) (*Manifest, []string, error) {
 			return nil, nil, bad(line, "command %q: a command in here has no key (it runs in the terminal that runs it)", c.ID)
 		case c.Key != "" && !keyRE.MatchString(c.Key):
 			return nil, nil, bad(line, "command %q: key %q is not a key (R, M-r, C-F5)", c.ID, c.Key)
+		case c.Rail != "" && c.In == InHere:
+			return nil, nil, bad(line, "command %q: a command in here has no rail icon (it runs in the terminal that runs it)", c.ID)
+		case c.Rail != "" && !RailIcon(c.Rail):
+			return nil, nil, bad(line, "command %q: rail %q is not one emoji or symbol", c.ID, c.Rail)
 		case c.Key != "" && keys[c.Key]:
 			return nil, nil, bad(line, "command %q: key %q is used twice", c.ID, c.Key)
 		}

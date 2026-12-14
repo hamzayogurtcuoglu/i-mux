@@ -49,11 +49,14 @@ func useTestPlugins(t *testing.T) (*plugin.Store, *int) {
 		Now: func() time.Time { return time.Unix(1_800_000_000, 0) },
 	}
 	changed := 0
-	oldStore, oldWS, oldChanged := pluginStore, workspace.PluginStore, pluginChanged
+	oldStore, oldWS, oldChanged, oldPrefix := pluginStore, workspace.PluginStore, pluginChanged, pluginPrefix
 	pluginStore = func() *plugin.Store { return s }
 	workspace.PluginStore = pluginStore
 	pluginChanged = func(*Env) { changed++ }
-	t.Cleanup(func() { pluginStore, workspace.PluginStore, pluginChanged = oldStore, oldWS, oldChanged })
+	pluginPrefix = func() string { return "C-b" }
+	t.Cleanup(func() {
+		pluginStore, workspace.PluginStore, pluginChanged, pluginPrefix = oldStore, oldWS, oldChanged, oldPrefix
+	})
 	return s, &changed
 }
 
@@ -150,8 +153,9 @@ func TestPluginInstall(t *testing.T) {
 	out, errOut, code := runCLIIn(t, "", "plugin", "install", "acme/hello")
 	for _, want := range []string{
 		"Getting acme/hello from GitHub", "Hello 1.2.0 (hello)", "Says hello",
-		"From acme/hello, the default branch, commit " + v1[:7], "Greet · key H · in a popup", "runs: hello",
-		"agent.done", "runs: hello --done", "Needs on PATH: hello", "runs as you", "Install Hello? [y/N]",
+		"How to use it:", "key H is i-mux's: Greet runs from the Plugins… menu only", "It runs by itself when an agent finishes",
+		"Details:", "From acme/hello, the default branch, commit " + v1[:7], "Greet · runs: hello",
+		"agent.done · runs: hello --done", "Needs on PATH: hello", "runs as you", "Install Hello? [y/N]",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("preview lacks %q:\n%s", want, out)

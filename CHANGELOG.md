@@ -6,6 +6,23 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A plugin command can put its icon on the left panel's rail (`rail = "🌐"` in its manifest): a
+  click runs it, as **Plugins…** does (D201).
+
+### Changed
+
+- A plugin's details say first how to use it, in plain words ("Press Ctrl+B, then u: Open a
+  page, in a new tab"; **Plugins…**; what your agent runs; what runs by itself). Where it comes
+  from and what it runs follow under **Details**, dimmed (D201).
+- A plugin found in **DISCOVER** that is installed says "Installed, up to date" with **Close**,
+  or offers **Update** when a newer commit is out, instead of **Install** (D201).
+
+### Fixed
+
+- Control characters in a plugin's manifest are no longer drawn in its details.
+
 ## [0.107.0] - 2026-12-14
 
 ### Added
