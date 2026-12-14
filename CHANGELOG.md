@@ -6,8 +6,17 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.107.0] - 2026-12-14
+
 ### Added
 
+- **Your agent drives Browse.** Browse 0.2.0 (in
+  [imux-plugins](https://github.com/hamzayogurtcuoglu/imux-plugins/tree/main/browse)): an agent
+  opens pages, reads them with each link, button and field numbered, clicks, fills in forms,
+  presses keys and takes screenshots (`imux plugin run browse agent -- help`), each step shown
+  in the browser as it happens. Pages read better: pictures are boxes that say what they show
+  (pictures as pictures once sixel is in, Alt+P half blocks), text under a dialog or a sticky bar
+  is no longer drawn over it, and the browser opens in a tab on prefix `u`.
 - **A plugin command an agent can run:** `in = "here"` runs a command in the terminal that runs
   `imux plugin run <id> <command> [-- args…]`, with those arguments, its output and its exit
   status. An agent uses a plugin from its shell this way (Browse's `agent` command).

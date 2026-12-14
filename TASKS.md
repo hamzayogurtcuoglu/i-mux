@@ -7,14 +7,14 @@
 
 ## What's next (updated 2026-12-13)
 
-M172 (`imux keys`, for the Telegram plugin's buttons) is released in 0.106.0, with the Browse
-and Telegram plugins in `imux-plugins`. The open tasks, in the order the owner and the agents
-plan to take them:
+M172 (`imux keys`) is released in 0.106.0, with the Browse and Telegram plugins; M173's
+`in = "here"` in 0.107.0, with Browse 0.2.0 (an agent drives it). The open tasks, in the order
+the owner and the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), a linked computer's
    window seen from the Mac (M171), and the Telegram plugin with a real bot.
-1. **Browse that reads well and an agent drives:** M173 (D200), the owner's request of
-   2026-12-13 and 2026-12-14; its pictures with i-mux-core's C12.19.
+1. **Browse's pictures as pictures:** T173.4 with i-mux-core's C12.19 (sixel in panes); the rest
+   of M173 is done (Browse 0.2.0, `in = "here"` in 0.107.0).
 2. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
    much is left.
 3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
@@ -1048,15 +1048,24 @@ has to be a proper browser, nobody uses this". A decision (D200) comes first: wh
 text and what as a picture, where it opens, and pictures through sixel. Added 2026-12-14: an
 agent drives it (clicks, types, reads), D200.
 
-- [ ] **T173.1 Text under what covers it is not drawn** · S
+- [x] **T173.1 Text under what covers it is not drawn** · S
   - AC: a run whose middle the page's topmost element at that point does not contain (a dialog,
     a captcha frame, a sticky bar) is left out; a test page with an overlay shows only it.
-- [ ] **T173.2 A text view** · M
+  - Status: done 2026-12-14 in imux-plugins 0484a76 (Browse 0.2.0): the snapshot keeps a run,
+    field or picture only when `elementFromPoint` at its middle is it, inside it or around it;
+    `DriveTest` checks a fixed bar hides the text under it.
+- [x] **T173.2 A text view** · M
   - AC: pictures as a one-line `[picture: alt]` in the page's colors, the text and boxes sharp;
     the default below 80 columns, a key and the palette switch it; the choice is kept.
-- [ ] **T173.3 Where it opens, and its key** · S
+  - Status: done 2026-12-14 in imux-plugins 0484a76: pictures are boxes of their colour with
+    their description or file name (`render.page_pictures`), the default without sixel; Alt+P
+    and the palette switch to half blocks or sixel; `"pictures"` keeps the choice. Not tied to
+    80 columns: boxes read better at every width.
+- [x] **T173.3 Where it opens, and its key** · S
   - AC: the key, prefix `u` (for URL), opens it in a tab at full width (beside the agent from
     the palette); `U` is free, so a Shift does nothing else; the help and the README say it.
+  - Status: done 2026-12-14 in imux-plugins 0484a76: `open` in a tab on prefix `u`, `beside` in
+    a pane; the README and the help say it.
 - [ ] **T173.4 Pictures through sixel** · L · i-mux-core
   - AC: i-mux-core keeps a pane's sixel images and draws them to a client whose terminal has
     `sixel` (Windows Terminal, WezTerm, foot, iTerm2), cleared and moved as the pane's text is;
@@ -1072,7 +1081,7 @@ agent drives it (clicks, types, reads), D200.
     (`pluginCommands`); `parseFlags` keeps what follows `--` as arguments. Tests:
     `TestPluginRunHere`, `TestPluginRunArgs`, `TestPluginCommandsLeaveHere`, the manifest's "key
     in here"; e2e `TestPluginRunHere`.
-- [ ] **T173.7 An agent drives Browse** · M · D200
+- [x] **T173.7 An agent drives Browse** · M · D200
   - AC: Browse listens on `127.0.0.1` with a token file (0600); `imux plugin run browse agent --
     <action>` opens, snapshots (numbered `[n]`), clicks, types, presses, selects, scrolls, waits,
     screenshots, lists tabs, reads the console, evals; finds the Browse beside the caller or starts
@@ -1080,10 +1089,16 @@ agent drives it (clicks, types, reads), D200.
     action with the agent's name; the palette turns it off; **Let the agent drive** sends the
     agent the commands. Tests: a fake browser for the protocol, the real one for a form an agent
     fills and submits.
-- [ ] **T173.5 Pages that refuse a headless browser** · S
+  - Status: done 2026-12-14 in imux-plugins 0484a76: `browselib/control.py` (the server and the
+    agent's side), `driver.py` (the actions), `AGENT_SNAPSHOT`; tests `ControlTest` (token,
+    Origin, Host, a gone browser), `KeysTest`, `DriveTest` (a real browser: fill, select, click,
+    screenshot 0600, eval, driving off).
+- [x] **T173.5 Pages that refuse a headless browser** · S
   - AC: a page that answers with a robot check (Google's "unusual traffic") says so in the
     status line and offers the search engine of the settings or the system's browser.
 
+  - Status: done 2026-12-14 in imux-plugins 0484a76: `robot_check` (Google's sorry page, "Just a
+    moment", "unusual traffic", …) says so on the status line once a page.
 ## M172: A key pressed in an agent, for plugins (added 2026-12-13, at the owner's request)
 
 The Telegram plugin answers an agent's questions from buttons; `imux send` pastes and presses Enter,
