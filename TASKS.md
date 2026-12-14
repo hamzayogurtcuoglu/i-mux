@@ -13,7 +13,8 @@ plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), a linked computer's
    window seen from the Mac (M171), and the Telegram plugin with a real bot.
-1. **Browse that reads well:** M173, the owner's request of 2026-12-13, planned for 2026-12-14.
+1. **Browse that reads well and an agent drives:** M173 (D200), the owner's request of
+   2026-12-13 and 2026-12-14; its pictures with i-mux-core's C12.19.
 2. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
    much is left.
 3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
@@ -1044,7 +1045,8 @@ The Browse plugin (`imux-plugins/browse`) is hard to read: pictures are half blo
 beside a sidebar and an agent make a page a blur, text under an overlay is drawn over it, and
 its key, prefix `B`, is one Shift away from prefix `b`, which hides the panel. The owner: "it
 has to be a proper browser, nobody uses this". A decision (D200) comes first: what is drawn as
-text and what as a picture, where it opens, and pictures through sixel.
+text and what as a picture, where it opens, and pictures through sixel. Added 2026-12-14: an
+agent drives it (clicks, types, reads), D200.
 
 - [ ] **T173.1 Text under what covers it is not drawn** · S
   - AC: a run whose middle the page's topmost element at that point does not contain (a dialog,
@@ -1053,13 +1055,27 @@ text and what as a picture, where it opens, and pictures through sixel.
   - AC: pictures as a one-line `[picture: alt]` in the page's colors, the text and boxes sharp;
     the default below 80 columns, a key and the palette switch it; the choice is kept.
 - [ ] **T173.3 Where it opens, and its key** · S
-  - AC: the key opens it in a tab at full width (beside the agent from the palette); a key no
-    Shift away from one of i-mux's; the help, the README and i-mux's Plugins view say it.
+  - AC: the key, prefix `u` (for URL), opens it in a tab at full width (beside the agent from
+    the palette); `U` is free, so a Shift does nothing else; the help and the README say it.
 - [ ] **T173.4 Pictures through sixel** · L · i-mux-core
   - AC: i-mux-core keeps a pane's sixel images and draws them to a client whose terminal has
     `sixel` (Windows Terminal, WezTerm, foot, iTerm2), cleared and moved as the pane's text is;
     `sixel_support` says so. Browse draws pictures as sixel when the engine has it, half blocks
     otherwise. Planned in i-mux-core as C12.19; Windows' ConPTY checked.
+- [ ] **T173.6 `in = "here"`: a plugin command in the caller's terminal** · S · D200
+  - AC: `imux plugin run <id> <cmd> [-- args…]` runs a `here` command with the args appended,
+    the caller's standard input, output and error and exit status, no time limit, `IMUX_PANE` the
+    caller's pane; the manifest refuses a key on it; **Plugins…** does not list it. Unit tests:
+    the manifest, the args, the exit status, the environment. e2e: a fake plugin's `here` command
+    prints its args and `IMUX_PANE` and exits 3. PLUGINS.md, the CHANGELOG.
+- [ ] **T173.7 An agent drives Browse** · M · D200
+  - AC: Browse listens on `127.0.0.1` with a token file (0600); `imux plugin run browse agent --
+    <action>` opens, snapshots (numbered `[n]`), clicks, types, presses, selects, scrolls, waits,
+    screenshots, lists tabs, reads the console, evals; finds the Browse beside the caller or starts
+    one; refuses a request without the token, with an `Origin`, or another `Host`; shows each
+    action with the agent's name; the palette turns it off; **Let the agent drive** sends the
+    agent the commands. Tests: a fake browser for the protocol, the real one for a form an agent
+    fills and submits.
 - [ ] **T173.5 Pages that refuse a headless browser** · S
   - AC: a page that answers with a robot check (Google's "unusual traffic") says so in the
     status line and offers the search engine of the settings or the system's browser.
