@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-13. M0–M45 come first, in order; then the newer milestones, newest first
-> (M174 down to M40). See **What's next** for the open tasks in the order planned.
+> (M175 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-14)
 
@@ -15,15 +15,17 @@ open tasks, in the order the owner and the agents plan to take them:
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), a linked computer's
    window seen from the Mac (M171), the Telegram plugin with a real bot, and Browse's pictures
    as sixel in Windows Terminal (T173.4).
-1. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
+1. **A 10/10 browser that agents use on their own (M175):** agent commands as MCP tools,
+   Browse's key brings the open browser, pictures with their own palette.
+2. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
    much is left.
-2. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
-3. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+4. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
    task).
-4. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
-5. **Pull requests and CI:** T122.4.
-6. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+5. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+6. **Pull requests and CI:** T122.4.
+7. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
    (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
    T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
    box, on a server).
@@ -1038,6 +1040,27 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M175: A 10/10 browser that agents use on their own (added 2026-12-14, at the owner's request)
+
+The owner: "make it a 10 out of 10 browser", and an agent should open a browser and do things
+in it while the owner follows and looks closer. D202 for the agent's side; Browse's side in
+imux-plugins.
+
+- [ ] **T175.1 A plugin's agent commands are MCP tools** · M · D202
+  - AC: `imux mcp serve` lists a tool per `here` command of each plugin that runs (`browse_agent`,
+    input `args`, a list of words); a call runs it for the caller's pane and returns its output
+    (64 KB at most, cut said) and exit status; 50 s at most; a disabled or removed plugin is not
+    listed and its call is refused; a popup, pane, tab or background command is never a tool.
+    Tests: the list with a fake plugin's commands, a call's output and exit status, the cut, the
+    time limit, a disabled plugin. PLUGINS.md, the CHANGELOG.
+- [ ] **T175.2 Browse's key and icon bring the open browser to the front** · S · imux-plugins
+  - AC: prefix `u` and 🌐 show the project's open Browse when one runs (its tab chosen), and open
+    one when none does; a new window is a palette command; tests.
+- [ ] **T175.3 Browse's pictures with a palette of their own** · M · imux-plugins
+  - AC: a sixel picture's colours come from the picture (up to 255, median cut), not a fixed
+    252-colour cube with a dither pattern; a photo's error against the original is smaller than
+    with the cube; encoding a 400×300 picture stays under a second in Python; tests.
 
 ## M174: A plugin says how it is used (added 2026-12-14, at the owner's request)
 
