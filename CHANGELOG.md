@@ -6,6 +6,16 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.109.0] - 2026-12-14
+
+### Added
+
+- **Browse's pictures as pictures.** The engine keeps a program's sixel images and draws them in
+  a terminal that shows sixel (Windows Terminal, WezTerm, foot, iTerm2), as tmux built with sixel
+  does; Browse 0.2.3 draws a page's pictures with them. A terminal without sixel gets half-block
+  pictures. On WSL in Windows Terminal, which does not say its cell size, the engine asks it as
+  you attach. Not on native Windows, whose console drops sixel (i-mux-core C12.19, C12.20).
+
 ## [0.108.0] - 2026-12-14
 
 ### Added

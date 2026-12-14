@@ -9,22 +9,21 @@
 
 M172 (`imux keys`) is released in 0.106.0, with the Browse and Telegram plugins; M173's
 `in = "here"` in 0.107.0, with Browse 0.2.0 (an agent drives it); M174 (a plugin says how it
-is used, its icon on the rail) in 0.108.0. The open tasks, in the order
-the owner and the agents plan to take them:
+is used, its icon on the rail) in 0.108.0; Browse's pictures as sixel (T173.4) in 0.109.0. The
+open tasks, in the order the owner and the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), a linked computer's
-   window seen from the Mac (M171), and the Telegram plugin with a real bot.
-1. **Browse's pictures as pictures:** T173.4 with i-mux-core's C12.19 (sixel in panes); the rest
-   of M173 is done (Browse 0.2.0, `in = "here"` in 0.107.0).
-2. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
+   window seen from the Mac (M171), the Telegram plugin with a real bot, and Browse's pictures
+   as sixel in Windows Terminal (T173.4).
+1. **A linked computer's window answers sooner:** T170.5 once `imux peer ping` and use say how
    much is left.
-3. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
+2. **M164, the owner's request of 2026-12-11:** a guest agent beside another project's
    (T164.1–T164.4, T164.6; the board, T164.5, decided once they are in use).
-4. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
+3. **Worktrees, small:** T122.8 (unused worktrees cleaned up), T122.9 (a branch named from its
    task).
-5. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
-6. **Pull requests and CI:** T122.4.
-7. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
+4. **Worktrees, ready:** T122.1 (setup, copied files, a port per worktree).
+5. **Pull requests and CI:** T122.4.
+6. Then, to be picked: Second opinion (T110.4–T110.6), Recipes (T110.7–T110.8), Broadcast
    (T110.9–T110.10), T122.3 (an agent starts another), T134.2 (moving a pane without the mouse),
    T115.5–T115.6 (the phone's notifications through the relay), T122.6 and T122.7 (agents in a
    box, on a server).
@@ -1098,11 +1097,18 @@ agent drives it (clicks, types, reads), D200.
     the palette); `U` is free, so a Shift does nothing else; the help and the README say it.
   - Status: done 2026-12-14 in imux-plugins 0484a76: `open` in a tab on prefix `u`, `beside` in
     a pane; the README and the help say it.
-- [ ] **T173.4 Pictures through sixel** · L · i-mux-core
+- [x] **T173.4 Pictures through sixel** · L · i-mux-core
   - AC: i-mux-core keeps a pane's sixel images and draws them to a client whose terminal has
     `sixel` (Windows Terminal, WezTerm, foot, iTerm2), cleared and moved as the pane's text is;
     `sixel_support` says so. Browse draws pictures as sixel when the engine has it, half blocks
     otherwise. Planned in i-mux-core as C12.19; Windows' ConPTY checked.
+  - Status: done 2026-12-14 (0.109.0): i-mux-core C12.19 (sixel kept and drawn as tmux built with
+    sixel; `sixel_support` 1, 0 on Windows, K16) and C12.20 (a terminal without a pixel size, WSL
+    in Windows Terminal, asked as it attaches, K18); Browse 0.2.3 asks the engine
+    (`#{sixel_support}`, `#{client_termfeatures}`, the window's cell) rather than DA1, which the
+    engine answers for itself. Checked end to end: a picture reaches a sixel client as sixel, a
+    client without sixel gets half blocks, never the placeholder. The owner's check in Windows
+    Terminal is open.
 - [x] **T173.6 `in = "here"`: a plugin command in the caller's terminal** · S · D200
   - AC: `imux plugin run <id> <cmd> [-- args…]` runs a `here` command with the args appended,
     the caller's standard input, output and error and exit status, no time limit, `IMUX_PANE` the
