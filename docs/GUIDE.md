@@ -75,6 +75,7 @@ its search box or the commit message box to type there; `prefix ←` moves the k
 | close a project's last agent, or its last tab with **×** | the project stays open and says **No agents**: press an agent's key (or click it) there, or **+** next to AGENTS, to start one; Close in the project's menu closes the project |
 | `prefix b` | hide or show the sidebar |
 | drag a pane's **label** (its title, "Claude · opus", on its top border) | move the pane, as an editor group in VS Code: a colored zone shows where it goes as you drag. Drop it on another pane's left, right, top or bottom part and it goes there; on its middle and the two swap places; on a tab of the tab bar and it moves into that tab (a tab it leaves empty closes); on the bar past the tabs and it gets a new tab of its own. `Esc`, or letting go on the pane itself, moves nothing. A click on the label focuses the pane; a right-click opens its menu. The sidebar stays where it is |
+| **Ctrl+click** a link in a pane | opens it in your browser: a link the program marked, or an `http`/`https` address written there, whole even when an agent broke it over two lines (other kinds never open); the status line says what opens, or that there is no link under the pointer |
 | `prefix H` `J` `K` `L` | swap the active pane with the one on that side (left, down, up, right) |
 | `prefix r`, then `h` `j` `k` `l` or the arrows (Shift: faster), `Esc` | resize the active pane |
 | `prefix ?` (or `?` in the sidebar) | every key: type to find one, Enter runs it |

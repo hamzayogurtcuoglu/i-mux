@@ -291,7 +291,7 @@ func BoundKeys(in *ConfInput) []string {
 	}
 	if t.Mouse {
 		ks = append(ks, "root MouseDown3Border", "root MouseDown1Pane", "root MouseDown2Pane", "root MouseDown3Pane", "root SecondClick1Pane", "root DoubleClick1Pane", "root TripleClick1Pane",
-			"root MouseDrag1Control0", "root MouseDown1Control0", "root MouseDown3Control0")
+			"root MouseDrag1Control0", "root MouseDown1Control0", "root MouseDown3Control0", "root C-MouseDown1Pane")
 	}
 	if in.Cfg.Paste.Images {
 		ks = append(ks, "root C-v", "root M-v")
@@ -556,6 +556,10 @@ func GenerateConf(in *ConfInput) string {
 			Quote(moved), Quote(sidebar))
 		w("bind -n MouseDown2Pane if -F -t= %s { send -M } { %s }", Quote(sidebar), engineMouseDown2Pane)
 		w("bind -n MouseDown3Pane if -F -t= %s { send -M } { %s }", Quote(sidebar), engineMouseDown3Pane)
+		w("# Ctrl+click opens the link under the pointer (D206): the terminal never sees the click while")
+		w("# the mouse is on. A sidebar, and a pane in copy mode, get it as before.")
+		w("bind -n C-MouseDown1Pane if -F -t= %s { send -M } { %s }", Quote("#{||:"+sidebar+",#{pane_in_mode}}"),
+			runShell(in.Self, "__open-link", "#{mouse_pane}", "#{mouse_x}", "#{mouse_y}", "#{client_name}"))
 		w("bind -n SecondClick1Pane if -F -t= %s { send -M } {}", Quote("#{||:#{!=:#{@imux_role},sidebar},"+same+"}"))
 		for _, c := range []struct{ key, sel, own string }{
 			{"DoubleClick1Pane", "select-word", "send -M"},

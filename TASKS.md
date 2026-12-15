@@ -1047,7 +1047,7 @@ slow (about a second).
 
 The owner: "links in a CLI: clicking one does not go there; I wish it opened in Windows". D206.
 
-- [ ] **T180.1 Ctrl+click on a link opens it in the browser** · S · D206
+- [x] **T180.1 Ctrl+click on a link opens it in the browser** · S · D206
   - AC: with the mouse on, Ctrl+click in a pane (not a sidebar, not in copy mode) opens the
     OSC 8 link of the cell, else the http(s) URL written under the pointer, joined when an
     agent broke it over two lines; other schemes never open; ending punctuation dropped; the
@@ -1055,6 +1055,13 @@ The owner: "links in a CLI: clicking one does not go there; I wish it opened in 
     characters before it, a URL broken over lines (indented or not), a sentence's end, unsafe
     schemes; e2e: a real client's Ctrl+click on a URL a pane printed opens it
     (`IMUX_BROWSE_COMMAND`), one beside it does not.
+  - Status: done 2026-12-15. `internal/links` reads the captured rows (`capture-pane -e`) as
+    cells with their OSC 8 links, else finds the URL covering the click, joining rows an agent
+    broke (the row before filled to the edge, the next indented at most four); `Safe` lets only
+    http and https with a host through. `imux __open-link` (hidden) runs from the
+    `C-MouseDown1Pane` binding with the pane-relative `mouse_x`/`mouse_y` and opens it with
+    `fileops.OpenPage` (explorer.exe on Windows and WSL, `open` on macOS, xdg-open on Linux).
+    A Ctrl+double-click opens it once: the second click is a SecondClick, unbound.
 
 ## M179: Agents and projects sorted with the mouse (added 2026-12-15, at the owner's request)
 

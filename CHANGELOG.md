@@ -6,6 +6,13 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Ctrl+click a link in a pane to open it in your browser: a link the program marked, or an
+  http or https address written there, whole even when an agent broke it over two lines. The
+  terminal's own Ctrl+click never saw the click while i-mux had the mouse. Other kinds of
+  links never open; the status line says what opens, or that there is no link (D206).
+
 ## [0.112.0] - 2026-12-15
 
 ### Added
