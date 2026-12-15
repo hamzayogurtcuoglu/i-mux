@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-14. M0–M45 come first, in order; then the newer milestones, newest first
-> (M176 down to M40). See **What's next** for the open tasks in the order planned.
+> (M178 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-14)
 
@@ -1040,6 +1040,28 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M178: A slow terminal never freezes i-mux (added 2026-12-15, at the owner's report)
+
+The owner, after some minutes of Google in Browse 0.4.0 (Termium) in Windows Terminal on WSL:
+"i-mux froze, I could not press keys, I had to close it and open it again." No "too slow" was
+shown.
+
+- [ ] **T178.1 The engine draws a slow terminal less, and never leaves it frozen** · S ·
+  i-mux-core C12.21
+  - Cause: a frame drawing several pictures (Google in Termium the whole width of the window:
+    1.06 MB) is over the engine's 1 MiB frame; its write failed, the engine's writer for that
+    client stopped without a word, and the connection stayed open: i-mux went on showing its
+    last screen, its keys read and dropped. Behind it, the engine detached the client `too
+    slow` once 4 MiB waited, but that frame went through the same full queue and was refused.
+    Reproduced in an isolated engine with a client like the owner's Windows Terminal: after 15 s
+    of a Google soak nothing more reached the client; after 52 s the engine listed no client
+    while the connection stayed open.
+  - AC: i-mux pins the engine with C12.21: output over 1 MiB in several frames, a connection
+    whose write fails closed; as tmux's `TTY_BLOCK`, a client behind is drawn less
+    (not detached); an ended client is always told why, and one that does not go within 5 s
+    loses its connection. The same soak runs its whole length with the client attached. `make
+    ci`.
 
 ## M177: Browse is Termium (added 2026-12-14, at the owner's request)
 
