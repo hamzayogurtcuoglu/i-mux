@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-15. M0–M45 come first, in order; then the newer milestones, newest first
-> (M179 down to M40). See **What's next** for the open tasks in the order planned.
+> (M180 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-15)
 
@@ -1042,6 +1042,19 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M180: Ctrl+click opens a link (added 2026-12-15, at the owner's request)
+
+The owner: "links in a CLI: clicking one does not go there; I wish it opened in Windows". D206.
+
+- [ ] **T180.1 Ctrl+click on a link opens it in the browser** · S · D206
+  - AC: with the mouse on, Ctrl+click in a pane (not a sidebar, not in copy mode) opens the
+    OSC 8 link of the cell, else the http(s) URL written under the pointer, joined when an
+    agent broke it over two lines; other schemes never open; ending punctuation dropped; the
+    status line says what opens or that there is no link. Tests: OSC 8, plain, wide
+    characters before it, a URL broken over lines (indented or not), a sentence's end, unsafe
+    schemes; e2e: a real client's Ctrl+click on a URL a pane printed opens it
+    (`IMUX_BROWSE_COMMAND`), one beside it does not.
 
 ## M179: Agents and projects sorted with the mouse (added 2026-12-15, at the owner's request)
 
