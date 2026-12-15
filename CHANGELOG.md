@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.112.0] - 2026-12-15
+
 ### Added
 
 - Sort the sidebar with the mouse: press an agent and drag it up or down to move it among its

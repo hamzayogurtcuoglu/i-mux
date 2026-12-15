@@ -12,7 +12,8 @@ M172 (`imux keys`) is released in 0.106.0, with the Browse and Telegram plugins;
 is used, its icon on the rail) in 0.108.0; Browse's pictures as sixel (T173.4) in 0.109.0; M175
 (agents find Browse among their tools) in 0.110.0; M176 (Browse drawn right with sixel, its rail
 icon in the nerd theme) in 0.111.0, with Browse 0.3.3; M177 (Browse is Termium) with Browse
-0.4.0, and M178 (a slow terminal never freezes i-mux) in 0.111.1. The open tasks, in the order the owner and
+0.4.0, M178 (a slow terminal never freezes i-mux) in 0.111.1; M179 (agents and projects sorted with the
+mouse) in 0.112.0. The open tasks, in the order the owner and
 the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), a linked computer's
