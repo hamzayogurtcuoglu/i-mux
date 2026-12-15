@@ -18,7 +18,7 @@ import (
 func TestCtrlClickOpensLink(t *testing.T) {
 	opened := filepath.Join(t.TempDir(), "opened")
 	h := newH(t, sidebarConfig)
-	t.Setenv("IMUX_BROWSE_COMMAND", "echo \"$1\" >> '"+opened+"'")
+	t.Setenv("IMUX_BROWSE_COMMAND", fakeBrowser(opened))
 	agentPane, _ := h.startWithSidebar()
 	h.run("claude", 1)
 	// 40 columns (the script waits for them): the second URL fills its line and goes on, indented, on the next.
@@ -51,7 +51,7 @@ func TestCtrlClickOpensLink(t *testing.T) {
 	}
 	read := func() string {
 		b, _ := os.ReadFile(opened)
-		return string(b)
+		return strings.ReplaceAll(string(b), "\r\n", "\n")
 	}
 	// A click within double-click-time of the last is a second click, not a
 	// press: a Ctrl+double-click opens the link once.
@@ -77,11 +77,21 @@ func TestCtrlClickOpensLink(t *testing.T) {
 		return strings.Contains(read(), "https://example.com/broken/abcdefghijklmnop/end\n")
 	})
 
+	// The status line says there is no link. Read from the engine's calls:
+	// the client's screen redraws only the cells that differ from a message
+	// still shown, so the words may not reach it whole.
 	before := read()
-	mark := c.Mark()
 	x, y = at("see", 1)
 	ctrlClick(x, y)
-	c.waitScreenAfter(h, mark, "No link here", 5*time.Second)
+	h.waitFor("no link said", 10*time.Second, func() bool {
+		for _, r := range h.records() {
+			if len(r.Args) > 0 && r.Args[len(r.Args)-1] == "No link here (Ctrl+click opens http and https links)" {
+				return true
+			}
+		}
+		return false
+	})
+	time.Sleep(300 * time.Millisecond)
 	if got := read(); got != before {
 		t.Errorf("a click beside a link opened %q", strings.TrimPrefix(got, before))
 	}

@@ -68,3 +68,7 @@ func binRunning(path string) bool {
 	out, _ := exec.Command("pgrep", "-f", "^"+regexp.QuoteMeta(path)).Output()
 	return len(strings.TrimSpace(string(out))) > 0
 }
+
+// fakeBrowser is an IMUX_BROWSE_COMMAND that writes each URL it is given
+// on a line of file (sh, the URL in $1).
+func fakeBrowser(file string) string { return "echo \"$1\" >> '" + file + "'" }

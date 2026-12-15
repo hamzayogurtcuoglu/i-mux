@@ -115,3 +115,9 @@ func binRunning(path string) bool {
 	}
 	return false
 }
+
+// fakeBrowser is an IMUX_BROWSE_COMMAND that writes each URL it is given
+// on a line of file (PowerShell, the URL quoted after the command).
+func fakeBrowser(file string) string {
+	return "Add-Content -LiteralPath '" + strings.ReplaceAll(file, "'", "''") + "' -Value"
+}
