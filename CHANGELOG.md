@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.113.0] - 2026-12-15
+
 ### Added
 
 - Ctrl+click a link in a pane to open it in your browser: a link the program marked, or an
