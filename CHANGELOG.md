@@ -16,6 +16,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ### Fixed
 
+- i-mux no longer freezes with pictures on screen (Browse on Google, the whole width of the
+  window): a frame of more than 1 MiB of pictures stopped the engine's output to that window for
+  good, so it kept its last screen and took no keys until it was closed. The engine now sends
+  such a frame in pieces; a terminal too slow for the pictures is drawn less often instead of
+  being cut off, and a window the engine does let go is always told why (T178.1).
+- Browse 0.4.1: Termium starts a second sooner in i-mux, which tells it the terminal shows sixel.
 - Browse 0.3.4 (`imux plugin update browse`): a picture's image takes the cells its edges cross
   where no text is drawn, so icons are sharp to their edges instead of ringed with half blocks;
   up to 12 pictures a page; it draws everything again when its pane is shown again (T176.4).

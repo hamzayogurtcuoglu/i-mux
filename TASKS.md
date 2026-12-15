@@ -1047,7 +1047,7 @@ The owner, after some minutes of Google in Browse 0.4.0 (Termium) in Windows Ter
 "i-mux froze, I could not press keys, I had to close it and open it again." No "too slow" was
 shown.
 
-- [ ] **T178.1 The engine draws a slow terminal less, and never leaves it frozen** · S ·
+- [x] **T178.1 The engine draws a slow terminal less, and never leaves it frozen** · S ·
   i-mux-core C12.21
   - Cause: a frame drawing several pictures (Google in Termium the whole width of the window:
     1.06 MB) is over the engine's 1 MiB frame; its write failed, the engine's writer for that
@@ -1062,6 +1062,10 @@ shown.
     (not detached); an ended client is always told why, and one that does not go within 5 s
     loses its connection. The same soak runs its whole length with the client attached. `make
     ci`.
+  - Status: done 2026-12-15 with i-mux-core 842e1c1 (C12.21). The soak again, 5 minutes on the
+    pinned engine: the client attached all along, 1,328 pictures (125 MB) drawn, the engine
+    answering in 3 ms (208 ms at most); before, nothing more reached the client after 15 s.
+    Browse 0.4.1 tells Termium the terminal's sixel, sparing its second of asking.
 
 ## M177: Browse is Termium (added 2026-12-14, at the owner's request)
 
