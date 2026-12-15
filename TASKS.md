@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-15. M0–M45 come first, in order; then the newer milestones, newest first
-> (M178 down to M40). See **What's next** for the open tasks in the order planned.
+> (M179 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-15)
 
@@ -1041,6 +1041,24 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M179: Agents and projects sorted with the mouse (added 2026-12-15, at the owner's request)
+
+The owner: "let the agents be sorted, with the mouse, or the projects too: press on one and drag
+it up or down; an agent only within its own project, projects among themselves". D205.
+
+- [ ] **T179.1 Drag an agent or a project to its place** · M · D205
+  - AC: in the sidebar, an agent row pressed and dragged up or down moves among its project's
+    agents, a project row (PROJECTS, or its row in AGENTS) among the projects with its agents
+    and worktrees, the list moving with the pointer; the order is set on release: agents by
+    `@imux_rank` (kept in snapshots, set again by Restore), projects in `state.json`'s
+    `project_order` by folder; a press that stays on its row is a click as before. Every
+    sidebar shows the new order at once. Tests: the order from ranks and `project_order`
+    (worktrees under their repository), a drag's moves and their limits (an agent kept in its
+    project, a worktree among its siblings), a click still a click, the snapshot's rank.
+  - Also: the snapshot's format lacked `pane_current_path` and `pane_start_command`, which
+    D150's terminals read (since T139.2): every terminal came back in the project's folder,
+    and a pane running a program the user started came back as a shell.
 
 ## M178: A slow terminal never freezes i-mux (added 2026-12-15, at the owner's report)
 
