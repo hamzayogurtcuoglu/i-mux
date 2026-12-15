@@ -2,16 +2,17 @@
 
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
-> Last updated 2026-12-14. M0–M45 come first, in order; then the newer milestones, newest first
+> Last updated 2026-12-15. M0–M45 come first, in order; then the newer milestones, newest first
 > (M178 down to M40). See **What's next** for the open tasks in the order planned.
 
-## What's next (updated 2026-12-14)
+## What's next (updated 2026-12-15)
 
 M172 (`imux keys`) is released in 0.106.0, with the Browse and Telegram plugins; M173's
 `in = "here"` in 0.107.0, with Browse 0.2.0 (an agent drives it); M174 (a plugin says how it
 is used, its icon on the rail) in 0.108.0; Browse's pictures as sixel (T173.4) in 0.109.0; M175
 (agents find Browse among their tools) in 0.110.0; M176 (Browse drawn right with sixel, its rail
-icon in the nerd theme) in 0.111.0, with Browse 0.3.3. The open tasks, in the order the owner and
+icon in the nerd theme) in 0.111.0, with Browse 0.3.3; M177 (Browse is Termium) with Browse
+0.4.0, and M178 (a slow terminal never freezes i-mux) in 0.111.1. The open tasks, in the order the owner and
 the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), a linked computer's

@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.111.1] - 2026-12-15
+
 ### Changed
 
 - Browse 0.4.0 (`imux plugin update browse`): Browse runs [Termium](https://github.com/codr1/termium),
