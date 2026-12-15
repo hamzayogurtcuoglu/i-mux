@@ -53,6 +53,7 @@ const (
 	OptApproved = "@imux_approved"    // pane: prompts i-mux answered since it was last looked at (D112)
 	OptTabAuto  = "@imux_tab_auto"    // window: the tab's name from its agent (tab bar)
 	OptTabState = "@imux_tab_state"   // window: the tab's state glyph with its style (tab bar)
+	OptRank     = "@imux_rank"        // pane: its place among its project's agents, from 1 (D205)
 )
 
 // TabName is a tab's name from its panes: the target pane's name (# escaped
@@ -116,6 +117,9 @@ type PaneRow struct {
 	// since the pane was last looked at.
 	Approved int
 	Target   bool
+	// Rank is the agent's place among its project's agents, as the user
+	// dragged it (OptRank, D205); 0 for none.
+	Rank int
 }
 
 // Display is the row's name: the user's name, else the agent's title, else
@@ -150,6 +154,7 @@ type ProjectRow struct {
 	// (D72).
 	Worktree bool
 	Name     string // directory name
+	Dir      string // its folder, which project_order names it by (D205)
 	Branch   string // "" outside git
 	Dirty    bool   // uncommitted changes
 	Current  bool
@@ -186,7 +191,8 @@ type Model struct {
 	Changed   int    // files with uncommitted changes
 	Git       bool
 	Changes   []ChangeRow
-	Projects  []ProjectRow // the current project first
+	Projects  []ProjectRow // in the user's order, then by name (D187, D205)
+	Moving    Move         // the row a drag moves now (D205), drawn on the selection's background
 	Panes     []PaneRow    // the current window's panes (also inside Projects)
 	Agents    []AgentRow
 	Target    string          // pane id actions apply to; "" when the window has none
@@ -265,9 +271,11 @@ const paneFormat = "#{pane_id}\t#{@imux_role}\t#{@imux_agent}\t#{@imux_label}\t#
 	// its window's editor used last (OPEN FILES, D142).
 	"\t#{" + editpane.OptFiles + "}\t#{?@imux_tab,#{@imux_tab},#{?@imux_tab_auto,#{@imux_tab_auto},#W}}\t#{" + editpane.OptEditor + "}" +
 	// A view of another computer (D167): kept for its window, not listed.
-	"\t#{@imux_peer}#{@imux_remote}"
+	"\t#{@imux_peer}#{@imux_remote}" +
+	// Its place among its project's agents (D205).
+	"\t#{" + OptRank + "}"
 
-const paneFields = 27
+const paneFields = 28
 
 // OptRenamePane and OptRename carry a rename through the command prompt:
 // the pane to name and the answer. A prompt's template turns "%1" into the
@@ -601,6 +609,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 			empty: r[1] == RoleEmpty, env: r[21], view: r[26] != "",
 		}
 		p.row.Approved, _ = strconv.Atoi(strings.TrimSpace(r[22]))
+		p.row.Rank, _ = strconv.Atoi(strings.TrimSpace(r[27]))
 		p.looked = p.active && r[19] != "" && r[19] != "0"
 		if p.cwd == "" {
 			p.cwd = r[8]
@@ -769,7 +778,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	for _, p := range all {
 		pr := bySession[p.session]
 		if pr == nil {
-			pr = &ProjectRow{Session: p.session, Name: filepath.Base(p.cwd), Current: p.session == win.Session}
+			pr = &ProjectRow{Session: p.session, Name: filepath.Base(p.cwd), Dir: p.cwd, Current: p.session == win.Session}
 			bySession[p.session] = pr
 			cwdOf[p.session] = p.cwd
 			order = append(order, p.session)
@@ -785,19 +794,20 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		// A project whose agents are all gone but its Editor tab's editor
 		// stays listed, as with the "No agents" pane (D143).
 		if bySession[e.session] == nil {
-			bySession[e.session] = &ProjectRow{Session: e.session, Name: filepath.Base(e.cwd), Current: e.session == win.Session}
+			bySession[e.session] = &ProjectRow{Session: e.session, Name: filepath.Base(e.cwd), Dir: e.cwd, Current: e.session == win.Session}
 			cwdOf[e.session] = e.cwd
 			order = append(order, e.session)
 		}
 	}
+	// In the user's order (D205), then by name.
+	place := projectPlaces(st.ProjectOrder)
 	sort.SliceStable(order, func(i, j int) bool {
-		a, b := bySession[order[i]], bySession[order[j]]
-		if a.Name != b.Name {
-			return a.Name < b.Name
-		}
-		return a.Session < b.Session
+		return projectBefore(bySession[order[i]], bySession[order[j]], place)
 	})
-	order = s.nestWorktrees(ctx, order, bySession, cwdOf)
+	order = s.nestWorktrees(ctx, order, bySession, cwdOf, place)
+	for _, pr := range bySession {
+		SortPanes(pr.Panes)
+	}
 	if ms, err := machine.Load(); err == nil {
 		for _, x := range ms {
 			m.Machines = append(m.Machines, MachineView{Name: x.Name, State: machine.ReadState(x.Name)})
@@ -1081,10 +1091,58 @@ func (s *Source) mainOf(ctx context.Context, dir string) string {
 	return m
 }
 
+// projectPlaces is each folder's place in the user's project order (D205).
+func projectPlaces(order []string) map[string]int {
+	place := make(map[string]int, len(order))
+	for i, dir := range order {
+		if d := filepath.Clean(dir); dir != "" {
+			if _, ok := place[d]; !ok {
+				place[d] = i
+			}
+		}
+	}
+	return place
+}
+
+// projectBefore orders projects: those the user placed first, in their
+// order (D205); then by name, then by session, so two of the same name
+// never swap (D187).
+func projectBefore(a, b *ProjectRow, place map[string]int) bool {
+	pa, oka := place[filepath.Clean(a.Dir)]
+	pb, okb := place[filepath.Clean(b.Dir)]
+	if a.Dir == "" {
+		oka = false
+	}
+	if b.Dir == "" {
+		okb = false
+	}
+	switch {
+	case oka && okb && pa != pb:
+		return pa < pb
+	case oka != okb:
+		return oka
+	case a.Name != b.Name:
+		return a.Name < b.Name
+	}
+	return a.Session < b.Session
+}
+
+// SortPanes orders a project's agents: those with a place first, in its
+// order (D205), then the others in their panes' order.
+func SortPanes(ps []PaneRow) {
+	sort.SliceStable(ps, func(i, j int) bool {
+		a, b := ps[i].Rank, ps[j].Rank
+		if a > 0 && b > 0 {
+			return a < b
+		}
+		return a > 0 && b <= 0
+	})
+}
+
 // nestWorktrees puts each project that is a linked worktree right under
 // its repository's project, when that is open (D72); the group of the
 // current project stays first.
-func (s *Source) nestWorktrees(ctx context.Context, order []string, rows map[string]*ProjectRow, cwdOf map[string]string) []string {
+func (s *Source) nestWorktrees(ctx context.Context, order []string, rows map[string]*ProjectRow, cwdOf map[string]string, place map[string]int) []string {
 	byDir := map[string]string{}
 	for _, name := range order {
 		byDir[filepath.Clean(cwdOf[name])] = name
@@ -1117,11 +1175,7 @@ func (s *Source) nestWorktrees(ctx context.Context, order []string, rows map[str
 	for _, r := range roots {
 		cs := children[r]
 		sort.SliceStable(cs, func(i, j int) bool {
-			a, b := rows[cs[i]], rows[cs[j]]
-			if a.Name != b.Name {
-				return a.Name < b.Name
-			}
-			return a.Session < b.Session
+			return projectBefore(rows[cs[i]], rows[cs[j]], place)
 		})
 		out = append(append(out, r), cs...)
 	}

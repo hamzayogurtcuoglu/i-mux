@@ -6,6 +6,19 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Sort the sidebar with the mouse: press an agent and drag it up or down to move it among its
+  project's agents, or drag a project (in PROJECTS, or its row in AGENTS) to move it, with its
+  agents, among the projects. The list moves as you drag; the order is set when you let go and
+  stays after i-mux restarts. A press that stays on its row is a click, as before (D205).
+
+### Fixed
+
+- Terminals brought back with a project open in the folder they were in, and a pane running a
+  program you started no longer comes back as a terminal: the snapshot never asked the engine for
+  either, since terminals came back (T179.1).
+
 ## [0.111.1] - 2026-12-15
 
 ### Changed

@@ -1047,7 +1047,7 @@ slow (about a second).
 The owner: "let the agents be sorted, with the mouse, or the projects too: press on one and drag
 it up or down; an agent only within its own project, projects among themselves". D205.
 
-- [ ] **T179.1 Drag an agent or a project to its place** · M · D205
+- [x] **T179.1 Drag an agent or a project to its place** · M · D205
   - AC: in the sidebar, an agent row pressed and dragged up or down moves among its project's
     agents, a project row (PROJECTS, or its row in AGENTS) among the projects with its agents
     and worktrees, the list moving with the pointer; the order is set on release: agents by
@@ -1059,6 +1059,15 @@ it up or down; an agent only within its own project, projects among themselves".
   - Also: the snapshot's format lacked `pane_current_path` and `pane_start_command`, which
     D150's terminals read (since T139.2): every terminal came back in the project's folder,
     and a pane running a program the user started came back as a shell.
+  - Status: done 2026-12-15. `Move` on the rows of PROJECTS and AGENTS, `moving` (the order
+    from the rows as they were when the drag began, so the list moving under the pointer does
+    not move the target), `setOrder` (`@imux_rank`, `project_order`), the order read in
+    `Gather` (`projectBefore`, `SortPanes`); the snapshot asks for the terminal's folder, its
+    start command and the rank. Unit tests: `TestDragAgentInItsProject`,
+    `TestPressWithoutDragClicks`, `TestDragProject`, `TestDragWorktreeAmongItsOwn`,
+    `TestOrderFromRanksAndPlaces`, `TestCaptureRestoreTerminals` (failed before the format
+    fix); e2e `TestSidebarDragToSort` (a real client's mouse: an agent and a project dragged, a
+    click still a click).
 
 ## M178: A slow terminal never freezes i-mux (added 2026-12-15, at the owner's report)
 

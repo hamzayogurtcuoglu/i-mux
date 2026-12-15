@@ -24,7 +24,7 @@ func TestNestWorktrees(t *testing.T) {
 		"other": {Name: "other"}, "r": {Name: "r"}, "wa": {Name: "a"}, "wb": {Name: "b", Current: true}, "x": {Name: "x"},
 	}
 	cwd := map[string]string{"other": "/other", "r": "/r", "wa": "/r.worktrees/a", "wb": "/r.worktrees/b", "x": "/gone.worktrees/x"}
-	got := s.nestWorktrees(context.Background(), []string{"wb", "other", "r", "wa", "x"}, rows, cwd)
+	got := s.nestWorktrees(context.Background(), []string{"wb", "other", "r", "wa", "x"}, rows, cwd, nil)
 	if strings.Join(got, " ") != "other r wa wb x" {
 		t.Errorf("order %v", got)
 	}

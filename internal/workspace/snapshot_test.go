@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -286,14 +287,15 @@ func TestCaptureRestoreTerminals(t *testing.T) {
 	dir := h.Project
 	sub := filepath.Join(dir, "web")
 	testutil.WriteFile(t, filepath.Join(sub, "x"), nil)
-	row := func(role, agent, name, path, start string) string {
-		return strings.Join([]string{dir, "0", "", "L0", "1", role, agent, name, "0", "", "", "", "", path, start}, "\t")
+	row := func(role, agent, name, path, start, rank string) string {
+		return strings.Join([]string{dir, "0", "", "L0", "1", role, agent, name, "0", "", "", "", "", path, start, rank}, "\t")
 	}
 	f.replies["list-panes"] = strings.Join([]string{
-		row("", "claude", "", dir, "/opt/imux/bin/imux __exec x"),
-		row("", "", "server", sub, ""),
-		row("", "", "", dir, "/opt/imux/bin/imux __view a.go"),
+		row("", "claude", "", dir, "/opt/imux/bin/imux __exec x", "2"),
+		row("", "", "server", sub, "", "1"),
+		row("", "", "", dir, "/opt/imux/bin/imux __view a.go", ""),
 	}, "\n") + "\n"
+	f.calls = nil
 	got, err := w.Capture(ctx)
 	if err != nil || len(got) != 1 || len(got[0].Tabs[0].Panes) != 3 {
 		t.Fatalf("capture %+v %v", got, err)
@@ -302,6 +304,21 @@ func TestCaptureRestoreTerminals(t *testing.T) {
 	if ps[0].Shell || !ps[1].Shell || ps[1].Dir != sub || ps[1].Name != "server" || ps[2].Shell {
 		t.Fatalf("panes %+v", ps)
 	}
+	if ps[0].Rank != 2 || ps[1].Rank != 1 || ps[2].Rank != 0 {
+		t.Errorf("ranks %d %d %d (D205)", ps[0].Rank, ps[1].Rank, ps[2].Rank)
+	}
+	// The engine is asked for the fields read (a terminal's folder and its
+	// start command were read but never asked for: every terminal came back
+	// in the project's folder).
+	format := ""
+	for _, c := range f.calls {
+		if slices.Contains(c, "list-panes") {
+			format = c[len(c)-1]
+		}
+	}
+	if fs := strings.Split(format, "\t"); len(fs) != 16 || fs[13] != "#{pane_current_path}" || fs[14] != "#{pane_start_command}" || fs[15] != "#{@imux_rank}" {
+		t.Errorf("format %q", format)
+	}
 
 	f.errs["has-session"] = "can't find session: x"
 	f.replies["new-session"] = "%7\n"
@@ -309,7 +326,7 @@ func TestCaptureRestoreTerminals(t *testing.T) {
 	f.replies["list-panes"] = ""
 	f.calls = nil
 	snap := &ProjectSnap{Dir: dir, Tabs: []TabSnap{{Panes: []PaneSnap{
-		{Agent: "claude"}, {Shell: true, Dir: sub, Name: "server"}, {Shell: true, Dir: filepath.Join(dir, "gone")},
+		{Agent: "claude"}, {Shell: true, Dir: sub, Name: "server", Rank: 1}, {Shell: true, Dir: filepath.Join(dir, "gone")},
 	}}}}
 	if _, err := w.Restore(ctx, nil, snap); err != nil {
 		t.Fatal(err)
@@ -323,6 +340,7 @@ func TestCaptureRestoreTerminals(t *testing.T) {
 		"split-window -h -t %7 -c " + sub + " -P -F #{pane_id}\n",
 		"split-window -h -t %7 -c " + dir + " -P -F #{pane_id}\n",
 		"set-option -p -t %8 @imux_name server",
+		"set-option -p -q -t %8 @imux_rank 1",
 	} {
 		if !strings.Contains(all+"\n", want) {
 			t.Errorf("no %q in:\n%s", want, all)

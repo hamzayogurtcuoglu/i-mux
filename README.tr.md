@@ -64,7 +64,8 @@ işin kaldığı yer. Yeniden anlatmak yok, kopyala-yapıştır yok.
   <tr>
     <td valign="top">
       <img src="docs/images/icons/robot.svg" width="16" alt=""> <b>Tüm agent'lar tek bakışta</b><br>
-      Bütün projeler ve agent'lar tek kenar panelde: çalışıyor, boşta ya da sizi bekliyor.
+      Bütün projeler ve agent'lar tek kenar panelde: çalışıyor, boşta ya da sizi bekliyor. Fareyle
+      sürükleyip istediğiniz sıraya koyun.
     </td>
     <td valign="top">
       <img src="docs/images/icons/history.svg" width="16" alt=""> <b>Sohbet geçmişi</b><br>

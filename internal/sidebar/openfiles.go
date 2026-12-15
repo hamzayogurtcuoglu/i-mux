@@ -3,6 +3,7 @@ package sidebar
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -383,17 +384,27 @@ func OpenFileMenuItems(self, client, ed, from string, slot engine.Slot) []string
 }
 
 // press is a file's row pressed (Files, OPEN FILES): it opens when the
-// button comes up, unless a drag carried the file out (D144).
+// button comes up, unless a drag carried the file out (D144); or an agent's
+// or a project's row (move): it acts when the button comes up, unless a drag
+// up or down moved it (moving, D205).
 type press struct {
 	a        Action
 	x, y     int
 	dragging bool
+	move     Move
+	moving   *moving
 }
 
-// released opens the file pressed, unless it was dragged.
-func (s *sidebar) released() {
+// released opens the file pressed, unless it was dragged; sets the order a
+// drag of an agent or a project gave.
+func (s *sidebar) released(ctx context.Context) {
 	p := s.press
 	s.press = nil
+	if p != nil && p.moving != nil {
+		s.setOrder(ctx, p.moving)
+		s.draw()
+		return
+	}
 	if p == nil || p.dragging {
 		return
 	}
@@ -407,6 +418,21 @@ func (s *sidebar) released() {
 // sidebar, and it does not open (D144).
 func (s *sidebar) dragFrom(ctx context.Context, x, y int) {
 	p := s.press
+	if p != nil && p.move.Session != "" {
+		// An agent or a project: up or down to another row moves it (D205).
+		if p.moving == nil && y == p.y {
+			return
+		}
+		if p.moving == nil {
+			p.moving = s.startMove(p.move)
+		}
+		before := p.moving.order
+		p.moving.dragTo(s.model, y)
+		if !slices.Equal(before, p.moving.order) || len(before) == 0 {
+			s.draw()
+		}
+		return
+	}
 	if p == nil || p.dragging || x == p.x && y == p.y {
 		return
 	}

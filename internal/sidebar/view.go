@@ -555,7 +555,7 @@ func withRail(content []Line, m Model, w, h int) []Line {
 				cells = append(cells, cc)
 			}
 		}
-		out = append(out, Line{Text: compose(cells, w), Cells: cells})
+		out = append(out, Line{Text: compose(cells, w), Cells: cells, Move: c.Move})
 	}
 	return out
 }

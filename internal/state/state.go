@@ -69,12 +69,15 @@ type State struct {
 	// LatestChecked when it asked (unix seconds).
 	Latest        string `json:"latest,omitempty"`
 	LatestChecked int64  `json:"latest_checked,omitempty"`
+	// ProjectOrder is the projects' folders in the order the user dragged
+	// them to in the sidebar (D205); projects it does not name follow.
+	ProjectOrder []string `json:"project_order,omitempty"`
 
 	extra map[string]json.RawMessage
 }
 
 // known lists the JSON keys of typed fields.
-var known = []string{"version", "limits", "bins", "notices", "bus_sends", "recent", "pinned", "names", "forks", "latest", "latest_checked"}
+var known = []string{"version", "limits", "bins", "notices", "bus_sends", "recent", "pinned", "names", "forks", "latest", "latest_checked", "project_order"}
 
 type plain State // no methods: avoids recursion
 

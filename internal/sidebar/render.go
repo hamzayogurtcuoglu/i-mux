@@ -109,6 +109,7 @@ type Line struct {
 	Text   string
 	Action Action
 	Cells  []Cell
+	Move   Move // what a drag of the row moves (D205)
 }
 
 // Cell is one button of a row: columns [X, X+W) of the line.
@@ -750,6 +751,25 @@ func fitMiddle(s string, w int) string {
 	return fit(string(r[:tail]), w-used) + string(r[tail:])
 }
 
+// onSelection reports whether mv is a row already on the selection's
+// background: the current project's in PROJECTS, the target agent's.
+func onSelection(m Model, mv Move) bool {
+	for _, pr := range m.Projects {
+		if pr.Session != mv.Session {
+			continue
+		}
+		if mv.Pane == "" {
+			return pr.Current && mv.Sec == SecProjects
+		}
+		for _, p := range pr.Panes {
+			if p.ID == mv.Pane {
+				return p.Target
+			}
+		}
+	}
+	return false
+}
+
 // top is the PROJECTS, AGENTS and SOURCE CONTROL sections (folded ones show
 // only their title). Without blanks there are no empty rows; collapse shows
 // the other projects' agents as one row each; maxChanges caps the file rows
@@ -769,9 +789,17 @@ func top(m Model, w int, blanks, collapse bool, maxChanges int, withChanges bool
 	}
 	out = append(out, header(SecProjects, i18n.T("sidebar.projects"), folded(SecProjects), count, w, Action{Kind: ActOpen}, m.icons()))
 	colors := projectColors(m.Projects)
+	// A row a drag moves (D205): on the selection's background while it moves.
+	moves := func(l Line, mv Move) Line {
+		l.Move = mv
+		if m.Moving.Session != "" && m.Moving == mv && !onSelection(m, mv) {
+			l.Text = withBg(l.Text)
+		}
+		return l
+	}
 	if !folded(SecProjects) {
 		for i, pr := range m.Projects {
-			out = append(out, projectRow(pr, w, m.Tick, colors[i]))
+			out = append(out, moves(projectRow(pr, w, m.Tick, colors[i]), Move{Sec: SecProjects, Session: pr.Session}))
 		}
 	}
 
@@ -783,7 +811,7 @@ func top(m Model, w int, blanks, collapse bool, maxChanges int, withChanges bool
 			if len(pr.Panes) == 0 {
 				if pr.Current {
 					// Its last agent was closed: the project stays.
-					out = append(out, groupRow(pr, w, m.Tick, colors[i], false), Line{
+					out = append(out, moves(groupRow(pr, w, m.Tick, colors[i], false), Move{Sec: SecAgents, Session: pr.Session}), Line{
 						Text:   muted + fit("   "+i18n.T("sidebar.no_agents_hint"), w) + reset,
 						Action: Action{Kind: ActNewAgent},
 					})
@@ -791,12 +819,12 @@ func top(m Model, w int, blanks, collapse bool, maxChanges int, withChanges bool
 				continue
 			}
 			fold := collapse && !pr.Current
-			out = append(out, groupRow(pr, w, m.Tick, colors[i], fold))
+			out = append(out, moves(groupRow(pr, w, m.Tick, colors[i], fold), Move{Sec: SecAgents, Session: pr.Session}))
 			if fold {
 				continue
 			}
 			for _, p := range pr.Panes {
-				out = append(out, agentRow(p, w, m.Now, m.Tick, projectFg(colors[i])))
+				out = append(out, moves(agentRow(p, w, m.Now, m.Tick, projectFg(colors[i])), Move{Sec: SecAgents, Session: pr.Session, Pane: p.ID}))
 			}
 		}
 	}

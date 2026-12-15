@@ -32,6 +32,9 @@ type PaneSnap struct {
 	// (D150). Restore starts a shell in Dir, the folder its shell was in.
 	Shell bool   `json:"shell,omitempty"`
 	Dir   string `json:"dir,omitempty"`
+	// Rank is its place among the project's agents, as the user dragged it
+	// (@imux_rank, D205); Restore sets it again.
+	Rank int `json:"rank,omitempty"`
 }
 
 // TabSnap is one saved tab (window).
@@ -120,7 +123,9 @@ func (s *Snapshots) Save() error {
 	return os.Rename(tmp, paths.WorkspaceFile())
 }
 
-const snapFormat = "#{session_path}\t#{window_index}\t#{@imux_tab}\t#{window_layout}\t#{window_active}\t#{@imux_role}\t#{@imux_agent}\t#{@imux_name}\t#{pane_dead}\t#{@imux_trail}\t#{@imux_env}\t#{" + editpane.OptFiles + "}\t#{" + editpane.OptEditorTab + "}"
+const snapFormat = "#{session_path}\t#{window_index}\t#{@imux_tab}\t#{window_layout}\t#{window_active}\t#{@imux_role}\t#{@imux_agent}\t#{@imux_name}\t#{pane_dead}\t#{@imux_trail}\t#{@imux_env}\t#{" + editpane.OptFiles + "}\t#{" + editpane.OptEditorTab + "}" +
+	// A terminal's folder and the command a pane was started with (D150), its place (D205).
+	"\t#{pane_current_path}\t#{pane_start_command}\t#{" + sidebar.OptRank + "}"
 
 // ServerID identifies the running engine server ("" when none runs).
 func (w *WS) ServerID(ctx context.Context) string {
@@ -140,7 +145,7 @@ func (w *WS) Capture(ctx context.Context) ([]ProjectSnap, error) {
 	var projects []ProjectSnap
 	byDir := map[string]int{}
 	tabOf := map[string]int{} // dir + window index → tab
-	for _, r := range engine.Rows(out, 15) {
+	for _, r := range engine.Rows(out, 16) {
 		dir := r[0]
 		pi, ok := byDir[dir]
 		if !ok {
@@ -181,6 +186,7 @@ func (w *WS) Capture(ctx context.Context) ([]ProjectSnap, error) {
 		}
 		tab.Order = append(tab.Order, "pane:"+strconv.Itoa(len(tab.Panes)))
 		ps := PaneSnap{Name: r[7], Env: r[10]}
+		ps.Rank, _ = strconv.Atoi(strings.TrimSpace(r[15]))
 		switch {
 		case r[8] == "1":
 		case r[6] != "":
@@ -353,6 +359,9 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 			}
 			if p.Name != "" {
 				_, _ = w.SetName(ctx, pane, p.Name)
+			}
+			if p.Rank > 0 {
+				_, _ = w.T.Run(ctx, engine.Cmd{"set-option", "-p", "-q", "-t", pane, sidebar.OptRank, strconv.Itoa(p.Rank)})
 			}
 		}
 		if first == "" {

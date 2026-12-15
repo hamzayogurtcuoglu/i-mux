@@ -58,7 +58,7 @@ type sidebar struct {
 
 	hx, hy     int    // the pointer (1-based; hx 0: not over the sidebar)
 	noTip      Item   // the button clicked last: no label for it until the pointer leaves it
-	press      *press // a file's row pressed, until the button comes up (D144)
+	press      *press // a file's, agent's or project's row pressed, until the button comes up (D144, D205)
 	px, py     int    // the motion report before it
 	moves      int    // motion reports so far (the way-out check's turn)
 	idle       chan int
@@ -442,6 +442,12 @@ func (s *sidebar) applyTheme(_ context.Context, w Window) {
 
 // draw renders the cached model.
 func (s *sidebar) draw() {
+	if p := s.press; p != nil && p.moving != nil {
+		// The list as the drag gives it (D205), for this frame.
+		projects := s.model.Projects
+		s.model = p.moving.apply(s.model)
+		defer func() { s.model.Projects, s.model.Moving = projects, Move{} }()
+	}
 	s.model.Selected, s.model.Tip, s.model.Commit = s.selected, "", s.box
 	s.find.Hot = s.hotRow()
 	s.model.Search = s.find
@@ -622,7 +628,7 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 		return
 	}
 	if ev.Kind == EvRelease {
-		s.released()
+		s.released(ctx)
 		return
 	}
 	if ev.Kind == EvMove {
@@ -792,6 +798,12 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 			// A file opens when the button comes up: a drag carries it
 			// out of the sidebar instead (D144).
 			s.press = &press{a: a, x: ev.X, y: ev.Y}
+			return
+		}
+		if mv := s.screen.Lines[row].Move; ev.X > railW && movable(mv, a) {
+			// An agent or a project acts when the button comes up: a drag
+			// up or down moves it instead (D205).
+			s.press = &press{a: a, x: ev.X, y: ev.Y, move: mv}
 			return
 		}
 		s.press = nil

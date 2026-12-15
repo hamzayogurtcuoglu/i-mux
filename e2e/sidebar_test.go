@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -496,4 +497,98 @@ func TestClaudeStatusline(t *testing.T) {
 	if b := h.readFile(strings.TrimPrefix(argv[0], "--settings=")); !strings.Contains(b, "__statusline claude") {
 		t.Fatalf("settings %s", b)
 	}
+}
+
+// TestSidebarDragToSort (D205, T179.1): an agent's row dragged onto another
+// agent of its project takes its place, kept as its pane's @imux_rank; a
+// project's row dragged in PROJECTS takes the place of the one it is
+// dropped on, kept in state.json by folder; a press that stays on its row
+// is still a click.
+func TestSidebarDragToSort(t *testing.T) {
+	h := newH(t, sidebarConfig)
+	agentPane, bar := h.startWithSidebar()
+	h.run("claude", 1)
+	h.mustImux("split", "codex", "-h", "--pane", agentPane)
+	h.run("codex", 1)
+	dir := filepath.Join(t.TempDir(), "zeta")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h.mustImux("open", "-d", dir)
+	h.run("claude", 2)
+	c, _ := h.attach(160, 45)
+	first := strings.TrimSpace(h.paneOpt(agentPane, "#{session_name}"))
+	h.mustEngine("switch-client", "-t", first)
+	c.waitScreen(h, "AGENTS", 10*time.Second)
+
+	drag := func(x, y0, y1 int) {
+		c.Write(sgrMouse(0, x, y0, 'M'))
+		time.Sleep(30 * time.Millisecond)
+		for y := y0; y != y1; {
+			if y < y1 {
+				y++
+			} else {
+				y--
+			}
+			c.Write(sgrMouse(32, x, y, 'M'))
+			time.Sleep(30 * time.Millisecond)
+		}
+		c.Write(sgrMouse(0, x, y1, 'm'))
+	}
+	codex := ""
+	for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id} #{@imux_agent}"), "\n") {
+		if f := strings.Fields(l); len(f) == 2 && f[1] == "codex" {
+			codex = f[0]
+		}
+	}
+	x, yCodex := h.rowOf(bar, "◎  Codex")
+	_, yClaude := h.rowOf(bar, "✻  Claude")
+	if yCodex < yClaude {
+		t.Fatalf("Codex already above Claude: %d %d", yCodex, yClaude)
+	}
+	drag(x, yCodex, yClaude)
+	h.waitFor("Codex above Claude", 5*time.Second, func() bool {
+		_, a := h.rowOf(bar, "◎  Codex")
+		_, b := h.rowOf(bar, "✻  Claude")
+		return a < b
+	})
+	h.waitFor("the ranks set", 5*time.Second, func() bool { return strings.TrimSpace(h.paneOpt(codex, "#{@imux_rank}")) == "1" })
+	if got := strings.TrimSpace(h.paneOpt(agentPane, "#{@imux_rank}")); got != "2" {
+		t.Errorf("claude's rank %q", got)
+	}
+	if got := strings.TrimSpace(h.mustEngine("list-clients", "-F", "#{client_session}")); got != first {
+		t.Fatalf("the drag switched to %s", got)
+	}
+
+	// PROJECTS: zeta (after the first project by name) dragged onto it.
+	_, yFirst := h.rowOf(bar, filepath.Base(h.Homes.Project))
+	xb, yBeta := h.rowOf(bar, "zeta")
+	if yBeta < yFirst {
+		t.Fatalf("zeta already first: %d %d", yBeta, yFirst)
+	}
+	drag(xb, yBeta, yFirst)
+	h.waitFor("zeta first", 5*time.Second, func() bool {
+		_, a := h.rowOf(bar, "zeta")
+		_, b := h.rowOf(bar, filepath.Base(h.Homes.Project))
+		return a < b
+	})
+	// Saved on release (the list moves with the pointer before).
+	h.waitFor("project_order saved", 5*time.Second, func() bool {
+		var st struct {
+			Order []string `json:"project_order"`
+		}
+		b, _ := os.ReadFile(filepath.Join(h.Homes.Imux, "state.json"))
+		return json.Unmarshal(b, &st) == nil && len(st.Order) == 2 &&
+			filepath.Base(st.Order[0]) == "zeta" && filepath.Base(st.Order[1]) == filepath.Base(h.Homes.Project)
+	})
+	if got := strings.TrimSpace(h.mustEngine("list-clients", "-F", "#{client_session}")); got != first {
+		t.Fatalf("the drag switched to %s", got)
+	}
+
+	// A press that stays on its row: a click on release.
+	_, yBeta = h.rowOf(bar, "zeta")
+	c.Click(0, xb, yBeta)
+	h.waitFor("the client in zeta", 5*time.Second, func() bool {
+		return strings.TrimSpace(h.mustEngine("list-clients", "-F", "#{client_session}")) != first
+	})
 }

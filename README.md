@@ -64,7 +64,8 @@ and where the work stopped. No re-explaining, no copy-paste.
   <tr>
     <td valign="top">
       <img src="docs/images/icons/robot.svg" width="16" alt=""> <b>Every agent at a glance</b><br>
-      All projects and agents in one sidebar: working, idle, or waiting for you.
+      All projects and agents in one sidebar: working, idle, or waiting for you. Drag them into
+      your own order.
     </td>
     <td valign="top">
       <img src="docs/images/icons/history.svg" width="16" alt=""> <b>Session history</b><br>
