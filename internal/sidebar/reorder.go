@@ -296,10 +296,13 @@ func (s *sidebar) setOrder(ctx context.Context, mv *moving) {
 // are not open, in their order (a project opened again later goes back
 // among those).
 func ProjectOrder(open, saved []string) []string {
-	out := slices.Clone(open)
+	out := make([]string, 0, len(open)+len(saved))
 	seen := map[string]bool{}
 	for _, d := range open {
-		seen[d] = true
+		if d = filepath.Clean(d); !seen[d] {
+			seen[d] = true
+			out = append(out, d)
+		}
 	}
 	for _, d := range saved {
 		if d = filepath.Clean(d); !seen[d] {

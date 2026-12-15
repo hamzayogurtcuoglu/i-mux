@@ -248,7 +248,8 @@ func TestOrderFromRanksAndPlaces(t *testing.T) {
 	if !slices.Equal(names, []string{"zeta", "api", "alpha", "beta"}) {
 		t.Errorf("projects %v", names)
 	}
-	if got := ProjectOrder([]string{"/b", "/a"}, []string{"/a", "/c", "/b/"}); !slices.Equal(got, []string{"/b", "/a", "/c"}) {
+	c := filepath.Clean
+	if got := ProjectOrder([]string{"/b", "/a"}, []string{"/a", "/c", "/b/"}); !slices.Equal(got, []string{c("/b"), c("/a"), c("/c")}) {
 		t.Errorf("saved order %v", got)
 	}
 }
