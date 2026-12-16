@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-16. M0–M45 come first, in order; then the newer milestones, newest first
-> (M181 down to M40). See **What's next** for the open tasks in the order planned.
+> (M182 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-15)
 
@@ -1042,6 +1042,19 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M182: An agent's own title names it until the user does (added 2026-12-16, at the owner's request)
+
+The owner: "the agent names itself while we write; here it stays Claude; if we rename it, that
+name must stay whatever happens". D208.
+
+- [ ] **T182.1 The agent's title over i-mux's default names; History lists Claude Code's title** · S · D208
+  - AC: a row whose name is the agent's name with ⑂ marks and a number ("Claude ⑂", "Claude ⑂ 2")
+    shows the agent's title with ⑂ when it has one, else that name; any other name the user
+    gave is shown as it is, whatever the title. History: the user's name, else Claude Code's
+    `custom-title`, else its latest `ai-title`, else the first request. Tests: `Display` for
+    user names, default names, no title; the default-name check; Claude Code's title from a
+    synthetic file (custom over ai, the latest ai, none); History's order.
 
 ## M181: Ctrl+Z never closes an agent (added 2026-12-16, at the owner's request)
 
