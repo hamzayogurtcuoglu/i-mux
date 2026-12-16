@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.113.2] - 2026-12-16
+
 ### Fixed
 
 - An agent's row shows the title the agent gives its conversation (Claude Code's, the one
