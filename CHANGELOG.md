@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.113.1] - 2026-12-16
+
 ### Fixed
 
 - Ctrl+Z in an agent's pane no longer leaves the agent stuck as if closed. Claude Code and
