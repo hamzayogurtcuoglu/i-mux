@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.113.3] - 2026-12-16
+
 ### Fixed
 
 - On the phone, a swipe scrolls an agent's conversation in Claude Code's fullscreen renderer,
