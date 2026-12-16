@@ -6,6 +6,14 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- An agent's row shows the title the agent gives its conversation (Claude Code's, the one
+  `claude --resume` lists) until you rename it; a name you give stays whatever the agent does.
+  A fork of an agent you never named stayed "Claude ⑂" for good; it now shows the fork's own
+  title with ⑂. History lists a conversation by your name, else Claude Code's title (its
+  `/rename` first), else its first request (D208).
+
 ## [0.113.1] - 2026-12-16
 
 ### Fixed

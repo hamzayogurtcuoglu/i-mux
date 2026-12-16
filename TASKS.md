@@ -1048,13 +1048,16 @@ slow (about a second).
 The owner: "the agent names itself while we write; here it stays Claude; if we rename it, that
 name must stay whatever happens". D208.
 
-- [ ] **T182.1 The agent's title over i-mux's default names; History lists Claude Code's title** · S · D208
+- [x] **T182.1 The agent's title over i-mux's default names; History lists Claude Code's title** · S · D208
   - AC: a row whose name is the agent's name with ⑂ marks and a number ("Claude ⑂", "Claude ⑂ 2")
     shows the agent's title with ⑂ when it has one, else that name; any other name the user
     gave is shown as it is, whatever the title. History: the user's name, else Claude Code's
     `custom-title`, else its latest `ai-title`, else the first request. Tests: `Display` for
     user names, default names, no title; the default-name check; Claude Code's title from a
     synthetic file (custom over ai, the latest ai, none); History's order.
+  - Status: done 2026-12-16. `sidebar.DefaultName` and `PaneRow.Display`; `session.Titler`,
+    Claude Code's `Title` (64 KiB of the head, 256 KiB of the tail), `Finder.Title`; History in
+    `WS.History`. The phone and notifications still name an agent by the user's name or its CLI.
 
 ## M181: Ctrl+Z never closes an agent (added 2026-12-16, at the owner's request)
 

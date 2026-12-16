@@ -279,6 +279,13 @@ type Previewer interface {
 	Preview(ctx context.Context, ref Ref) (string, error)
 }
 
+// Titler is implemented by providers whose agent gives a conversation a
+// title of its own (D208): the one its own resume list shows; "" when it
+// has none yet.
+type Titler interface {
+	Title(ctx context.Context, ref Ref) (string, error)
+}
+
 // FirstUserText returns the first user message of s that is not a handoff,
 // or the chained handoff's original request.
 func (s *Session) FirstUserText() string {

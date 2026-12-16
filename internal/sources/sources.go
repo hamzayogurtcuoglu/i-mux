@@ -175,6 +175,17 @@ func (f *Finder) Preview(ctx context.Context, ref session.Ref) string {
 	return ""
 }
 
+// Title is the title the conversation's agent gave it (D208), "" when it
+// gave none or its agent gives none.
+func (f *Finder) Title(ctx context.Context, ref session.Ref) string {
+	if tl, ok := f.Provider(ref.Agent).(session.Titler); ok {
+		if s, err := tl.Title(ctx, ref); err == nil {
+			return s
+		}
+	}
+	return ""
+}
+
 // BuildRequest describes a handoff to build.
 type BuildRequest struct {
 	Sources []*session.Session // oldest first

@@ -4,6 +4,7 @@ package claude
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -598,4 +599,50 @@ func (p *Provider) Preview(ctx context.Context, ref session.Ref) (string, error)
 	}
 	ps.finish()
 	return ps.s.FirstUserText(), nil
+}
+
+// How much of a file's head and tail Title reads: Claude Code writes its
+// ai-title again every few turns, so the tail has the latest; a custom-title
+// may be anywhere, and one in the middle of a long file is missed (the
+// ai-title stands in). History reads up to HistoryLimit files.
+const (
+	titleHead = 64 << 10
+	titleTail = 256 << 10
+)
+
+// Title implements session.Titler (D208): the name the user gave the
+// conversation in Claude Code (/rename, a custom-title record), else the
+// latest title Claude Code gave it (ai-title), as its resume list shows.
+func (p *Provider) Title(ctx context.Context, ref session.Ref) (string, error) {
+	var custom, ai string
+	_, err := jsonl.Read(ref.Path, jsonl.Options{HeadBytes: titleHead, TailBytes: titleTail}, func(line []byte, _ int64) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if !bytes.Contains(line, []byte(`-title"`)) {
+			return nil
+		}
+		var r struct {
+			Type        string `json:"type"`
+			CustomTitle string `json:"customTitle"`
+			AITitle     string `json:"aiTitle"`
+		}
+		if json.Unmarshal(line, &r) != nil {
+			return nil
+		}
+		switch {
+		case r.Type == "custom-title" && strings.TrimSpace(r.CustomTitle) != "":
+			custom = strings.TrimSpace(r.CustomTitle)
+		case r.Type == "ai-title" && strings.TrimSpace(r.AITitle) != "":
+			ai = strings.TrimSpace(r.AITitle)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	if custom != "" {
+		return custom, nil
+	}
+	return ai, nil
 }

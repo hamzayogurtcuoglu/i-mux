@@ -354,3 +354,43 @@ func FuzzClaudeLoad(f *testing.F) {
 		_, _ = New(session.Env{Home: dir}).Load(context.Background(), session.Ref{Path: p}, session.LoadOptions{})
 	})
 }
+
+// TestTitle (D208): the conversation's own name in Claude Code over its
+// latest ai-title; none before Claude Code gives one.
+func TestTitle(t *testing.T) {
+	h := testutil.Isolate(t)
+	title := func(b *lb) string {
+		t.Helper()
+		got, err := New(session.Env{}).(*Provider).Title(context.Background(), b.write(t, h))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	b := newLB(h.Project)
+	b.user("fix the bug")
+	if got := title(b); got != "" {
+		t.Errorf("no title yet: %q", got)
+	}
+	b.raw(`{"type":"ai-title","aiTitle":"Fix the bug","sessionId":"s"}`)
+	b.asst("m1", text("ok"))
+	b.raw(`{"type":"ai-title","aiTitle":"Fix the login bug","sessionId":"s"}`)
+	if got := title(b); got != "Fix the login bug" {
+		t.Errorf("the latest ai-title: %q", got)
+	}
+	b.raw(`{"type":"custom-title","customTitle":"  login  ","sessionId":"s"}`)
+	b.raw(`{"type":"ai-title","aiTitle":"Later","sessionId":"s"}`)
+	if got := title(b); got != "login" {
+		t.Errorf("the custom title: %q", got)
+	}
+	b = newLB(h.Project)
+	b.user("start")
+	b.raw(`{"type":"ai-title","aiTitle":"Early","sessionId":"s"}`)
+	for i := 0; i < 3000; i++ {
+		b.asst(fmt.Sprintf("m%d", i), text(strings.Repeat("z", 200)))
+	}
+	b.raw(`{"type":"ai-title","aiTitle":"Late","sessionId":"s"}`)
+	if got := title(b); got != "Late" {
+		t.Errorf("a long file's latest: %q", got)
+	}
+}

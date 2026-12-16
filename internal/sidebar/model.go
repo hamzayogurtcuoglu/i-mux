@@ -123,9 +123,12 @@ type PaneRow struct {
 }
 
 // Display is the row's name: the user's name, else the agent's title, else
-// the agent (or "Shell").
+// the agent (or "Shell"). A name i-mux gave a fork ("Claude ⑂ 2", D208) is
+// not the user's: the agent's title shows, with the mark.
 func (p PaneRow) Display(shell string) string {
 	switch {
+	case p.Name != "" && p.Title != "" && DefaultName(p.Name, p.Agent):
+		return p.Title + " " + forkMark
 	case p.Name != "":
 		return p.Name
 	case p.Title != "":
@@ -134,6 +137,31 @@ func (p PaneRow) Display(shell string) string {
 		return shell
 	}
 	return session.ShortName(p.Agent)
+}
+
+// forkMark is workspace.ForkMark, the mark of a fork's name (D154).
+const forkMark = "⑂"
+
+// DefaultName reports whether name is one i-mux gives a fork of an agent
+// the user never named (D154, D208): agent's name followed by ⑂ marks and
+// the number D149 adds ("Claude ⑂", "Claude ⑂ 2", "Claude ⑂ ⑂"), never a
+// name the user typed otherwise.
+func DefaultName(name string, agent session.AgentID) bool {
+	if agent == "" {
+		return false
+	}
+	f := strings.Fields(name)
+	marks := 0
+	for len(f) > 1 {
+		last := f[len(f)-1]
+		if last == forkMark {
+			marks++
+		} else if _, err := strconv.Atoi(last); err != nil {
+			break
+		}
+		f = f[:len(f)-1]
+	}
+	return marks > 0 && len(f) == 1 && strings.EqualFold(f[0], session.ShortName(agent))
 }
 
 // MachineView is another computer as the sidebar shows it (D73): its name

@@ -15,6 +15,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/textfmt"
 )
@@ -182,7 +183,17 @@ func (w *WS) History(ctx context.Context, f *sources.Finder, cwd string) []Histo
 			return
 		}
 		seen[r.Key()] = true
+		// The user's name, else the agent's own title, else the first
+		// request (D208). A name i-mux gave a fork is not the user's.
 		title := names[r.Key()]
+		if sidebar.DefaultName(title, r.Agent) {
+			if own := clean.OneLine(f.Title(ctx, r), 200); own != "" {
+				title = own
+			}
+		}
+		if title == "" {
+			title = clean.OneLine(f.Title(ctx, r), 200)
+		}
 		if title == "" {
 			title = clean.OneLine(pastedRe.ReplaceAllString(f.Preview(ctx, r), " "), 200)
 		}
