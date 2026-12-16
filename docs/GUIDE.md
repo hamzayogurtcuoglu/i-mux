@@ -342,7 +342,9 @@ COMPUTERS**, the computers you reach over SSH ([Keys](#keys)).
    a readable size (A− / A+ change it; a double tap shows the whole screen instead, and back).
    When it asks something, its answers show as large buttons; **⌨ Keys and message** opens the
    keys (↵, Ctrl+C, Esc, arrows …) and the box that sends a message. Swipe left or right for the
-   next agent.
+   next agent. Swipe up or down to scroll back: in Claude Code's fullscreen renderer (and other
+   full-screen programs) the swipe pages the program itself, and ↓ takes Claude Code back to its
+   latest message.
 3. **⋯** next to an agent (or at the top of its screen) continues it in another CLI, renames it
    or closes it; **+** on a project opens a new agent of the CLI you pick, as the sidebar would.
    **🔑 Environment** in an agent's or a terminal's **⋯** gives it one of your computer's

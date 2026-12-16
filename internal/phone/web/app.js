@@ -222,6 +222,7 @@ function saved() {
   try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; }
 }
 let me = saved(); // {id, key, computer, many, v}
+let altSwipe = null, altUp = false, altWheel = 0; // a swipe on the alternate screen (D209)
 function keep() { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch {} }
 function stored(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
 
@@ -841,6 +842,7 @@ function openAgent(p, a) {
   if (bannerPane === a.pane) hideBanner();
   const first = !watching;
   watching = { pane: a.pane };
+  altUp = false;
   lines = 0;
   lastText = drawn = "";
   expanded = false;
@@ -1034,9 +1036,57 @@ function renderScreen(sc) {
 $("#screen-wrap").addEventListener("scroll", () => {
   const w = $("#screen-wrap");
   stick = w.scrollTop + w.clientHeight >= w.scrollHeight - 24;
-  $("#bottom").hidden = stick;
+  $("#bottom").hidden = stick && !altUp;
 }, { passive: true });
-$("#bottom").onclick = () => { const w = $("#screen-wrap"); stick = true; w.scrollTop = w.scrollHeight; };
+$("#bottom").onclick = () => {
+  const w = $("#screen-wrap");
+  if (altUp) { altUp = false; $("#bottom").hidden = stick; tap(); send({ keys: ["C-End"] }); }
+  stick = true;
+  w.scrollTop = w.scrollHeight;
+};
+
+// --- D209: a swipe scrolls a program on the alternate screen ----------------
+// There the engine keeps no scrollback (Claude Code's fullscreen renderer):
+// past the view's own edge, a swipe sends PgUp / PgDn, one per quarter of the
+// screen, and the program scrolls itself. altUp: Claude Code was scrolled up,
+// and the ↓ button takes it back to its latest message.
+function altOn() { return !!(lastScreen && lastScreen.alt && watching); }
+function altClaude() { const x = watching && find(watching.pane); return !!(x && x.a.cli === "claude"); }
+function altPage(down, n) {
+  if (n <= 0) return;
+  if (!down && altClaude()) { altUp = true; $("#bottom").hidden = false; }
+  send({ keys: new Array(Math.min(n, 8)).fill(down ? "NPage" : "PPage") });
+}
+// altEdge: the view cannot scroll further that way (dy > 0: the finger goes
+// down, toward earlier lines).
+function altEdge(dy) {
+  const w = $("#screen-wrap");
+  return dy > 0 ? w.scrollTop <= 0 : w.scrollTop + w.clientHeight >= w.scrollHeight - 2;
+}
+$("#screen-wrap").addEventListener("touchstart", (e) => {
+  altSwipe = altOn() && e.touches.length === 1 ? { y: e.touches[0].clientY, sent: 0 } : null;
+}, { passive: true });
+$("#screen-wrap").addEventListener("touchmove", (e) => {
+  if (!altSwipe || e.touches.length !== 1 || selecting()) return;
+  const y = e.touches[0].clientY;
+  const dy = y - altSwipe.y;
+  if (!altEdge(dy)) { altSwipe = { y, sent: 0 }; return; }
+  const step = Math.max(40, $("#screen-wrap").clientHeight / 4);
+  const n = Math.trunc(dy / step);
+  if (n === altSwipe.sent) return;
+  const more = n - altSwipe.sent;
+  altSwipe.sent = n;
+  altPage(more < 0, Math.abs(more));
+}, { passive: true });
+$("#screen-wrap").addEventListener("touchend", () => { altSwipe = null; }, { passive: true });
+$("#screen-wrap").addEventListener("wheel", (e) => {
+  if (!altOn() || !altEdge(-e.deltaY)) { altWheel = 0; return; }
+  altWheel += e.deltaY;
+  const n = Math.trunc(altWheel / 120);
+  if (!n) return;
+  altWheel -= n * 120;
+  altPage(n > 0, Math.abs(n));
+}, { passive: true });
 function rescale(by) {
   tap();
   scale = Math.min(2.5, Math.max(0.5, Math.round(scale * by * 100) / 100));

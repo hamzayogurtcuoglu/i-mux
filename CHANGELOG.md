@@ -6,6 +6,14 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- On the phone, a swipe scrolls an agent's conversation in Claude Code's fullscreen renderer,
+  which i-mux starts by default: it draws on the alternate screen, where nothing is kept to
+  scroll back to, so a swipe moved nothing, while `claude` typed in a terminal scrolled. Past
+  the screen's edge a swipe (or a wheel on a computer) now sends Page Up / Page Down to the
+  program, and ↓ takes Claude Code back to its latest message (D209).
+
 ## [0.113.2] - 2026-12-16
 
 ### Fixed

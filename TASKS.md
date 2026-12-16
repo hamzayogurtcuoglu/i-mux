@@ -1048,12 +1048,16 @@ slow (about a second).
 The owner: "on the phone, Claude opened in a terminal scrolls; an agent i-mux created does not".
 D209.
 
-- [ ] **T183.1 Swipe to PgUp/PgDn on the alternate screen** · S · D209
+- [x] **T183.1 Swipe to PgUp/PgDn on the alternate screen** · S · D209
   - AC: the phone's screen carries `alt` (`#{alternate_on}`); there a vertical swipe (or a
     wheel) past the view's edge sends `PPage` / `NPage`, one per quarter of the screen's
     height; after scrolling up in Claude Code the ↓ button sends `C-End`; on the normal
     screen nothing changes. Tests: the engine's screen says `alt` for a pane on the alternate
     screen and not for another (e2e); `C-End` is a key the phone may send.
+  - Status: done 2026-12-16. `Screen.Alt` from `#{alternate_on}`; `phone.Keys["C-End"]`; in
+    `app.js` the swipe (touchmove past the view's edge) and wheel handlers send `PPage`/`NPage`,
+    at most eight at once, and `altUp` turns ↓ into `C-End` for Claude Code. The page's
+    handlers were not run in a browser here; the e2e test covers the flag and the keys.
 
 ## M182: An agent's own title names it until the user does (added 2026-12-16, at the owner's request)
 

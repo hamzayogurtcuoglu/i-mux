@@ -116,6 +116,9 @@ type Screen struct {
 	CursorX int  `json:"cx,omitempty"`
 	CursorY int  `json:"cy,omitempty"`
 	Cursor  bool `json:"cursor,omitempty"`
+	// Alt: the pane is on the alternate screen (D209), where the engine
+	// keeps no scrollback; a swipe scrolls the program itself there.
+	Alt bool `json:"alt,omitempty"`
 }
 
 // Engine is what the server needs of the workspace; tests replace it.
@@ -174,6 +177,8 @@ var Keys = map[string]string{
 	"y": "y", "n": "n", "BTab": "BTab",
 	// A computer's keyboard typing into the pane (D157).
 	"Home": "Home", "End": "End", "PPage": "PPage", "NPage": "NPage", "DC": "DC",
+	// Back to Claude Code's latest message after a swipe scrolled it (D209).
+	"C-End": "C-End",
 }
 
 func init() {
