@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-16. M0–M45 come first, in order; then the newer milestones, newest first
-> (M182 down to M40). See **What's next** for the open tasks in the order planned.
+> (M183 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-15)
 
@@ -1042,6 +1042,18 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M183: A swipe scrolls a full-screen agent on the phone (added 2026-12-16, at the owner's request)
+
+The owner: "on the phone, Claude opened in a terminal scrolls; an agent i-mux created does not".
+D209.
+
+- [ ] **T183.1 Swipe to PgUp/PgDn on the alternate screen** · S · D209
+  - AC: the phone's screen carries `alt` (`#{alternate_on}`); there a vertical swipe (or a
+    wheel) past the view's edge sends `PPage` / `NPage`, one per quarter of the screen's
+    height; after scrolling up in Claude Code the ↓ button sends `C-End`; on the normal
+    screen nothing changes. Tests: the engine's screen says `alt` for a pane on the alternate
+    screen and not for another (e2e); `C-End` is a key the phone may send.
 
 ## M182: An agent's own title names it until the user does (added 2026-12-16, at the owner's request)
 
