@@ -6,6 +6,14 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Ctrl+Z in an agent's pane no longer leaves the agent stuck as if closed. Claude Code and
+  OpenCode suspend themselves on Ctrl+Z and wait for `fg`, but an agent's pane has no shell to
+  run it. Now Ctrl+Z is Claude Code's undo there (the last edit of your message taken back);
+  another agent gets nothing, and the status line says why. In a shell pane Ctrl+Z works as
+  before (D207).
+
 ## [0.113.0] - 2026-12-15
 
 ### Added

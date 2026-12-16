@@ -827,6 +827,7 @@ var tr = map[string]string{
 	"sidebar.no_git":                   "Git deposu değil",
 	"sidebar.more_files":               "+%d dosya daha…",
 	"sidebar.no_changes":               "Değişiklik yok",
+	"key.no_suspend":                   "Ctrl+Z bu agent'ı askıya alırdı ve burada onu geri getirecek kabuk yok: i-mux çalışır bıraktı",
 	"link.none":                        "Burada link yok (Ctrl+tık http ve https linklerini açar)",
 	"link.opening":                     "Açılıyor: %s",
 	"link.failed":                      "%s açılamadı: tarayıcı bulunamadı",

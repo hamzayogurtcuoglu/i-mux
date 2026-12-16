@@ -826,6 +826,7 @@ var en = map[string]string{
 	"sidebar.no_git":                   "Not a git repository",
 	"sidebar.more_files":               "+%d more files…",
 	"sidebar.no_changes":               "No changes",
+	"key.no_suspend":                   "Ctrl+Z would suspend this agent, with no shell here to bring it back: i-mux kept it running",
 	"link.none":                        "No link here (Ctrl+click opens http and https links)",
 	"link.opening":                     "Opening %s",
 	"link.failed":                      "Could not open %s: no browser found",

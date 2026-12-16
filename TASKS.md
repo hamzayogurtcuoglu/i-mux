@@ -1047,12 +1047,16 @@ slow (about a second).
 
 The owner: "when I press Ctrl+Z or Ctrl+Y the agent closes; can you fix it?" D207.
 
-- [ ] **T181.1 Ctrl+Z in an agent's pane: undo in Claude Code, nothing elsewhere** · XS · D207
+- [x] **T181.1 Ctrl+Z in an agent's pane: undo in Claude Code, nothing elsewhere** · XS · D207
   - AC: in a pane with `@imux_agent` set, Ctrl+Z sends `C-_` to Claude Code and nothing to
     another agent (the status line says Ctrl+Z would suspend it); in a shell pane, and the
     shell an agent exited to, Ctrl+Z goes on. Tests: the generated config's binding and
     `@imux_keys`; e2e: a fake agent's pane gets `\x1f` for claude and no `\x1a`, a shell pane
     gets `\x1a`.
+  - Status: done 2026-12-16. `bind -n C-z` in the generated config: `send-keys C-_` where
+    `@imux_agent` is `claude`, `display-message` where another agent runs, `send-keys C-z`
+    elsewhere; "root C-z" in `@imux_keys`. The e2e test's pane is `stty raw; dd` with
+    `@imux_agent` set by hand (skipped on Windows: sh).
 
 ## M180: Ctrl+click opens a link (added 2026-12-15, at the owner's request)
 

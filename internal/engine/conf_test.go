@@ -70,6 +70,11 @@ func TestGenerateConfOptions(t *testing.T) {
 			t.Errorf("missing %q", want)
 		}
 	}
+	// Ctrl+Z never suspends an agent (D207): Claude Code's undo, a word for another agent, the
+	// key itself in any other pane.
+	if want := "bind -n C-z if -F '#{==:#{@imux_agent},claude}' { send-keys C-_ } { if -F '#{@imux_agent}' { display-message "; !strings.Contains(got, want) || !strings.Contains(got, "{ send-keys C-z } }") {
+		t.Errorf("no Ctrl+Z binding for agents")
+	}
 	// The user's local config is sourced last.
 	lines := strings.Split(strings.TrimSpace(got), "\n")
 	if last := lines[len(lines)-1]; !strings.HasPrefix(last, "source-file -q ") || !strings.Contains(last, "engine.local.conf") {
@@ -78,12 +83,12 @@ func TestGenerateConfOptions(t *testing.T) {
 	resize := "imux-resize h,imux-resize j,imux-resize k,imux-resize l,imux-resize Left,imux-resize Down,imux-resize Up,imux-resize Right," +
 		"imux-resize H,imux-resize J,imux-resize K,imux-resize L,imux-resize S-Left,imux-resize S-Down,imux-resize S-Up,imux-resize S-Right," +
 		"imux-resize Escape,imux-resize Enter,imux-resize q,"
-	if ks := BoundKeys(in); strings.Join(ks, ",") != "root C-p,prefix a,prefix S,"+resize+"prefix b,prefix v,prefix -,prefix r,prefix ?,prefix H,prefix J,prefix K,prefix L,prefix c,prefix ,,root C-v,root M-v" {
+	if ks := BoundKeys(in); strings.Join(ks, ",") != "root C-p,prefix a,prefix S,"+resize+"prefix b,prefix v,prefix -,prefix r,prefix ?,prefix H,prefix J,prefix K,prefix L,prefix c,prefix ,,root C-z,root C-v,root M-v" {
 		t.Fatalf("BoundKeys %q", ks)
 	}
 	// A reload reads them back, "prefix ," (a comma key) too.
 	back := ParseBoundKeys(strings.Join(BoundKeys(in), ","))
-	if len(back) != len(BoundKeys(in)) || back[len(back)-3] != [2]string{"prefix", ","} || back[3] != [2]string{"imux-resize", "h"} {
+	if len(back) != len(BoundKeys(in)) || back[len(back)-4] != [2]string{"prefix", ","} || back[3] != [2]string{"imux-resize", "h"} {
 		t.Fatalf("ParseBoundKeys %q", back)
 	}
 	// D67: prefix H J K L swap, prefix r the resize mode, prefix ? the help;

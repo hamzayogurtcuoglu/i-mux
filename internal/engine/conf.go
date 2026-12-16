@@ -293,6 +293,7 @@ func BoundKeys(in *ConfInput) []string {
 		ks = append(ks, "root MouseDown3Border", "root MouseDown1Pane", "root MouseDown2Pane", "root MouseDown3Pane", "root SecondClick1Pane", "root DoubleClick1Pane", "root TripleClick1Pane",
 			"root MouseDrag1Control0", "root MouseDown1Control0", "root MouseDown3Control0", "root C-MouseDown1Pane")
 	}
+	ks = append(ks, "root C-z")
 	if in.Cfg.Paste.Images {
 		ks = append(ks, "root C-v", "root M-v")
 	}
@@ -418,6 +419,10 @@ func GenerateConf(in *ConfInput) string {
 				QuoteDouble(runShell(in.Self, "__paste-image", pane, "--key", k)), Quote("send-keys "+k))
 		}
 	}
+	w("# Ctrl+Z would suspend an agent with no shell to bring it back (D207): Claude Code gets its")
+	w("# undo, another agent a word on the status line; every other pane gets the key.")
+	w("bind -n C-z if -F %s { send-keys C-_ } { if -F %s { display-message %s } { send-keys C-z } }",
+		Quote("#{==:#{@imux_agent},claude}"), Quote("#{@imux_agent}"), Quote(EscapeMessage(i18n.T("key.no_suspend"))))
 	w("# Sidebar on/off, and splits that ask which agent to start.")
 	if k := cfg.Workspace.SidebarKey; k != "" {
 		w("bind    %s %s", Quote(k), runShell(in.Self, "sidebar", "toggle", pane))
