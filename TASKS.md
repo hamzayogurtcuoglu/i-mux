@@ -1058,13 +1058,16 @@ D209.
     `app.js` the swipe (touchmove past the view's edge) and wheel handlers send `PPage`/`NPage`,
     at most eight at once, and `altUp` turns ↓ into `C-End` for Claude Code. The page's
     handlers were not run in a browser here; the e2e test covers the flag and the keys.
-- [ ] **T183.2 No Earlier on the alternate screen; a double tap is a tap** · S · D209
+- [x] **T183.2 No Earlier on the alternate screen; a double tap is a tap** · S · D209
   - AC: the owner: "Earlier opens that screen again; half the screen stays black". On the
     alternate screen Earlier is hidden and the conversation is ⋯ → ☰ Whole conversation; a
     swipe never counts toward a double tap; the saved view is read anew; paging up keeps the
     view at its top. Checked in headless Chromium at a phone's size against a synthetic
     131×44 screen: swipes send PgUp, ↓ sends C-End, a swipe up sends PgDn, the view stays
     readable.
+  - Status: done 2026-12-16. `renderScreen` hides `#earlier` when `sc.alt`; the agent's ⋯ has
+    `T.earlier_msgs` ("Whole conversation"); the double tap needs a touch that moved ≤ 10 px
+    in ≤ 300 ms; `VIEW` is `imux-phone-view-2`; `altPage` sets `stick = down`.
 
 
 ## M182: An agent's own title names it until the user does (added 2026-12-16, at the owner's request)

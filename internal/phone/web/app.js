@@ -31,7 +31,7 @@ const T = {
   hour: TR ? "sa" : "h",
   day: TR ? "g" : "d",
   earlier: TR ? "Önceki satırlar" : "Earlier lines",
-  earlier_msgs: TR ? "Önceki mesajlar" : "Earlier messages",
+  earlier_msgs: TR ? "Tüm konuşma" : "Whole conversation",
   conversation: TR ? "Konuşma" : "Conversation",
   no_conversation: TR ? "Bu ajanın konuşması bulunamadı." : "No conversation found for this agent.",
   conv_omitted: TR ? "Daha önceki %s mesaj gösterilmiyor" : "%s earlier messages not shown",
@@ -862,14 +862,15 @@ function showPane() {
   $("#more").hidden = !(canManage() || canChanges || canFolders);
   const x = watching && find(watching.pane);
   const shell = !!(x && x.a.cli === "shell");
-  // An agent's earlier messages come from its conversation (D126): on the
-  // alternate screen the engine keeps no lines.
-  $("#earlier").textContent = convOf() ? T.earlier_msgs : T.earlier;
+  // Earlier lines: the screen's scrollback (D110). On the alternate screen
+  // there is none and a swipe scrolls the program (D209): renderScreen hides
+  // the button; the whole conversation is in ⋯ (D126).
+  $("#earlier").textContent = T.earlier;
   $("#attach").hidden = shell; // photos go to agents
   $("#prompts").hidden = shell; // so do the quick prompts
   text.placeholder = shell ? T.command : T.message;
   showHint();
-  $("#earlier").hidden = !convOf() && lines >= 500;
+  $("#earlier").hidden = lines >= 500;
   $("#controls").hidden = readOnly;
   $("#watching").hidden = !readOnly;
   updatePaneTitle();
@@ -928,7 +929,9 @@ let scale = Math.min(2.5, Math.max(0.5, parseFloat(localStorage.getItem(FONT)) |
 let lastScreen = null, lastText = "", stick = true, drawn = "";
 // The view (D116): "wrap" keeps the text readable and wraps the lines at
 // the phone's width; "fit" shrinks the whole screen to the width (D110).
-const VIEW = "imux-phone-view";
+// "-2" (D209): swipes in a row read as a double tap and saved the whole
+// screen by mistake; the readable view is everyone's again once.
+const VIEW = "imux-phone-view-2";
 let view = (() => { try { return localStorage.getItem(VIEW) === "fit" ? "fit" : "wrap"; } catch { return "wrap"; } })();
 function fontSize(sc) {
   if (view === "wrap") return Math.max(8, Math.min(24, 12 * scale));
@@ -963,6 +966,7 @@ document.addEventListener("selectionchange", () => {
 });
 function renderScreen(sc) {
   lastScreen = sc;
+  $("#earlier").hidden = !!sc.alt || lines >= 500; // D209
   if (selecting()) return;
   const pre = $("#screen");
   const wrap = $("#screen-wrap");
@@ -1056,6 +1060,9 @@ function altPage(down, n) {
   if (n <= 0) return;
   if (!down && altClaude()) { altUp = true; $("#bottom").hidden = false; }
   send({ keys: new Array(Math.min(n, 8)).fill(down ? "NPage" : "PPage") });
+  // Paging up stays at the view's top, so the next swipe pages on; send
+  // made it follow the bottom.
+  stick = down;
 }
 // altEdge: the view cannot scroll further that way (dy > 0: the finger goes
 // down, toward earlier lines).
@@ -1095,17 +1102,7 @@ function rescale(by) {
 }
 $("#smaller").onclick = () => rescale(1 / 1.15);
 $("#larger").onclick = () => rescale(1.15);
-$("#earlier").onclick = () => {
-  tap();
-  const x = convOf();
-  if (x) return openConversation(x.p, x.a);
-  earlierLines();
-};
-// convOf is the agent watched, when its conversation can be read (D126).
-function convOf() {
-  const x = canConv && watching && find(watching.pane);
-  return x && x.a.cli !== "shell" ? x : null;
-}
+$("#earlier").onclick = () => { tap(); earlierLines(); };
 function earlierLines() {
   lines = Math.min(500, lines + 200);
   $("#earlier").hidden = lines >= 500;
@@ -1251,9 +1248,21 @@ for (const t of [$("#pane"), $("header")]) {
 }
 
 // --- D111, D116: a double tap switches between readable and the whole screen
-let lastTap = 0;
+// Only taps count (D209): a swipe that scrolls ends with a touchend too, and
+// two swipes in a row turned the view to the whole screen.
+let lastTap = 0, tapFrom = null;
+$("#screen-wrap").addEventListener("touchstart", (e) => {
+  const t = e.touches[0];
+  tapFrom = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+}, { passive: true });
 $("#screen-wrap").addEventListener("touchend", (e) => {
   if (e.changedTouches.length !== 1) return;
+  const t = e.changedTouches[0], from = tapFrom;
+  tapFrom = null;
+  if (!from || Math.abs(t.clientX - from.x) > 10 || Math.abs(t.clientY - from.y) > 10 || Date.now() - from.at > 300) {
+    lastTap = 0;
+    return;
+  }
   const now = Date.now();
   if (now - lastTap < 300) {
     lastTap = 0;
@@ -1320,6 +1329,7 @@ function agentMenu(p, a) {
   const look = [];
   if (canFolders && p.session) look.push({ label: "▤  " + T.files, run: () => openFiles(p) }, { label: "⎇  " + T.git, run: () => openGit(p) });
   if (canChanges && p.session) look.push({ label: "±  " + T.changes, run: () => openChanges(p) });
+  if (canConv && a.cli !== "shell") look.push({ label: "☰  " + T.earlier_msgs, run: () => openConversation(p, a) });
   if (look.length) sections.push({ items: look });
   if (!canManage()) return openSheet(label(a) + " · " + p.name, sections);
   if (others.length) {

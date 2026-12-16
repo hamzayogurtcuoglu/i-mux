@@ -6,6 +6,14 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The phone no longer opens the conversation view from **Earlier** on a full-screen agent: the
+  button is gone there, since a swipe scrolls it; the whole conversation is **⋯ → ☰ Whole
+  conversation**. Two swipes in a row no longer read as a double tap, which switched to the
+  whole-screen view and left half the phone black; the saved view starts readable again
+  (D209).
+
 ## [0.113.3] - 2026-12-16
 
 ### Fixed
