@@ -2,8 +2,8 @@
 
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
-> Last updated 2026-12-15. M0–M45 come first, in order; then the newer milestones, newest first
-> (M180 down to M40). See **What's next** for the open tasks in the order planned.
+> Last updated 2026-12-16. M0–M45 come first, in order; then the newer milestones, newest first
+> (M181 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-15)
 
@@ -1042,6 +1042,17 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M181: Ctrl+Z never closes an agent (added 2026-12-16, at the owner's request)
+
+The owner: "when I press Ctrl+Z or Ctrl+Y the agent closes; can you fix it?" D207.
+
+- [ ] **T181.1 Ctrl+Z in an agent's pane: undo in Claude Code, nothing elsewhere** · XS · D207
+  - AC: in a pane with `@imux_agent` set, Ctrl+Z sends `C-_` to Claude Code and nothing to
+    another agent (the status line says Ctrl+Z would suspend it); in a shell pane, and the
+    shell an agent exited to, Ctrl+Z goes on. Tests: the generated config's binding and
+    `@imux_keys`; e2e: a fake agent's pane gets `\x1f` for claude and no `\x1a`, a shell pane
+    gets `\x1a`.
 
 ## M180: Ctrl+click opens a link (added 2026-12-15, at the owner's request)
 
