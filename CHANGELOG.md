@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.113.4] - 2026-12-16
+
 ### Fixed
 
 - The phone no longer opens the conversation view from **Earlier** on a full-screen agent: the
