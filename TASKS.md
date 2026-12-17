@@ -1080,6 +1080,11 @@ D209.
     `convNodes` shared with the conversation view; the swipe and wheel paging removed. Checked
     in headless Chromium against a synthetic 30-message conversation: no key sent, the view
     held still while frames came in.
+- [x] **T183.4 The conversation above the screen looks like the terminal** · XS · D209
+  - AC: the owner: "make it like the terminal; you turned it into that silly screen again".
+    `termNodes` draws the entries as lines in `#screen`'s font, size (set with it) and colours:
+    `> ` user (a faint band), `● ` answer, `⎿ ` tools, a blank line between; no bubbles, no
+    divider. Status: done 2026-12-17; checked in headless Chromium at a phone's size.
 
 
 
