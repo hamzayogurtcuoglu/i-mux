@@ -2,8 +2,8 @@
 
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
-> Last updated 2026-12-16. M0–M45 come first, in order; then the newer milestones, newest first
-> (M183 down to M40). See **What's next** for the open tasks in the order planned.
+> Last updated 2026-12-17. M0–M45 come first, in order; then the newer milestones, newest first
+> (M184 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-15)
 
@@ -1042,6 +1042,17 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M184: The phone names an agent as the sidebar does (added 2026-12-17, at the owner's request)
+
+The owner: "on the phone the agent names still say Claude; why?" D210.
+
+- [ ] **T184.1 The agent's own title on the phone** · S · D210
+  - AC: the phone's projects carry, for an agent the user never named (or named only by a
+    fork's default name), the cleaned terminal title its CLI set, with ⑂ for a fork; a name the
+    user gave stays; no title leaves the name empty (the phone shows the CLI). The rule is
+    `internal/agentname`, which the sidebar uses too. Tests: unit tests of the rule; the engine's
+    projects name an agent by its pane title and keep a user's name (e2e).
 
 ## M183: A swipe scrolls a full-screen agent on the phone (added 2026-12-16, at the owner's request)
 
