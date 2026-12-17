@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- On the phone, a full-screen agent's earlier conversation looks like its terminal (the same
+  font, size and colours as the live screen, `>` before your messages and `●` before the
+  answers) and goes on right above the live screen, instead of chat bubbles (D209).
+
 ## [0.113.5] - 2026-12-17
 
 ### Fixed
