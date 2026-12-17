@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.113.6] - 2026-12-17
+
 ### Fixed
 
 - On the phone, a full-screen agent's earlier conversation looks like its terminal (the same

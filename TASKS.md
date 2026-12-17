@@ -13,7 +13,7 @@ is used, its icon on the rail) in 0.108.0; Browse's pictures as sixel (T173.4) i
 (agents find Browse among their tools) in 0.110.0; M176 (Browse drawn right with sixel, its rail
 icon in the nerd theme) in 0.111.0, with Browse 0.3.3; M177 (Browse is Termium) with Browse
 0.4.0, M178 (a slow terminal never freezes i-mux) in 0.111.1; M179 (agents and projects sorted with the
-mouse) in 0.112.0; M180 (Ctrl+click opens a link) in 0.113.0; M181 (Ctrl+Z never closes an agent) in 0.113.1; M182 (an agent's own title names it) in 0.113.2; M183 (a full-screen agent scrolls on the phone) in 0.113.3 to 0.113.5. The open tasks, in the order the owner and
+mouse) in 0.112.0; M180 (Ctrl+click opens a link) in 0.113.0; M181 (Ctrl+Z never closes an agent) in 0.113.1; M182 (an agent's own title names it) in 0.113.2; M183 (a full-screen agent scrolls on the phone) in 0.113.3 to 0.113.6. The open tasks, in the order the owner and
 the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), a linked computer's
