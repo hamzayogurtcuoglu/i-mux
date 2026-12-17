@@ -402,8 +402,10 @@ body.wide #screen-wrap { cursor: text; }
   font-weight: 600; pointer-events: none; }
 body.wide #hint { display: none !important; } /* swipes and taps: a phone's */
 
-/* D209: an agent's conversation above its full-screen screen, scrolled by the phone. */
-#history { flex: none; }
-#history .conv { padding-bottom: 6px; }
-.hist-now { align-self: stretch; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line);
-  color: var(--faint); font-size: 12px; text-align: center; }
+/* D209: an agent's conversation above its full-screen screen, as its terminal shows it. */
+#history { flex: none; font-size: 12px; }
+#history .hist { margin: 0; padding: 8px 8px 0; font-family: var(--mono); font-size: 1em; line-height: 1.3;
+  white-space: pre-wrap; overflow-wrap: anywhere; color: var(--term-fg); }
+#history .ln { min-height: 1.3em; }
+#history .u { color: var(--term-fg); background: rgba(127, 127, 127, .14); }
+#history .t, #history .n { color: var(--faint); }

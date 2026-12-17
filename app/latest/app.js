@@ -32,7 +32,6 @@ const T = {
   day: TR ? "g" : "d",
   earlier: TR ? "Önceki satırlar" : "Earlier lines",
   earlier_msgs: TR ? "Tüm konuşma" : "Whole conversation",
-  on_screen: TR ? "Şimdi ekranda ↓" : "On screen now ↓",
   conversation: TR ? "Konuşma" : "Conversation",
   no_conversation: TR ? "Bu ajanın konuşması bulunamadı." : "No conversation found for this agent.",
   conv_omitted: TR ? "Daha önceki %s mesaj gösterilmiyor" : "%s earlier messages not shown",
@@ -979,6 +978,7 @@ function renderScreen(sc) {
   if (key === drawn) return; // nothing changed: keep the DOM (and any selection)
   drawn = key;
   pre.style.fontSize = size + "px";
+  $("#history").style.fontSize = size + "px"; // the conversation above, in the same size (D209)
   pre.className = view;
   const frag = document.createDocumentFragment();
   let st = {};
@@ -1075,9 +1075,7 @@ function drawHistory() {
   const box = $("#history");
   const x = watching && find(watching.pane);
   if (!hist || !hist.conv || !x) return;
-  const list = convNodes(hist.conv, x.a);
-  list.append(el("div", "hist-now", T.on_screen));
-  box.replaceChildren(list);
+  box.replaceChildren(termNodes(hist.conv));
   box.hidden = false;
   if (stick) { const w = $("#screen-wrap"); w.scrollTop = w.scrollHeight; }
 }
@@ -1757,6 +1755,33 @@ function openConversation(p, a) {
       box.scrollTop = box.scrollHeight;
     },
   });
+}
+// termNodes draws a conversation as the agent's terminal shows it (D209), in
+// the live screen's font and colours: "> " before the user's messages, "● "
+// before the agent's answers, "⎿ " with the tools a turn ran. Text only,
+// never HTML from the transcript.
+function termNodes(conv) {
+  const pre = el("pre", "hist");
+  const line = (cls, mark, text) => {
+    const rows = String(text).replace(/\r/g, "").split("\n");
+    rows.forEach((r, i) => pre.append(el("div", "ln " + cls, (i ? "  " : mark) + r)));
+  };
+  const gap = () => pre.append(el("div", "ln", "\u200b"));
+  if (conv.omitted) { line("n", "", T.conv_omitted.replace("%s", conv.omitted)); gap(); }
+  let tools = null;
+  for (const e of conv.entries || []) {
+    if (!e.text) {
+      tools = (tools || []).concat(e.tools || []);
+      continue;
+    }
+    if (tools && tools.length) { line("t", "  ⎿  ", toolSummary(tools)); gap(); }
+    tools = null;
+    line(e.role === "user" ? "u" : e.role === "assistant" ? "a" : "n", e.role === "user" ? "> " : e.role === "assistant" ? "● " : "  ", e.text + (e.cut ? " …" : ""));
+    if (e.tools && e.tools.length) line("t", "  ⎿  ", toolSummary(e.tools));
+    gap();
+  }
+  if (tools && tools.length) { line("t", "  ⎿  ", toolSummary(tools)); gap(); }
+  return pre;
 }
 // convNodes draws a conversation (D126): the user's messages, the agent's
 // answers, the tools a turn ran.
