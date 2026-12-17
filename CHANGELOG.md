@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.113.5] - 2026-12-17
+
 ### Fixed
 
 - Scrolling a full-screen agent on the phone is smooth: its conversation now sits right above
