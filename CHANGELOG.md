@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The phone names an agent as the sidebar does: the title the agent gives its conversation
+  (the one `claude --resume` lists) instead of "Claude", until you rename it; your name stays.
+  A linked computer shows the same names.
+
 ## [0.113.6] - 2026-12-17
 
 ### Fixed

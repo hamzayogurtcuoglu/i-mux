@@ -15,9 +15,9 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/agentname"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
@@ -25,7 +25,6 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/oldnames"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/peer"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
@@ -126,42 +125,19 @@ type PaneRow struct {
 // the agent (or "Shell"). A name i-mux gave a fork ("Claude ⑂ 2", D208) is
 // not the user's: the agent's title shows, with the mark.
 func (p PaneRow) Display(shell string) string {
-	switch {
-	case p.Name != "" && p.Title != "" && DefaultName(p.Name, p.Agent):
-		return p.Title + " " + forkMark
-	case p.Name != "":
-		return p.Name
-	case p.Title != "":
-		return p.Title
-	case p.Agent == "":
+	if n := agentname.Name(p.Name, p.Title, p.Agent); n != "" {
+		return n
+	}
+	if p.Agent == "" {
 		return shell
 	}
 	return session.ShortName(p.Agent)
 }
 
-// forkMark is workspace.ForkMark, the mark of a fork's name (D154).
-const forkMark = "⑂"
-
 // DefaultName reports whether name is one i-mux gives a fork of an agent
-// the user never named (D154, D208): agent's name followed by ⑂ marks and
-// the number D149 adds ("Claude ⑂", "Claude ⑂ 2", "Claude ⑂ ⑂"), never a
-// name the user typed otherwise.
+// the user never named (agentname.DefaultName).
 func DefaultName(name string, agent session.AgentID) bool {
-	if agent == "" {
-		return false
-	}
-	f := strings.Fields(name)
-	marks := 0
-	for len(f) > 1 {
-		last := f[len(f)-1]
-		if last == forkMark {
-			marks++
-		} else if _, err := strconv.Atoi(last); err != nil {
-			break
-		}
-		f = f[:len(f)-1]
-	}
-	return marks > 0 && len(f) == 1 && strings.EqualFold(f[0], session.ShortName(agent))
+	return agentname.DefaultName(name, agent)
 }
 
 // MachineView is another computer as the sidebar shows it (D73): its name
@@ -486,39 +462,9 @@ func unix(v string) int64 {
 	return n
 }
 
-// CleanTitle turns a terminal title into a pane name: spinner and status
-// glyphs in front are dropped; the host name, a program or agent name and
-// paths are not names ("").
+// CleanTitle turns a terminal title into a pane name (agentname.CleanTitle).
 func CleanTitle(title, host string, agentID session.AgentID) string {
-	if t := strings.TrimSpace(title); strings.HasPrefix(t, "/") || strings.HasPrefix(t, "~") || filepath.IsAbs(t) {
-		return ""
-	}
-	t := strings.TrimLeftFunc(title, func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
-	})
-	t = strings.TrimSpace(t)
-	if t == "" {
-		return ""
-	}
-	low := strings.ToLower(t)
-	short := strings.ToLower(strings.SplitN(host, ".", 2)[0])
-	if low == strings.ToLower(host) || low == short || strings.HasPrefix(low, short+".") {
-		return ""
-	}
-	for _, n := range []string{"node", "bash", "zsh", "sh", "fish", oldnames.Multiplexer, "imux", "i-mux"} {
-		if low == n {
-			return ""
-		}
-	}
-	if agentID != "" {
-		a := agent.MustGet(agentID)
-		for _, n := range []string{a.Bin, a.Name, a.Short, string(agentID)} {
-			if low == strings.ToLower(n) {
-				return ""
-			}
-		}
-	}
-	return t
+	return agentname.CleanTitle(title, host, agentID)
 }
 
 // Gather reads every pane in one the engine exec, picks the window's target pane

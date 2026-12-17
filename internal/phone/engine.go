@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -14,12 +15,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/agentname"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/approve"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	imuxpaths "github.com/hamzayogurtcuoglu/i-mux/internal/paths"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 )
 
@@ -60,7 +63,7 @@ type branch struct {
 func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 	out, err := e.T.Run(ctx, engine.Cmd{
 		"list-panes", "-a", "-F",
-		"#{session_name}\t#{session_path}\t#{pane_id}\t#{@imux_agent}\t#{@imux_name}\t#{@imux_state}\t#{@imux_state_at}\t#{@imux_role}\t#{pane_dead}\t#{pane_current_command}\t#{@imux_peer}#{@imux_remote}\t#{@imux_env}",
+		"#{session_name}\t#{session_path}\t#{pane_id}\t#{@imux_agent}\t#{@imux_name}\t#{@imux_state}\t#{@imux_state_at}\t#{@imux_role}\t#{pane_dead}\t#{pane_current_command}\t#{@imux_peer}#{@imux_remote}\t#{@imux_env}\t#{pane_title}",
 	})
 	if err != nil {
 		return nil, err
@@ -68,7 +71,8 @@ func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 	byName := map[string]*Project{}
 	var order []string
 	paths := map[string]string{}
-	for _, f := range engine.Rows(out, 12) {
+	host, _ := os.Hostname()
+	for _, f := range engine.Rows(out, 13) {
 		p := byName[f[0]]
 		if p == nil {
 			p = &Project{Name: filepath.Base(f[1]), Session: f[0], Agents: []Agent{}}
@@ -90,7 +94,11 @@ func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 			continue
 		}
 		since, _ := strconv.ParseInt(f[6], 10, 64)
-		p.Agents = append(p.Agents, Agent{Pane: f[2], CLI: f[3], Name: f[4], State: f[5], Since: since, Env: f[11]})
+		// The user's name, else the agent's own title, as the sidebar
+		// names it (D210).
+		id := session.AgentID(f[3])
+		name := agentname.Name(f[4], agentname.Cut(agentname.CleanTitle(f[12], host, id), agentname.MaxTitle), id)
+		p.Agents = append(p.Agents, Agent{Pane: f[2], CLI: f[3], Name: name, State: f[5], Since: since, Env: f[11]})
 	}
 	out2 := make([]Project, 0, len(order))
 	for _, s := range order {

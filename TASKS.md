@@ -1047,12 +1047,17 @@ slow (about a second).
 
 The owner: "on the phone the agent names still say Claude; why?" D210.
 
-- [ ] **T184.1 The agent's own title on the phone** · S · D210
+- [x] **T184.1 The agent's own title on the phone** · S · D210
   - AC: the phone's projects carry, for an agent the user never named (or named only by a
     fork's default name), the cleaned terminal title its CLI set, with ⑂ for a fork; a name the
     user gave stays; no title leaves the name empty (the phone shows the CLI). The rule is
     `internal/agentname`, which the sidebar uses too. Tests: unit tests of the rule; the engine's
     projects name an agent by its pane title and keep a user's name (e2e).
+  - Status: done 2026-12-17. `internal/agentname` (CleanTitle, DefaultName, Name, Cut) holds the
+    rule; the sidebar's `CleanTitle`, `DefaultName` and `Display` call it. `CoreEngine.Projects`
+    reads `#{pane_title}` and names agents with `agentname.Name`, the title cut to 80
+    characters. Tests: `agentname` unit tests; `TestPhoneAgentNames` (e2e) fails without the
+    change.
 
 ## M183: A swipe scrolls a full-screen agent on the phone (added 2026-12-16, at the owner's request)
 
