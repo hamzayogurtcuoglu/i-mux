@@ -1068,6 +1068,14 @@ D209.
   - Status: done 2026-12-16. `renderScreen` hides `#earlier` when `sc.alt`; the agent's ⋯ has
     `T.earlier_msgs` ("Whole conversation"); the double tap needs a touch that moved ≤ 10 px
     in ≤ 300 ms; `VIEW` is `imux-phone-view-2`; `altPage` sets `stick = down`.
+- [ ] **T183.3 The conversation above the live screen, scrolled by the phone** · S · D209
+  - AC: the owner: "scrolling is not smooth; it jumps up, and going down is odd". On an agent
+    on the alternate screen the conversation (`op: conversation`) is drawn above the screen
+    with a "now on screen" line; it loads on opening and again at most every 15 s while the
+    view is at the bottom; no PgUp/PgDn or `C-End` is sent; `C-End` leaves `phone.Keys`.
+    Checked in headless Chromium at a phone's size: the history shows above the screen, a
+    swipe sends no key, the view opens at the bottom.
+
 
 
 ## M182: An agent's own title names it until the user does (added 2026-12-16, at the owner's request)
