@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.113.7] - 2026-12-17
+
 ### Fixed
 
 - The phone names an agent as the sidebar does: the title the agent gives its conversation

@@ -5,7 +5,7 @@
 > Last updated 2026-12-17. M0–M45 come first, in order; then the newer milestones, newest first
 > (M184 down to M40). See **What's next** for the open tasks in the order planned.
 
-## What's next (updated 2026-12-15)
+## What's next (updated 2026-12-17)
 
 M172 (`imux keys`) is released in 0.106.0, with the Browse and Telegram plugins; M173's
 `in = "here"` in 0.107.0, with Browse 0.2.0 (an agent drives it); M174 (a plugin says how it
@@ -13,7 +13,7 @@ is used, its icon on the rail) in 0.108.0; Browse's pictures as sixel (T173.4) i
 (agents find Browse among their tools) in 0.110.0; M176 (Browse drawn right with sixel, its rail
 icon in the nerd theme) in 0.111.0, with Browse 0.3.3; M177 (Browse is Termium) with Browse
 0.4.0, M178 (a slow terminal never freezes i-mux) in 0.111.1; M179 (agents and projects sorted with the
-mouse) in 0.112.0; M180 (Ctrl+click opens a link) in 0.113.0; M181 (Ctrl+Z never closes an agent) in 0.113.1; M182 (an agent's own title names it) in 0.113.2; M183 (a full-screen agent scrolls on the phone) in 0.113.3 to 0.113.6. The open tasks, in the order the owner and
+mouse) in 0.112.0; M180 (Ctrl+click opens a link) in 0.113.0; M181 (Ctrl+Z never closes an agent) in 0.113.1; M182 (an agent's own title names it) in 0.113.2; M183 (a full-screen agent scrolls on the phone) in 0.113.3 to 0.113.6. M184 (the phone names an agent by its own title) in 0.113.7. The open tasks, in the order the owner and
 the agents plan to take them:
 
 0. **The owner's checks:** T165.2 (the small pairing code on a phone), a linked computer's
