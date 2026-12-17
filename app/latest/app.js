@@ -32,6 +32,7 @@ const T = {
   day: TR ? "g" : "d",
   earlier: TR ? "Önceki satırlar" : "Earlier lines",
   earlier_msgs: TR ? "Tüm konuşma" : "Whole conversation",
+  on_screen: TR ? "Şimdi ekranda ↓" : "On screen now ↓",
   conversation: TR ? "Konuşma" : "Conversation",
   no_conversation: TR ? "Bu ajanın konuşması bulunamadı." : "No conversation found for this agent.",
   conv_omitted: TR ? "Daha önceki %s mesaj gösterilmiyor" : "%s earlier messages not shown",
@@ -222,7 +223,7 @@ function saved() {
   try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; }
 }
 let me = saved(); // {id, key, computer, many, v}
-let altSwipe = null, altUp = false, altWheel = 0; // a swipe on the alternate screen (D209)
+let hist = null; // the conversation above a full-screen agent's screen (D209): {pane, at, conv, busy}
 function keep() { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch {} }
 function stored(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
 
@@ -842,7 +843,9 @@ function openAgent(p, a) {
   if (bannerPane === a.pane) hideBanner();
   const first = !watching;
   watching = { pane: a.pane };
-  altUp = false;
+  hist = null;
+  $("#history").replaceChildren();
+  $("#history").hidden = true;
   lines = 0;
   lastText = drawn = "";
   expanded = false;
@@ -967,6 +970,7 @@ document.addEventListener("selectionchange", () => {
 function renderScreen(sc) {
   lastScreen = sc;
   $("#earlier").hidden = !!sc.alt || lines >= 500; // D209
+  if (histOn(sc)) { if (stick) loadHistory(); } else if (!$("#history").hidden) $("#history").hidden = true;
   if (selecting()) return;
   const pre = $("#screen");
   const wrap = $("#screen-wrap");
@@ -1040,60 +1044,44 @@ function renderScreen(sc) {
 $("#screen-wrap").addEventListener("scroll", () => {
   const w = $("#screen-wrap");
   stick = w.scrollTop + w.clientHeight >= w.scrollHeight - 24;
-  $("#bottom").hidden = stick && !altUp;
+  $("#bottom").hidden = stick;
 }, { passive: true });
-$("#bottom").onclick = () => {
-  const w = $("#screen-wrap");
-  if (altUp) { altUp = false; $("#bottom").hidden = stick; tap(); send({ keys: ["C-End"] }); }
-  stick = true;
-  w.scrollTop = w.scrollHeight;
-};
 
-// --- D209: a swipe scrolls a program on the alternate screen ----------------
-// There the engine keeps no scrollback (Claude Code's fullscreen renderer):
-// past the view's own edge, a swipe sends PgUp / PgDn, one per quarter of the
-// screen, and the program scrolls itself. altUp: Claude Code was scrolled up,
-// and the ↓ button takes it back to its latest message.
-function altOn() { return !!(lastScreen && lastScreen.alt && watching); }
-function altClaude() { const x = watching && find(watching.pane); return !!(x && x.a.cli === "claude"); }
-function altPage(down, n) {
-  if (n <= 0) return;
-  if (!down && altClaude()) { altUp = true; $("#bottom").hidden = false; }
-  send({ keys: new Array(Math.min(n, 8)).fill(down ? "NPage" : "PPage") });
-  // Paging up stays at the view's top, so the next swipe pages on; send
-  // made it follow the bottom.
-  stick = down;
+$("#bottom").onclick = () => { const w = $("#screen-wrap"); stick = true; w.scrollTop = w.scrollHeight; };
+
+// --- D209: an agent's conversation above its full-screen screen --------------
+// On the alternate screen the engine keeps no lines: the conversation, read
+// from the agent's session file, goes above the live screen, and the page
+// scrolls it under the finger. Read on opening, then at most every 15 s
+// while the view is at the bottom, so nothing moves while the user reads.
+function histOn(sc) {
+  const x = canConv && sc && sc.alt && watching && find(watching.pane);
+  return !!(x && x.a.cli !== "shell");
 }
-// altEdge: the view cannot scroll further that way (dy > 0: the finger goes
-// down, toward earlier lines).
-function altEdge(dy) {
-  const w = $("#screen-wrap");
-  return dy > 0 ? w.scrollTop <= 0 : w.scrollTop + w.clientHeight >= w.scrollHeight - 2;
+async function loadHistory() {
+  const pane = watching && watching.pane;
+  if (!pane || (hist && hist.pane === pane && (hist.busy || Date.now() - hist.at < 15000))) return;
+  const h = hist && hist.pane === pane ? hist : { pane, at: 0, conv: null };
+  hist = h;
+  h.busy = true;
+  const [code, m] = await cmdReply({ op: "conversation", pane });
+  h.busy = false;
+  h.at = Date.now();
+  if (hist !== h || !watching || watching.pane !== pane) return;
+  if (code === 200 && m && m.conversation) h.conv = m.conversation;
+  if (stick) drawHistory();
 }
-$("#screen-wrap").addEventListener("touchstart", (e) => {
-  altSwipe = altOn() && e.touches.length === 1 ? { y: e.touches[0].clientY, sent: 0 } : null;
-}, { passive: true });
-$("#screen-wrap").addEventListener("touchmove", (e) => {
-  if (!altSwipe || e.touches.length !== 1 || selecting()) return;
-  const y = e.touches[0].clientY;
-  const dy = y - altSwipe.y;
-  if (!altEdge(dy)) { altSwipe = { y, sent: 0 }; return; }
-  const step = Math.max(40, $("#screen-wrap").clientHeight / 4);
-  const n = Math.trunc(dy / step);
-  if (n === altSwipe.sent) return;
-  const more = n - altSwipe.sent;
-  altSwipe.sent = n;
-  altPage(more < 0, Math.abs(more));
-}, { passive: true });
-$("#screen-wrap").addEventListener("touchend", () => { altSwipe = null; }, { passive: true });
-$("#screen-wrap").addEventListener("wheel", (e) => {
-  if (!altOn() || !altEdge(-e.deltaY)) { altWheel = 0; return; }
-  altWheel += e.deltaY;
-  const n = Math.trunc(altWheel / 120);
-  if (!n) return;
-  altWheel -= n * 120;
-  altPage(n > 0, Math.abs(n));
-}, { passive: true });
+function drawHistory() {
+  const box = $("#history");
+  const x = watching && find(watching.pane);
+  if (!hist || !hist.conv || !x) return;
+  const list = convNodes(hist.conv, x.a);
+  list.append(el("div", "hist-now", T.on_screen));
+  box.replaceChildren(list);
+  box.hidden = false;
+  if (stick) { const w = $("#screen-wrap"); w.scrollTop = w.scrollHeight; }
+}
+
 function rescale(by) {
   tap();
   scale = Math.min(2.5, Math.max(0.5, Math.round(scale * by * 100) / 100));
@@ -1757,26 +1745,7 @@ function openConversation(p, a) {
     render: (v, box) => {
       setTitle(T.conversation, label(a) + " · " + p.name);
       if (!v.conv) return loading(box);
-      const list = v.conv.entries || [];
-      const wrap = el("div", "conv");
-      if (v.conv.omitted) wrap.append(el("div", "conv-note", T.conv_omitted.replace("%s", v.conv.omitted)));
-      let tools = null;
-      for (const e of list) {
-        if (!e.text) {
-          if (!tools) { tools = el("div", "conv-tools", "⚙ "); tools.names = []; wrap.append(tools); }
-          tools.names.push(...(e.tools || []));
-          tools.textContent = "⚙ " + toolSummary(tools.names);
-          continue;
-        }
-        tools = null;
-        const msg = el("div", "msg " + e.role);
-        const head = el("div", "msg-head", e.role === "user" ? T.you : e.role === "assistant" ? label(a) : "i");
-        if (e.at) head.append(el("span", "msg-at", ago(e.at)));
-        msg.append(head, richText(e.text + (e.cut ? " …" : "")));
-        if (e.tools && e.tools.length) msg.append(el("div", "conv-tools", "⚙ " + toolSummary(e.tools)));
-        wrap.append(msg);
-      }
-      if (!list.length) wrap.append(el("div", "empty", T.no_conversation));
+      const wrap = convNodes(v.conv, a);
       const row = el("div", "conv-actions");
       const again = el("button", "earlier", T.refresh);
       again.onclick = () => { tap(); v.conv = null; renderView(); v.load(v); };
@@ -1788,6 +1757,31 @@ function openConversation(p, a) {
       box.scrollTop = box.scrollHeight;
     },
   });
+}
+// convNodes draws a conversation (D126): the user's messages, the agent's
+// answers, the tools a turn ran.
+function convNodes(conv, a) {
+  const list = conv.entries || [];
+  const wrap = el("div", "conv");
+  if (conv.omitted) wrap.append(el("div", "conv-note", T.conv_omitted.replace("%s", conv.omitted)));
+  let tools = null;
+  for (const e of list) {
+    if (!e.text) {
+      if (!tools) { tools = el("div", "conv-tools", "⚙ "); tools.names = []; wrap.append(tools); }
+      tools.names.push(...(e.tools || []));
+      tools.textContent = "⚙ " + toolSummary(tools.names);
+      continue;
+    }
+    tools = null;
+    const msg = el("div", "msg " + e.role);
+    const head = el("div", "msg-head", e.role === "user" ? T.you : e.role === "assistant" ? label(a) : "i");
+    if (e.at) head.append(el("span", "msg-at", ago(e.at)));
+    msg.append(head, richText(e.text + (e.cut ? " …" : "")));
+    if (e.tools && e.tools.length) msg.append(el("div", "conv-tools", "⚙ " + toolSummary(e.tools)));
+    wrap.append(msg);
+  }
+  if (!list.length) wrap.append(el("div", "empty", T.no_conversation));
+  return wrap;
 }
 // toolSummary names tools once each, with a count: "Bash ×3, Edit".
 function toolSummary(names) {
