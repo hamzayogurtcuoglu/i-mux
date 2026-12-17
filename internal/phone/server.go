@@ -177,8 +177,6 @@ var Keys = map[string]string{
 	"y": "y", "n": "n", "BTab": "BTab",
 	// A computer's keyboard typing into the pane (D157).
 	"Home": "Home", "End": "End", "PPage": "PPage", "NPage": "NPage", "DC": "DC",
-	// Back to Claude Code's latest message after a swipe scrolled it (D209).
-	"C-End": "C-End",
 }
 
 func init() {

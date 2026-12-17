@@ -6,6 +6,13 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Scrolling a full-screen agent on the phone is smooth: its conversation now sits right above
+  its live screen and the phone scrolls it itself, under your finger, as a terminal's scrollback.
+  Before, each swipe paged Claude Code half a screen and waited for the computer, so it jumped,
+  and going back down mixed the two (D209).
+
 ## [0.113.4] - 2026-12-16
 
 ### Fixed

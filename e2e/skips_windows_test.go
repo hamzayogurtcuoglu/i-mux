@@ -32,7 +32,7 @@ var windowsSkips = map[string]string{
 	"TestPasteImage":              "the fake screenshot tool is an sh command",
 	"TestLivePreview":             "the fake browser is an sh redirect",
 	"TestCtrlZNeverSuspendsAgent": "the pane that writes down its keys is sh, stty and dd",
-	"TestPhoneAltScreen":          "the pane that writes down its keys is sh, stty and dd",
+	"TestPhoneAltScreen":          "the full-screen pane is an sh printf",
 	"TestVersionsInstall":         "the configured install command is sh",
 	"TestSourceControlMenus":      "the copy command (IMUX_COPY_COMMAND) is sh",
 	// The hook runs there too (CI saw __clip read the buffer); only the fake
