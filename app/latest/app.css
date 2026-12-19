@@ -294,6 +294,12 @@ form { display: flex; align-items: flex-end; gap: 8px; margin: 0; }
 .limit.warn .limit-st { color: var(--yellow); }
 .limit.limited .limit-st { color: var(--red); }
 .limit .muted, .muted { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.limit-line { margin-top: 8px; }
+.limit-line-top { display: flex; justify-content: space-between; font-size: 13px; }
+.limit-bar { margin-top: 4px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.limit-bar i { display: block; height: 100%; background: var(--green); }
+.limit-bar.high i { background: var(--yellow); }
+.limit-bar.full i { background: var(--red); }
 .attach { flex: none; width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--line);
   background: var(--surface); font-size: 18px; }
 .group.quiet > h3 { color: var(--faint); }

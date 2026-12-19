@@ -1621,17 +1621,39 @@ async function showLimits() {
     const r = el("div", "limit " + (a.status || "ok"));
     const head = el("div", "limit-head");
     head.append(el("span", "mark small " + a.agent, MARK[a.agent] || (a.agent || "?").slice(0, 2)),
-      el("b", "", CLI[a.agent] || a.name || a.agent),
+      el("b", "", (CLI[a.agent] || a.name || a.agent) + (a.env ? " 🔑 " + a.env : "")),
       el("span", "limit-st", T["st_" + (a.status || "ok")] || a.status));
     r.append(head);
     const l = a.limit;
     if (l && l.reset_at) r.append(el("div", "muted", T.until + " " + new Date(l.reset_at).toLocaleString(TR ? "tr-TR" : undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })));
     if (l && l.text) r.append(el("div", "muted", "“" + l.text + "”"));
-    const u = usageLine(a.usage);
-    if (u) r.append(el("div", "muted", u));
+    // D214: the same lines as the panel's table, a percentage a bar and a
+    // money or count line a text; an older imux sends none.
+    if (a.lines && a.lines.length) for (const ln of a.lines) r.append(limitLine(ln));
+    else {
+      const u = usageLine(a.usage);
+      if (u) r.append(el("div", "muted", u));
+    }
     box.append(r);
   }
   openSheet(T.limits, [{ items: [{ node: box }] }]);
+}
+function limitLine(ln) {
+  if (ln.kind !== "bar") return el("div", "muted", ln.text || "");
+  const p = Number(ln.percent) || 0;
+  const row = el("div", "limit-line");
+  const top = el("div", "limit-line-top");
+  top.append(el("span", "", ln.label || ""), el("b", "", Math.round(p) + "%"));
+  const bar = el("div", "limit-bar" + (p >= 100 ? " full" : p >= 75 ? " high" : ""));
+  const fill = el("i");
+  fill.style.width = Math.max(0, Math.min(100, p)) + "%";
+  bar.append(fill);
+  row.append(top, bar);
+  if (ln.resets_at) {
+    const at = new Date(ln.resets_at);
+    if (!isNaN(at)) row.append(el("div", "muted", T.until + " " + at.toLocaleString(TR ? "tr-TR" : undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })));
+  }
+  return row;
 }
 function usageLine(u) {
   if (!u) return "";
