@@ -6,6 +6,16 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Money limits are read only from the agent's own message: the same words in code an agent
+  shows, or in the output of your own program it runs ("insufficient_quota", "exceeded your
+  current quota", "credit balance is too low"), no longer mark the agent limited or start a
+  switch. Codex's quota is matched by its own wording.
+- A reset time with seconds ("2026-11-21T00:00:00Z") keeps its UTC zone, and "resets Dec 1,
+  2026" no longer reads the year as an hour.
+- A spend reading without a reset time no longer shows the last period's dollars.
+
 ## [0.114.0] - 2026-12-19
 
 ### Added

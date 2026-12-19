@@ -168,4 +168,10 @@ func TestRecordKeepsDollars(t *testing.T) {
 	if got = Load(path).Spend; got.UsedUSD != 0 || got.LimitUSD != 0 {
 		t.Fatalf("a past period's dollars kept: %+v", got)
 	}
+	// Without a reset time the period cannot be told: no dollars kept (T188.5).
+	_ = Record(path, spend(96, 480, 500, "daily", time.Time{}), "", now)
+	_ = Record(path, spend(2, 0, 0, "", time.Time{}), "", now)
+	if got = Load(path).Spend; got.UsedUSD != 0 || got.LimitUSD != 0 {
+		t.Fatalf("dollars kept without a reset time: %+v", got)
+	}
 }

@@ -165,8 +165,8 @@ func keepDollars(cur, old *Spend) *Spend {
 	if cur == nil || old == nil || cur.UsedUSD != 0 || cur.LimitUSD != 0 || old.LimitUSD == 0 {
 		return cur
 	}
-	if !cur.ResetsAt.Equal(old.ResetsAt) {
-		return cur // a new period: the old dollars are the last one's
+	if cur.ResetsAt.IsZero() || !cur.ResetsAt.Equal(old.ResetsAt) {
+		return cur // a new period, or one that cannot be told: the old dollars are the last one's
 	}
 	c := *cur
 	c.UsedUSD, c.LimitUSD = old.UsedUSD, old.LimitUSD

@@ -1083,13 +1083,17 @@ accounts have a money limit, some a percentage; it should be resilient". D214.
   - Status: done 2026-12-19. `Row.Env`, `Row.Lines`; the table draws the lines;
     `limitLine` in the phone page draws bars and texts (the bar capped at full, red at 100 %).
     `TestLinesOfEveryKind`; the lines rendered in headless Chrome.
-- [ ] **T188.5 Money patterns only on the agent's own lines** · XS · D214
+- [x] **T188.5 Money patterns only on the agent's own lines** · XS · D214
   - AC: the money patterns match a line beginning with the message (or Claude Code's
     "API Error"), not code or a program's output quoting it; the Codex wording is its own
     ("Quota exceeded. Check your plan and billing details."); an ISO reset with seconds keeps
     its zone; "resets Dec 1, 2026" is Dec 1 00:00 UTC; a spend reading without a reset time
     keeps no dollars. Tests: diff and test-output lines with the words are not limits; the
     resets; keepDollars with zero reset times.
+  - Status: done 2026-12-19. The money patterns begin with `^` (an optional "API Error …"
+    before Claude's); Codex's is "Quota exceeded. Check your plan and billing"; `isoRe` takes
+    seconds; `datedRe` needs a word's end after the hour; `keepDollars` needs a reset time.
+    Pattern tests with diff, code and test-output lines; reset and keepDollars tests.
 
 ## M187: Every handoff gets a file of its own (added 2026-12-19, at the owner's request)
 

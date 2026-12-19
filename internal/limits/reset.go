@@ -9,10 +9,10 @@ import (
 
 var (
 	epochRe = regexp.MustCompile(`\|(\d{10})\b`)
-	datedRe = regexp.MustCompile(`(?i)(?:resets?(?: at)?|until)\s+([a-z]{3,9})\.?\s+(\d{1,2}),?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([A-Za-z_]+/[A-Za-z_]+(?:/[A-Za-z_]+)?)\))?`)
+	datedRe = regexp.MustCompile(`(?i)(?:resets?(?: at)?|until)\s+([a-z]{3,9})\.?\s+(\d{1,2}),?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b(?:\s*\(([A-Za-z_]+/[A-Za-z_]+(?:/[A-Za-z_]+)?)\))?`)
 	// isoRe is "resets 2026-08-08 00:00 UTC" (a Claude apps gateway's spend
-	// limit before v2.1.319, D214).
-	isoRe = regexp.MustCompile(`(?i)resets?\s+(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?\s*(utc|z)?`)
+	// limit before v2.1.319, D214), seconds and "T…Z" too.
+	isoRe = regexp.MustCompile(`(?i)resets?\s+(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?\s*(utc|z)?`)
 	// dayRe is "resets Dec 1", a date without a time: a gateway's spend limit
 	// resets at 00:00 UTC that day (D214); Copilot's limits say so too.
 	dayRe   = regexp.MustCompile(`(?i)resets?\s+([a-z]{3,9})\.?\s+(\d{1,2})\b`)

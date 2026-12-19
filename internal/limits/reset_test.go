@@ -89,6 +89,9 @@ func TestParseResetMoney(t *testing.T) {
 		{"spend limit reached (monthly; resets 2026-12-01)", time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)},
 		{"You've used over 75% of your weekly usage limit. Your limit resets Dec 7.", time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)},
 		{"spend limit reached", time.Time{}},
+		{"spend limit reached (daily; resets 2026-11-21T00:00:00Z)", time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC)},
+		{"resets 2026-11-21 00:00:00.000 UTC", time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC)},
+		{"spend limit reached · resets Dec 1, 2026", time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)},
 		{"spend limit reached · resets Jan 1", time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)},
 		// Unchanged: a date with a time, a time alone.
 		{"Weekly limit reached ∙ resets Nov 22, 9am", time.Date(2026, 11, 22, 9, 0, 0, 0, ist)},
