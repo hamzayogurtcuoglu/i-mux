@@ -1068,6 +1068,11 @@ The review of 2026-12-17: the old connection's end closed the new connection's w
     while `s.streams[key]` is still the ending connection's; the `events` handler's own watch
     delete is gone. `TestStreamReconnectKeepsNew` got 409 three times in three without the
     change, and passes with it.
+- [ ] **T186.2 A window's first output is never held** · XS · D212
+  - AC: after `term-open` takes the window as the stream's, the stream is woken, so output the
+    client wrote while it attached goes out at once. Test: a client that writes while it
+    attaches, on a server that looks at nothing on its own, has its output sent (CI's
+    `TestTermInNoListing` failed on this, 2026-12-19).
 
 ## M185: A stale weekly limit is never a year long (added 2026-12-19, at the owner's request)
 
