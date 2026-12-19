@@ -2,9 +2,12 @@ package phone
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 )
 
 // TestStreamReconnectKeepsNew (D212, T186.1): a tab reconnects under its stream's name
@@ -33,4 +36,26 @@ func TestStreamReconnectKeepsNew(t *testing.T) {
 	if got := f2.typed(); got != "x" {
 		t.Errorf("the new window typed %q, want x", got)
 	}
+}
+
+// slowAttachEngine writes the window's first output while it attaches and
+// only then returns, slowly.
+type slowAttachEngine struct{ attachEngine }
+
+func (e *slowAttachEngine) Attach(ctx context.Context, session, pane, name string, cols, rows int, out io.Writer) (engine.Stream, error) {
+	st, err := e.attachEngine.Attach(ctx, session, pane, name, cols, rows, out)
+	time.Sleep(300 * time.Millisecond)
+	return st, err
+}
+
+// TestTermFirstOutputWhileAttaching (D212, T186.2): output the client wrote
+// while term-open still attached it goes out, on a server that looks at
+// nothing on its own.
+func TestTermFirstOutputWhileAttaching(t *testing.T) {
+	eng := &slowAttachEngine{}
+	p, _ := newPhoneQuiet(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ch := openWindow(t, p, ctx, "tabF", nil)
+	termText(t, ch, "window of api-1")
 }

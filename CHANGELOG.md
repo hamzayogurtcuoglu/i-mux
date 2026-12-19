@@ -6,6 +6,11 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A linked computer's window shows its first output at once: output written while the window
+  was still being opened waited for the next one (on a quiet window, until something changed).
+
 ## [0.113.9] - 2026-12-19
 
 ### Fixed

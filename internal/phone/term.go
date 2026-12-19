@@ -299,6 +299,9 @@ func (s *Server) termCmd(w http.ResponseWriter, ctx context.Context, d *Device, 
 		}
 		s.terms[key] = t
 		s.mu.Unlock()
+		// Output the client wrote while it attached woke the stream before
+		// the window was its own (T186.2): it goes out now.
+		poke(wake)
 		go func() {
 			<-st.Done()
 			poke(wake) // its end goes out
