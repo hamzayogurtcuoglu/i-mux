@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.113.10] - 2026-12-19
+
 ### Fixed
 
 - A linked computer's window shows its first output at once: output written while the window
