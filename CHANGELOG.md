@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.114.2] - 2026-12-19
+
 ### Fixed
 
 - An environment a pane still runs with is not deleted: Delete lists those panes to take it off
