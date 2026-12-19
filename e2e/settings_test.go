@@ -130,12 +130,14 @@ func TestCompletionEdit(t *testing.T) {
 	x, y = h.rowOf(bar, "main.go")
 	c.Click(0, x, y)
 	var argv []string
+	var env []byte
+	// The fake writes nvim.argv, then nvim.env: wait for both.
 	h.waitFor("nvim started", 5*time.Second, func() bool {
 		b, err := os.ReadFile(filepath.Join(h.Log, "nvim.argv"))
 		argv = splitNUL(b)
-		return err == nil
+		env, _ = os.ReadFile(filepath.Join(h.Log, "nvim.env"))
+		return err == nil && len(env) > 0
 	})
-	env, _ := os.ReadFile(filepath.Join(h.Log, "nvim.env"))
 	if len(argv) != 1 || !strings.HasSuffix(argv[0], "main.go") || strings.TrimSpace(string(env)) != "NVIM_APPNAME=imux-nvim" {
 		t.Fatalf("nvim argv %q env %q", argv, env)
 	}
