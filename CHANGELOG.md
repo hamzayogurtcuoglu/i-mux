@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A weekly limit message still on the screen after its reset ("resets Nov 8, 9am" read on
+  Nov 10, when i-mux restarts after an update) no longer records a limit until next year's
+  Nov 8: a date just past is a reset already gone.
+
 ## [0.113.7] - 2026-12-17
 
 ### Fixed

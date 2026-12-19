@@ -28,7 +28,8 @@ var months = map[string]time.Month{
 // The first form that matches wins:
 //
 //   - Claude's legacy "…|<epoch>" (exact);
-//   - "resets Nov 8, 9am" (dated weekly resets);
+//   - "resets Nov 8, 9am" (dated weekly resets), in the year that puts it
+//     nearest now (a date just past is a reset already gone);
 //   - "resets 3pm", "resets 3:45pm (Europe/Istanbul)", "reset at 15:00": that
 //     time today, in the named zone or loc, when it is ahead or up to
 //     StaleFor behind (then the limit is over: the reset is in the past),
@@ -52,9 +53,16 @@ func ParseReset(text string, now time.Time, loc *time.Location) time.Time {
 			if ok && day >= 1 && day <= 31 {
 				l := zone(m[6], loc)
 				n := now.In(l)
-				t := time.Date(n.Year(), mon, day, h, min, 0, 0, l)
-				if t.Before(now.Add(-24 * time.Hour)) {
-					t = time.Date(n.Year()+1, mon, day, h, min, 0, 0, l)
+				// The year that puts the date nearest now (D211): limits
+				// reset within days, so a date a little behind is a reset
+				// already gone, and one a little ahead across New Year is
+				// next year's.
+				var t time.Time
+				for _, y := range []int{n.Year() - 1, n.Year(), n.Year() + 1} {
+					c := time.Date(y, mon, day, h, min, 0, 0, l)
+					if t.IsZero() || absDur(c.Sub(now)) < absDur(t.Sub(now)) {
+						t = c
+					}
 				}
 				return t
 			}
@@ -144,4 +152,12 @@ func unit(u string) time.Duration {
 		return time.Hour
 	}
 	return 24 * time.Hour
+}
+
+// absDur is d without its sign.
+func absDur(d time.Duration) time.Duration {
+	if d < 0 {
+		return -d
+	}
+	return d
 }

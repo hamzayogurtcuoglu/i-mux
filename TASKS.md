@@ -1048,10 +1048,13 @@ slow (about a second).
 The review of 2026-12-17: a "resets Nov 8" still on screen, read on Nov 10, recorded a limit
 until Nov 8 of next year. D211.
 
-- [ ] **T185.1 The nearest year for a dated reset** · XS · D211
+- [x] **T185.1 The nearest year for a dated reset** · XS · D211
   - AC: `ParseReset` gives a dated reset the year that puts it nearest now: "resets Nov 8, 9am"
     read on Nov 10 is this year's (past, so the watcher ignores it), "resets Dec 31, 11pm" read
     on Jan 1 is last year's, "resets Jan 2" read on Dec 30 is next year's. Unit tests.
+  - Status: done 2026-12-19. `ParseReset` picks, of last year, this year and next year, the one
+    nearest now. `TestParseReset` has the two stale cases (both gave next year without the
+    change) and "resets Jan 2" read on Dec 30.
 
 ## M184: The phone names an agent as the sidebar does (added 2026-12-17, at the owner's request)
 

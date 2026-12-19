@@ -30,7 +30,11 @@ func TestParseReset(t *testing.T) {
 		{"12pm", "resets 12pm", now, ist, time.Date(2026, 11, 5, 12, 0, 0, 0, ist)},
 		{"legacy epoch", "Claude AI usage limit reached|1762354800", now, ist, time.Unix(1762354800, 0)},
 		{"dated weekly", "Weekly limit reached ∙ resets Nov 8, 9am", now, ist, time.Date(2026, 11, 8, 9, 0, 0, 0, ist)},
-		{"dated next year", "resets Jan 2, 10:30am", now, ist, time.Date(2027, 1, 2, 10, 30, 0, 0, ist)},
+		{"dated next year", "resets Jan 2, 10:30am", time.Date(2026, 12, 30, 9, 0, 0, 0, ist), ist, time.Date(2027, 1, 2, 10, 30, 0, 0, ist)},
+		// A dated reset still on the screen after it passed (read again when
+		// the watcher starts) is gone, never next year's (D211).
+		{"dated, passed two days ago", "Weekly limit reached ∙ resets Nov 3, 9am", now, ist, time.Date(2026, 11, 3, 9, 0, 0, 0, ist)},
+		{"dated, last year's across new year", "resets Dec 31, 11pm", time.Date(2027, 1, 1, 10, 0, 0, 0, ist), ist, time.Date(2026, 12, 31, 23, 0, 0, 0, ist)},
 		{"try again", "You've hit your usage limit. Try again in 2 days 3 hours.", now, ist, now.Add(51 * time.Hour)},
 		{"try again minutes", "try again in 45 minutes", now, ist, now.Add(45 * time.Minute)},
 		{"try again compact", "Try again in 1h 30m", now, ist, now.Add(90 * time.Minute)},
