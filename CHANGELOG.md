@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.113.8] - 2026-12-19
+
 ### Fixed
 
 - A weekly limit message still on the screen after its reset ("resets Nov 8, 9am" read on
