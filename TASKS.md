@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-19. M0–M45 come first, in order; then the newer milestones, newest first
-> (M187 down to M40). See **What's next** for the open tasks in the order planned.
+> (M188 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-19)
 
@@ -1042,6 +1042,33 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M188: Limits per account, money and percentages, on the phone too (added 2026-12-19, at the owner's request)
+
+The owner: "fix the limit part for the phone and i-mux, all the combinations we use; some
+accounts have a money limit, some a percentage; it should be resilient". D214.
+
+- [ ] **T188.1 A limit is its account's** · M · D214
+  - AC: a limit seen on screen is recorded as `<agent>` or `<agent>@<env>` by the pane's
+    `@imux_env`; a pane's mark, a switch's reason and reset, a handoff's reset and the targets
+    a pane may switch to ask about the pane's account; agent-level questions ask about the
+    agent without an environment. Tests: a limit in a 🔑 glm Claude pane leaves the plain Claude
+    unlimited and the reverse; switch targets of a 🔑 pane skip that environment's limited
+    agents.
+- [ ] **T188.2 Claude's reading is its account's; money kept; 100 % is limited** · S · D214
+  - AC: the status-line hook writes `claude.json` or `claude@<env>.json` (`IMUX_ENV`, set at
+    launch, else the pane's `@imux_env`); a reading without dollars keeps the dollars of the
+    same reset time; a live window at ≥ 100 % marks its row limited until its reset; the
+    report has a row per account with a reading or a limit. Tests for each.
+- [ ] **T188.3 Money limits on screen** · XS · D214
+  - AC: spend and credit messages are limits for Claude, Codex, OpenCode and Antigravity, and
+    a model's fallback is still ignored. Pattern tests with the real wordings and near misses.
+- [ ] **T188.4 The phone draws the panel's lines** · S · D214
+  - AC: each report row carries `lines` (bar: label, percent, resets_at; text), the table is
+    drawn from them (unchanged), and the phone draws them, the old short line kept for a
+    report without them. Tests: the JSON lines for a subscription, a gateway with and without
+    dollars, Copilot's quota, OpenCode Go, Codex; the table unchanged; the page checked in
+    headless Chromium.
 
 ## M187: Every handoff gets a file of its own (added 2026-12-19, at the owner's request)
 
