@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-19. M0–M45 come first, in order; then the newer milestones, newest first
-> (M185 down to M40). See **What's next** for the open tasks in the order planned.
+> (M186 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-19)
 
@@ -1042,6 +1042,16 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M186: A linked window survives a short drop (added 2026-12-19, at the owner's request)
+
+The review of 2026-12-17: the old connection's end closed the new connection's window. D212.
+
+- [ ] **T186.1 Only a stream's own connection cleans up after it** · XS · D212
+  - AC: when an `events` connection ends, the name's watch and window client go only if the
+    stream under that name is still that connection's. Test: a window reconnects under its
+    stream's name, the old connection ends, and typing into the new window still works (409
+    before the change).
 
 ## M185: A stale weekly limit is never a year long (added 2026-12-19, at the owner's request)
 
