@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A linked computer's window no longer freezes after a short network drop: the old
+  connection, found gone after the window had connected again, closed the new connection's
+  window too (its output stopped, typing was refused).
+
 ## [0.113.8] - 2026-12-19
 
 ### Fixed

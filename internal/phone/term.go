@@ -210,14 +210,22 @@ func (s *Server) openStream(key string) chan struct{} {
 	return ch
 }
 
-// closeStream ends a named stream's client and forgets the stream.
+// closeStream ends a named stream's connection ch: its watch and its
+// window's client go, and the stream is forgotten, only while the name is
+// still ch's (D212). A tab connecting again after a drop keeps its stream's
+// name, and the old connection is often found gone only after the new one
+// opened: its end must leave the new one's watch and client alone.
 func (s *Server) closeStream(key string, ch chan struct{}) {
 	s.mu.Lock()
-	if s.streams[key] == ch {
+	mine := s.streams[key] == ch
+	if mine {
 		delete(s.streams, key)
+		delete(s.watch, key)
 	}
 	s.mu.Unlock()
-	s.closeTerm(key)
+	if mine {
+		s.closeTerm(key)
+	}
 }
 
 // closeTerm ends the stream's client, if it has one.

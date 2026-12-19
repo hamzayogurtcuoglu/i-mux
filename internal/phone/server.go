@@ -1159,12 +1159,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	if stream != "" {
 		key := watchKey(d.ID, stream)
 		termWake = s.openStream(key)
-		defer func() {
-			s.mu.Lock()
-			delete(s.watch, key)
-			s.mu.Unlock()
-			s.closeStream(key, termWake)
-		}()
+		defer s.closeStream(key, termWake)
 	}
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream")

@@ -1047,11 +1047,15 @@ slow (about a second).
 
 The review of 2026-12-17: the old connection's end closed the new connection's window. D212.
 
-- [ ] **T186.1 Only a stream's own connection cleans up after it** · XS · D212
+- [x] **T186.1 Only a stream's own connection cleans up after it** · XS · D212
   - AC: when an `events` connection ends, the name's watch and window client go only if the
     stream under that name is still that connection's. Test: a window reconnects under its
     stream's name, the old connection ends, and typing into the new window still works (409
     before the change).
+  - Status: done 2026-12-19. `closeStream` forgets the watch and closes the window's client only
+    while `s.streams[key]` is still the ending connection's; the `events` handler's own watch
+    delete is gone. `TestStreamReconnectKeepsNew` got 409 three times in three without the
+    change, and passes with it.
 
 ## M185: A stale weekly limit is never a year long (added 2026-12-19, at the owner's request)
 
