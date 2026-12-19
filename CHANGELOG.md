@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.113.9] - 2026-12-19
+
 ### Fixed
 
 - Two agent switches in the same second (auto mode switching every pane at a limit) no longer
