@@ -125,7 +125,7 @@ func runEnv(e *Env, args []string) error {
 		}
 		menu := w.EnvRowMenu(ctx, name, pane, client)
 		if pos[0] == "confirm-rm" {
-			menu = w.EnvDeleteMenu(name, pane, client)
+			menu = w.EnvDeleteMenu(name, pane, client, w.EnvPanes(ctx, name))
 		}
 		return w.Show(ctx, menu, client, pane)
 	case "apply", "clear":

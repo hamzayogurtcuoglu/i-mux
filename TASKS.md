@@ -1048,11 +1048,14 @@ slow (about a second).
 The review of 2026-12-19: a deleted environment stayed in its panes' programs while its 🔑 and
 its limit key went away. D216.
 
-- [ ] **T190.1 Delete refuses while a pane runs with the environment** · XS · D216
+- [x] **T190.1 Delete refuses while a pane runs with the environment** · XS · D216
   - AC: `imux env rm <name>` fails naming the panes that have `@imux_env` = name and changes
     nothing; Delete… shows those panes and Remove from this pane instead of Yes; with no such
     pane it deletes as before. Tests: in use refused (file kept, option kept), not in use
     deleted; the menu.
+  - Status: done 2026-12-19. `DeleteEnv` returns `ErrEnvInUse` naming the panes
+    (`EnvPanes`, `envPaneName`); `EnvDeleteMenu` lists Remove from each pane instead of Yes.
+    `TestDeleteEnv` (the old test expected the panes' option unset).
 
 ## M189: What i-mux starts makes files as the user's terminal would (added 2026-12-19, at the owner's request)
 

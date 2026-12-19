@@ -433,25 +433,39 @@ func TestFillEmptyWithEnv(t *testing.T) {
 	noSecret(t, f)
 }
 
-// Deleting an environment unsets it from the panes that have it.
+// TestDeleteEnv (D216): an environment a pane runs with is not deleted:
+// the delete fails naming the pane and changes nothing; one no pane has is
+// deleted.
 func TestDeleteEnv(t *testing.T) {
 	w, f, h := testWS(t)
+	i18n.SetLocale("en")
 	writeEnv(t, "glm", "A=1\n")
-	f.replies["list-panes"] = envPaneRow(&Pane{ID: "%1", CWD: h.Project, Env: "glm"}) + envPaneRow(&Pane{ID: "%2", CWD: h.Project, Env: "other"})
-	if err := w.DeleteEnv(context.Background(), "glm"); err != nil {
-		t.Fatal(err)
+	writeEnv(t, "work", "B=1\n")
+	f.replies["list-panes"] = envPaneRow(&Pane{ID: "%1", Agent: "claude", CWD: h.Project, Env: "glm"}) + envPaneRow(&Pane{ID: "%2", CWD: h.Project, Env: "other"})
+	err := w.DeleteEnv(context.Background(), "glm")
+	if !errors.Is(err, ErrEnvInUse) || !strings.Contains(err.Error(), "%1") {
+		t.Fatalf("delete in use: %v", err)
 	}
-	if envfile.Exists("glm") {
-		t.Fatal("file left")
+	if !envfile.Exists("glm") {
+		t.Fatal("the file of an environment in use was deleted")
 	}
-	var unset []string
 	for _, c := range f.calls {
-		if slices.Contains(c, "-u") && slices.Contains(c, OptEnv) {
-			unset = append(unset, c[slices.Index(c, "-t")+1])
+		if slices.Contains(c, OptEnv) {
+			t.Fatalf("a pane changed: %q", c)
 		}
 	}
-	if strings.Join(unset, ",") != "%1" {
-		t.Fatalf("unset %v", unset)
+	m := w.EnvDeleteMenu("glm", "%1", "", w.EnvPanes(context.Background(), "glm"))
+	if cmdOf(m, "y") != "" || !strings.Contains(cmdOf(m, "1"), "env clear --pane %1") {
+		t.Fatalf("in-use menu %+v", m)
+	}
+	if err := w.DeleteEnv(context.Background(), "work"); err != nil {
+		t.Fatal(err)
+	}
+	if envfile.Exists("work") {
+		t.Fatal("file left")
+	}
+	if m := w.EnvDeleteMenu("work", "%1", "", nil); !strings.Contains(cmdOf(m, "y"), "env rm work") {
+		t.Fatalf("delete menu %+v", m)
 	}
 }
 

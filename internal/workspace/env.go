@@ -3,10 +3,13 @@ package workspace
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/handoff"
@@ -306,26 +309,72 @@ func reasonText(r string) string {
 	return i18n.T("env.reason.line")
 }
 
-// EnvDeleteMenu asks before deleting environment name.
-func (w *WS) EnvDeleteMenu(name, pane, client string) *Menu {
+// EnvDeleteMenu asks before deleting environment name; while panes run
+// with it (using), it names them and offers to take it off each instead
+// (D216).
+func (w *WS) EnvDeleteMenu(name, pane, client string, using []*Pane) *Menu {
+	if len(using) > 0 {
+		m := &Menu{Title: i18n.T("env.delete_in_use_title", name)}
+		for i, p := range using {
+			key := ""
+			if i < 9 {
+				key = strconv.Itoa(i + 1)
+			}
+			m.Items = append(m.Items, MenuItem{Name: i18n.T("env.remove_from", envPaneName(p)), Key: key, Cmd: w.ui(append([]string{"env", "clear"}, uiTarget(p.ID, client)...)...)})
+		}
+		m.Items = append(m.Items, Separator(), MenuItem{Name: i18n.T("click.cancel"), Key: "n"})
+		return m
+	}
 	return &Menu{Title: i18n.T("env.delete_title", name), Items: []MenuItem{
 		{Name: i18n.T("env.delete_yes"), Key: "y", Cmd: w.ui(append([]string{"env", "rm", name}, uiTarget(pane, client)...)...)},
 		{Name: i18n.T("click.cancel"), Key: "n"},
 	}}
 }
 
-// DeleteEnv removes environment name and unsets it from the panes that
-// have it; their programs keep what they got until they restart.
+// ErrEnvInUse is a delete refused while panes run with the environment.
+var ErrEnvInUse = errors.New("environment in use")
+
+// EnvPanes are the panes that run with environment name.
+func (w *WS) EnvPanes(ctx context.Context, name string) []*Pane {
+	panes, err := w.Panes(ctx)
+	if err != nil {
+		return nil
+	}
+	var out []*Pane
+	for _, p := range panes {
+		if p.Env == name {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// envPaneName is a pane as Delete… names it: its agent's name (or shell)
+// and its project.
+func envPaneName(p *Pane) string {
+	who := p.Label
+	if who == "" && p.Agent != "" {
+		who = agent.MustGet(p.Agent).Short
+	}
+	if who == "" {
+		who = i18n.T("env.shell")
+	}
+	return who + " · " + p.Session + " (" + p.ID + ")"
+}
+
+// DeleteEnv removes environment name. It refuses while a pane runs with
+// it (D216): its programs would keep the variables while the pane lost its
+// 🔑 and its limits their account; the pane's Remove takes it off first.
 func (w *WS) DeleteEnv(ctx context.Context, name string) error {
+	if using := w.EnvPanes(ctx, name); len(using) > 0 {
+		names := make([]string, len(using))
+		for i, p := range using {
+			names[i] = envPaneName(p)
+		}
+		return fmt.Errorf("%w: %s", ErrEnvInUse, i18n.T("env.delete_in_use", name, strings.Join(names, ", ")))
+	}
 	if err := envfile.Delete(name); err != nil {
 		return err
-	}
-	if panes, err := w.Panes(ctx); err == nil {
-		for _, p := range panes {
-			if p.Env == name {
-				_ = w.setEnvOpt(ctx, p.ID, "")
-			}
-		}
 	}
 	w.RefreshSidebars(ctx)
 	return nil

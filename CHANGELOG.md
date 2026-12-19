@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- An environment a pane still runs with is not deleted: Delete lists those panes to take it off
+  first. Deleting it left the agent on that provider without its 🔑, and its limits were
+  counted against your own subscription.
+
 ## [0.114.1] - 2026-12-19
 
 ### Fixed
