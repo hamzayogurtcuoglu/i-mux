@@ -340,7 +340,7 @@ imux/
 ├── internal/
 │   ├── cli/                      # subcommand dispatch (stdlib flag), help text, exit codes
 │   ├── config/                   # TOML load, defaults, merge, validation (regex compile)
-│   ├── paths/                    # IMUX_HOME, dir creation with perms, umask
+│   ├── paths/                    # IMUX_HOME, dir creation with perms (no umask, D215)
 │   ├── sysx/                     # what differs on Windows (D85): signals between imux's
 │   │                             #   processes, locks, exec, detached children, the console
 │   ├── state/                    # state.json: flock + atomic write; limits, bin cache, notices

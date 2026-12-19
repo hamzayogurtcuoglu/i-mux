@@ -30,7 +30,7 @@ func init() {
 
 // setup runs once per process before dispatch.
 func setup() {
-	paths.SetUmask()
+	paths.TightenHome()
 	update.CleanOld()
 	i18n.Init("")
 }

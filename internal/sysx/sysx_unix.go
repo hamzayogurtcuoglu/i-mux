@@ -116,9 +116,6 @@ const HomeEnv = "HOME"
 // hashes: p itself.
 func PathKey(p string) string { return p }
 
-// SetUmask makes every file and directory this process creates private.
-func SetUmask() { syscall.Umask(0o077) }
-
 // PermBits reports whether a file's group and other permission bits mean
 // something, so imux sets them (0600 files, 0700 folders) and checks them.
 const PermBits = true

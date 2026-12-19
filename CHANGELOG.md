@@ -8,6 +8,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ### Fixed
 
+- Files made inside i-mux are as the same command makes them in your own terminal: i-mux set a
+  private umask (077) that every pane, agent, build and git command inherited, so their files
+  were readable by you alone (0600) and a web server, Docker or another user could not read
+  them. i-mux's own files in `~/.imux` stay private by their own modes. Restart i-mux for
+  running panes to get it.
+
 - Money limits are read only from the agent's own message: the same words in code an agent
   shows, or in the output of your own program it runs ("insufficient_quota", "exceeded your
   current quota", "credit balance is too low"), no longer mark the agent limited or start a

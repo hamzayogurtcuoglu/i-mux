@@ -346,10 +346,6 @@ const HomeEnv = "USERPROFILE"
 // hashes: Windows' paths ignore case, and "/" is "\".
 func PathKey(p string) string { return strings.ToLower(filepath.Clean(p)) }
 
-// SetUmask does nothing on Windows: the files in the user's profile are the
-// user's alone.
-func SetUmask() {}
-
 // PermBits reports whether a file's group and other permission bits mean
 // something. On Windows the profile's permissions keep imux's files private,
 // and a file's mode only says whether it is read-only.

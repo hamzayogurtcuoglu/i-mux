@@ -19,9 +19,18 @@ const (
 	FileMode os.FileMode = 0o600
 )
 
-// SetUmask makes every file and directory created by this process private.
-// It is called once at startup.
-func SetUmask() { sysx.SetUmask() }
+// TightenHome makes Home 0700 when it exists and is looser (D215). It is
+// called once at startup, in place of the umask 077 imux once set, which
+// every pane, agent and git command inherited: i-mux leaves the umask to the
+// user and keeps its own files private by their modes (DirMode, FileMode)
+// inside this folder.
+func TightenHome() {
+	fi, err := os.Lstat(Home())
+	if err != nil || !fi.IsDir() || !sysx.PermBits || fi.Mode().Perm()&0o077 == 0 {
+		return
+	}
+	_ = os.Chmod(Home(), DirMode)
+}
 
 // UserHome returns $HOME (%USERPROFILE% on Windows), falling back to
 // os.UserHomeDir.

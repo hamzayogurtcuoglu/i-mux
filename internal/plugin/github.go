@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 )
 
 // The limits an archive is read with (D191).
@@ -263,7 +265,7 @@ func (s *Store) Fetch(ctx context.Context, src Source, ref string) (*Staged, err
 
 // download is Fetch once the commit is known.
 func (s *Store) download(ctx context.Context, src Source, ref, commit string) (*Staged, error) {
-	if err := os.MkdirAll(filepath.Join(s.Home, "plugins"), 0o755); err != nil {
+	if err := paths.EnsureDir(filepath.Join(s.Home, "plugins")); err != nil { // private, as ~/.imux (D215)
 		return nil, err
 	}
 	root, err := os.MkdirTemp(filepath.Join(s.Home, "plugins"), ".install-")

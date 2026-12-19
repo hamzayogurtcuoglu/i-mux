@@ -108,7 +108,7 @@ for an older conversation. No command is typed.
   - AC: the only third-party module in `go.mod` is `github.com/BurntSushi/toml` (D13).
 - [x] **T0.3 `internal/paths`** · S · deps: T0.2
   - AC: `IMUX_HOME` overrides `~/.imux`.
-  - AC: umask is set to 077 at startup; directories are created 0700 and files 0600. A test asserts the modes.
+  - AC: umask is set to 077 at startup; directories are created 0700 and files 0600. A test asserts the modes. (D215 since: no umask; the modes alone.)
 - [x] **T0.4 `internal/config` (TOML)** · M · deps: T0.3
   - Built-in defaults (§16), merging of user values, validation, plus `imux config init|path|show`.
   - AC: unit tests cover defaults only, partial overrides, per-agent overrides, and an unknown key (warning).
@@ -1048,12 +1048,16 @@ slow (about a second).
 The review of 2026-12-19: the umask 077 of every imux process reached every pane, agent and git
 command, so their files were 0600. D215.
 
-- [ ] **T189.1 Leave the umask to the user; keep i-mux's own files private by their modes** · S · D215
+- [x] **T189.1 Leave the umask to the user; keep i-mux's own files private by their modes** · S · D215
   - AC: no imux process changes the umask; `~/.imux` is tightened to 0700 at start when it
     exists and is looser; the plugins' folder is made with `paths.EnsureDir`. Tests: an agent
     started by i-mux and a shell in a pane create files with the test's umask (e2e, macOS and
     Linux); `~/.imux` and its files stay 0700/0600 under umask 022; a loose `~/.imux` is
     tightened at start.
+  - Status: done 2026-12-19. `paths.SetUmask` (and `sysx.SetUmask`) are gone; `setup` calls
+    `paths.TightenHome`; the plugins' folder uses `paths.EnsureDir`. `TestUserUmask` (e2e: the
+    agent's file was 0600 before, 0644 now; a pane's shell makes 0644 and 0755),
+    `TestPrivateUnderUserUmask`, `TestSetupKeepsUmask`.
 
 ## M188: Limits per account, money and percentages, on the phone too (added 2026-12-19, at the owner's request)
 

@@ -23,7 +23,6 @@ func TestHomeOverride(t *testing.T) {
 }
 
 func TestModes(t *testing.T) {
-	SetUmask()
 	dir := t.TempDir()
 	t.Setenv("IMUX_HOME", filepath.Join(dir, "home"))
 	if err := Ensure(); err != nil {
@@ -47,15 +46,6 @@ func TestModes(t *testing.T) {
 	}
 	if testutil.ModesApply && fi.Mode().Perm() != FileMode {
 		t.Errorf("file mode %v, want %v", fi.Mode().Perm(), FileMode)
-	}
-	// A plain create under the umask is private too.
-	p := filepath.Join(Home(), "plain")
-	if err := os.WriteFile(p, nil, 0o666); err != nil {
-		t.Fatal(err)
-	}
-	fi, _ = os.Stat(p)
-	if testutil.ModesApply && fi.Mode().Perm() != 0o600 {
-		t.Errorf("umask not applied: %v", fi.Mode().Perm())
 	}
 }
 
