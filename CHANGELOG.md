@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.114.1] - 2026-12-19
+
 ### Fixed
 
 - Files made inside i-mux are as the same command makes them in your own terminal: i-mux set a
