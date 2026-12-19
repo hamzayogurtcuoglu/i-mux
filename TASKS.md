@@ -3,7 +3,7 @@
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
 > Last updated 2026-12-19. M0–M45 come first, in order; then the newer milestones, newest first
-> (M186 down to M40). See **What's next** for the open tasks in the order planned.
+> (M187 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-19)
 
@@ -1042,6 +1042,15 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M187: Every handoff gets a file of its own (added 2026-12-19, at the owner's request)
+
+The review of 2026-12-17: two switches in the same second could share one handoff file. D213.
+
+- [ ] **T187.1 Reserve a handoff's name before writing it** · XS · D213
+  - AC: `handoff.Save` creates the file with `O_CREATE|O_EXCL` (0600), the next number when the
+    name is taken, then writes the document over it atomically. Test: many saves at once with
+    the same time and agents each get their own file holding their own text.
 
 ## M186: A linked window survives a short drop (added 2026-12-19, at the owner's request)
 
