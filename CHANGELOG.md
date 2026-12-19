@@ -6,6 +6,25 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Limits are kept per account: a Claude pane with an environment (🔑 glm, 🔑 work) has its own
+  limit and its own usage reading, so a GLM or gateway quota no longer marks the subscription
+  limited, and a switch from such a pane only skips that account's limited agents. The limits
+  panel has a row for each account.
+- Money limits: a gateway's "spend limit reached · resets Dec 1", "credit balance is too low",
+  "out of credits", "insufficient_quota" and similar messages are limits for Claude, Codex,
+  OpenCode and Antigravity, with their reset dates. A spend or plan window at 100 % or more
+  marks the account limited until it resets.
+- The phone's Limits shows what the computer shows: bars with percentages and reset times, the
+  dollars of a spend limit, Copilot's quota, OpenCode Go's windows, and each account's name
+  (`imux limits --json` rows carry `env` and `lines`).
+
+### Fixed
+
+- A spend limit's dollars no longer flicker away between Claude's readings: a reading without
+  them keeps the last ones of the same period.
+
 ## [0.113.10] - 2026-12-19
 
 ### Fixed

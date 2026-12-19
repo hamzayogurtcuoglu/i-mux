@@ -8,6 +8,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/handoff"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 )
 
 // HandoffReq describes a handoff built for a pane.
@@ -85,7 +86,11 @@ func (w *WS) BuildHandoff(ctx context.Context, f *sources.Finder, req HandoffReq
 	}
 	if reason.Limit && reason.ResetAt.IsZero() {
 		// The watcher may have seen the reset time on the screen.
-		if l := w.State().ActiveLimit(string(s.Agent), w.Now()); l != nil {
+		env := ""
+		if p != nil {
+			env = p.Env
+		}
+		if l := w.State().ActiveLimit(state.LimitKey(string(s.Agent), env), w.Now()); l != nil {
 			reason.ResetAt = l.ResetAt
 		}
 	}

@@ -358,8 +358,13 @@ func (w *WS) Spec(l Launch) (*launch.Spec, TrailEntry, error) {
 
 // envWith adds environment name's variables to env (D84); reserved ones
 // never get in (envfile.Parse leaves them out). A name whose file is gone
-// adds nothing.
+// adds nothing. IMUX_ENV is the environment's name, "" for none: the
+// account Claude's status-line hook records for (D214).
 func envWith(env map[string]string, name string) map[string]string {
+	if env == nil {
+		env = map[string]string{}
+	}
+	env[EnvVar] = ""
 	if name == "" {
 		return env
 	}
@@ -367,11 +372,16 @@ func envWith(env map[string]string, name string) map[string]string {
 	if err != nil {
 		return env
 	}
+	env[EnvVar] = name
 	for _, v := range e.Vars {
 		env[v.Key] = v.Value
 	}
 	return env
 }
+
+// EnvVar names the environment a program runs with (D214): set by i-mux
+// beside the environment's own variables, "" for none.
+const EnvVar = "IMUX_ENV"
 
 func hasPlaceholder(tpl []string, p string) bool {
 	for _, a := range tpl {

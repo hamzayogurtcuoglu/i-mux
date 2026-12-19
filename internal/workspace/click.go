@@ -56,7 +56,7 @@ func (w *WS) Classify(rng string, p *Pane) (ClickAction, session.AgentID) {
 		return ClickMenu, id
 	case !w.Installed(id):
 		return ClickInstall, id
-	case w.LimitedUntil(id) != "":
+	case w.LimitedUntilIn(id, p.Env) != "": // the pane's account (D214)
 		return ClickConfirm, id
 	}
 	return ClickSwitch, id
@@ -105,7 +105,7 @@ func (w *WS) Click(ctx context.Context, f *sources.Finder, rng string, p *Pane, 
 func (w *WS) ConfirmMenu(id session.AgentID, p *Pane, client string) *Menu {
 	name := session.ShortName(id)
 	return &Menu{
-		Title: i18n.T("click.limited_title", name, w.LimitedUntil(id)),
+		Title: i18n.T("click.limited_title", name, w.LimitedUntilIn(id, p.Env)),
 		Items: []MenuItem{
 			{Name: i18n.T("click.switch_anyway", name), Key: "y", Cmd: w.ui(append([]string{"switch", string(id)}, uiTarget(p.ID, client)...)...)},
 			{Name: i18n.T("click.cancel"), Key: "n", Cmd: ""},

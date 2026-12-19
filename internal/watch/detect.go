@@ -13,6 +13,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/limits"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 )
 
 // PaneRow is one pane as seen by a tick.
@@ -34,6 +35,9 @@ type PaneRow struct {
 	// when; "" without one.
 	Hook   string
 	HookAt time.Time
+	// Env is the environment the pane runs with (@imux_env, D84): with the
+	// agent, the account a limit is recorded for (D214).
+	Env string
 }
 
 // Client is one attached client.
@@ -51,8 +55,12 @@ type Event struct {
 	Text      string // the matched line (normalized); never logged
 	PatternID string
 	Session   string
+	Env       string // the pane's environment: the limit is that account's (D214)
 	At        time.Time
 }
+
+// Key is the account the event's limit is recorded for (D214).
+func (ev Event) Key() string { return state.LimitKey(string(ev.Agent), ev.Env) }
 
 // Detector looks at the bottom of agent panes once per tick (§10).
 type Detector struct {
@@ -101,7 +109,7 @@ type Detector struct {
 }
 
 const (
-	listFormat   = "#{pane_id}\t#{@imux_agent}\t#{@imux_start}\t#{pane_dead}\t#{pane_height}\t#{session_name}\t#{pane_dead_status}#{pane_dead_signal}\t#{pane_width}\t#{@imux_hook}\t#{@imux_hook_at}\t#{@imux_approved}"
+	listFormat   = "#{pane_id}\t#{@imux_agent}\t#{@imux_start}\t#{pane_dead}\t#{pane_height}\t#{session_name}\t#{pane_dead_status}#{pane_dead_signal}\t#{pane_width}\t#{@imux_hook}\t#{@imux_hook_at}\t#{@imux_approved}\t#{@imux_env}"
 	clientFormat = "#{client_name}\t#{client_control_mode}\t#{client_session}\t#{client_activity}"
 )
 
@@ -143,8 +151,8 @@ func (d *Detector) Tick(ctx context.Context) (bool, error) {
 	var panes, agents []PaneRow
 	nudge := false
 	nudges := map[string]int{}
-	for _, r := range engine.Rows(sec["panes"], 11) {
-		p := PaneRow{ID: r[0], Agent: session.AgentID(r[1]), Dead: r[3] == "1", Session: r[5], Hook: r[8]}
+	for _, r := range engine.Rows(sec["panes"], 12) {
+		p := PaneRow{ID: r[0], Agent: session.AgentID(r[1]), Dead: r[3] == "1", Session: r[5], Hook: r[8], Env: r[11]}
 		if ms, err := strconv.ParseInt(r[9], 10, 64); err == nil && ms > 0 {
 			p.HookAt = time.UnixMilli(ms)
 		}
@@ -367,7 +375,7 @@ func (d *Detector) scan(ctx context.Context, p PaneRow, screen string, clients [
 			continue
 		}
 		d.logf("pane %s %s: %s", p.ID, p.Agent, pat.ID)
-		ev := Event{Pane: p.ID, Agent: p.Agent, Severity: pat.Severity, Text: line, PatternID: pat.ID, Session: p.Session, At: now}
+		ev := Event{Pane: p.ID, Agent: p.Agent, Severity: pat.Severity, Text: line, PatternID: pat.ID, Session: p.Session, Env: p.Env, At: now}
 		if d.OnEvent != nil && d.OnEvent(ctx, ev, clients) {
 			d.cooldown[p.ID] = now.Add(d.Cfg.Cooldown.Duration)
 		}

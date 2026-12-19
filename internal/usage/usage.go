@@ -148,12 +148,32 @@ func Record(path string, s *Snapshot, line string, now time.Time) error {
 	if s != nil {
 		c := *s
 		c.Line = cur.Line
+		c.Spend = keepDollars(c.Spend, cur.Spend)
 		cur = &c
 	}
 	if line != "" {
 		cur.Line = &Line{Text: line, At: now}
 	}
 	return Save(path, cur)
+}
+
+// keepDollars is the new spend reading with the old one's dollars when it
+// came without them for the same period (D214): Claude gives the dollars
+// about every five minutes and the percentage with every reply, so most
+// readings lack them.
+func keepDollars(cur, old *Spend) *Spend {
+	if cur == nil || old == nil || cur.UsedUSD != 0 || cur.LimitUSD != 0 || old.LimitUSD == 0 {
+		return cur
+	}
+	if !cur.ResetsAt.Equal(old.ResetsAt) {
+		return cur // a new period: the old dollars are the last one's
+	}
+	c := *cur
+	c.UsedUSD, c.LimitUSD = old.UsedUSD, old.LimitUSD
+	if c.Period == "" {
+		c.Period = old.Period
+	}
+	return &c
 }
 
 var escRe = regexp.MustCompile("\x1b(?:\\[[0-9;?]*[ -/]*[@-~]|\\][^\x07\x1b]*(?:\x07|\x1b\\\\)|[()][0-9A-Za-z]|[=>78DEHMNOc])")

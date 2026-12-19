@@ -1048,27 +1048,41 @@ slow (about a second).
 The owner: "fix the limit part for the phone and i-mux, all the combinations we use; some
 accounts have a money limit, some a percentage; it should be resilient". D214.
 
-- [ ] **T188.1 A limit is its account's** · M · D214
+- [x] **T188.1 A limit is its account's** · M · D214
   - AC: a limit seen on screen is recorded as `<agent>` or `<agent>@<env>` by the pane's
     `@imux_env`; a pane's mark, a switch's reason and reset, a handoff's reset and the targets
     a pane may switch to ask about the pane's account; agent-level questions ask about the
     agent without an environment. Tests: a limit in a 🔑 glm Claude pane leaves the plain Claude
     unlimited and the reverse; switch targets of a 🔑 pane skip that environment's limited
     agents.
-- [ ] **T188.2 Claude's reading is its account's; money kept; 100 % is limited** · S · D214
+  - Status: done 2026-12-19. `state.LimitKey`; the watcher reads `#{@imux_env}` and records
+    `ev.Key()`; menus, switches, handoffs, the sidebar and the status ask with the pane's
+    environment (`LimitedUntilIn`); `imux limits clear claude` clears its accounts too.
+    `TestLimitPerAccount`, `TestSwitchTargetsOfAnAccount`.
+- [x] **T188.2 Claude's reading is its account's; money kept; 100 % is limited** · S · D214
   - AC: the status-line hook writes `claude.json` or `claude@<env>.json` (`IMUX_ENV`, set at
     launch, else the pane's `@imux_env`); a reading without dollars keeps the dollars of the
     same reset time; a live window at ≥ 100 % marks its row limited until its reset; the
     report has a row per account with a reading or a limit. Tests for each.
-- [ ] **T188.3 Money limits on screen** · XS · D214
+  - Status: done 2026-12-19. i-mux sets `IMUX_ENV` (pane-only, also in `imux env` scripts);
+    `imux __statusline` records into `paths.ClaudeUsageOf(env)`; `usage.Record` keeps the
+    dollars of the same reset; `planLimited`; account rows in `Collect`. `TestStatuslineAccount`,
+    `TestRecordKeepsDollars`, `TestPlanLimited`, `TestAccountsInThePanel`.
+- [x] **T188.3 Money limits on screen** · XS · D214
   - AC: spend and credit messages are limits for Claude, Codex, OpenCode and Antigravity, and
     a model's fallback is still ignored. Pattern tests with the real wordings and near misses.
-- [ ] **T188.4 The phone draws the panel's lines** · S · D214
+  - Status: done 2026-12-19. Spend, credit and quota patterns; the reset of "resets Dec 1"
+    (00:00 UTC) and "resets 2026-08-08 00:00 UTC". Pattern tests with near misses and
+    "spend limit unavailable"; `TestParseResetMoney`.
+- [x] **T188.4 The phone draws the panel's lines** · S · D214
   - AC: each report row carries `lines` (bar: label, percent, resets_at; text), the table is
     drawn from them (unchanged), and the phone draws them, the old short line kept for a
     report without them. Tests: the JSON lines for a subscription, a gateway with and without
     dollars, Copilot's quota, OpenCode Go, Codex; the table unchanged; the page checked in
     headless Chromium.
+  - Status: done 2026-12-19. `Row.Env`, `Row.Lines`; the table draws the lines;
+    `limitLine` in the phone page draws bars and texts (the bar capped at full, red at 100 %).
+    `TestLinesOfEveryKind`; the lines rendered in headless Chrome.
 
 ## M187: Every handoff gets a file of its own (added 2026-12-19, at the owner's request)
 

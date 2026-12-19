@@ -690,8 +690,8 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	if update.Newer(st.Latest, version.Version) {
 		m.Update = st.Latest
 	}
-	limited := func(id session.AgentID) string {
-		l := st.ActiveLimit(string(id), now)
+	limited := func(id session.AgentID, env string) string {
+		l := st.ActiveLimit(state.LimitKey(string(id), env), now) // the pane's account (D214)
 		if l == nil || !l.Blocking() {
 			return ""
 		}
@@ -701,9 +701,9 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		}
 		return textfmt.Clock(now, t)
 	}
-	fill := func(row PaneRow) PaneRow {
+	fill := func(row PaneRow, env string) PaneRow {
 		if row.Agent != "" {
-			row.Limited = limited(row.Agent)
+			row.Limited = limited(row.Agent, env)
 			if row.Label == "" {
 				row.Label = session.ShortName(row.Agent)
 			}
@@ -712,7 +712,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	}
 	for _, p := range panes {
 		if !p.empty {
-			m.Panes = append(m.Panes, fill(p.row))
+			m.Panes = append(m.Panes, fill(p.row, p.env))
 		}
 	}
 	// The tab bar shows this window's name and state (§9.3 "Tabs").
@@ -760,7 +760,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		if p.empty || p.view {
 			continue // the project stays listed, without agents; a view of another computer is not one of its panes (D167)
 		}
-		row := fill(p.row)
+		row := fill(p.row, p.env)
 		row.Target = p.row.ID == m.Target
 		pr.Panes = append(pr.Panes, row)
 	}
@@ -811,7 +811,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 	for _, a := range agent.Ordered(s.Cfg) {
 		m.Agents = append(m.Agents, AgentRow{
 			ID: a.ID, Name: a.Short, Vendor: a.Vendor, Key: a.Key, Installed: bins[a.ID].Installed,
-			Limited: limited(a.ID), Current: a.ID == cur,
+			Limited: limited(a.ID, m.TargetEnv), Current: a.ID == cur, // the target pane's account (D214)
 		})
 	}
 

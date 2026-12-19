@@ -59,3 +59,31 @@ func TestStatusline(t *testing.T) {
 		t.Fatalf("kept %+v", u)
 	}
 }
+
+// TestStatuslineAccount (D214, T188.2): a Claude with 🔑 work records its
+// reading as that account's, not the subscription's; an environment name
+// that is not one is none.
+func TestStatuslineAccount(t *testing.T) {
+	testutil.Isolate(t)
+	i18n.SetLocale("en")
+	in := `{"rate_limits":{"spend_limit":{"used_percentage":40,"resets_at":1999999999}}}`
+	run := func(env string) {
+		t.Helper()
+		t.Setenv("IMUX_ENV", env)
+		var o, e bytes.Buffer
+		if code := Run(&Env{Stdin: strings.NewReader(in), Stdout: &o, Stderr: &e}, []string{"__statusline", "claude"}); code != ExitOK {
+			t.Fatalf("exit %d: %s", code, e.String())
+		}
+	}
+	run("work")
+	if u := usage.Load(paths.ClaudeUsageOf("work")); u == nil || u.Spend == nil || u.Spend.UsedPercent != 40 {
+		t.Fatalf("work's reading: %+v", u)
+	}
+	if usage.Load(paths.ClaudeUsage()) != nil {
+		t.Fatal("work's reading went to the subscription's file")
+	}
+	run("../../etc")
+	if u := usage.Load(paths.ClaudeUsage()); u == nil || u.Spend == nil {
+		t.Fatalf("a bad environment name is none: %+v", u)
+	}
+}

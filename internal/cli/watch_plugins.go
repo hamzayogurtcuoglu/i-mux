@@ -56,7 +56,7 @@ func newLimit(ev watch.Event) bool {
 		return false
 	}
 	if st, err := state.Read(); err == nil {
-		if old := st.ActiveLimit(string(ev.Agent), ev.At); old != nil && old.Text == ev.Text && old.Pane == ev.Pane {
+		if old := st.ActiveLimit(ev.Key(), ev.At); old != nil && old.Text == ev.Text && old.Pane == ev.Pane {
 			return false
 		}
 	}

@@ -199,3 +199,14 @@ func TestNames(t *testing.T) {
 		t.Fatalf("%d names kept", len(s.Names))
 	}
 }
+
+// TestLimitKey (D214): an account is the agent, and its environment when the
+// pane has one.
+func TestLimitKey(t *testing.T) {
+	if got := LimitKey("claude", ""); got != "claude" {
+		t.Errorf("no environment: %q", got)
+	}
+	if got := LimitKey("claude", "glm"); got != "claude@glm" {
+		t.Errorf("glm: %q", got)
+	}
+}

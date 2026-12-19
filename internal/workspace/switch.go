@@ -145,7 +145,7 @@ func (w *WS) Switch(ctx context.Context, f *sources.Finder, req SwitchReq) (*Swi
 	switch req.Reason {
 	case "limit":
 		reason = &handoff.Reason{Limit: true}
-		if l := w.State().ActiveLimit(string(src.Agent), w.Now()); l != nil {
+		if l := w.State().ActiveLimit(state.LimitKey(string(src.Agent), p.Env), w.Now()); l != nil {
 			reason.ResetAt = l.ResetAt
 		}
 	case "manual":

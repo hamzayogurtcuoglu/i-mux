@@ -137,3 +137,35 @@ func TestUserStatusLine(t *testing.T) {
 		t.Fatal("imux's own line is skipped")
 	}
 }
+
+// TestRecordKeepsDollars (D214): Claude gives a spend limit's dollars about
+// every five minutes and its percentage with every reply; a reading
+// without dollars keeps those of the same period, never a past period's.
+func TestRecordKeepsDollars(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "claude@work.json")
+	now := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	reset := now.Add(48 * time.Hour)
+	spend := func(pct, used, limit float64, period string, r time.Time) *Snapshot {
+		return &Snapshot{At: now, Spend: &Spend{Window: Window{UsedPercent: pct, ResetsAt: r}, UsedUSD: used, LimitUSD: limit, Period: period}}
+	}
+	if err := Record(path, spend(60, 300, 500, "weekly", reset), "", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := Record(path, spend(62, 0, 0, "", reset), "", now); err != nil {
+		t.Fatal(err)
+	}
+	got := Load(path).Spend
+	if got.UsedPercent != 62 || got.UsedUSD != 300 || got.LimitUSD != 500 || got.Period != "weekly" {
+		t.Fatalf("dollars lost: %+v", got)
+	}
+	// Fresh dollars replace the old ones.
+	_ = Record(path, spend(63, 315, 500, "weekly", reset), "", now)
+	if got = Load(path).Spend; got.UsedUSD != 315 {
+		t.Fatalf("fresh dollars: %+v", got)
+	}
+	// A new period starts without the last one's dollars.
+	_ = Record(path, spend(1, 0, 0, "", reset.Add(7*24*time.Hour)), "", now)
+	if got = Load(path).Spend; got.UsedUSD != 0 || got.LimitUSD != 0 {
+		t.Fatalf("a past period's dollars kept: %+v", got)
+	}
+}

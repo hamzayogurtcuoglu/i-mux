@@ -196,16 +196,16 @@ func TestFiles(t *testing.T) {
 func TestScript(t *testing.T) {
 	e := Parse("x", "A=1\nB=it's\n")
 	got := Script(e, []string{"A", "OLD", "PATH", "bad key"}, ShellSh, "/h/.imux/env/.apply-1")
-	want := "unset OLD\nexport A='1'\nexport B='it'\\''s'\ncommand rm -f -- '/h/.imux/env/.apply-1'\n"
+	want := "unset OLD\nexport A='1'\nexport B='it'\\''s'\nexport IMUX_ENV='x'\ncommand rm -f -- '/h/.imux/env/.apply-1'\n"
 	if got != want {
 		t.Fatalf("posix\n got %q\nwant %q", got, want)
 	}
 	got = Script(e, []string{"OLD"}, ShellFish, "/f")
-	want = "set -e OLD\nset -gx A '1'\nset -gx B 'it\\'s'\ncommand rm -f -- '/f'\n"
+	want = "set -e OLD\nset -gx A '1'\nset -gx B 'it\\'s'\nset -gx IMUX_ENV 'x'\ncommand rm -f -- '/f'\n"
 	if got != want {
 		t.Fatalf("fish\n got %q\nwant %q", got, want)
 	}
-	if got := Script(nil, []string{"A"}, ShellSh, "/f"); got != "unset A\ncommand rm -f -- '/f'\n" {
+	if got := Script(nil, []string{"A"}, ShellSh, "/f"); got != "unset A\nexport IMUX_ENV=''\ncommand rm -f -- '/f'\n" { // no environment now (D214)
 		t.Fatalf("clear %q", got)
 	}
 }
@@ -292,6 +292,7 @@ func TestScriptWindowsShells(t *testing.T) {
 		"Remove-Item Env:OLD -ErrorAction SilentlyContinue\n",
 		"$env:A = '" + strings.ReplaceAll(e.Map()["A"], "'", "''") + "'\n",
 		"$env:B = 'x\"y'\n",
+		"$env:IMUX_ENV = 'w'\n", // the environment's name (D214)
 		"Remove-Item -LiteralPath 'C:\\h\\.apply-1.ps1' -Force -ErrorAction SilentlyContinue\n",
 	} {
 		if !strings.Contains(ps, want) {
@@ -305,6 +306,7 @@ func TestScriptWindowsShells(t *testing.T) {
 	for _, want := range []string{
 		"@set \"OLD=\"\r\n",
 		"@set \"A=" + strings.ReplaceAll(e.Map()["A"], "%", "%%") + "\"\r\n",
+		"@set \"IMUX_ENV=w\"\r\n",
 		"@(goto) 2>nul & del \"%~f0\"\r\n",
 	} {
 		if !strings.Contains(cmd, want) {

@@ -73,6 +73,9 @@ func Isolate(t testing.TB) *Homes {
 	t.Setenv("COPILOT_HOME", h.Copilot)
 	t.Setenv("GEMINI_CLI_HOME", "")
 	t.Setenv("IMUX_LANG", "en")
+	// No environment (D214): Claude's status-line hook never asks the
+	// engine of the pane the tests run in which environment it has.
+	t.Setenv("IMUX_ENV", "")
 	// Never the first start's Nerd Font download (D90), nor the Windows
 	// console's real font settings (a key no test creates).
 	t.Setenv("IMUX_NO_FONT", "1")

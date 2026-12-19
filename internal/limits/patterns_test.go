@@ -45,6 +45,22 @@ func TestDefaultPatterns(t *testing.T) {
 		{"copilot", "> add a rate limit to the login handler", ""},
 		{"codex", "■ You've hit your usage limit. Upgrade to Pro or try again in 2 days 3 hours.", SevLimit},
 		{"codex", "you have hit the usage limit of the API", ""},
+		// Money (D214).
+		{"claude", "spend limit reached · resets Dec 1 · request an increase at https://go.example.com/claude-limits", SevLimit},
+		{"claude", "API Error: 429 spend limit reached (daily; resets 2026-08-08 00:00 UTC)", SevLimit},
+		{"claude", "Credit balance is too low", SevLimit},
+		{"claude", "Your credit balance is too low to access the Anthropic API.", SevLimit},
+		{"claude", "You're out of extra usage", SevLimit},
+		{"claude", "You've used 75% of your monthly spend limit", SevWarn},
+		{"claude", "Approaching your spend limit", SevWarn},
+		{"claude", "spend limit unavailable", ""},
+		{"claude", "> raise the spend limit for the billing page", ""},
+		{"codex", "You exceeded your current quota, please check your plan and billing details.", SevLimit},
+		{"codex", "error: insufficient_quota", SevLimit},
+		{"codex", "You're out of credits.", SevLimit},
+		{"opencode", "Your credit balance is too low to access the Anthropic API.", SevLimit},
+		{"opencode", "spend limit reached · resets Dec 1", SevLimit},
+		{"antigravity", "Insufficient credits for this request", SevLimit},
 	}
 	for _, c := range cases {
 		p, ok := set.Match(c.agent, c.line)

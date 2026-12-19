@@ -67,7 +67,7 @@ func (s *StatusKeeper) Commands(panes []PaneRow) []engine.Cmd {
 			continue
 		}
 		flag := ""
-		if l := st.ActiveLimit(string(p.Agent), now); l != nil && !p.Dead {
+		if l := st.ActiveLimit(state.LimitKey(string(p.Agent), p.Env), now); l != nil && !p.Dead {
 			flag = MarkLimited + " " + clockOf(now, l)
 		}
 		want["p:"+p.ID] = flag

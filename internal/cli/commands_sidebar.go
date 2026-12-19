@@ -19,8 +19,10 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editpane"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/folders"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/machine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/picker"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
@@ -570,6 +572,7 @@ func runStatusline(e *Env, args []string) error {
 	in, _ := io.ReadAll(io.LimitReader(e.Stdin, 1<<20))
 	t := now()
 	snap, dir := usage.ParseClaudeStatusline(in, t)
+	file := paths.ClaudeUsageOf(statuslineEnv()) // the pane's account (D214)
 	if cmd := usage.UserStatusLine(paths.UserHome(), dir); cmd != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), StatuslineTimeout)
 		defer cancel()
@@ -582,10 +585,10 @@ func runStatusline(e *Env, args []string) error {
 			c.Dir = dir
 		}
 		_ = c.Run()
-		_ = usage.Record(paths.ClaudeUsage(), snap, usage.BudgetLine(out.Bytes()), t)
+		_ = usage.Record(file, snap, usage.BudgetLine(out.Bytes()), t)
 		return nil
 	}
-	_ = usage.Record(paths.ClaudeUsage(), snap, "", t)
+	_ = usage.Record(file, snap, "", t)
 	if snap != nil {
 		var parts []string
 		if w := snap.FiveHour; w != nil {
@@ -600,6 +603,28 @@ func runStatusline(e *Env, args []string) error {
 		fmt.Fprintln(e.Stdout, strings.Join(parts, " · "))
 	}
 	return nil
+}
+
+// statuslineEnv is the environment of the Claude that runs the status line
+// (D214): IMUX_ENV, which i-mux sets at launch, else (a Claude started
+// before i-mux set it) its pane's @imux_env; "" for none. A name that is
+// not an environment's is none.
+func statuslineEnv() string {
+	env, ok := os.LookupEnv(workspace.EnvVar)
+	if !ok {
+		if pane := engine.PaneOfEnv(); pane != "" && machine.ValidPane(pane) {
+			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+			defer cancel()
+			out, err := engine.New(paths.EngineConf()).Run(ctx, engine.Cmd{"display-message", "-p", "-t", pane, "#{@imux_env}"})
+			if err == nil {
+				env = strings.TrimSpace(out)
+			}
+		}
+	}
+	if !envfile.ValidName(env) {
+		return ""
+	}
+	return env
 }
 
 // headBuffer keeps the first max bytes written to it.

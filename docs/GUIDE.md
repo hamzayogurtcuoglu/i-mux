@@ -363,7 +363,7 @@ COMPUTERS**, the computers you reach over SSH ([Keys](#keys)).
    and pull use your computer's own credentials and stop with git's message when they need a
    password.
 5. **⋯ at the top of the list** is the app's menu: **Limits** (each CLI's state and usage, as
-   `imux limits`), **Auto-approve** on or off (the setting in Settings; turning it on asks first),
+   `imux limits`: the same bars, money and reset times, a row for each account), **Auto-approve** on or off (the setting in Settings; turning it on asks first),
    **Notify me when an agent needs me** and **Lock with Face ID / fingerprint**. The last two need
    an `https://` address: a relay's (the app then opens from GitHub Pages), or Tailscale's with **Remote → Access settings… → Tailscale HTTPS** (`imux remote https on`, then
    pair the phone again; your tailnet needs HTTPS certificates turned on once, which i-mux points

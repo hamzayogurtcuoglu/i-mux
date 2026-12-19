@@ -8,6 +8,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/textfmt"
 )
 
@@ -81,9 +82,14 @@ func uiTarget(pane, client string) []string {
 	return a
 }
 
-// LimitedUntil returns "15:00" when agent id is limited now ("" otherwise).
-func (w *WS) LimitedUntil(id session.AgentID) string {
-	l := w.State().ActiveLimit(string(id), w.Now())
+// LimitedUntil returns "15:00" when agent id is limited now ("" otherwise):
+// its account without an environment (D214).
+func (w *WS) LimitedUntil(id session.AgentID) string { return w.LimitedUntilIn(id, "") }
+
+// LimitedUntilIn is LimitedUntil for agent id's account in environment env
+// (D214): a pane with 🔑 glm asks about Claude on GLM, not the subscription.
+func (w *WS) LimitedUntilIn(id session.AgentID, env string) string {
+	l := w.State().ActiveLimit(state.LimitKey(string(id), env), w.Now())
 	if l == nil {
 		return ""
 	}
@@ -106,7 +112,7 @@ func (w *WS) PaneMenu(p *Pane, client string) *Menu {
 	}
 	tgt := uiTarget(p.ID, client)
 	if cur != "" {
-		if until := w.LimitedUntil(cur); until != "" {
+		if until := w.LimitedUntilIn(cur, p.Env); until != "" {
 			m.Items = append(m.Items, MenuItem{Name: i18n.T("menu.limited_title", session.ShortName(cur), until), Disabled: true}, Separator())
 		}
 	}
@@ -124,8 +130,8 @@ func (w *WS) PaneMenu(p *Pane, client string) *Menu {
 		case !w.Installed(a.ID):
 			it.Name += " " + i18n.T("menu.not_installed")
 			it.Disabled = true
-		case w.LimitedUntil(a.ID) != "":
-			it.Name += " " + i18n.T("menu.limited_suffix", w.LimitedUntil(a.ID))
+		case w.LimitedUntilIn(a.ID, p.Env) != "":
+			it.Name += " " + i18n.T("menu.limited_suffix", w.LimitedUntilIn(a.ID, p.Env))
 		}
 		m.Items = append(m.Items, it)
 	}

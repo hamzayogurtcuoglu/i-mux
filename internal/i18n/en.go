@@ -1067,6 +1067,7 @@ var en = map[string]string{
 	"limits.seen":                "\"%s\" (seen %s)",
 	"limits.not_installed":       "not installed",
 	"limits.limited_until":       "limit reached · back at %s",
+	"limits.limited":             "limit reached",
 	"limits.approaching":         "approaching a limit",
 	"limits.ok":                  "available",
 	"limits.tokens":              "%s in / %s out",

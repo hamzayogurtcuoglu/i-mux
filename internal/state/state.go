@@ -192,6 +192,16 @@ func keepBroken() {
 // only shown in the status bar).
 func (l *Limit) Blocking() bool { return l != nil && l.Severity != "warn" }
 
+// LimitKey is the key of an account's limit (D214): the agent alone for a
+// pane without an environment, "claude@glm" for one with 🔑 glm. An
+// environment's name never holds "@".
+func LimitKey(agent, env string) string {
+	if env == "" {
+		return agent
+	}
+	return agent + "@" + env
+}
+
 // ActiveLimit returns the agent's blocking limit if it is still in effect.
 func (s *State) ActiveLimit(agent string, now time.Time) *Limit {
 	if s == nil {

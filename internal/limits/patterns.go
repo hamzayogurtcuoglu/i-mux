@@ -44,6 +44,15 @@ var Defaults = map[session.AgentID][]Spec{
 		{`limit reached\s*[–—-]\s*contact an admin`, SevLimit},
 		{`you'?ve hit your .*limit`, SevLimit},
 		{`approaching (?:5-hour|weekly|opus weekly|opus usage) limit`, SevWarn},
+		// Money (D214): a Claude apps gateway's spend limit ("spend limit
+		// reached · resets Dec 1", before gateway v2.1.319 "spend limit
+		// reached (daily; resets 2026-08-08 00:00 UTC)"), Claude Code's
+		// warnings on the way, an API key's credit, extra usage run out.
+		{`spend limit reached`, SevLimit},
+		{`credit balance is too low`, SevLimit},
+		{`out of (?:extra usage|credits)`, SevLimit},
+		{`(?:used|reached|over) \d+ ?% of your (?:\w+ )?spend limit`, SevWarn},
+		{`approaching (?:your )?(?:\w+ )?spend limit`, SevWarn},
 	},
 	// Antigravity CLI does not document its quota message (Q31). It runs
 	// Gemini models, so Gemini CLI's verified wording is kept next to the
@@ -56,6 +65,7 @@ var Defaults = map[session.AgentID][]Spec{
 		{`you'?ve (?:reached|hit|exhausted|run out of) your .*(?:quota|limit)`, SevLimit},
 		{`out of (?:quota|credits)`, SevLimit},
 		{`resource_exhausted`, SevLimit},
+		{`insufficient (?:credits|balance)`, SevLimit},
 	},
 	session.Copilot: {
 		{`exceeded your premium request allowance`, SevLimit},
@@ -67,6 +77,12 @@ var Defaults = map[session.AgentID][]Spec{
 	},
 	session.Codex: {
 		{`you'?ve hit your usage limit`, SevLimit},
+		// Money (D214): an API key's quota (OpenAI's insufficient_quota),
+		// credits run out.
+		{`exceeded your current quota`, SevLimit},
+		{`insufficient_quota`, SevLimit},
+		{`out of credits`, SevLimit},
+		{`insufficient (?:credits|balance)`, SevLimit},
 	},
 	// OpenCode shows its provider's errors; the provider decides the words.
 	session.OpenCode: {
@@ -76,6 +92,11 @@ var Defaults = map[session.AgentID][]Spec{
 		{`quota (?:exceeded|exhausted)`, SevLimit},
 		{`insufficient (?:credits|quota|balance)`, SevLimit},
 		{`out of (?:credits|quota)`, SevLimit},
+		// Money through its providers (D214).
+		{`credit balance is too low`, SevLimit},
+		{`exceeded your current quota`, SevLimit},
+		{`insufficient_quota`, SevLimit},
+		{`spend limit reached`, SevLimit},
 	},
 }
 

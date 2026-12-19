@@ -200,7 +200,7 @@ func (w *WS) SplitMenu(p *Pane, client string, horizontal, before bool, env stri
 		if !w.Installed(a.ID) {
 			it.Name += " " + i18n.T("menu.not_installed")
 			it.Disabled, it.Key = true, ""
-		} else if until := w.LimitedUntil(a.ID); until != "" {
+		} else if until := w.LimitedUntilIn(a.ID, env); until != "" { // the new pane's account (D214)
 			it.Name += " " + i18n.T("sidebar.limited", until)
 		}
 		m.Items = append(m.Items, it)
@@ -237,7 +237,7 @@ func (w *WS) NewAgentMenu(p *Pane, client, env string) *Menu {
 		if !w.Installed(a.ID) {
 			it.Name += " " + i18n.T("menu.not_installed")
 			it.Disabled, it.Key = true, ""
-		} else if until := w.LimitedUntil(a.ID); until != "" {
+		} else if until := w.LimitedUntilIn(a.ID, env); until != "" { // the new pane's account (D214)
 			it.Name += " " + i18n.T("sidebar.limited", until)
 		}
 		m.Items = append(m.Items, it)
@@ -371,7 +371,7 @@ func (w *WS) TabMenu(p *Pane, client, env string) *Menu {
 		if !w.Installed(a.ID) {
 			it.Name += " " + i18n.T("menu.not_installed")
 			it.Disabled, it.Key = true, ""
-		} else if until := w.LimitedUntil(a.ID); until != "" {
+		} else if until := w.LimitedUntilIn(a.ID, env); until != "" { // the new pane's account (D214)
 			it.Name += " " + i18n.T("sidebar.limited", until)
 		}
 		m.Items = append(m.Items, it)

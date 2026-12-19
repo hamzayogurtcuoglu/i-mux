@@ -73,3 +73,30 @@ func FuzzParseReset(f *testing.F) {
 		}
 	})
 }
+
+// TestParseResetMoney (D214): a Claude apps gateway's spend limit gives a
+// date alone (00:00 UTC that day) or, before gateway v2.1.319, an ISO date
+// and time; the message of a zero cap gives none.
+func TestParseResetMoney(t *testing.T) {
+	ist, _ := time.LoadLocation("Europe/Istanbul")
+	now := time.Date(2026, 11, 20, 14, 0, 0, 0, ist)
+	for _, c := range []struct {
+		text string
+		want time.Time
+	}{
+		{"spend limit reached · resets Dec 1 · request an increase at https://go.example.com/claude-limits", time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)},
+		{"spend limit reached (daily; resets 2026-11-21 00:00 UTC)", time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC)},
+		{"spend limit reached (monthly; resets 2026-12-01)", time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)},
+		{"You've used over 75% of your weekly usage limit. Your limit resets Dec 7.", time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)},
+		{"spend limit reached", time.Time{}},
+		{"spend limit reached · resets Jan 1", time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)},
+		// Unchanged: a date with a time, a time alone.
+		{"Weekly limit reached ∙ resets Nov 22, 9am", time.Date(2026, 11, 22, 9, 0, 0, 0, ist)},
+		{"resets 3pm", time.Date(2026, 11, 20, 15, 0, 0, 0, ist)},
+		{"resets at 3pm tomorrow", time.Date(2026, 11, 20, 15, 0, 0, 0, ist)},
+	} {
+		if got := ParseReset(c.text, now, ist); !got.Equal(c.want) {
+			t.Errorf("ParseReset(%q) = %v, want %v", c.text, got, c.want)
+		}
+	}
+}

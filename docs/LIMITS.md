@@ -24,6 +24,15 @@ Usage is counted from local session files. For exact plan percentages, see Codex
 | Codex | the newest rate-limit percentages and reset times | `token_count` events with `rate_limits` (newer Codex versions only; otherwise "n/a") |
 | OpenCode | with an OpenCode Go plan: the 5-hour, weekly and monthly use and reset times; always: tokens in the last 5 hours | `opencode api experimental.usage.limits` (OpenCode 2); `session_v2` in `opencode.db` |
 
+**Accounts.** An agent run with an environment (`imux env`, 🔑 in the sidebar) is another
+account: a Claude pane with 🔑 `glm` uses a GLM plan, one with 🔑 `work` a company gateway. Each
+account has its own limit (`claude`, `claude@glm` in `~/.imux/state.json`) and its own Claude
+reading (`~/.imux/usage/claude.json`, `claude@glm.json`), and the panel shows a row for each
+account that has one (`Claude 🔑 work`). A plan or spend window at 100 % or more marks its
+account limited until the window resets; a spend limit can go above 100 % and is shown as it is.
+A gateway gives the dollars only every few minutes: a reading without them keeps the last ones of
+the same period.
+
 A reading that no longer holds is not drawn. A Claude window whose reset time has passed is left
 out; with none left, the panel says when Claude last reported, and shows the last line of your own
 Claude status line that had a percentage or an amount of money in it (a company gateway often
@@ -72,8 +81,10 @@ Field names are stable; new fields may be added.
 | Field | Meaning |
 |---|---|
 | `agents[]` | one entry per agent, in the configured `order` |
+| `env` | another account's environment (`glm`); absent for the agent's own row |
+| `lines` | the panel's lines under the row's name, as data: `{"kind": "bar", "label", "percent", "resets_at"}` or `{"kind": "text", "text"}` (the phone draws these) |
 | `agent`, `name`, `installed` | id (`claude`, `antigravity`, `copilot`, `codex`, `opencode`), product name, whether its CLI was found |
-| `status` | `limited` (a limit was seen and has not expired), `warn` (an "approaching" message was seen) or `ok` |
+| `status` | `limited` (a limit was seen and has not expired, or a window is at 100 % or more: `limit.source` is then `usage`), `warn` (an "approaching" message was seen) or `ok` |
 | `limit` | present when `status` is not `ok`: the record from `~/.imux/state.json` (`reset_at` is omitted when the message had no reset time; `expires_at` is then `at` + `limits.default_expiry`) |
 | `usage.window` | `5h` (Claude), `today` (Antigravity), `month` (Copilot), `latest` (Codex), `opencode` (OpenCode) |
 | `usage.from` | start of the window (local midnight for `today`, the first of the month for `month`) |

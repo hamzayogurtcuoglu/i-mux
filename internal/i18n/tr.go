@@ -1068,6 +1068,7 @@ var tr = map[string]string{
 	"limits.seen":                "\"%s\" (%s görüldü)",
 	"limits.not_installed":       "kurulu değil",
 	"limits.limited_until":       "limit doldu · %s'de açılır",
+	"limits.limited":             "limit doldu",
 	"limits.approaching":         "limite yaklaşıyor",
 	"limits.ok":                  "kullanılabilir",
 	"limits.tokens":              "%s giriş / %s çıkış",

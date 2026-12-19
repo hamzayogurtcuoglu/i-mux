@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/pager"
@@ -50,7 +51,7 @@ func runLimits(e *Env, args []string) error {
 	return page(e, nil, pager.Text(buf.String()), 0)
 }
 
-// clearLimits forgets the recorded limits (of one agent, or all): the
+// clearLimits forgets the recorded limits (of one agent and its accounts, or all): the
 // agents' rows lose their red until a limit is seen again.
 func clearLimits(e *Env, agents []string) error {
 	err := state.Update(func(s *state.State) error {
@@ -59,7 +60,13 @@ func clearLimits(e *Env, agents []string) error {
 			return nil
 		}
 		for _, a := range agents {
-			delete(s.Limits, a)
+			// An agent's name clears its accounts too ("claude" and
+			// "claude@glm", D214); "claude@glm" clears that one.
+			for k := range s.Limits {
+				if k == a || strings.HasPrefix(k, a+"@") {
+					delete(s.Limits, k)
+				}
+			}
 		}
 		return nil
 	})

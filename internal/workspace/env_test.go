@@ -78,11 +78,13 @@ func TestSpecEnv(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Env["ANTHROPIC_AUTH_TOKEN"] != secret || s.Env["ANTHROPIC_BASE_URL"] != "https://api.example.test" || s.Env["PATH"] != "/opt/bin:/usr/bin" {
+	if s.Env["ANTHROPIC_AUTH_TOKEN"] != secret || s.Env["ANTHROPIC_BASE_URL"] != "https://api.example.test" || s.Env["PATH"] != "/opt/bin:/usr/bin" || s.Env["IMUX_ENV"] != "glm" {
 		t.Fatalf("env %v", s.Env)
 	}
+	// A missing environment adds nothing but IMUX_ENV, empty: the run has
+	// no environment (D214).
 	s, _, _ = w.Spec(Launch{Agent: "claude", CWD: h.Project, Env: "gone"})
-	if len(s.Env) != 1 {
+	if len(s.Env) != 2 || s.Env["IMUX_ENV"] != "" {
 		t.Fatalf("a missing environment adds nothing: %v", s.Env)
 	}
 }
@@ -157,7 +159,7 @@ func TestApplyEnvShell(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "unset OLD_ONLY\nexport SHARED='2'\nexport TOKEN='" + secret + "'\ncommand rm -f -- '" + path + "'\n"; string(b) != want {
+	if want := "unset OLD_ONLY\nexport SHARED='2'\nexport TOKEN='" + secret + "'\nexport IMUX_ENV='glm'\ncommand rm -f -- '" + path + "'\n"; string(b) != want {
 		t.Fatalf("apply file\n got %q\nwant %q", b, want)
 	}
 	noSecret(t, f)

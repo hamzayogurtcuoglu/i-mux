@@ -50,11 +50,11 @@ func (a *Actor) Record(ev Event) (*state.Limit, error) {
 	err := state.Update(func(s *state.State) error {
 		// A warning never replaces an active limit.
 		if ev.Severity == limits.SevWarn {
-			if old := s.ActiveLimit(string(ev.Agent), ev.At); old != nil {
+			if old := s.ActiveLimit(ev.Key(), ev.At); old != nil {
 				return nil
 			}
 		}
-		s.SetLimit(string(ev.Agent), l)
+		s.SetLimit(ev.Key(), l)
 		return nil
 	})
 	return l, err
@@ -76,7 +76,7 @@ func (a *Actor) OnEvent(ctx context.Context, ev Event, clients []Client) bool {
 	// about twice.
 	again := false
 	if st, err := state.Read(); err == nil {
-		if old := st.ActiveLimit(string(ev.Agent), ev.At); old != nil && old.Text == ev.Text && old.Pane == ev.Pane {
+		if old := st.ActiveLimit(ev.Key(), ev.At); old != nil && old.Text == ev.Text && old.Pane == ev.Pane {
 			again = true
 		}
 	}
@@ -96,7 +96,7 @@ func (a *Actor) OnEvent(ctx context.Context, ev Event, clients []Client) bool {
 	if l != nil && !l.ResetAt.IsZero() {
 		until = textfmt.Clock(w.Now(), l.ResetAt)
 	}
-	targets := a.targets(ev.Agent)
+	targets := a.targets(ev.Agent, ev.Env)
 	client := pickClient(clients, ev.Session)
 	if len(targets) == 0 {
 		w.Message(ctx, client, ev.Pane, i18n.T("watch.all_limited", name))
@@ -132,11 +132,13 @@ func (a *Actor) OnEvent(ctx context.Context, ev Event, clients []Client) bool {
 	return true
 }
 
-// targets are the installed, non-limited agents other than from, in order.
-func (a *Actor) targets(from session.AgentID) []session.AgentID {
+// targets are the installed agents other than from, in order, whose
+// account in the pane's environment env is not limited (a switch runs with
+// the pane's environment, D84, D214).
+func (a *Actor) targets(from session.AgentID, env string) []session.AgentID {
 	var out []session.AgentID
 	for _, x := range agent.Ordered(a.W.Cfg) {
-		if x.ID != from && a.W.Installed(x.ID) && a.W.LimitedUntil(x.ID) == "" {
+		if x.ID != from && a.W.Installed(x.ID) && a.W.LimitedUntilIn(x.ID, env) == "" {
 			out = append(out, x.ID)
 		}
 	}

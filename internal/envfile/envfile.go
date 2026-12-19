@@ -423,6 +423,22 @@ func Script(env *Env, prev []string, sh Shell, self string) string {
 			}
 		}
 	}
+	// IMUX_ENV names the environment the shell now has, "" for none: the
+	// account a Claude started from it records its reading for (D214).
+	name := ""
+	if env != nil && ValidName(env.Name) {
+		name = env.Name
+	}
+	switch sh {
+	case ShellFish:
+		fmt.Fprintf(&b, "set -gx IMUX_ENV %s\n", FishQuote(name))
+	case ShellPowerShell:
+		fmt.Fprintf(&b, "$env:IMUX_ENV = %s\n", PSQuote(name))
+	case ShellCmd:
+		fmt.Fprintf(&b, "@set \"IMUX_ENV=%s\"\r\n", name)
+	default:
+		fmt.Fprintf(&b, "export IMUX_ENV=%s\n", ShQuote(name))
+	}
 	switch sh {
 	case ShellPowerShell:
 		fmt.Fprintf(&b, "Remove-Item -LiteralPath %s -Force -ErrorAction SilentlyContinue\n", PSQuote(self))
