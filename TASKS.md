@@ -2,8 +2,8 @@
 
 > Companion to [ARCHITECTURE.md](ARCHITECTURE.md). Section references (§N) point there;
 > open questions are `Q1`…`Q29` in ARCHITECTURE §20.
-> Last updated 2026-12-17. M0–M45 come first, in order; then the newer milestones, newest first
-> (M184 down to M40). See **What's next** for the open tasks in the order planned.
+> Last updated 2026-12-19. M0–M45 come first, in order; then the newer milestones, newest first
+> (M185 down to M40). See **What's next** for the open tasks in the order planned.
 
 ## What's next (updated 2026-12-17)
 
@@ -1042,6 +1042,16 @@ slow (about a second).
   - AC: D37: `terminal-overrides` gets the DECSET 2026 `Sync` once (guarded by `@imux_sync`, also
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
+
+## M185: A stale weekly limit is never a year long (added 2026-12-19, at the owner's request)
+
+The review of 2026-12-17: a "resets Nov 8" still on screen, read on Nov 10, recorded a limit
+until Nov 8 of next year. D211.
+
+- [ ] **T185.1 The nearest year for a dated reset** · XS · D211
+  - AC: `ParseReset` gives a dated reset the year that puts it nearest now: "resets Nov 8, 9am"
+    read on Nov 10 is this year's (past, so the watcher ignores it), "resets Dec 31, 11pm" read
+    on Jan 1 is last year's, "resets Jan 2" read on Dec 30 is next year's. Unit tests.
 
 ## M184: The phone names an agent as the sidebar does (added 2026-12-17, at the owner's request)
 
