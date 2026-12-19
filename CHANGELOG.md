@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.114.0] - 2026-12-19
+
 ### Added
 
 - Limits are kept per account: a Claude pane with an environment (🔑 glm, 🔑 work) has its own
