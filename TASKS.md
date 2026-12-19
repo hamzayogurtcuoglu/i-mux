@@ -1043,6 +1043,18 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M189: What i-mux starts makes files as the user's terminal would (added 2026-12-19, at the owner's request)
+
+The review of 2026-12-19: the umask 077 of every imux process reached every pane, agent and git
+command, so their files were 0600. D215.
+
+- [ ] **T189.1 Leave the umask to the user; keep i-mux's own files private by their modes** · S · D215
+  - AC: no imux process changes the umask; `~/.imux` is tightened to 0700 at start when it
+    exists and is looser; the plugins' folder is made with `paths.EnsureDir`. Tests: an agent
+    started by i-mux and a shell in a pane create files with the test's umask (e2e, macOS and
+    Linux); `~/.imux` and its files stay 0700/0600 under umask 022; a loose `~/.imux` is
+    tightened at start.
+
 ## M188: Limits per account, money and percentages, on the phone too (added 2026-12-19, at the owner's request)
 
 The owner: "fix the limit part for the phone and i-mux, all the combinations we use; some
