@@ -8,6 +8,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ### Fixed
 
+- Two agent switches in the same second (auto mode switching every pane at a limit) no longer
+  share one handoff file: each new agent reads its own pane's conversation, never another's.
 - A linked computer's window no longer freezes after a short network drop: the old
   connection, found gone after the window had connected again, closed the new connection's
   window too (its output stopped, typing was refused).

@@ -1047,10 +1047,13 @@ slow (about a second).
 
 The review of 2026-12-17: two switches in the same second could share one handoff file. D213.
 
-- [ ] **T187.1 Reserve a handoff's name before writing it** · XS · D213
+- [x] **T187.1 Reserve a handoff's name before writing it** · XS · D213
   - AC: `handoff.Save` creates the file with `O_CREATE|O_EXCL` (0600), the next number when the
     name is taken, then writes the document over it atomically. Test: many saves at once with
     the same time and agents each get their own file holding their own text.
+  - Status: done 2026-12-19. `Save` reserves the name with `O_CREATE|O_EXCL` (0600) and tries
+    the next number when it is taken, then `paths.WriteFile` replaces the empty file.
+    `TestSaveSameSecond` (20 saves at once) found two saves sharing a file without the change.
 
 ## M186: A linked window survives a short drop (added 2026-12-19, at the owner's request)
 

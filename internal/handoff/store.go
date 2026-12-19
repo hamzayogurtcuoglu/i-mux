@@ -16,7 +16,9 @@ func FileName(from, to session.AgentID, t time.Time) string {
 }
 
 // Save writes the document to ~/.imux/handoffs (dir 0700, file 0600) and
-// returns its path. An existing file with the same name gets a suffix.
+// returns its path. A name already taken gets a number. The name is
+// reserved before it is written (D213): two switches in the same second
+// (every pane of an account at its limit) each get a file of their own.
 func Save(text string, from, to session.AgentID, t time.Time) (string, error) {
 	dir := paths.Handoffs()
 	if err := paths.EnsureDir(dir); err != nil {
@@ -25,16 +27,26 @@ func Save(text string, from, to session.AgentID, t time.Time) (string, error) {
 	name := FileName(from, to, t)
 	p := filepath.Join(dir, name)
 	for i := 2; ; i++ {
-		if _, err := os.Stat(p); os.IsNotExist(err) {
+		f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, paths.FileMode)
+		if err == nil {
+			_ = f.Close()
 			break
+		}
+		if !os.IsExist(err) || i > maxSameName {
+			return "", err
 		}
 		p = filepath.Join(dir, strings.TrimSuffix(name, ".md")+"-"+itoa(i)+".md")
 	}
 	if err := paths.WriteFile(p, []byte(text)); err != nil {
+		_ = os.Remove(p)
 		return "", err
 	}
 	return p, nil
 }
+
+// maxSameName is the most handoffs that share one second and one pair of
+// agents.
+const maxSameName = 1000
 
 func itoa(i int) string {
 	if i < 10 {
