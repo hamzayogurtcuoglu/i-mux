@@ -231,8 +231,8 @@ func run(args []string) int {
 		_ = os.WriteFile(filepath.Join(log, agent+"-"+ns+".argv"), []byte(nulArgs(args)), 0o644)
 	}
 	pwd, _ := os.Getwd()
-	env := fmt.Sprintf("IMUX_PANE=%s\nIMUX_AGENT=%s\n"+engine.EnvPane+"=%s\nPATH=%s\nPWD=%s\nE2E_ENV_PROBE=%s\n",
-		os.Getenv("IMUX_PANE"), os.Getenv("IMUX_AGENT"), engine.PaneOfEnv(), os.Getenv("PATH"), pwd, os.Getenv("E2E_ENV_PROBE"))
+	env := fmt.Sprintf("IMUX_PANE=%s\nIMUX_AGENT=%s\n"+engine.EnvPane+"=%s\nPATH=%s\nPWD=%s\nE2E_ENV_PROBE=%s\nCLAUDE_CONFIG_DIR=%s\n",
+		os.Getenv("IMUX_PANE"), os.Getenv("IMUX_AGENT"), engine.PaneOfEnv(), os.Getenv("PATH"), pwd, os.Getenv("E2E_ENV_PROBE"), os.Getenv("CLAUDE_CONFIG_DIR"))
 
 	pane := engine.PaneOfEnv()
 	if pane == "" {

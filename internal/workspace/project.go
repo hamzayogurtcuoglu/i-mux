@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/accounts"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
@@ -291,6 +292,10 @@ func (w *WS) AgentMenu(ctx context.Context, p *Pane, client string) (*Menu, erro
 	}
 	if it, ok := w.forkItem(p, client); ok {
 		items = append(items, it) // D154
+	}
+	if p.Agent == session.Claude && len(accounts.Claude()) > 1 {
+		// Its account (D217).
+		items = append(items, MenuItem{Name: "👤 " + i18n.T("account.item"), Key: "u", Cmd: w.ui(append([]string{"account", "menu"}, uiTarget(p.ID, client)...)...)})
 	}
 	if it, ok := w.pluginsItem(p, client); ok {
 		items = append(items, it) // D190

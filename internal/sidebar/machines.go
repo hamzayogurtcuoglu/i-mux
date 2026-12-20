@@ -76,7 +76,7 @@ func machineTree(mv MachineView, folded bool, w int, now time.Time, tick int, ic
 		for _, r := range remotePanes(p) {
 			l := agentRow(r, w-4, now, tick, "")
 			l.Text = "    " + l.Text
-			l.Cells = nil
+			l.Cells, l.Hot = nil, Cell{}
 			l.Action = Action{Kind: ActMachineOpen, Path: mv.Name, Session: p.Session, Pane: r.ID, Status: mark}
 			out = append(out, dimmed(l, ok))
 		}

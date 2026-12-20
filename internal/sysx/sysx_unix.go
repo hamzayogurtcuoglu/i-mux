@@ -175,3 +175,9 @@ func OpenTerminal() (in, out *os.File, err error) {
 	}
 	return f, f, nil
 }
+
+// LinkDir makes link a link to the folder target (D217): a symlink.
+func LinkDir(target, link string) error { return os.Symlink(target, link) }
+
+// LinkFile makes link a link to the file target (D217): a symlink.
+func LinkFile(target, link string) error { return os.Symlink(target, link) }

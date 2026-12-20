@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/accounts"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agentname"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
@@ -119,6 +120,10 @@ type PaneRow struct {
 	// Rank is the agent's place among its project's agents, as the user
 	// dragged it (OptRank, D205); 0 for none.
 	Rank int
+	// Account is a Claude agent's account name, and AccountUse how much of
+	// it is used ("72%", "" without a reading), when there is more than one
+	// Claude account (D217).
+	Account, AccountUse string
 }
 
 // Display is the row's name: the user's name, else the agent's title, else
@@ -701,11 +706,28 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		}
 		return textfmt.Clock(now, t)
 	}
+	// Claude's accounts (D217): shown on its rows once there is more than
+	// one. A pane whose environment is not an account runs with Main's.
+	claudeAccounts := map[string]string{}
+	if list := accounts.Claude(); len(list) > 1 {
+		for _, a := range list {
+			claudeAccounts[a.Env] = a.Label
+		}
+	}
 	fill := func(row PaneRow, env string) PaneRow {
 		if row.Agent != "" {
 			row.Limited = limited(row.Agent, env)
 			if row.Label == "" {
 				row.Label = session.ShortName(row.Agent)
+			}
+		}
+		if row.Agent == session.Claude && len(claudeAccounts) > 0 {
+			if _, ok := claudeAccounts[env]; !ok {
+				env = ""
+			}
+			row.Account = claudeAccounts[env]
+			if u := accounts.UseOf(env, now); u.Known {
+				row.AccountUse = strconv.Itoa(int(u.Percent+0.5)) + "%"
 			}
 		}
 		return row

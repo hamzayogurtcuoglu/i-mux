@@ -7,11 +7,13 @@ package envdialog
 import (
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/accounts"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
@@ -43,13 +45,41 @@ type Model struct {
 	cur    int
 	exists func(name string) bool
 	err    string
+	kind   kind
 }
+
+// kind is what the dialog asks for.
+type kind int
+
+const (
+	kindEnv     kind = iota // a new environment's name
+	kindAccount             // a new Claude account's name (D217): an environment's
+	kindLabel               // an account's name in i-mux (D217): free text
+)
 
 // New makes the dialog; exists reports a name an environment has.
 func New(exists func(name string) bool) *Model { return &Model{exists: exists} }
 
+// NewAccount is the Add account dialog (D217): a new login's name, which
+// is its environment's.
+func NewAccount(exists func(name string) bool) *Model {
+	return &Model{exists: exists, kind: kindAccount}
+}
+
+// NewLabel is the Rename account dialog (D217), starting with cur.
+func NewLabel(cur string) *Model {
+	r := []rune(cur)
+	return &Model{r: r, cur: len(r), kind: kindLabel}
+}
+
 // Name is the name what is typed makes.
-func (m *Model) Name() string { return envfile.Slug(string(m.r)) }
+func (m *Model) Name() string {
+	if m.kind == kindLabel {
+		l, _ := accounts.CleanLabel(string(m.r))
+		return l
+	}
+	return envfile.Slug(string(m.r))
+}
 
 func (m *Model) taken(name string) bool { return m.exists != nil && m.exists(name) }
 
@@ -120,6 +150,8 @@ func (m *Model) Paste(s string) {
 func (m *Model) submit() (string, bool) {
 	name := m.Name()
 	switch {
+	case name == "" && m.kind == kindLabel:
+		m.err = i18n.T("account.rename.empty")
 	case name == "":
 		m.err = i18n.T("env.new.empty")
 	case m.taken(name):
@@ -134,11 +166,19 @@ func (m *Model) submit() (string, bool) {
 func (m *Model) Render(w, h int) []string {
 	w, h = max(w, 20), max(h, 8)
 	bw := w - 5
+	title, label, info, where := "🔑 "+i18n.T("env.new.title"), i18n.T("env.new.name"), i18n.T("env.new.info"), envfile.Path
+	switch m.kind {
+	case kindAccount:
+		title, label, info = "👤 "+i18n.T("account.add.title"), i18n.T("account.add.name"), i18n.T("account.add.info")
+		where = func(name string) string { return filepath.Join(accounts.Dir(), name) }
+	case kindLabel:
+		title, label, info = "👤 "+i18n.T("account.rename.title"), i18n.T("account.rename.name"), i18n.T("account.rename.info")
+	}
 	out := []string{
-		" " + bold + sidebar.Fit("🔑 "+i18n.T("env.new.title"), w-2) + reset,
+		" " + bold + sidebar.Fit(title, w-2) + reset,
 		faint + strings.Repeat("─", w) + reset,
 		"",
-		" " + bold + sidebar.Fit(i18n.T("env.new.name"), w-2) + reset,
+		" " + bold + sidebar.Fit(label, w-2) + reset,
 	}
 	out = append(out, boxed(m.field(bw), bw)...)
 	name := m.Name()
@@ -147,21 +187,23 @@ func (m *Model) Render(w, h int) []string {
 		out = append(out, " "+yellow+"⚠ "+sidebar.Fit(m.err, w-4)+reset)
 	case name != "" && m.taken(name):
 		out = append(out, " "+yellow+"⚠ "+sidebar.Fit(i18n.T("env.new.exists", name), w-4)+reset)
-	case name != "":
-		out = append(out, " "+muted+"→ "+sidebar.Fit(paths.Shorten(envfile.Path(name)), w-4)+reset)
+	case name != "" && m.kind != kindLabel:
+		out = append(out, " "+muted+"→ "+sidebar.Fit(paths.Shorten(where(name)), w-4)+reset)
 	default:
 		out = append(out, "")
 	}
-	out = append(out, wrapped(i18n.T("env.new.rule"), faint, w)...)
+	if m.kind != kindLabel {
+		out = append(out, wrapped(i18n.T("env.new.rule"), faint, w)...)
+	}
 	out = append(out, "")
-	out = append(out, wrapped(i18n.T("env.new.info"), muted, w)...)
+	out = append(out, wrapped(info, muted, w)...)
 	// What an environment can hold, when there is room: any program's
 	// variables, Claude Code's endpoints being one use.
 	uses := []string{"", " " + sidebar.Fit(i18n.T("env.new.uses"), w-2)}
 	for _, k := range []string{"env.new.use_1", "env.new.use_2", "env.new.use_3"} {
 		uses = append(uses, "   "+faint+"•"+reset+" "+muted+sidebar.Fit(i18n.T(k), w-6)+reset)
 	}
-	if len(out)+len(uses) <= h-1 {
+	if m.kind == kindEnv && len(out)+len(uses) <= h-1 {
 		out = append(out, uses...)
 	}
 	for len(out) < h-1 {

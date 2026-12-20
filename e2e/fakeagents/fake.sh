@@ -4,7 +4,7 @@
 #
 # Every run n (1, 2, ...) of agent A writes into $IMUX_FAKE_LOG:
 #   A-n.argv   arguments, NUL-separated (byte-exact)
-#   A-n.env    IMUX_PANE, IMUX_AGENT, TMUX_PANE, PATH, PWD and E2E_ENV_PROBE (environments)
+#   A-n.env    IMUX_PANE, IMUX_AGENT, TMUX_PANE, PATH, PWD, E2E_ENV_PROBE (environments) and CLAUDE_CONFIG_DIR (accounts)
 #   A-n.stdin  lines read from the terminal (paste and bus tests)
 #   A-n.session  path of the session file it wrote (if any)
 #
@@ -270,6 +270,7 @@ write_session "$@"
 	echo "PATH=$PATH"
 	echo "PWD=$PWD"
 	echo "E2E_ENV_PROBE=${E2E_ENV_PROBE:-}"
+	echo "CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-}"
 } >"$log/.$agent-$n.env.tmp"
 mv -f "$log/.$agent-$n.env.tmp" "$log/$agent-$n.env"
 

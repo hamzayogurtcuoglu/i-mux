@@ -465,3 +465,25 @@ func inUse(err error) bool {
 	return errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, windows.ERROR_SHARING_VIOLATION) ||
 		errors.Is(err, windows.ERROR_LOCK_VIOLATION)
 }
+
+// LinkDir makes link a link to the folder target (D217): a symlink where
+// Windows allows one (Developer Mode, an administrator), else a junction,
+// which any user may make.
+func LinkDir(target, link string) error {
+	if os.Symlink(target, link) == nil {
+		return nil
+	}
+	abs, err := filepath.Abs(target)
+	if err != nil {
+		return err
+	}
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, abs).CombinedOutput(); err != nil {
+		return fmt.Errorf("mklink /J: %v: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// LinkFile makes link a symlink to the file target (D217); Windows allows
+// it only with Developer Mode or as an administrator, and a junction is for
+// folders only, so the caller leaves the file out when it fails.
+func LinkFile(target, link string) error { return os.Symlink(target, link) }

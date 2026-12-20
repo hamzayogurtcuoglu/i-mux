@@ -31,10 +31,15 @@ func TestSnippetVariants(t *testing.T) {
 // TestNothingWritesAgentInstructionFiles: imux never edits CLAUDE.md,
 // GEMINI.md or AGENTS.md. No source file that names them does file I/O,
 // but the one exception D170 makes: the files of i-mux's own empty folder
-// under ~/.imux/remote, never a project's (TestRemoteFolder).
+// under ~/.imux/remote, never a project's (TestRemoteFolder), and D217's
+// account folders under ~/.imux/accounts, which only link to the user's
+// own ~/.claude/CLAUDE.md and never write it (TestAdd).
 func TestNothingWritesAgentInstructionFiles(t *testing.T) {
 	root := testutil.ModuleRoot(t)
-	allowed := map[string]bool{filepath.Join("internal", "cli", "remotework.go"): true}
+	allowed := map[string]bool{
+		filepath.Join("internal", "cli", "remotework.go"):    true,
+		filepath.Join("internal", "accounts", "accounts.go"): true,
+	}
 	names := regexp.MustCompile(`(CLAUDE|GEMINI|AGENTS)\.md`)
 	io := regexp.MustCompile(`os\.(WriteFile|Create|OpenFile|Rename|Remove)|paths\.WriteFile|ioutil\.`)
 	err := filepath.WalkDir(filepath.Join(root, "internal"), func(p string, d fs.DirEntry, err error) error {

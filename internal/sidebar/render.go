@@ -33,6 +33,7 @@ const (
 	ActChanges                   // menu of the changed files, each opening its diff
 	ActProjectMenu               // menu of project Session (go to it, close it)
 	ActAgentMenu                 // menu of agent Pane (go to it, rename it, close it)
+	ActAccountMenu               // account menu of Claude pane Pane (D217)
 	ActFold                      // fold or unfold section Section
 	ActDiff                      // show the diff of Path
 	ActView                      // show view Section on the activity rail
@@ -110,6 +111,10 @@ type Line struct {
 	Action Action
 	Cells  []Cell
 	Move   Move // what a drag of the row moves (D205)
+	// Hot is a part of a one-action row a click on which does something
+	// else (a Claude row's account opens its menu, D217); the keyboard
+	// still selects the row as one.
+	Hot Cell
 }
 
 // Cell is one button of a row: columns [X, X+W) of the line.
@@ -122,6 +127,9 @@ type Cell struct {
 
 // ActionAt is the action of column x (0-based) of the line.
 func (l Line) ActionAt(x int) Action {
+	if l.Hot.W > 0 && x >= l.Hot.X && x < l.Hot.X+l.Hot.W {
+		return l.Hot.Action
+	}
 	if len(l.Cells) == 0 {
 		return l.Action
 	}
@@ -547,10 +555,24 @@ func agentRow(p PaneRow, w int, now time.Time, tick int, bar string) Line {
 		t = ""
 	}
 	right, rw := "", 0
+	// The account (D217): "👤 Work 72%" at the left of the right part.
+	acct, accUse := p.Account, p.AccountUse
+	accW := 0
 	layout := func() {
-		right, rw = "", 0
+		right, rw, accW = "", 0, 0
+		if acct != "" {
+			text := "👤 " + acct
+			if accUse != "" {
+				text += " " + accUse
+			}
+			accW = runes(text)
+			right, rw = muted+text+reset, accW
+		}
 		if t != "" {
-			right, rw = muted+t+reset, runes(t)
+			if rw > 0 {
+				right, rw = right+" ", rw+1
+			}
+			right, rw = right+muted+t+reset, rw+runes(t)
 		}
 		if bw > 0 {
 			if rw > 0 {
@@ -561,6 +583,14 @@ func agentRow(p PaneRow, w int, now time.Time, tick int, bar string) Line {
 	}
 	layout()
 	room := func() int { return w - 4 - rw - 2 }
+	if room() < 8 && accUse != "" {
+		accUse = "" // first the use, then the account, give way to the name
+		layout()
+	}
+	if room() < 8 && acct != "" {
+		acct = ""
+		layout()
+	}
 	if room() < 8 && bw > 1 {
 		b, bw = badge(p, tick, true)
 		layout()
@@ -576,11 +606,16 @@ func agentRow(p PaneRow, w int, now time.Time, tick int, bar string) Line {
 	}
 	left := lead + color + sym + reset + "  " + nameStyle + fit(name, nw) + reset
 	text := spread(left, 4+nw, right+" ", rw+1, w)
+	var hot Cell
+	if accW > 0 {
+		// A click on the account opens the account menu (D217).
+		hot = Cell{X: w - rw - 1, W: accW, Action: Action{Kind: ActAccountMenu, Pane: p.ID}}
+	}
 	if p.Target {
 		// The selected agent: a click opens its menu (go, rename, close).
-		return Line{Text: withBg(text), Action: Action{Kind: ActAgentMenu, Pane: p.ID}}
+		return Line{Text: withBg(text), Action: Action{Kind: ActAgentMenu, Pane: p.ID}, Hot: hot}
 	}
-	return Line{Text: text, Action: Action{Kind: ActFocus, Pane: p.ID}}
+	return Line{Text: text, Action: Action{Kind: ActFocus, Pane: p.ID}, Hot: hot}
 }
 
 // groupRow is a project's avatar and name above its agents; collapsed, it

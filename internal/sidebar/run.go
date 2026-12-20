@@ -491,7 +491,7 @@ func (s *sidebar) draw() {
 // isMenu reports actions that open a menu.
 func isMenu(k ActionKind) bool {
 	switch k {
-	case ActFileMenu, ActSkillMenu, ActProjectMenu, ActAgentMenu, ActSettings, ActSCMMenuAt, ActAutoMenu, ActMachineMenu, ActEnvMenu, ActMCPMenu,
+	case ActFileMenu, ActSkillMenu, ActProjectMenu, ActAgentMenu, ActAccountMenu, ActSettings, ActSCMMenuAt, ActAutoMenu, ActMachineMenu, ActEnvMenu, ActMCPMenu,
 		ActEditorMenu, ActEditorMore, ActDeviceMenu, ActMachineAdd, ActPluginMenu:
 		return true
 	}
@@ -1261,6 +1261,10 @@ func (s *sidebar) do(ctx context.Context, a Action) {
 			args = append(args, "--client", client)
 		}
 		s.spawn(args)
+		return
+	case ActAccountMenu:
+		// Claude's account menu (D217).
+		s.spawn(append([]string{"account", "menu", "--pane", a.Pane}, clientArgs(client)...))
 		return
 	case ActMachineAdd:
 		// Over SSH, or with a link from another i-mux (D161).

@@ -6,6 +6,14 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Claude accounts: with more than one Claude account, each Claude row in the sidebar shows its
+  account and how much of it is used (`👤 Work 72%`); a click opens the account menu to switch
+  that Claude to another account, keeping its conversation, to add a second Claude login, or to
+  rename an account. GLM, a company gateway or an API key set up as an environment are accounts
+  too. Also `imux account ls | add | use | rename`.
+
 ## [0.114.2] - 2026-12-19
 
 ### Fixed

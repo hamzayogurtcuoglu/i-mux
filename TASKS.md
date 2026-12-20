@@ -1049,23 +1049,32 @@ The owner: "it should look like switch account"; a second Claude login, switched
 keeping the conversation. D217. On the `feature/accounts` branch, not released, until the owner
 has tried it on another computer.
 
-- [ ] **T191.1 Accounts: list, add, name** · M · D217
+- [x] **T191.1 Accounts: list, add, name** · M · D217
   - AC: `internal/accounts` lists Claude's accounts (Main and the environments with
     `CLAUDE_CONFIG_DIR` / `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`, by
     key only); `Add` makes the 0700 folder, the links (only what exists; `projects` made),
     never the login files, and the environment; names in `accounts.json` (0600); each
     account's use from its reading. Tests with synthetic homes (never the real `~/.claude`):
     the list, the links and what is left out, a taken name, labels, use.
-- [ ] **T191.2 `imux account` and the account menu** · S · D217
+  - Status: done 2026-12-20. `internal/accounts` (`Claude`, `Add`, `Labels`/`SetLabel`,
+    `UseOf`, `MainHome`), `sysx.LinkDir`/`LinkFile` (Windows: a junction for folders).
+    `TestClaudeAccounts`, `TestAdd`, `TestUseOf`.
+- [x] **T191.2 `imux account` and the account menu** · S · D217
   - AC: `imux account ls|add <name>|use <name|main> [--pane]|rename <name|main> <label>|menu`;
     the menu lists the accounts (● the pane's, use and reset), Add account…, Rename…; use is
     D84's apply/clear (asks while working); add opens a Claude pane with the new account.
     Tests: the menu's items and commands; use and add.
-- [ ] **T191.3 The sidebar shows the account and opens the menu** · S · D217
+  - Status: done 2026-12-20. `imux account`, `AccountMenu`, the agent menu's 👤 Account…, the
+    name dialog's account and label kinds; `applyEnvTo` shared with `imux env apply`.
+    `TestAccountMenu`, `TestAccountCLI`, e2e `TestClaudeAccounts` (add, use main resuming the
+    conversation, use the account again; macOS and Linux).
+- [x] **T191.3 The sidebar shows the account and opens the menu** · S · D217
   - AC: with more than one Claude account a Claude row shows `👤 <name> <use>%`, narrowed
     away in order; a click on it opens the account menu (`ActAccountMenu`), the agent's menu
     has 👤 Account…; one account: the row as before. Tests: the row with and without
     accounts, narrow rows, the click's action.
+  - Status: done 2026-12-20. `PaneRow.Account`/`AccountUse`, `Line.Hot`, `ActAccountMenu`.
+    `TestAgentRowAccount`.
 
 ## M190: An environment in use is not deleted (added 2026-12-19, at the owner's request)
 

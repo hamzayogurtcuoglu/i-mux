@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envdialog"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
@@ -138,39 +139,47 @@ func runEnv(e *Env, args []string) error {
 				return fmt.Errorf("%s: %w", name, fs.ErrNotExist)
 			}
 		}
-		pane, err := targetPane(*paneF)
-		if err != nil {
-			return err
-		}
-		p, err := w.PaneTarget(ctx, pane) // a sidebar's commands act on its target pane
-		if err != nil {
-			return err
-		}
-		if name == "" && p.Env == "" {
-			return nil // nothing to remove
-		}
-		kind := w.EnvKindOf(ctx, p)
-		if kind == workspace.EnvAgent && !*yes {
-			// Ask first: the agent restarts (D84).
-			return w.Show(ctx, w.EnvMenu(ctx, p, name, client), client, p.ID)
-		}
-		res, err := w.ApplyEnv(ctx, sources.New(cfg), p.ID, name, client)
-		if err != nil {
-			msg := err.Error()
-			if errors.Is(err, workspace.ErrEnvBusy) {
-				msg = i18n.T("env.busy", p.Command)
-			}
-			w.Message(ctx, client, p.ID, msg)
-			return &ExitCodeError{Code: ExitError, Msg: msg}
-		}
-		agent := ""
-		if res.Restart != nil {
-			agent = session.ShortName(res.Restart.To)
-		}
-		fmt.Fprintln(e.Stdout, workspace.EnvMessage(name, agent))
-		return nil
+		return applyEnvTo(e, w, cfg, name, *paneF, client, *yes)
 	}
 	return usage
+}
+
+// applyEnvTo gives the target pane environment name ("" removes its):
+// an agent asks first unless yes, then restarts with it (D84); `imux
+// account use` is the same (D217).
+func applyEnvTo(e *Env, w *workspace.WS, cfg *config.Config, name, paneArg, client string, yes bool) error {
+	ctx := context.Background()
+	pane, err := targetPane(paneArg)
+	if err != nil {
+		return err
+	}
+	p, err := w.PaneTarget(ctx, pane) // a sidebar's commands act on its target pane
+	if err != nil {
+		return err
+	}
+	if name == "" && p.Env == "" {
+		return nil // nothing to remove
+	}
+	kind := w.EnvKindOf(ctx, p)
+	if kind == workspace.EnvAgent && !yes {
+		// Ask first: the agent restarts (D84).
+		return w.Show(ctx, w.EnvMenu(ctx, p, name, client), client, p.ID)
+	}
+	res, err := w.ApplyEnv(ctx, sources.New(cfg), p.ID, name, client)
+	if err != nil {
+		msg := err.Error()
+		if errors.Is(err, workspace.ErrEnvBusy) {
+			msg = i18n.T("env.busy", p.Command)
+		}
+		w.Message(ctx, client, p.ID, msg)
+		return &ExitCodeError{Code: ExitError, Msg: msg}
+	}
+	agent := ""
+	if res.Restart != nil {
+		agent = session.ShortName(res.Restart.To)
+	}
+	fmt.Fprintln(e.Stdout, workspace.EnvMessage(name, agent))
+	return nil
 }
 
 // checkEnvName checks a --env name (D101): "" is none; a name that cannot
