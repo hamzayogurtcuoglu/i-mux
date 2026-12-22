@@ -1550,6 +1550,20 @@ func TestFileMenus(t *testing.T) {
 	if got := names(items); got != "New File…|New Folder…|-|Find in Folder…|-|Paste|-|Copy Path|-|Collapse Folders" {
 		t.Errorf("root menu %s", got)
 	}
+	// Upload… where a picker is, on folders and the project; Download where
+	// a Downloads folder is, on files and folders (D218).
+	st = MenuState{Kind: MenuFile, Path: "/home/u/p/a.go", Reveal: "file.reveal_explorer", Upload: true, Down: true}
+	if got := names(FileMenuItems("/bin/imux", "", "%3", st)); !strings.Contains(got, "Reveal in File Explorer|Download|") || strings.Contains(got, "Upload") {
+		t.Errorf("file menu with Download %s", got)
+	}
+	st.Kind, st.Path = MenuFolder, "/home/u/p/src"
+	if got := names(FileMenuItems("/bin/imux", "", "%3", st)); !strings.HasPrefix(got, "New File…|New Folder…|Upload…|-|Reveal in File Explorer|Download|") {
+		t.Errorf("folder menu with Upload and Download %s", got)
+	}
+	st.Kind, st.Path = MenuRoot, "/home/u/p"
+	if got := names(FileMenuItems("/bin/imux", "", "%3", st)); !strings.HasPrefix(got, "New File…|New Folder…|Upload…|-") || strings.Contains(got, "Download") {
+		t.Errorf("root menu with Upload %s", got)
+	}
 	// The title's ⋯ (D63): Go to File and the hidden files' switch, ✓
 	// while they show; the buttons that did not fit come first; no
 	// Search (the rail has it, T68.6).

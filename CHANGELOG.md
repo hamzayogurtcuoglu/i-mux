@@ -6,6 +6,13 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Files: **Download** in a file's or folder's menu copies it into your Downloads folder (under
+  WSL, Windows' own Downloads) and shows it there; **Upload…** in a folder's menu opens the
+  system's file picker and copies the chosen files into the folder; files dropped on Files
+  while it has the keyboard are copied into the selected folder. Nothing is overwritten.
+
 ## [0.114.2] - 2026-12-19
 
 ### Fixed

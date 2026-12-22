@@ -9,6 +9,7 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/editor"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/fileops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/webview"
 )
@@ -23,6 +24,7 @@ const (
 	OptFileClip = "@imux_file_clip" // "cut:<path>" or "copy:<path>"
 	OptCompare  = "@imux_compare"   // the file selected for compare
 	OptReveal   = "@imux_reveal"    // "<n>:reveal:<path>" or "<n>:collapse:<root>"
+	OptFileDrop = "@imux_file_drop" // the text pasted for files dropped on the explorer (D218)
 )
 
 // Menu kinds of the explorer.
@@ -42,6 +44,8 @@ type MenuState struct {
 	Path    string      // the menu's path (absolute)
 	Reveal  string      // i18n key of the reveal item, "" without a file manager
 	VSCode  bool        // VS Code's CLI is there
+	Upload  bool        // a file picker is there (Upload…, D218)
+	Down    bool        // a Downloads folder is there (Download, D218)
 	Hidden  bool        // hidden files are shown (⋯: ✓ Show Hidden Files)
 	More    []string    // the title's buttons ⋯ lists: those that did not fit (OpNewFile ...)
 	Slot    engine.Slot // the menu's own options (D124); "" the global ones
@@ -109,10 +113,16 @@ func FileMenuItems(self, client, pane string, st MenuState) []string {
 	} else {
 		add("file.new_file", "n", "new-file")
 		add("file.new_folder", "N", "new-folder")
+		if st.Upload {
+			add("file.upload", "u", "upload")
+		}
 	}
 	sep()
 	if st.Reveal != "" {
 		add(st.Reveal, "f", "reveal")
+	}
+	if st.Down && !root {
+		add("file.download", "D", "download")
 	}
 	if pane != "" {
 		add("file.terminal", "t", "terminal")
@@ -199,6 +209,8 @@ func (s *sidebar) fileMenu(ctx context.Context, client string, a Action, x, y in
 		Path:    abs,
 		Reveal:  s.revealKey,
 		VSCode:  editor.VSCode() != "",
+		Upload:  s.canPick,
+		Down:    s.canDown,
 		Hidden:  s.o.Source.ShowHidden(),
 		Slot:    slot,
 	}
@@ -215,6 +227,30 @@ func (s *sidebar) fileMenu(ctx context.Context, client string, a Action, x, y in
 	px, py := MenuAt(x, y)
 	c = append(append(c, "-T", engine.EscapeFormat(title), "-x", px, "-y", py, "--"), items...)
 	_ = s.t.ShowMenu(ctx, c)
+}
+
+// dropped hands text pasted on the explorer to `imux __file drop` (D218):
+// a terminal pastes the paths of files dropped on it, which it copies into
+// the selected folder; any other text it leaves alone.
+func (s *sidebar) dropped(ctx context.Context, text string) {
+	root := s.model.CWD
+	if root == "" || strings.TrimSpace(text) == "" || len(text) > fileops.MaxDropText {
+		return
+	}
+	slot := engine.NewSlot()
+	engine.PruneSlots(ctx, s.t, time.Now())
+	if _, err := s.t.Run(ctx,
+		slot.Stamp(time.Now()),
+		engine.Cmd{"set-option", "-g", slot.Name(OptFile), filepath.Join(root, s.newIn())},
+		engine.Cmd{"set-option", "-g", slot.Name(OptFileRoot), root},
+		engine.Cmd{"set-option", "-g", slot.Name(OptFileDrop), text}); err != nil {
+		return
+	}
+	args := append(append([]string{"__file", "drop"}, slot.Flag()...), clientArgs(s.win.Client)...)
+	if s.model.Target != "" {
+		args = append(args, "--pane", s.model.Target)
+	}
+	s.spawn(args)
 }
 
 // HTMLMenuItems is the menu a click on an HTML file opens (D51), as

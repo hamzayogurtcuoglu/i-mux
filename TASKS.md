@@ -1048,24 +1048,27 @@ slow (about a second).
 The owner: drop a file from Windows or the Finder into Files, and download one with a
 right-click, "like VS Code". D218.
 
-- [ ] **T192.1 Download** · S · D218
+- [x] **T192.1 Download** · S · D218
   - AC: a file's and a folder's menu has Download where the machine has a desktop; it copies
     the file or the tree into the Downloads folder (macOS `~/Downloads`; Windows and WSL
     Windows' Downloads; Linux `xdg-user-dir`, else `~/Downloads`) under a free name, says so
     and shows it in the file manager; a link in a folder is copied as its file, a link to a
     folder left out. Tests: the Downloads folder on every system (fake commands), a file, a
     folder with links, a name taken; the menu has it only with a desktop.
-- [ ] **T192.2 Upload…** · S · D218
+  - Status: done 2026-12-22. `fileops.Downloads` (each system; checked on WSL: Windows' Downloads under /mnt/c), `fileops.CopyInto`, `__file download`. `TestDownloads`, `TestCopyInto`, `TestFileMenus`.
+- [x] **T192.2 Upload…** · S · D218
   - AC: a folder's and the project's menu has Upload… where a picker exists; the system's
     picker (osascript; PowerShell's OpenFileDialog on Windows and WSL; zenity or kdialog)
     chooses several files, copied into the folder under free names, the last shown; Cancel
     does nothing. Tests: each picker's command line and output read (fake commands), WSL
     paths converted, a cancel, the copies.
-- [ ] **T192.3 A drop on Files** · S · D218
+  - Status: done 2026-12-22. `fileops.PickFiles`, `CanPick`, `__file upload`. `TestPickFiles`, `TestUpload` (e2e).
+- [x] **T192.3 A drop on Files** · S · D218
   - AC: text pasted into the Explorer that is only existing paths (plain, quoted, escaped,
     `file://`, `C:\…` under WSL) is copied into the selected folder and the last one shown;
     other text is ignored. Tests: the forms of every terminal parsed, a missing path makes it
     plain text, the copy (e2e: a bracketed paste into the sidebar).
+  - Status: done 2026-12-22. `fileops.DroppedPaths` (`splitDropped`; checked on WSL: `"C:\Windows\win.ini"` became `/mnt/c/Windows/win.ini`), the sidebar's `dropped`, `__file drop`. `TestSplitDropped`, `TestDroppedPaths`, `TestDropOnExplorer` (e2e). It works while the sidebar has the keyboard; T192.4 makes a drop reach it otherwise.
 - [ ] **T192.4 A drop reaches Files while an agent has the focus** · M · D218
   - AC: measured first in the owner's terminals (Windows Terminal, macOS): what a terminal
     sends while a file is dragged over it and dropped (pointer motion, focus); then a drop

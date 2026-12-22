@@ -42,6 +42,7 @@ type fileCtx struct {
 	name   string      // sidebar.OptFileName (a prompt's answer)
 	clip   string      // sidebar.OptFileClip
 	cmp    string      // sidebar.OptCompare
+	drop   string      // sidebar.OptFileDrop (D218)
 	slot   engine.Slot // the menu's own options (D124); "" the global ones
 	sys    *fileops.System
 }
@@ -73,13 +74,14 @@ func runFile(e *Env, args []string) error {
 		engine.DelimCmd("root"), engine.Cmd{"show-options", "-gqv", f.slot.Name(sidebar.OptFileRoot)},
 		engine.DelimCmd("name"), engine.Cmd{"show-options", "-gqv", f.slot.Name(sidebar.OptFileName)},
 		engine.DelimCmd("clip"), engine.Cmd{"show-options", "-gqv", sidebar.OptFileClip},
-		engine.DelimCmd("cmp"), engine.Cmd{"show-options", "-gqv", sidebar.OptCompare})
+		engine.DelimCmd("cmp"), engine.Cmd{"show-options", "-gqv", sidebar.OptCompare},
+		engine.DelimCmd("drop"), engine.Cmd{"show-options", "-gqv", f.slot.Name(sidebar.OptFileDrop)})
 	if err != nil {
 		return err
 	}
 	sec := engine.Sections(out)
 	val := func(k string) string { return strings.TrimRight(sec[k], "\n") }
-	f.path, f.root, f.name, f.clip, f.cmp = val("file"), val("root"), val("name"), val("clip"), val("cmp")
+	f.path, f.root, f.name, f.clip, f.cmp, f.drop = val("file"), val("root"), val("name"), val("clip"), val("cmp"), sec["drop"]
 	if f.path == "" || f.root == "" {
 		return errors.New("no file chosen")
 	}
@@ -251,6 +253,33 @@ func (f *fileCtx) do(op string) error {
 		}
 		f.reveal(to)
 		return nil
+	case "download":
+		// Into the system's Downloads folder, shown there (D218).
+		dir, err := f.sys.Downloads(ctx)
+		if err != nil {
+			return err
+		}
+		to, err := fileops.CopyInto(f.path, dir)
+		if err != nil {
+			return err
+		}
+		f.say(i18n.T("file.downloaded", filepath.Base(to), dir))
+		_ = f.sys.RevealFile(ctx, to)
+		return nil
+	case "upload":
+		paths, err := f.sys.PickFiles(ctx, i18n.T("file.upload_title", filepath.Base(f.dir())))
+		if err != nil {
+			return err
+		}
+		return f.copyIn(paths)
+	case "drop":
+		// Text pasted on the explorer: copied only when it is all paths
+		// of files here, as a terminal pastes dropped files (D218).
+		paths, ok := f.sys.DroppedPaths(ctx, f.drop)
+		if !ok {
+			return nil
+		}
+		return f.copyIn(paths)
 	case "copy-path", "copy-relative-path":
 		text := f.path
 		if op == "copy-relative-path" {
@@ -346,6 +375,34 @@ func (f *fileCtx) do(op string) error {
 		return nil
 	}
 	return &UsageError{Msg: i18n.T("cli.usage", "__file <op>")}
+}
+
+// copyIn copies paths into the menu's folder (Upload…, a drop), says how
+// many and shows the last one.
+func (f *fileCtx) copyIn(paths []string) error {
+	if len(paths) == 0 {
+		return nil
+	}
+	dir := f.dir()
+	var last string
+	for _, p := range paths {
+		to, err := fileops.CopyInto(p, dir)
+		if err != nil {
+			return fmt.Errorf("%s: %w", filepath.Base(p), err)
+		}
+		last = to
+	}
+	where := f.rel(dir)
+	if where == "." {
+		where = filepath.Base(f.root)
+	}
+	if len(paths) == 1 {
+		f.say(i18n.T("file.copied_in", filepath.Base(last), where))
+	} else {
+		f.say(i18n.T("file.copied_in_n", len(paths), where))
+	}
+	f.reveal(last)
+	return nil
 }
 
 // builtin reports whether files open in i-mux's editor pane (D138): its

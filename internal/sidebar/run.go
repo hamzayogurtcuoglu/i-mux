@@ -66,6 +66,8 @@ type sidebar struct {
 	menuX      int    // where the last right-click was (the menu opens there)
 	menuY      int
 	revealKey  string // i18n key of "Reveal in Finder" & co., "" for none
+	canPick    bool   // a file picker here (Upload…, D218)
+	canDown    bool   // a Downloads folder here (Download, D218)
 	lastReveal string // OptReveal as last seen
 	revealSeen bool
 	revealRow  string // a revealed path to scroll to
@@ -120,7 +122,10 @@ func Run(ctx context.Context, o Options) error {
 	if o.Safety <= 0 {
 		o.Safety = 15 * time.Second
 	}
-	s := &sidebar{o: o, t: o.Source.T, sel: NoItem, noTip: NoItem, clicks: make(chan Action, 4), idle: make(chan int, 4), save: make(chan struct{}, 1), revealKey: (&fileops.System{}).Reveal()}
+	s := &sidebar{
+		o: o, t: o.Source.T, sel: NoItem, noTip: NoItem, clicks: make(chan Action, 4), idle: make(chan int, 4), save: make(chan struct{}, 1), revealKey: (&fileops.System{}).Reveal(),
+		canPick: (&fileops.System{}).CanPick(), canDown: (&fileops.System{}).CanDownload(),
+	}
 	restore, err := rawMode(int(o.In.Fd()))
 	if err == nil {
 		defer restore()
@@ -618,6 +623,13 @@ func (s *sidebar) handle(ctx context.Context, ev Event) {
 	}
 	if s.pluginsTyping(ev) {
 		s.pluginsKey(ev)
+		return
+	}
+	if ev.Kind == EvPaste {
+		// Files dropped on the explorer come as their paths (D218).
+		if s.model.View == ViewExplorer {
+			s.dropped(ctx, ev.Text)
+		}
 		return
 	}
 	if s.model.View == ViewSearch && ev.Kind == EvKey && s.searchListKey(ev.Key) {
