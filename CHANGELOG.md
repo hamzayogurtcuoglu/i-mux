@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.115.0] - 2026-12-22
+
 ### Added
 
 - Files: **Download** in a file's or folder's menu copies it into your Downloads folder (under
