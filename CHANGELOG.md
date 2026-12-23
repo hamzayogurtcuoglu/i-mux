@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.116.0] - 2026-12-23
+
 ### Added
 
 - A linked computer's window: files dropped on it are sent to that computer (after you press
