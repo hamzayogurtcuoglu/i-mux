@@ -1073,9 +1073,15 @@ right-click, "like VS Code". D218.
   - AC: measured first in the owner's terminals (Windows Terminal, macOS): what a terminal
     sends while a file is dragged over it and dropped (pointer motion, focus); then a drop
     over Files goes to Files and one over an agent to the agent.
-- [ ] **T192.5 Upload and download on a linked computer** · M · D218, D161
-  - AC: a project on a linked computer takes a dropped or picked file from this machine and
-    gives one to this machine's Downloads, over the link.
+- [ ] **T192.5 A drop on a linked computer's window sends the files there** · M · D218, D161
+  - AC: a linked window's tab that receives a paste of only paths of files here asks on its
+    last row (names, size); Enter sends each file (≤ 8 MiB) with `POST /api/upload` op `put`,
+    kept there in `~/.imux/dropped/<id>/<name>` (0700, pruned after 30 days), and pastes the
+    paths it answered, quoted; Esc, a folder, a bigger file or an older i-mux paste the text
+    as before, with a note. A watching, guest or locked device is refused. Tests: the server
+    keeps the file under a clean name and answers its path, refuses watching and guest
+    devices, bad names and too big data; the client's put; the tab asks, sends and pastes
+    the answered paths, Esc pastes the text, a refusal pastes the text.
 
 ## M190: An environment in use is not deleted (added 2026-12-19, at the owner's request)
 
