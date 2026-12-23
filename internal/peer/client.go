@@ -192,6 +192,49 @@ func (c *Client) cmd(ctx context.Context, v map[string]any) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(resp.Body, maxBody))
 }
 
+// Put sends a file dropped on the computer's window here (D218): it keeps
+// it (POST api/upload, the phone's photos' way, which a relay lets through
+// up to phone.MaxImage) and answers the path it has there.
+func (c *Client) Put(ctx context.Context, name string, data []byte) (string, error) {
+	if len(data) > phone.MaxImage {
+		return "", ErrTooBig
+	}
+	sealed, err := c.seal(map[string]any{"op": "put", "name": name, "data": base64.StdEncoding.EncodeToString(data)})
+	if err != nil {
+		return "", err
+	}
+	body, _ := json.Marshal(map[string]string{"d": c.ID, "m": sealed})
+	req, err := http.NewRequestWithContext(ctx, "POST", c.Base+"api/upload", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "text/plain")
+	resp, err := c.http().Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if err := status(resp.StatusCode); err != nil {
+		return "", err
+	}
+	var r struct{ M string }
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&r); err != nil || r.M == "" {
+		return "", errors.New("the other computer's answer was not sealed")
+	}
+	plain, _, err := phone.Open(c.Key, c.ID, r.M)
+	if err != nil {
+		return "", err
+	}
+	var out struct{ Path string }
+	if err := json.Unmarshal(plain, &out); err != nil || out.Path == "" {
+		return "", errors.New("the other computer kept no file")
+	}
+	return out.Path, nil
+}
+
+// ErrTooBig is a file bigger than a computer takes (Put).
+var ErrTooBig = fmt.Errorf("bigger than %d MiB", phone.MaxImage>>20)
+
 // rwError is a remote tool's refusal in words (D170, D171): what the other
 // computer said (no such file, only watches…), and for a 400, which an
 // i-mux before 0.100 answers to every rw-*, that its i-mux may be older.

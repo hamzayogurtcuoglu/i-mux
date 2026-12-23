@@ -38,6 +38,9 @@ type fakeWin struct {
 	failFirst  int
 	calls      int
 	busy, most int
+	// D218: the files put there (name: data), and an error to refuse with.
+	put    map[string]string
+	putErr error
 }
 
 func newFakeWin(term bool) *fakeWin { return &fakeWin{term: term, msgs: make(chan peer.Message, 16)} }
@@ -111,6 +114,19 @@ func (f *fakeWin) TermSize(_ context.Context, _ string, cols, rows int) error {
 	f.sizes = append(f.sizes, itoa(cols)+"x"+itoa(rows))
 	f.mu.Unlock()
 	return nil
+}
+
+func (f *fakeWin) Put(_ context.Context, name string, data []byte) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.putErr != nil {
+		return "", f.putErr
+	}
+	if f.put == nil {
+		f.put = map[string]string{}
+	}
+	f.put[name] = string(data)
+	return "/there/dropped/x/" + name, nil
 }
 
 func (f *fakeWin) TermClose(context.Context, string) error {

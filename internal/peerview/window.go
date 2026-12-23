@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/fileops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/peer"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
@@ -27,6 +28,8 @@ type WinConn interface {
 	TermInput(ctx context.Context, stream string, seq int64, b []byte) error
 	TermSize(ctx context.Context, stream string, cols, rows int) error
 	TermClose(ctx context.Context, stream string) error
+	// Put sends a file dropped on the tab and answers its path there (D218).
+	Put(ctx context.Context, name string, data []byte) (string, error)
 }
 
 // Term is the tab's terminal, in raw mode.
@@ -53,6 +56,9 @@ type Window struct {
 	// Guess is the pad until the other computer says it (one before D178
 	// never does); < 1: none.
 	Guess int
+	// Drops finds files dropped on the tab in a paste (D218); nil: this
+	// machine's (fileops.System).
+	Drops Dropper
 }
 
 // Reset gives the terminal back as it was: the screen, the cursor, the
@@ -344,6 +350,22 @@ func RunWindow(ctx context.Context, w Window, c WinConn, t Term, resized <-chan 
 		}
 	}
 
+	drops := w.Drops
+	if drops == nil {
+		drops = &fileops.System{}
+	}
+	enqueue := func(b []byte) {
+		if len(b) == 0 {
+			return
+		}
+		qmu.Lock()
+		queue = append(queue, b...)
+		if timer == nil {
+			timer = time.AfterFunc(gather, flush)
+		}
+		qmu.Unlock()
+	}
+	var pend []byte // a paste not ended yet (D218)
 	shown := ""
 	for {
 		b, err := t.Read(50 * time.Millisecond)
@@ -395,12 +417,39 @@ func RunWindow(ctx context.Context, w Window, c WinConn, t Term, resized <-chan 
 		if b == nil || ro {
 			continue
 		}
-		qmu.Lock()
-		queue = append(queue, b...)
-		if timer == nil {
-			timer = time.AfterFunc(gather, flush)
+		// Files dropped here come as a paste of their paths, which the
+		// other computer does not have: sent there when the user says so,
+		// and their paths there pasted instead (D218).
+		b = append(pend, b...)
+		pend = nil
+		before, text, after, found, complete := splitPaste(b)
+		if found && !complete && len(b) < fileops.MaxDropText {
+			enqueue(before)
+			pend = b[len(before):]
+			continue
 		}
-		qmu.Unlock()
+		if found && complete {
+			files, why := dropOf(ctx, drops, string(text))
+			if files != nil {
+				enqueue(before)
+				there, failed := sendDrop(ctx, w, c, t, write, files)
+				if there != "" {
+					enqueue([]byte(pasteStart + there + pasteEnd))
+				} else {
+					enqueue(b[len(before) : len(b)-len(after)])
+					why = failed
+				}
+				if why != "" {
+					bottomLine(t, write, why)
+				}
+				enqueue(after)
+				continue
+			}
+			if why != "" {
+				bottomLine(t, write, why)
+			}
+		}
+		enqueue(b)
 	}
 }
 

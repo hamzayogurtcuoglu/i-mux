@@ -219,6 +219,9 @@ type Server struct {
 	// Images is where a phone's photos are kept, as pasted images are
 	// (D118); "" takes none.
 	Images string
+	// Dropped is where files dropped on a linked computer's window of this
+	// one are kept (D218); "" refuses them.
+	Dropped string
 	// Off turns phone access off when a phone asks (D133), after the
 	// answer has gone out; nil where the server cannot stop itself.
 	Off func()

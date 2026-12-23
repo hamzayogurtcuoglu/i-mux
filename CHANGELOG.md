@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A linked computer's window: files dropped on it are sent to that computer (after you press
+  Enter, at most 8 MB each) and their paths there pasted, so its agent gets the file, or its
+  Files copies it. Esc pastes the paths as text, as before.
+
 ## [0.115.0] - 2026-12-22
 
 ### Added

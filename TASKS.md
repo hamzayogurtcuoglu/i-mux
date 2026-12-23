@@ -1073,7 +1073,7 @@ right-click, "like VS Code". D218.
   - AC: measured first in the owner's terminals (Windows Terminal, macOS): what a terminal
     sends while a file is dragged over it and dropped (pointer motion, focus); then a drop
     over Files goes to Files and one over an agent to the agent.
-- [ ] **T192.5 A drop on a linked computer's window sends the files there** · M · D218, D161
+- [x] **T192.5 A drop on a linked computer's window sends the files there** · M · D218, D161
   - AC: a linked window's tab that receives a paste of only paths of files here asks on its
     last row (names, size); Enter sends each file (≤ 8 MiB) with `POST /api/upload` op `put`,
     kept there in `~/.imux/dropped/<id>/<name>` (0700, pruned after 30 days), and pastes the
@@ -1082,6 +1082,7 @@ right-click, "like VS Code". D218.
     keeps the file under a clean name and answers its path, refuses watching and guest
     devices, bad names and too big data; the client's put; the tab asks, sends and pastes
     the answered paths, Esc pastes the text, a refusal pastes the text.
+  - Status: done 2026-12-23. `phone.Server.put` (op `put` on `POST /api/upload`, `DropName`, `keepDropped`, `paths.Dropped`), `peer.Client.Put`, the linked window's `splitPaste`, `dropOf`, `sendDrop` (asks on the last row, `quotePath`). `TestPut` (direct and through a relay's prefix), `TestKeepDropped`, `TestDropOnWindow`, `TestAnswerTimesOut`, `TestQuotePath`.
 
 ## M190: An environment in use is not deleted (added 2026-12-19, at the owner's request)
 

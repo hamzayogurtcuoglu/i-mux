@@ -159,7 +159,8 @@ func ServeFollowing(ctx context.Context, st *Store, eng Engine, look func() Look
 		st.TurnOff(context.Background())
 		cancel()
 	}
-	srv.Images = paths.Images() // a phone's photos (D118)
+	srv.Images = paths.Images()   // a phone's photos (D118)
+	srv.Dropped = paths.Dropped() // files dropped on another computer's window of this one (D218)
 	go func() {
 		for {
 			select {
