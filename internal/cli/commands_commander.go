@@ -12,6 +12,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/bus"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/commander"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/desktop"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -110,8 +111,9 @@ func runCommanderBar(e *Env, args []string) error {
 			}
 			return out
 		},
-		Command: func(ctx context.Context, plan, resume, sid string) (*exec.Cmd, error) {
-			return commanderCmd(ctx, w, cfg, bin, *clientF, plan, resume, sid)
+		Desktop: desktop.Open,
+		Command: func(ctx context.Context, r commander.RunArgs) (*exec.Cmd, error) {
+			return commanderCmd(ctx, w, cfg, bin, *clientF, r)
 		},
 		Unmark:  k.Unmark,
 		Session: commander.LastSession(time.Now()),
@@ -121,17 +123,21 @@ func runCommanderBar(e *Env, args []string) error {
 
 // commanderCmd is one request's Claude, locked to the commander's tools
 // (commander.Argv), in the Commander's folder, away from any pane.
-func commanderCmd(ctx context.Context, w *workspace.WS, cfg *config.Config, bin agent.Resolved, client, plan, resume, sid string) (*exec.Cmd, error) {
-	conf, err := commander.MCPConfig(w.Self, plan, client)
+func commanderCmd(ctx context.Context, w *workspace.WS, cfg *config.Config, bin agent.Resolved, client string, r commander.RunArgs) (*exec.Cmd, error) {
+	conf, err := commander.MCPConfig(w.Self, r.Plan, client, r.Gate)
 	if err != nil {
 		return nil, err
 	}
-	file := commander.MCPFile(plan)
+	file := commander.MCPFile(r.Plan)
 	if err := paths.WriteFile(file, conf); err != nil {
 		return nil, err
 	}
+	prompt := commander.Prompt
+	if r.Gate != "" {
+		prompt = commander.ComputerPrompt // D221
+	}
 	argv := commander.Argv(commander.Spec{
-		Bin: binPath(bin, session.Claude), Model: cfg.Commander.Model, MCPConfig: file, Resume: resume, SessionID: sid,
+		Bin: binPath(bin, session.Claude), Model: cfg.Commander.Model, MCPConfig: file, Resume: r.Resume, SessionID: r.Session, Prompt: prompt,
 	})
 	argv = sysx.Command(argv[0], argv[1:]...) // an npm shim's program (§7.9)
 	c := exec.CommandContext(ctx, argv[0], argv[1:]...)
@@ -146,6 +152,7 @@ func commanderCmd(ctx context.Context, w *workspace.WS, cfg *config.Config, bin 
 func runCommanderMCP(e *Env, args []string) error {
 	fs := newFlags(e, "__commander-mcp")
 	planF := fs.String("plan", "", "the request's plan file")
+	gateF := fs.String("gate", "", "Computer mode's gate folder (D221)")
 	clientF := fs.String("client", "", "the client show_agent shows on")
 	if _, err := parseFlags(fs, args); err != nil {
 		return err
@@ -153,13 +160,16 @@ func runCommanderMCP(e *Env, args []string) error {
 	if !commander.IsPlanFile(*planF) {
 		return &UsageError{Msg: "--plan: not a plan file of the Commander"}
 	}
+	if *gateF != "" && !commander.IsGateDir(*gateF) {
+		return &UsageError{Msg: "--gate: not a gate folder of the Commander"}
+	}
 	w, cfg, err := newWorkspace(e, false)
 	if err != nil {
 		return err
 	}
 	k := newCommanderBackend(w, cfg, *clientF)
 	defer k.marks.Wait() // the tints go before it ends
-	s := &commander.Server{Backend: k, Plan: *planF}
+	s := &commander.Server{Backend: k, Plan: *planF, Gate: *gateF}
 	return s.Serve(context.Background(), version.Version, e.Stdin, e.Stdout)
 }
 

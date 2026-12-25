@@ -1,6 +1,7 @@
 package commander
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"os"
@@ -29,6 +30,7 @@ type Spec struct {
 	MCPConfig string // the file with only the commander's server
 	Resume    string // the conversation to continue, "" a new one
 	SessionID string // a new conversation's id
+	Prompt    string // what it is told besides Claude Code's prompt; "" Prompt
 }
 
 // Argv is the run's command line, locked to the commander's tools: no
@@ -43,7 +45,7 @@ func Argv(s Spec) []string {
 		"--strict-mcp-config", "--mcp-config", s.MCPConfig,
 		"--permission-mode", "dontAsk",
 		"--allowedTools", "mcp__" + ServerName, "mcp__" + ServerName + "__*",
-		"--append-system-prompt", Prompt,
+		"--append-system-prompt", cmp.Or(s.Prompt, Prompt),
 	}
 	if s.Model != "" {
 		a = append(a, "--model", s.Model)
@@ -57,9 +59,13 @@ func Argv(s Spec) []string {
 }
 
 // MCPConfig is the --mcp-config file's content: the commander's server,
-// self with the request's plan file and the client show_agent shows on.
-func MCPConfig(self, plan, client string) ([]byte, error) {
+// self with the request's plan file, Computer mode's gate folder ("" the
+// agents' tools) and the client show_agent shows on.
+func MCPConfig(self, plan, client, gate string) ([]byte, error) {
 	args := []string{"__commander-mcp", "--plan", plan}
+	if gate != "" {
+		args = append(args, "--gate", gate)
+	}
 	if client != "" {
 		args = append(args, "--client", client)
 	}

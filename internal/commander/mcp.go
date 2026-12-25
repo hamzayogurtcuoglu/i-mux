@@ -25,7 +25,8 @@ type rpcError struct {
 }
 
 // Serve answers MCP requests from in on out until in ends. Calls are
-// answered in order: one request runs one tool at a time.
+// answered in order: one request runs one tool at a time (in Computer
+// mode, one step at a time).
 func (s *Server) Serve(ctx context.Context, version string, in io.Reader, out io.Writer) error {
 	enc := json.NewEncoder(out)
 	sc := bufio.NewScanner(in)
@@ -57,6 +58,14 @@ func (s *Server) Serve(ctx context.Context, version string, in io.Reader, out io
 	return sc.Err()
 }
 
+// instructions is what initialize tells Claude about the tools.
+func (s *Server) instructions() string {
+	if s.Gate != "" {
+		return "The tools of i-mux's Commander in Computer mode: look at the one window the user chose, and act in it, each step after the user's approval."
+	}
+	return "The tools of i-mux's Commander: look at the user's coding agents, and plan what to do with them for the user to approve."
+}
+
 func (s *Server) handle(ctx context.Context, version string, m message) (any, *rpcError) {
 	switch m.Method {
 	case "initialize":
@@ -72,11 +81,14 @@ func (s *Server) handle(ctx context.Context, version string, m message) (any, *r
 			"protocolVersion": v,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 			"serverInfo":      map[string]any{"name": "i-mux-commander", "version": version},
-			"instructions":    "The tools of i-mux's Commander: look at the user's coding agents, and plan what to do with them for the user to approve.",
+			"instructions":    s.instructions(),
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
+		if s.Gate != "" {
+			return map[string]any{"tools": computerTools}, nil
+		}
 		return map[string]any{"tools": toolList}, nil
 	case "tools/call":
 		var p struct {
@@ -85,6 +97,10 @@ func (s *Server) handle(ctx context.Context, version string, m message) (any, *r
 		}
 		if err := json.Unmarshal(m.Params, &p); err != nil {
 			return nil, &rpcError{-32602, "invalid params"}
+		}
+		if s.Gate != "" {
+			content, isErr := s.callComputer(ctx, p.Name, p.Arguments)
+			return map[string]any{"content": content, "isError": isErr}, nil
 		}
 		text, isErr := s.Call(ctx, p.Name, p.Arguments)
 		return map[string]any{

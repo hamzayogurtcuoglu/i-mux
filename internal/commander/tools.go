@@ -148,7 +148,11 @@ func Resolve(agents []Agent, target string) (Agent, error) {
 type Server struct {
 	Backend Backend
 	Plan    string // the plan file the action tools add to
-	mu      sync.Mutex
+	// Gate is Computer mode's gate folder (D221): the computer tools
+	// instead of the agents', each answered by the bar.
+	Gate string
+	mu   sync.Mutex
+	n    int // the gate's last call
 }
 
 // tool names the action tools add to the plan; the others run at once.

@@ -327,7 +327,7 @@ func TestArgvIsLockedDown(t *testing.T) {
 func TestMCPConfigAndPlanFiles(t *testing.T) {
 	home(t)
 	plan := filepath.Join(Dir(), "plan-ab12.jsonl")
-	b, err := MCPConfig("/bin/imux", plan, "/dev/pts/3")
+	b, err := MCPConfig("/bin/imux", plan, "/dev/pts/3", "")
 	if err != nil {
 		t.Fatal(err)
 	}

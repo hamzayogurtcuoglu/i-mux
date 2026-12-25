@@ -1,0 +1,166 @@
+package desktop
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/binary"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"unicode/utf16"
+)
+
+func TestParseKey(t *testing.T) {
+	for in, want := range map[string]string{
+		"Enter": "enter", "return": "enter", "ctrl+s": "ctrl+s", "Ctrl + L": "ctrl+l", "shift+tab": "shift+tab",
+		"cmd+shift+t": "cmd+shift+t", "alt+f4": "alt+f4", "pgdn": "pagedown", "command+c": "cmd+c", "F12": "f12", "ctrl+alt+t": "ctrl+alt+t",
+	} {
+		c, err := ParseKey(in)
+		if err != nil || c.String() != want {
+			t.Errorf("ParseKey(%q) = %q, %v; want %s", in, c, err, want)
+		}
+	}
+	for _, bad := range []string{
+		"", "win", "super+l", "win+r", "ctrl+alt+delete", "ctrl+alt+del", "ctrl", "ctrl+", "ctrl++", "a", "7",
+		"ctrl+ctrl+s", "f13", "ctrl+é", "print", "capslock", "ctrl+s+x", "enter; rm -rf /",
+	} {
+		if c, err := ParseKey(bad); err == nil {
+			t.Errorf("ParseKey(%q) = %q, want refused", bad, c)
+		}
+	}
+}
+
+func TestSystemsKeys(t *testing.T) {
+	for k, want := range map[string]int{"enter": 0x0D, "a": 0x41, "z": 0x5A, "0": 0x30, "f1": 0x70, "f12": 0x7B, "left": 0x25} {
+		if vk, _, err := virtualKey(k); err != nil || vk != want {
+			t.Errorf("virtualKey(%s) = %#x, %v", k, vk, err)
+		}
+	}
+	if _, ext, _ := virtualKey("delete"); !ext {
+		t.Error("delete is an extended key")
+	}
+	for _, k := range named {
+		if _, _, err := virtualKey(k); err != nil {
+			t.Errorf("Windows has no %s", k)
+		}
+		if k != "space" && strings.HasPrefix(x11Key(Combo{Key: k}), k) && len(k) > 1 && k[0] != 'f' {
+			t.Errorf("X11 name of %s: %s", k, x11Key(Combo{Key: k}))
+		}
+	}
+	if got := x11Key(Combo{Mods: []string{"cmd", "shift"}, Key: "pageup"}); got != "ctrl+shift+Prior" {
+		t.Errorf("x11Key = %s", got)
+	}
+	if got := x11Key(Combo{Key: "f5"}); got != "F5" {
+		t.Errorf("x11Key = %s", got)
+	}
+	s := macKeyScript(Combo{Mods: []string{"cmd", "shift"}, Key: "t"})
+	if !strings.Contains(s, "keystroke (item 1 of argv) using {command down, shift down}") {
+		t.Errorf("mac letter: %s", s)
+	}
+	if s := macKeyScript(Combo{Key: "enter"}); !strings.Contains(s, "key code ((item 1 of argv) as integer)") || strings.Contains(s, "using") {
+		t.Errorf("mac named: %s", s)
+	}
+}
+
+func TestPowerShellStaysData(t *testing.T) {
+	// Text a model chose reaches PowerShell only as base64.
+	evil := "'); Remove-Item -Recurse C:\\ ; ('"
+	expr := psString(evil)
+	if strings.Contains(expr, "Remove-Item") || !strings.HasPrefix(expr, "[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('") {
+		t.Errorf("psString = %s", expr)
+	}
+	b64 := strings.TrimSuffix(strings.TrimPrefix(expr, "[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"), "'))")
+	if got, _ := base64.StdEncoding.DecodeString(b64); string(got) != evil {
+		t.Errorf("round trip %q", got)
+	}
+	for _, bad := range []string{"1; calc", "", "0x10", "-1", "12a"} {
+		if checkID(bad) == nil {
+			t.Errorf("checkID(%q) passed", bad)
+		}
+	}
+	enc, _ := base64.StdEncoding.DecodeString(encodedCommand("Ağ $x"))
+	u := make([]uint16, len(enc)/2)
+	for i := range u {
+		u[i] = binary.LittleEndian.Uint16(enc[2*i:])
+	}
+	if string(utf16.Decode(u)) != "Ağ $x" {
+		t.Errorf("encodedCommand: %q", string(utf16.Decode(u)))
+	}
+	if !strings.Contains(psLoop, "Add-Type") || !strings.Contains(psLoop, "public static class ImuxDesk") || strings.Count(psLoop, "'@") != 1 {
+		t.Error("the loop does not hold the helper once")
+	}
+}
+
+func TestParseWindows(t *testing.T) {
+	ws := parseWindows("131234\tchrome\t-8\t0\t1936\t1048\tInbox - Gmail\r\n42\tnotepad\t10\t20\t300\t200\tnotes\tx.txt\nbad line\n7\tx\ta\t0\t1\t1\tt\n")
+	if len(ws) != 2 || ws[0] != (Window{ID: "131234", App: "chrome", X: -8, Y: 0, W: 1936, H: 1048, Title: "Inbox - Gmail"}) || ws[1].Title != "notes\tx.txt" && ws[1].Title != "notes x.txt" {
+		t.Errorf("parseWindows = %+v", ws)
+	}
+}
+
+func TestChoosable(t *testing.T) {
+	ws := []Window{
+		{ID: "1", App: "WindowsTerminal", Title: "imux", W: 800, H: 600},
+		{ID: "2", App: "chrome", Title: "Inbox", W: 800, H: 600},
+		{ID: "3", App: "1Password", Title: "Vault", W: 800, H: 600},
+		{ID: "4", App: "KeePassXC", Title: "db", W: 800, H: 600},
+		{ID: "5", App: "tool", Title: "tip", W: 20, H: 20},
+		{ID: "6", App: "", Title: "", W: 800, H: 600},
+		{ID: "7", App: "Finder", Title: "", W: 800, H: 600},
+	}
+	var ids []string
+	for _, w := range Choosable(ws, "1") {
+		ids = append(ids, w.ID)
+	}
+	if strings.Join(ids, ",") != "2,7" {
+		t.Errorf("Choosable = %v", ids)
+	}
+}
+
+func TestShotScreen(t *testing.T) {
+	s := Shot{Win: Window{X: 100, Y: 50, W: 2560, H: 1440}, Scale: 0.5}
+	if x, y := s.Screen(640, 360); x != 1380 || y != 770 {
+		t.Errorf("Screen = %d, %d", x, y)
+	}
+	if !s.Win.Inside(1380, 770) || s.Win.Inside(100+2560, 60) || s.Win.Inside(99, 60) {
+		t.Error("Inside")
+	}
+}
+
+func TestFake(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "windows.json"), []byte(`[{"id":"9","app":"term","title":"t","x":0,"y":0,"w":800,"h":600},{"id":"5","app":"app","title":"A","x":10,"y":20,"w":2000,"h":1000}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := &Fake{Dir: dir}
+	ctx := context.Background()
+	if id, _ := f.Front(ctx); id != "9" {
+		t.Errorf("front %s", id)
+	}
+	s, err := f.Shot(ctx, "5")
+	if err != nil || s.Scale != 0.64 || s.Win.X != 10 {
+		t.Errorf("shot %v %v %v", s.Scale, s.Win, err)
+	}
+	_ = f.Focus(ctx, "5")
+	_ = f.Click(ctx, 1, 2, false, true)
+	_ = f.Type(ctx, "hi")
+	if id, _ := f.Front(ctx); id != "5" {
+		t.Errorf("front after focus %s", id)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "actions.log"))
+	if string(b) != "shot 5\nfocus 5\nclick 1 2 right=false double=true\ntype \"hi\"\n" {
+		t.Errorf("log %q", b)
+	}
+}
+
+func TestComboCheck(t *testing.T) {
+	if err := (Combo{Mods: []string{"ctrl"}, Key: "s"}).check(); err != nil {
+		t.Error(err)
+	}
+	for _, c := range []Combo{{Mods: []string{"ctrl', 0, $true); calc; ('"}, Key: "s"}, {Key: "a"}, {Mods: []string{"win"}, Key: "r"}, {Key: "enter\"; do shell script \"x"}} {
+		if c.check() == nil {
+			t.Errorf("%q passed", c)
+		}
+	}
+}

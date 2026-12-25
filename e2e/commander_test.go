@@ -154,3 +154,111 @@ func TestCommander(t *testing.T) {
 		t.Errorf("plan files left: %v", plans)
 	}
 }
+
+// TestCommanderComputer (T195.1, T195.2): Tab in the bar offers the
+// desktop's windows, the terminal and password managers left out; in the
+// window chosen a picture goes to Claude at once, but a click happens only
+// after Enter and a step refused with n never happens.
+func TestCommanderComputer(t *testing.T) {
+	deskDir := t.TempDir()
+	testutil.WriteFile(t, filepath.Join(deskDir, "windows.json"), []byte(`[`+
+		`{"id":"9","app":"term","title":"imux","x":0,"y":0,"w":800,"h":600},`+
+		`{"id":"3","app":"1Password","title":"Vault","x":0,"y":0,"w":800,"h":600},`+
+		`{"id":"5","app":"chrome","title":"Mail","x":100,"y":50,"w":2560,"h":1440}]`))
+	t.Setenv("IMUX_DESKTOP_FAKE", deskDir)
+	h := newH(t, "[workspace]\nsidebar = false\nagent_bar = false\ntabs = false\n")
+	testutil.WriteFile(t, filepath.Join(h.Log, "claude.headless.sh"), []byte(commanderClaude))
+	h.startSession("codex")
+	h.run("codex", 1)
+	testutil.WriteFile(t, filepath.Join(h.Log, "commander.calls"), []byte(strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"screenshot","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"click","arguments":{"x":640,"y":360,"what":"the Compose button"}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"type","arguments":{"text":"hello there","what":"the To field"}}}`,
+	}, "\n")+"\n"))
+	testutil.WriteFile(t, filepath.Join(h.Log, "commander.stream"), []byte(strings.Join([]string{
+		`{"type":"system","subtype":"init","session_id":"SID","model":"fake"}`,
+		`{"type":"assistant","message":{"content":[{"type":"text","text":"I opened a new mail; you did not want the text."}]},"session_id":"SID"}`,
+		`{"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"SID"}`,
+	}, "\n")+"\n"))
+	actions := func() string { return h.readFile(filepath.Join(deskDir, "actions.log")) }
+
+	c, _ := h.attach(120, 30)
+	time.Sleep(500 * time.Millisecond)
+	c.openWith(h, keyPrefix+" ", "What should I do?")
+	mark := c.Mark()
+	c.Write("\t")
+	c.waitScreenAfter(h, mark, "Which window should I work in?", 15*time.Second)
+	if scr := c.Text(); !strings.Contains(scr, "Mail") || strings.Contains(scr, "Vault") {
+		t.Errorf("the window list:\n%s", scr)
+	}
+	mark = c.Mark()
+	c.Write("\r")
+	c.waitScreenAfter(h, mark, "Computer mode in", 5*time.Second)
+	c.Write("write a mail")
+	time.Sleep(200 * time.Millisecond)
+	mark = c.Mark()
+	c.Write("\r")
+	c.waitScreenAfter(h, mark, "Enter does this step", 15*time.Second)
+	if scr := c.Text(); !strings.Contains(scr, "click the Compose button (640, 360)") || !strings.Contains(scr, "looked at the window") {
+		t.Errorf("the step to approve:\n%s", scr)
+	}
+	time.Sleep(500 * time.Millisecond)
+	if strings.Contains(actions(), "click") {
+		t.Fatalf("clicked before Enter:\n%s", actions())
+	}
+	argv := strings.Join(splitNUL([]byte(h.readFile(filepath.Join(h.Log, "claude-headless-1.argv")))), " ")
+	if !strings.Contains(argv, "Commander in Computer mode") || strings.Contains(argv, "write a mail") {
+		t.Errorf("argv %q", argv)
+	}
+	mark = c.Mark()
+	c.Write("\r")
+	c.waitScreenAfter(h, mark, `type "hello there" into the To field`, 15*time.Second)
+	if !strings.Contains(actions(), "focus 5\nshot 5\nclick 1380 770 right=false double=false\nshot 5\nfocus 9\n") {
+		t.Errorf("the approved click:\n%s", actions())
+	}
+	mark = c.Mark()
+	c.Write("n")
+	c.waitScreenAfter(h, mark, "I opened a new mail", 15*time.Second)
+	if strings.Contains(actions(), "type") {
+		t.Errorf("a refused step was done:\n%s", actions())
+	}
+	mcp := h.readFile(filepath.Join(h.Log, "commander-1.mcp"))
+	for _, want := range []string{`"name":"screenshot"`, `"type":"image"`, "Done.", "said no to this step"} {
+		if !strings.Contains(mcp, want) {
+			t.Errorf("the MCP server's answers lack %q:\n%s", want, mcp)
+		}
+	}
+	if strings.Contains(mcp, `"name":"send_message"`) {
+		t.Errorf("the agents' tools in Computer mode:\n%s", mcp)
+	}
+
+	// Esc on a step stops the whole request: nothing is done.
+	testutil.WriteFile(t, filepath.Join(h.Log, "commander.calls"), []byte(strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"screenshot","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"key","arguments":{"key":"ctrl+w","what":"close the tab"}}}`,
+	}, "\n")+"\n"))
+	before := actions()
+	mark = c.Mark()
+	c.Write("close it\r")
+	c.waitScreenAfter(h, mark, "press ctrl+w · close the tab", 15*time.Second)
+	if argv2 := strings.Join(splitNUL([]byte(h.readFile(filepath.Join(h.Log, "claude-headless-2.argv")))), " "); !strings.Contains(argv2, "--resume ") {
+		t.Errorf("a follow-up in the same window starts afresh: %q", argv2)
+	}
+	mark = c.Mark()
+	c.Write("\x1b")
+	c.waitScreenAfter(h, mark, "Stopped: nothing was done.", 10*time.Second)
+	time.Sleep(300 * time.Millisecond)
+	if after := actions(); strings.Contains(after[len(before):], "key") {
+		t.Errorf("a stopped step was done:\n%s", after)
+	}
+	gates, _ := filepath.Glob(filepath.Join(h.Homes.Imux, "commander", "gate-*"))
+	if len(gates) != 0 {
+		t.Errorf("gate folders left: %v", gates)
+	}
+	if _, err := os.Stat(filepath.Join(h.Homes.Imux, "commander", "last.json")); err == nil {
+		t.Error("Computer mode saved its conversation")
+	}
+}

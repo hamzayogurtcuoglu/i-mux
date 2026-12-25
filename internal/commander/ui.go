@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/auto"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/desktop"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
@@ -62,10 +63,13 @@ type entry struct {
 type phase int
 
 const (
-	phAsk  phase = iota // typing a request
-	phRun               // the Commander works on it
-	phPlan              // its plan waits for Enter or Esc
-	phDo                // the plan is being done
+	phAsk     phase = iota // typing a request
+	phRun                  // the Commander works on it
+	phPlan                 // its plan waits for Enter or Esc
+	phDo                   // the plan is being done
+	phWait                 // Computer mode: the desktop opens
+	phPick                 // Computer mode: a window to choose
+	phApprove              // Computer mode: a step waits for Enter
 )
 
 // What a key asks the bar's loop to do.
@@ -78,6 +82,11 @@ const (
 	cmdStop // stop the run
 	cmdDo   // do the plan
 	cmdNew  // start a new conversation
+	cmdComputer
+	cmdAgents
+	cmdPick // the window chosen
+	cmdYes  // do the step
+	cmdNo   // refuse the step
 )
 
 // Model is the bar's state.
@@ -94,6 +103,14 @@ type Model struct {
 	out     *auto.Output
 	seen    int // items of out already in the log
 	tick    int
+
+	// Computer mode (D221).
+	computer bool
+	win      *desktop.Window
+	wins     []desktop.Window
+	pick     int
+	wait     string
+	ask      *Step
 }
 
 // NewModel is the bar with session the conversation to continue ("" a
@@ -111,6 +128,9 @@ func (m *Model) Request() string { return strings.TrimSpace(string(m.in)) }
 
 // Key applies a key (sidebar.Parse's names).
 func (m *Model) Key(k string) cmd {
+	if c, ok := m.keyComputer(k); ok {
+		return c
+	}
 	switch m.phase {
 	case phRun:
 		if k == "esc" || k == "ctrl-c" {
@@ -137,6 +157,14 @@ func (m *Model) Key(k string) cmd {
 		return cmdAsk
 	case "esc", "ctrl-c":
 		return cmdQuit
+	case "tab":
+		if m.computer {
+			return cmdAgents
+		}
+		if m.missing != "" {
+			return cmdNone
+		}
+		return cmdComputer
 	case "ctrl-n":
 		m.session = ""
 		m.log = append(m.log, entry{kNote, i18n.T("commander.new_conversation")})
@@ -230,7 +258,9 @@ func (m *Model) items() {
 		case auto.ItemText:
 			m.log = append(m.log, entry{kSaid, it.Text})
 		case auto.ItemTool:
-			m.log = append(m.log, entry{kStep, m.step(it)})
+			if t := m.step(it); t != "" {
+				m.log = append(m.log, entry{kStep, t})
+			}
 		case auto.ItemResult:
 			if it.Failed {
 				m.log = append(m.log, entry{kFail, it.Text})
@@ -248,6 +278,9 @@ func (m *Model) items() {
 // step is a tool call as the bar shows it.
 func (m *Model) step(it auto.Item) string {
 	name := strings.TrimPrefix(it.Name, "mcp__"+ServerName+"__")
+	if m.computer {
+		return "" // the gate shows each step
+	}
 	who := it.Text
 	if w, ok := m.who[who]; ok {
 		who = w
@@ -340,7 +373,7 @@ var spinner = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "
 // Render draws the bar for w columns and h rows.
 func (m *Model) Render(w, h int) []string {
 	w, h = max(w, 20), max(h, 4)
-	title := " " + bold + "🎙️ " + i18n.T("commander.title") + reset
+	title := " " + bold + m.modeTitle() + reset
 	if m.session != "" && m.phase == phAsk {
 		title += "  " + faint + i18n.T("commander.continuing") + reset
 	}
@@ -353,6 +386,9 @@ func (m *Model) Render(w, h int) []string {
 	end := max(len(lines)-min(m.scroll, max(len(lines)-room, 0)), 0)
 	start := max(end-room, 0)
 	shown := lines[start:end]
+	if m.phase == phPick {
+		shown = m.pickLines(w, room)
+	}
 	for len(shown) < room {
 		shown = append([]string{""}, shown...)
 	}
@@ -403,6 +439,12 @@ func (m *Model) inputLine(w int) string {
 		return " " + yellow + bold + sidebar.Fit("⏎ "+i18n.T("commander.approve", len(m.plan)), w-2) + reset
 	case phDo:
 		return " " + accent + spinner[m.tick%len(spinner)] + reset + " " + muted + sidebar.Fit(i18n.T("commander.doing"), w-4) + reset
+	case phWait:
+		return " " + accent + spinner[m.tick%len(spinner)] + reset + " " + muted + sidebar.Fit(m.wait, w-4) + reset
+	case phPick:
+		return " " + yellow + bold + sidebar.Fit(i18n.T("commander.pick"), w-2) + reset
+	case phApprove:
+		return " " + yellow + bold + sidebar.Fit("⏎ "+i18n.T("commander.approve_step"), w-2) + reset
 	}
 	return " " + accent + "› " + reset + m.field(w-4)
 }
@@ -413,20 +455,28 @@ func (m *Model) hint() string {
 		return i18n.T("commander.hint_run")
 	case phPlan:
 		return i18n.T("commander.hint_plan")
-	case phDo:
+	case phDo, phWait:
 		return ""
+	case phPick:
+		return i18n.T("commander.hint_pick")
+	case phApprove:
+		return i18n.T("commander.hint_step")
 	}
 	if m.missing != "" {
 		return i18n.T("commander.hint_close")
 	}
-	return i18n.T("commander.hint_ask")
+	return m.modeHint()
 }
 
 // field is the input's text, bw columns: the part around the cursor, the
 // cursor shown; empty, the placeholder.
 func (m *Model) field(bw int) string {
 	if len(m.in) == 0 {
-		return cursorOn + " " + cursorNo + faint + sidebar.Fit(i18n.T("commander.placeholder"), bw-1) + reset
+		ph := i18n.T("commander.placeholder")
+		if m.computer {
+			ph = i18n.T("commander.placeholder_computer")
+		}
+		return cursorOn + " " + cursorNo + faint + sidebar.Fit(ph, bw-1) + reset
 	}
 	start := 0
 	for start < m.cur && sidebar.DisplayWidth(string(m.in[start:m.cur]))+1 > bw {
@@ -458,15 +508,24 @@ type Options struct {
 	Doer    Doer
 	// Who is the agents by pane, for the steps shown ("%3" → "claude (api)").
 	Who func(ctx context.Context) map[string]string
-	// Command is a request's Claude process (its stdin is the request):
-	// on plan, continuing resume ("" a new conversation with id session).
-	// It is started with ctx, so canceling it stops the run.
-	Command func(ctx context.Context, plan, resume, session string) (*exec.Cmd, error)
+	// Command is a request's Claude process (its stdin is the request). It
+	// is started with ctx, so canceling it stops the run.
+	Command func(ctx context.Context, r RunArgs) (*exec.Cmd, error)
 	// Unmark takes the agents' tints away when a run ends.
-	Unmark  func(ctx context.Context)
+	Unmark func(ctx context.Context)
+	// Desktop opens the desktop for Computer mode (D221); nil: none.
+	Desktop func(ctx context.Context) (desktop.Desktop, error)
 	Session string // the conversation to continue
 	Missing string // why the Commander cannot run, "" it can
 	Now     func() time.Time
+}
+
+// RunArgs are one request's run.
+type RunArgs struct {
+	Plan    string // its plan file
+	Resume  string // the conversation it continues, "" a new one …
+	Session string // … with this id
+	Gate    string // Computer mode's gate folder, "" the agents' tools
 }
 
 // event is something the bar's work says to its loop.
@@ -477,6 +536,15 @@ type event struct {
 	stderr string
 	result *Result
 	did    bool
+	// Computer mode.
+	desk     desktop.Desktop
+	wins     []desktop.Window
+	home     string
+	deskErr  error
+	opened   bool
+	stepDone bool
+	step     Step
+	ans      GateAns
 }
 
 // Run shows the bar on the terminal until the user closes it.
@@ -500,10 +568,20 @@ func Run(o Options) error {
 	events := make(chan event, 64)
 	var stop context.CancelFunc
 	stopped := false
-	plan := ""
+	plan, gate := "", ""
+	var desk desktop.Desktop
+	var worker *Worker
+	seen, busy := 0, false // the gate's last call taken, and one being done
+	var pending *GateReq
 	defer func() {
 		if stop != nil {
 			stop()
+		}
+		if desk != nil {
+			_ = desk.Close()
+		}
+		if gate != "" {
+			_ = os.RemoveAll(gate)
 		}
 	}()
 	draw := func() {
@@ -518,7 +596,7 @@ func Run(o Options) error {
 		ctx, cancel := context.WithCancel(context.Background())
 		stop, stopped = cancel, false
 		who := map[string]string{}
-		if o.Who != nil {
+		if o.Who != nil && !m.computer {
 			who = o.Who(ctx)
 		}
 		req := m.Request()
@@ -529,11 +607,19 @@ func Run(o Options) error {
 			m.finished(nil, false, err.Error())
 			return
 		}
+		if m.computer {
+			if gate, err = NewGate(); err != nil {
+				m.finished(nil, false, err.Error())
+				return
+			}
+			seen, busy, pending = 0, false, nil
+			worker.last, worker.steps = nil, 0 // a fresh picture first, and its own steps
+		}
 		sid := ""
 		if m.session == "" {
 			sid = newUUID()
 		}
-		c, err := o.Command(ctx, plan, m.session, sid)
+		c, err := o.Command(ctx, RunArgs{Plan: plan, Resume: m.session, Session: sid, Gate: gate})
 		if err != nil {
 			m.finished(nil, false, err.Error())
 			return
@@ -541,7 +627,16 @@ func Run(o Options) error {
 		c.Stdin = strings.NewReader(req)
 		go run(c, events)
 	}
-	var pending []byte
+	// doStep does a gate call's step away from the loop.
+	doStep := func(r GateReq, s Step) {
+		busy = true
+		go func() {
+			a, img := worker.Do(context.Background(), s)
+			_ = AnswerGate(gate, r.N, a, img)
+			events <- event{stepDone: true, step: s, ans: a}
+		}()
+	}
+	var pending2 []byte
 	draw()
 	for {
 		b, err := sidebar.ReadInput(fd, 80*time.Millisecond)
@@ -566,6 +661,11 @@ func Run(o Options) error {
 					steps, perr := ReadPlan(plan)
 					_ = os.Remove(plan)
 					_ = os.Remove(MCPFile(plan))
+					if gate != "" {
+						_ = os.RemoveAll(gate)
+						gate, pending, busy = "", nil, false
+						m.ask = nil
+					}
 					why := lastLine(ev.stderr)
 					if why == "" && ev.err != nil {
 						why = ev.err.Error()
@@ -573,9 +673,14 @@ func Run(o Options) error {
 					if perr != nil {
 						why, steps = perr.Error(), nil
 					}
+					if m.computer {
+						steps = nil
+					}
 					m.finished(steps, stopped, why)
-					_ = SaveSession(m.session, o.Now())
-					if o.Unmark != nil {
+					if !m.computer {
+						_ = SaveSession(m.session, o.Now())
+					}
+					if o.Unmark != nil && !m.computer {
 						o.Unmark(context.Background())
 					}
 					stop = nil
@@ -583,18 +688,51 @@ func Run(o Options) error {
 					m.did(*ev.result)
 				case ev.did:
 					m.done()
+				case ev.opened:
+					if ev.deskErr != nil {
+						m.computerFailed(ev.deskErr.Error())
+						break
+					}
+					desk = ev.desk
+					worker = &Worker{Desk: desk, Home: ev.home, Settle: 500 * time.Millisecond}
+					m.picking(desktop.Choosable(ev.wins, ev.home))
+				case ev.stepDone:
+					busy = false
+					if ev.step.Look() {
+						m.looked()
+					} else {
+						m.stepDone(ev.step, ev.ans)
+					}
 				}
 			default:
 				break drain
 			}
 		}
-		if m.phase == phRun || m.phase == phDo {
+		// A call in the gate: a picture at once, a step after Enter.
+		if gate != "" && m.phase == phRun && !busy && pending == nil {
+			if r, _ := NextGate(gate, seen); r != nil {
+				seen = r.N
+				redraw = true
+				s, err := worker.Check(*r)
+				switch {
+				case err != nil:
+					_ = AnswerGate(gate, r.N, GateAns{Text: err.Error()}, nil)
+					m.refused(s, err.Error())
+				case s.Look():
+					doStep(*r, s)
+				default:
+					pending = r
+					m.asking(s)
+				}
+			}
+		}
+		if m.phase == phRun || m.phase == phDo || m.phase == phWait {
 			m.tick++
 			redraw = true
 		}
 		if b != nil {
 			var evs []sidebar.Event
-			evs, pending = sidebar.Parse(append(pending, b...), true)
+			evs, pending2 = sidebar.Parse(append(pending2, b...), true)
 			for _, ev := range evs {
 				switch ev.Kind {
 				case sidebar.EvKey:
@@ -609,7 +747,9 @@ func Run(o Options) error {
 							stop()
 						}
 					case cmdNew:
-						_ = SaveSession("", o.Now())
+						if !m.computer {
+							_ = SaveSession("", o.Now())
+						}
 					case cmdDo:
 						steps := m.plan
 						m.doing()
@@ -617,6 +757,47 @@ func Run(o Options) error {
 							Execute(context.Background(), o.Doer, steps, func(r Result) { events <- event{result: &r} })
 							events <- event{did: true}
 						}()
+					case cmdComputer:
+						if o.Desktop == nil {
+							m.computerFailed(desktop.ErrNoDesktop.Error())
+							break
+						}
+						m.waiting(i18n.T("commander.opening_desktop"))
+						go func(d desktop.Desktop) {
+							ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+							defer cancel()
+							var err error
+							if d == nil {
+								if d, err = o.Desktop(ctx); err != nil {
+									events <- event{opened: true, deskErr: err}
+									return
+								}
+							}
+							home, _ := d.Front(ctx) // the terminal the bar is in
+							wins, err := d.Windows(ctx)
+							events <- event{opened: true, desk: d, wins: wins, home: home, deskErr: err}
+						}(desk)
+					case cmdAgents:
+						m.toAgents()
+					case cmdPick:
+						worker.Win, worker.last, worker.steps = m.chose(), nil, 0
+					case cmdYes:
+						if pending != nil {
+							r, s := *pending, *m.ask
+							pending = nil
+							if !Waiting(gate, r.N) { // it timed out: Claude was told nothing was done
+								m.answered(false)
+								break
+							}
+							m.answered(true)
+							doStep(r, s)
+						}
+					case cmdNo:
+						if pending != nil {
+							_ = AnswerGate(gate, pending.N, GateAns{Text: "The user said no to this step: nothing was done. Do not try it again; ask the user what they want instead, or stop."}, nil)
+							pending = nil
+							m.answered(false)
+						}
 					}
 				case sidebar.EvPaste:
 					m.Paste(ev.Text)

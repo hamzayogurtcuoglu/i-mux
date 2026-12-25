@@ -1048,14 +1048,14 @@ slow (about a second).
 The owner: "full control too, like Skydive"; asked, they chose approval of every step and only a
 chosen window. D221.
 
-- [ ] **T195.1 The desktop: windows, pictures and input on every system** · L · D221
+- [x] **T195.1 The desktop: windows, pictures and input on every system** · L · D221
   - AC: `internal/desktop` lists windows (password managers and the terminal left out), takes
     a picture of one window scaled to at most 1280 px, focuses it, tells the foreground window,
     clicks, types, presses an allowed key combination and scrolls: PowerShell with a C#
     helper on Windows and WSL, JXA/screencapture on macOS, xdotool/import on X11; Wayland and
     a missing tool say why. Tests: the scripts each system runs, the key list, the scaling of
     coordinates, the recording fake.
-- [ ] **T195.2 Computer mode in the bar: pick a window, approve each step** · M · D221
+- [x] **T195.2 Computer mode in the bar: pick a window, approve each step** · M · D221
   - AC: Tab switches the bar to 🖥️ Computer; it lists the windows to choose from; Claude runs
     with only the computer tools; each action waits in the bar (Enter does, n refuses, Esc
     stops); a step outside the window or with another window in front is refused; the

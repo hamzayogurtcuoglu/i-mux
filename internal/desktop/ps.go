@@ -1,0 +1,490 @@
+package desktop
+
+import (
+	"bufio"
+	"context"
+	"encoding/base64"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"os/exec"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf16"
+)
+
+// helperCS is the C# that does the desktop on Windows: compiled once per
+// request by the PowerShell process (C# 5: Windows PowerShell 5.1's).
+// The process is DPI aware, so windows, pictures and the mouse share
+// physical pixels.
+const helperCS = `
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class ImuxDesk {
+	[StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+	[StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+	[StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+	[StructLayout(LayoutKind.Explicit)] struct INPUTUNION { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
+	[StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public INPUTUNION u; }
+	delegate bool EnumProc(IntPtr h, IntPtr l);
+	[DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+	[DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+	[DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+	[DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+	[DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+	[DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+	[DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+	[DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+	[DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+	[DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+	[DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+	[DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
+	[DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+	[DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+	[DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
+	[DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
+
+	static ImuxDesk() { SetProcessDPIAware(); }
+
+	static IntPtr H(string id) { return new IntPtr(long.Parse(id)); }
+	static string Flat(string s) { return s.Replace("\t", " ").Replace("\r", " ").Replace("\n", " "); }
+
+	public static string Windows() {
+		var sb = new StringBuilder();
+		EnumWindows(delegate(IntPtr h, IntPtr l) {
+			if (!IsWindowVisible(h) || GetAncestor(h, 2) != h) return true;
+			int cloaked = 0;
+			DwmGetWindowAttribute(h, 14, out cloaked, 4);
+			if (cloaked != 0) return true;
+			int n = GetWindowTextLength(h);
+			if (n == 0) return true;
+			var t = new StringBuilder(n + 1);
+			GetWindowText(h, t, n + 1);
+			RECT r;
+			GetWindowRect(h, out r);
+			uint pid;
+			GetWindowThreadProcessId(h, out pid);
+			string app = "";
+			try { app = Process.GetProcessById((int)pid).ProcessName; } catch (Exception) {}
+			sb.Append(h.ToInt64()).Append('\t').Append(Flat(app)).Append('\t').Append(r.Left).Append('\t').Append(r.Top).Append('\t')
+				.Append(r.Right - r.Left).Append('\t').Append(r.Bottom - r.Top).Append('\t').Append(Flat(t.ToString())).Append('\n');
+			return true;
+		}, IntPtr.Zero);
+		return sb.ToString();
+	}
+
+	public static string Shot(string id, int maxW) {
+		IntPtr h = H(id);
+		if (IsIconic(h)) ShowWindow(h, 4);
+		RECT r;
+		if (!GetWindowRect(h, out r)) throw new Exception("the window is not there any more");
+		int w = r.Right - r.Left, ht = r.Bottom - r.Top;
+		if (w <= 0 || ht <= 0) throw new Exception("the window has no size");
+		using (var bmp = new Bitmap(w, ht, PixelFormat.Format32bppArgb)) {
+			using (var g = Graphics.FromImage(bmp)) {
+				IntPtr dc = g.GetHdc();
+				try { PrintWindow(h, dc, 2); } finally { g.ReleaseHdc(dc); }
+			}
+			Bitmap pic = bmp;
+			if (w > maxW) {
+				int nh = Math.Max(1, ht * maxW / w);
+				pic = new Bitmap(maxW, nh);
+				using (var g2 = Graphics.FromImage(pic)) {
+					g2.InterpolationMode = InterpolationMode.HighQualityBicubic;
+					g2.DrawImage(bmp, 0, 0, maxW, nh);
+				}
+			}
+			using (var ms = new MemoryStream()) {
+				pic.Save(ms, ImageFormat.Png);
+				if (pic != bmp) pic.Dispose();
+				return r.Left + "\t" + r.Top + "\t" + w + "\t" + ht + "\t" + Convert.ToBase64String(ms.ToArray());
+			}
+		}
+	}
+
+	static INPUT KeyIn(ushort vk, ushort scan, uint flags) { var i = new INPUT(); i.type = 1; i.u.ki.wVk = vk; i.u.ki.wScan = scan; i.u.ki.dwFlags = flags; return i; }
+	static INPUT MouseIn(uint flags, uint data) { var i = new INPUT(); i.type = 0; i.u.mi.dwFlags = flags; i.u.mi.mouseData = data; return i; }
+	static void Send(List<INPUT> l) {
+		var a = l.ToArray();
+		if (SendInput((uint)a.Length, a, Marshal.SizeOf(typeof(INPUT))) != a.Length)
+			throw new Exception("Windows refused the input (a program run as administrator takes none from a normal one)");
+	}
+
+	public static void Focus(string id) {
+		IntPtr h = H(id);
+		if (IsIconic(h)) ShowWindow(h, 9);
+		var l = new List<INPUT>();
+		l.Add(KeyIn(0x12, 0, 0)); l.Add(KeyIn(0x12, 0, 2)); // an Alt press lets this process set the foreground
+		Send(l);
+		SetForegroundWindow(h);
+		BringWindowToTop(h);
+	}
+
+	public static string Front() { return GetForegroundWindow().ToInt64().ToString(); }
+
+	public static void Click(int x, int y, bool right, bool dbl) {
+		SetCursorPos(x, y);
+		uint down = right ? 0x0008u : 0x0002u, up = right ? 0x0010u : 0x0004u;
+		var l = new List<INPUT>();
+		for (int k = 0; k < (dbl ? 2 : 1); k++) { l.Add(MouseIn(down, 0)); l.Add(MouseIn(up, 0)); }
+		Send(l);
+	}
+
+	public static void Scroll(int x, int y, int n) {
+		SetCursorPos(x, y);
+		var l = new List<INPUT>();
+		l.Add(MouseIn(0x0800, unchecked((uint)(-120 * n))));
+		Send(l);
+	}
+
+	public static void Type(string text) {
+		var l = new List<INPUT>();
+		foreach (char c in text) {
+			if (c == '\r') continue;
+			if (c == '\n') { l.Add(KeyIn(0x0D, 0, 0)); l.Add(KeyIn(0x0D, 0, 2)); continue; }
+			l.Add(KeyIn(0, c, 4)); l.Add(KeyIn(0, c, 6));
+		}
+		Send(l);
+	}
+
+	public static void Press(string mods, int vk, bool ext) {
+		var l = new List<INPUT>();
+		var ms = new List<ushort>();
+		foreach (var m in mods.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+			ms.Add(m == "shift" ? (ushort)0x10 : m == "alt" ? (ushort)0x12 : (ushort)0x11);
+		foreach (var v in ms) l.Add(KeyIn(v, 0, 0));
+		uint f = ext ? 1u : 0u;
+		l.Add(KeyIn((ushort)vk, 0, f)); l.Add(KeyIn((ushort)vk, 0, f | 2));
+		for (int k = ms.Count - 1; k >= 0; k--) l.Add(KeyIn(ms[k], 0, 2));
+		Send(l);
+	}
+}
+`
+
+// psLoop is the PowerShell process's script: it compiles the helper, says
+// READY, then runs each line it reads (a base64 statement) and answers
+// OK <base64> or ERR <base64>: nothing typed by a model is ever parsed
+// as PowerShell, only the base64 of it.
+const psLoop = `$ErrorActionPreference = 'Stop'
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+` + helperCS + `
+'@
+[Console]::Out.WriteLine('READY')
+while ($true) {
+	$l = [Console]::In.ReadLine()
+	if ($l -eq $null) { break }
+	try {
+		$c = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($l))
+		$r = [string](Invoke-Expression $c)
+		[Console]::Out.WriteLine('OK ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($r)))
+	} catch {
+		$e = $_.Exception
+		if ($e.InnerException) { $e = $e.InnerException }
+		[Console]::Out.WriteLine('ERR ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($e.Message)))
+	}
+}
+`
+
+// encodedCommand is a script as -EncodedCommand takes it: UTF-16LE, base64.
+func encodedCommand(script string) string {
+	u := utf16.Encode([]rune(script))
+	b := make([]byte, 2*len(u))
+	for i, c := range u {
+		binary.LittleEndian.PutUint16(b[2*i:], c)
+	}
+	return base64.StdEncoding.EncodeToString(b)
+}
+
+// ps is Windows' desktop: one PowerShell process with the helper.
+type ps struct {
+	cmd    *exec.Cmd
+	in     io.WriteCloser
+	out    *bufio.Reader
+	cancel context.CancelFunc
+	mu     sync.Mutex
+}
+
+func startPS(ctx context.Context, bin string) (*ps, error) {
+	pctx, cancel := context.WithCancel(context.Background())
+	c := exec.CommandContext(pctx, bin, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedCommand(psLoop))
+	in, err := c.StdinPipe()
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	out, err := c.StdoutPipe()
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	if err := c.Start(); err != nil {
+		cancel()
+		return nil, err
+	}
+	p := &ps{cmd: c, in: in, out: bufio.NewReaderSize(out, 1<<20), cancel: cancel}
+	ready := make(chan error, 1)
+	go func() {
+		for {
+			l, err := p.out.ReadString('\n')
+			if err != nil {
+				ready <- errors.New("Windows PowerShell ended before it was ready")
+				return
+			}
+			if strings.TrimSpace(l) == "READY" {
+				ready <- nil
+				return
+			}
+		}
+	}()
+	select {
+	case err := <-ready:
+		if err != nil {
+			_ = p.Close()
+			return nil, err
+		}
+	case <-time.After(60 * time.Second):
+		_ = p.Close()
+		return nil, errors.New("Windows PowerShell did not start in time")
+	case <-ctx.Done():
+		_ = p.Close()
+		return nil, ctx.Err()
+	}
+	return p, nil
+}
+
+// call runs a PowerShell statement in the helper's process.
+func (p *ps) call(ctx context.Context, stmt string) (string, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, err := io.WriteString(p.in, base64.StdEncoding.EncodeToString([]byte(stmt))+"\n"); err != nil {
+		return "", err
+	}
+	type res struct {
+		s   string
+		err error
+	}
+	ch := make(chan res, 1)
+	go func() {
+		for {
+			l, err := p.out.ReadString('\n')
+			if err != nil {
+				ch <- res{"", errors.New("Windows PowerShell ended")}
+				return
+			}
+			l = strings.TrimSpace(l)
+			kind, data, _ := strings.Cut(l, " ")
+			if kind != "OK" && kind != "ERR" {
+				continue
+			}
+			b, derr := base64.StdEncoding.DecodeString(data)
+			if derr != nil {
+				ch <- res{"", derr}
+				return
+			}
+			if kind == "ERR" {
+				ch <- res{"", errors.New(string(b))}
+				return
+			}
+			ch <- res{string(b), nil}
+			return
+		}
+	}()
+	select {
+	case r := <-ch:
+		return r.s, r.err
+	case <-ctx.Done():
+		_ = p.Close() // a reply that never came: the process cannot be trusted to be in step
+		return "", ctx.Err()
+	case <-time.After(30 * time.Second):
+		_ = p.Close()
+		return "", errors.New("Windows PowerShell did not answer")
+	}
+}
+
+var idRe = regexp.MustCompile(`^[0-9]{1,20}$`)
+
+func checkID(id string) error {
+	if !idRe.MatchString(id) {
+		return fmt.Errorf("bad window id %q", id)
+	}
+	return nil
+}
+
+// psString is a PowerShell expression of s that cannot be anything else:
+// its UTF-8 in base64.
+func psString(s string) string {
+	return "[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + base64.StdEncoding.EncodeToString([]byte(s)) + "'))"
+}
+
+func psBool(b bool) string {
+	if b {
+		return "$true"
+	}
+	return "$false"
+}
+
+// parseWindows reads the helper's window list.
+func parseWindows(s string) []Window {
+	var out []Window
+	for _, l := range strings.Split(s, "\n") {
+		f := strings.SplitN(strings.TrimRight(l, "\r"), "\t", 7)
+		if len(f) < 7 {
+			continue
+		}
+		n := make([]int, 4)
+		ok := true
+		for i := range n {
+			v, err := strconv.Atoi(f[2+i])
+			n[i], ok = v, ok && err == nil
+		}
+		if !ok {
+			continue
+		}
+		out = append(out, Window{ID: f[0], App: clean(f[1]), X: n[0], Y: n[1], W: n[2], H: n[3], Title: clean(f[6])})
+	}
+	return out
+}
+
+func (p *ps) Windows(ctx context.Context) ([]Window, error) {
+	s, err := p.call(ctx, "[ImuxDesk]::Windows()")
+	if err != nil {
+		return nil, err
+	}
+	return parseWindows(s), nil
+}
+
+func (p *ps) Shot(ctx context.Context, id string) (Shot, error) {
+	if err := checkID(id); err != nil {
+		return Shot{}, err
+	}
+	s, err := p.call(ctx, fmt.Sprintf("[ImuxDesk]::Shot('%s', %d)", id, MaxWidth))
+	if err != nil {
+		return Shot{}, err
+	}
+	f := strings.SplitN(strings.TrimSpace(s), "\t", 5)
+	if len(f) != 5 {
+		return Shot{}, errors.New("no picture of the window")
+	}
+	var n [4]int
+	for i := range n {
+		if n[i], err = strconv.Atoi(f[i]); err != nil {
+			return Shot{}, err
+		}
+	}
+	b, err := base64.StdEncoding.DecodeString(f[4])
+	if err != nil {
+		return Shot{}, err
+	}
+	return shotOf(b, Window{ID: id, X: n[0], Y: n[1], W: n[2], H: n[3]})
+}
+
+func (p *ps) Focus(ctx context.Context, id string) error {
+	if err := checkID(id); err != nil {
+		return err
+	}
+	_, err := p.call(ctx, "[ImuxDesk]::Focus('"+id+"')")
+	return err
+}
+
+func (p *ps) Front(ctx context.Context) (string, error) {
+	s, err := p.call(ctx, "[ImuxDesk]::Front()")
+	return strings.TrimSpace(s), err
+}
+
+func (p *ps) Click(ctx context.Context, x, y int, right, double bool) error {
+	_, err := p.call(ctx, fmt.Sprintf("[ImuxDesk]::Click(%d, %d, %s, %s)", x, y, psBool(right), psBool(double)))
+	return err
+}
+
+func (p *ps) Type(ctx context.Context, text string) error {
+	_, err := p.call(ctx, "[ImuxDesk]::Type("+psString(text)+")")
+	return err
+}
+
+func (p *ps) Key(ctx context.Context, c Combo) error {
+	if err := c.check(); err != nil {
+		return err
+	}
+	vk, ext, err := virtualKey(c.Key)
+	if err != nil {
+		return err
+	}
+	_, err = p.call(ctx, fmt.Sprintf("[ImuxDesk]::Press('%s', %d, %s)", strings.Join(c.Mods, ","), vk, psBool(ext)))
+	return err
+}
+
+func (p *ps) Scroll(ctx context.Context, x, y, n int) error {
+	_, err := p.call(ctx, fmt.Sprintf("[ImuxDesk]::Scroll(%d, %d, %d)", x, y, n))
+	return err
+}
+
+func (p *ps) Close() error {
+	if p.in != nil {
+		_ = p.in.Close()
+	}
+	p.cancel()
+	if p.cmd != nil {
+		_ = p.cmd.Wait()
+	}
+	return nil
+}
+
+// virtualKey is Windows' virtual-key code of a key, and whether it is an
+// extended one.
+func virtualKey(k string) (int, bool, error) {
+	switch k {
+	case "enter":
+		return 0x0D, false, nil
+	case "tab":
+		return 0x09, false, nil
+	case "escape":
+		return 0x1B, false, nil
+	case "backspace":
+		return 0x08, false, nil
+	case "space":
+		return 0x20, false, nil
+	case "delete":
+		return 0x2E, true, nil
+	case "pageup":
+		return 0x21, true, nil
+	case "pagedown":
+		return 0x22, true, nil
+	case "end":
+		return 0x23, true, nil
+	case "home":
+		return 0x24, true, nil
+	case "left":
+		return 0x25, true, nil
+	case "up":
+		return 0x26, true, nil
+	case "right":
+		return 0x27, true, nil
+	case "down":
+		return 0x28, true, nil
+	}
+	if len(k) == 1 && k[0] >= 'a' && k[0] <= 'z' {
+		return int(k[0]-'a') + 0x41, false, nil
+	}
+	if len(k) == 1 && k[0] >= '0' && k[0] <= '9' {
+		return int(k[0]-'0') + 0x30, false, nil
+	}
+	if strings.HasPrefix(k, "f") {
+		if n, err := strconv.Atoi(k[1:]); err == nil && n >= 1 && n <= 12 {
+			return 0x6F + n, false, nil
+		}
+	}
+	return 0, false, fmt.Errorf("no key %q", k)
+}

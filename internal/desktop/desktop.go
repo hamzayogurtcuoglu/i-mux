@@ -1,0 +1,192 @@
+// Package desktop is the desktop the Commander's Computer mode works on
+// (D221): the windows there are, a picture of one, and the mouse and the
+// keyboard. Each system does it its own way: PowerShell with a small C#
+// helper on Windows and under WSL, JXA and screencapture on macOS, xdotool
+// and ImageMagick on X11. Wayland gives no program another's window or
+// input, so it has none.
+package desktop
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"image/png"
+	"os"
+	"os/exec"
+	"runtime"
+	"slices"
+	"strings"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/clipimage"
+)
+
+// Window is a window of the desktop.
+type Window struct {
+	ID    string `json:"id"`  // the system's id: an HWND, a CGWindowID, an X window
+	App   string `json:"app"` // its program
+	Title string `json:"title"`
+	// Where it is on the screen, in the units the system's input takes
+	// (pixels; points on macOS).
+	X int `json:"x"`
+	Y int `json:"y"`
+	W int `json:"w"`
+	H int `json:"h"`
+}
+
+// Name is how the user knows the window: "Chrome — Inbox".
+func (w Window) Name() string {
+	switch {
+	case w.Title == "":
+		return w.App
+	case w.App == "":
+		return w.Title
+	}
+	return w.App + " — " + w.Title
+}
+
+// Inside reports whether the screen point (x, y) is in the window.
+func (w Window) Inside(x, y int) bool { return x >= w.X && y >= w.Y && x < w.X+w.W && y < w.Y+w.H }
+
+// MaxWidth is the widest picture of a window.
+const MaxWidth = 1280
+
+// Shot is a picture of a window.
+type Shot struct {
+	PNG   []byte
+	Win   Window  // the window when it was taken
+	Scale float64 // the picture's pixels per screen unit
+}
+
+// Screen is the screen point of the picture's point (x, y).
+func (s Shot) Screen(x, y int) (int, int) {
+	sc := s.Scale
+	if sc <= 0 {
+		sc = 1
+	}
+	return s.Win.X + int(float64(x)/sc), s.Win.Y + int(float64(y)/sc)
+}
+
+// Desktop is a system's desktop.
+type Desktop interface {
+	Windows(ctx context.Context) ([]Window, error)
+	// Shot takes a picture of the window, at most MaxWidth wide.
+	Shot(ctx context.Context, id string) (Shot, error)
+	// Focus brings the window to the front.
+	Focus(ctx context.Context, id string) error
+	// Front is the window in front.
+	Front(ctx context.Context) (string, error)
+	Click(ctx context.Context, x, y int, right, double bool) error
+	Type(ctx context.Context, text string) error
+	Key(ctx context.Context, c Combo) error
+	// Scroll turns the wheel at (x, y): n notches, down when positive.
+	Scroll(ctx context.Context, x, y, n int) error
+	Close() error
+}
+
+// Why a desktop cannot be had.
+var (
+	ErrWayland   = errors.New("computer mode needs an X11 session: Wayland lets no program see another's window or press its keys")
+	ErrNoDesktop = errors.New("no desktop here: Computer mode works on Windows, macOS and Linux with X11")
+)
+
+// MissingError is a tool the system needs that is not installed.
+type MissingError struct{ Tool, Hint string }
+
+func (e *MissingError) Error() string {
+	return fmt.Sprintf("Computer mode needs %s here: %s", e.Tool, e.Hint)
+}
+
+// Open is this system's desktop: IMUX_DESKTOP_FAKE's recording fake (the
+// tests'), Windows' through PowerShell (native, or under WSL), macOS', or
+// X11's.
+func Open(ctx context.Context) (Desktop, error) {
+	if dir := os.Getenv("IMUX_DESKTOP_FAKE"); dir != "" {
+		return &Fake{Dir: dir}, nil
+	}
+	look := func(name string) bool { _, err := exec.LookPath(name); return err == nil }
+	wsl := runtime.GOOS == "linux" && (&clipimage.Reader{GOOS: runtime.GOOS, Getenv: os.Getenv, ReadFile: os.ReadFile}).WSL()
+	switch {
+	case runtime.GOOS == "windows" || wsl:
+		if !look("powershell.exe") {
+			return nil, &MissingError{Tool: "powershell.exe", Hint: "Windows PowerShell, which every Windows has, was not found on the PATH"}
+		}
+		return startPS(ctx, "powershell.exe")
+	case runtime.GOOS == "darwin":
+		return &mac{}, nil
+	case runtime.GOOS == "linux" && os.Getenv("DISPLAY") != "":
+		for _, t := range []string{"xdotool", "import"} {
+			if !look(t) {
+				return nil, &MissingError{Tool: t, Hint: "install xdotool and ImageMagick (e.g. sudo apt install xdotool imagemagick)"}
+			}
+		}
+		return &x11{}, nil
+	case runtime.GOOS == "linux" && os.Getenv("WAYLAND_DISPLAY") != "":
+		return nil, ErrWayland
+	}
+	return nil, ErrNoDesktop
+}
+
+// Private reports a window not to offer: a password manager's.
+func Private(w Window) bool {
+	s := strings.ToLower(w.App + " " + w.Title)
+	for _, p := range []string{"1password", "bitwarden", "keepass", "keychain access", "lastpass", "dashlane", "enpass", "nordpass", "proton pass"} {
+		if strings.Contains(s, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// Choosable is the windows to offer: named, not tiny, not private, not
+// home (the terminal i-mux runs in).
+func Choosable(ws []Window, home string) []Window {
+	var out []Window
+	for _, w := range ws {
+		if w.ID == home || strings.TrimSpace(w.Name()) == "" || w.W < 50 || w.H < 50 || Private(w) {
+			continue
+		}
+		out = append(out, w)
+	}
+	return out
+}
+
+// pngWidth is a PNG's width.
+func pngWidth(b []byte) (int, error) {
+	c, err := png.DecodeConfig(bytes.NewReader(b))
+	if err != nil {
+		return 0, fmt.Errorf("the window's picture: %w", err)
+	}
+	return c.Width, nil
+}
+
+// shotOf is a picture of w with its scale from its width.
+func shotOf(b []byte, w Window) (Shot, error) {
+	pw, err := pngWidth(b)
+	if err != nil {
+		return Shot{}, err
+	}
+	sc := 1.0
+	if w.W > 0 {
+		sc = float64(pw) / float64(w.W)
+	}
+	return Shot{PNG: b, Win: w, Scale: sc}, nil
+}
+
+// find is the window with id in ws.
+func find(ws []Window, id string) (Window, error) {
+	if i := slices.IndexFunc(ws, func(w Window) bool { return w.ID == id }); i >= 0 {
+		return ws[i], nil
+	}
+	return Window{}, errors.New("the window is not there any more")
+}
+
+// clean is a title without control characters.
+func clean(s string) string {
+	return strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, s))
+}
