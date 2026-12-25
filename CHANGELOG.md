@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.117.0] - 2026-12-25
+
 ### Added
 
 - The phone app: hold 🎤 beside the message box and speak; the words come into the box to read
