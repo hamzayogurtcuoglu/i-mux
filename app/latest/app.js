@@ -121,6 +121,11 @@ const T = {
   photo_sending: TR ? "Fotoğraf gönderiliyor…" : "Sending the photo…",
   photo_sent: TR ? "Fotoğraf eklendi: mesajını yazıp gönder" : "Photo added: write your message and send",
   photo_failed: TR ? "Fotoğraf gönderilemedi" : "Could not send the photo",
+  mic_lang_tr: TR ? "🎤 Türkçe · konuşmak için basılı tut" : "🎤 Turkish · hold to talk",
+  mic_lang_en: TR ? "🎤 İngilizce · konuşmak için basılı tut" : "🎤 English · hold to talk",
+  mic_denied: TR ? "Mikrofon izni yok: tarayıcının ayarlarından izin ver" : "No microphone: allow it in the browser's settings",
+  mic_nothing: TR ? "Bir şey duyulmadı" : "Nothing heard",
+  mic_failed: TR ? "Ses yazıya çevrilemedi" : "Could not turn the speech into text",
   no_agent_projects: TR ? "Agent'ı olmayan projeler" : "Projects with no agent",
   terminal: TR ? "Terminal" : "Terminal",
   command: TR ? "Komut" : "Command",
@@ -2165,6 +2170,78 @@ $("#photo").onchange = async () => {
     text.focus();
   } catch { toast(T.photo_failed); }
 };
+// --- D219: a message by voice ----------------------------------------------
+// Held, the 🎤 turns speech into text in the box (the browser's own
+// recognition: Google's in Chrome, Apple's in Safari, never i-mux); released,
+// the text stays there to read and send. Nothing is sent by itself. A tap
+// switches Turkish / English. Only on HTTPS, where browsers give it.
+const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = $("#mic");
+let micLang = localStorage.getItem("imux.mic.lang") || (TR ? "tr-TR" : "en-US");
+let rec = null, micBase = "", micHeard = "", micDown = 0, micErr = "";
+mic.hidden = !(Speech && window.isSecureContext);
+function micStop(abort) {
+  if (!rec) return;
+  try { abort ? rec.abort() : rec.stop(); } catch { /* already ended */ }
+}
+function micStart() {
+  if (rec) return;
+  micBase = text.value && !/\s$/.test(text.value) ? text.value + " " : text.value;
+  micHeard = "";
+  micErr = "";
+  rec = new Speech();
+  rec.lang = micLang;
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.onresult = (e) => {
+    let done = "", now = "";
+    for (let i = 0; i < e.results.length; i++) {
+      if (e.results[i].isFinal) done += e.results[i][0].transcript; else now += e.results[i][0].transcript;
+    }
+    micHeard = done + now;
+    text.value = micBase + micHeard;
+    grow();
+  };
+  rec.onerror = (e) => { micErr = e.error || "failed"; };
+  rec.onend = () => {
+    rec = null;
+    mic.classList.remove("live");
+    text.value = (micBase + micHeard).replace(/\s+$/, micHeard ? " " : "");
+    grow();
+    if (micErr === "not-allowed" || micErr === "service-not-allowed") toast(T.mic_denied, 4000);
+    else if (micErr === "no-speech" || (!micErr && !micHeard)) toast(T.mic_nothing);
+    else if (micErr && micErr !== "aborted") toast(T.mic_failed);
+    else if (!micErr) text.focus();
+  };
+  try { rec.start(); mic.classList.add("live"); } catch { rec = null; toast(T.mic_failed); }
+}
+mic.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  micDown = Date.now();
+  try { mic.setPointerCapture(e.pointerId); } catch { /* released at once */ }
+  tap();
+  // A press longer than a tap talks; it starts at once so no word is lost.
+  micStart();
+});
+function micUp() {
+  if (!micDown) return;
+  const held = Date.now() - micDown;
+  micDown = 0;
+  if (held < 350) { // a tap: the language, and nothing heard
+    micStop(true);
+    micLang = micLang.startsWith("tr") ? "en-US" : "tr-TR";
+    localStorage.setItem("imux.mic.lang", micLang);
+    micErr = "aborted";
+    toast(micLang.startsWith("tr") ? T.mic_lang_tr : T.mic_lang_en);
+    return;
+  }
+  micStop(false);
+}
+mic.addEventListener("pointerup", micUp);
+mic.addEventListener("pointercancel", micUp);
+mic.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("visibilitychange", () => { if (document.hidden) { micDown = 0; micStop(true); } });
+
 // scaled is the photo as base64 JPEG, at most 2048 px on its longer side.
 async function scaled(file) {
   let bmp;
