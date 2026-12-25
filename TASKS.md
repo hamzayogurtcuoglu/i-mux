@@ -1043,6 +1043,26 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M195: The Commander's 🖥️ Computer mode: one window, every step approved (added 2026-12-25, at the owner's request)
+
+The owner: "full control too, like Skydive"; asked, they chose approval of every step and only a
+chosen window. D221.
+
+- [ ] **T195.1 The desktop: windows, pictures and input on every system** · L · D221
+  - AC: `internal/desktop` lists windows (password managers and the terminal left out), takes
+    a picture of one window scaled to at most 1280 px, focuses it, tells the foreground window,
+    clicks, types, presses an allowed key combination and scrolls: PowerShell with a C#
+    helper on Windows and WSL, JXA/screencapture on macOS, xdotool/import on X11; Wayland and
+    a missing tool say why. Tests: the scripts each system runs, the key list, the scaling of
+    coordinates, the recording fake.
+- [ ] **T195.2 Computer mode in the bar: pick a window, approve each step** · M · D221
+  - AC: Tab switches the bar to 🖥️ Computer; it lists the windows to choose from; Claude runs
+    with only the computer tools; each action waits in the bar (Enter does, n refuses, Esc
+    stops); a step outside the window or with another window in front is refused; the
+    terminal comes back to the front after each step. Tests: the gate (ask, answer, timeout),
+    the tools with the fake desktop; e2e: a fake claude clicks and types in the fake desktop
+    only after Enter, n refuses, Esc stops.
+
 ## M194: Commander: say what you want, it does it with your agents after you approve (added 2026-12-25, at the owner's request)
 
 The owner: "something like OpenAI's Skydive in i-mux, so good that I use it". D220.
