@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The phone's 🎤 wrote nothing: it listened while held, and a phone's browser gives the
+  microphone only to a finished tap. Now a tap listens, a pause or a second tap stops, and a long
+  press switches Turkish / English; a failure says why.
+
 ## [0.117.0] - 2026-12-25
 
 ### Added

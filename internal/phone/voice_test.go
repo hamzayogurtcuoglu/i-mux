@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestVoiceButton (D219, T193.1): the app has the 🎤, hidden until the
+// TestVoiceButton (D219, T193.1, T193.2): the app has the 🎤, hidden until the
 // browser has speech recognition on HTTPS; its script only fills the box
 // (never sends, never posts the sound anywhere); no header turns the
 // microphone off.
@@ -43,6 +43,14 @@ func TestVoiceButton(t *testing.T) {
 		if !strings.Contains(code, want) {
 			t.Errorf("the voice code lacks %s", want)
 		}
+	}
+	// It listens on a tap that ended (a click): a phone's browser gives the
+	// microphone to nothing earlier (T193.2).
+	if !strings.Contains(code, `mic.addEventListener("click"`) {
+		t.Error("the 🎤 does not listen on a click")
+	}
+	if i := strings.Index(code, `mic.addEventListener("pointerdown"`); i < 0 || strings.Contains(code[i:i+400], "micStart") {
+		t.Error("a finger put down starts listening")
 	}
 	for _, never := range []string{"fetch(", "seal(", "requestSubmit", ".submit(", "getUserMedia", "send("} {
 		if strings.Contains(code, never) {
