@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.118.0] - 2026-12-25
+
 ### Added
 
 - The Commander: `prefix Space` (or 🎙️ Commander… in an agent's menu) opens a bar at the bottom;
