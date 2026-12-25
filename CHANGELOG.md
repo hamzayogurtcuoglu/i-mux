@@ -6,6 +6,16 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.119.0] - 2026-12-26
+
+### Added
+
+- The Commander's 🖥️ Computer mode: Tab in the bar, choose a window, and say what to do in it.
+  Claude sees pictures of that window only; every click, typed text, key or scroll waits in the
+  bar word for word, Enter does it, n refuses it, Esc stops. Input reaches only the chosen window,
+  and the terminal comes back to the front after each step. Windows and WSL, macOS, and Linux on
+  X11.
+
 ## [0.118.0] - 2026-12-25
 
 ### Added
