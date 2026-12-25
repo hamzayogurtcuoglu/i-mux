@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.117.1] - 2026-12-25
+
 ### Fixed
 
 - The phone's 🎤 wrote nothing: it listened while held, and a phone's browser gives the
