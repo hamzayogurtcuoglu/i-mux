@@ -96,6 +96,7 @@ func (w *WS) KeysPick(p *Pane, client, prefix string) *quickpick.Pick {
 		}
 	}
 	add(i18n.T("help.sessions"), prefixedOr(t.PickerKeyPrefix), argv("__menu", "--sessions"))
+	add("🎙️ "+i18n.T("help.commander"), prefixedOr(t.CommanderKey), argv("commander"))
 	add(i18n.T("help.goto"), KeyName(t.QuickOpenKeyRoot), argv("__goto"))
 	if w.Cfg.Paste.Images {
 		add(i18n.T("help.paste"), "Ctrl+V  ·  Alt+V", nil)

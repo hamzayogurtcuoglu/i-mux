@@ -74,6 +74,7 @@ its search box or the commit message box to type there; `prefix ←` moves the k
 | the **tab bar** at the top, beside the panel · its **+** (or `prefix c`) · **×** · **⏻ Exit** · with more tabs than fit: the mouse wheel over it, **‹** **›** at its ends | one tab per task, with its agents and state; click to switch · a new tab with the agent you pick (`prefix ,` names a tab) · close the tab · back to the terminal, or quit i-mux · scroll the tabs, a tab per notch · a page; **+** and **⏻ Exit** always stay in sight, and the tab you switch to by keys comes into sight |
 | close a project's last agent, or its last tab with **×** | the project stays open and says **No agents**: press an agent's key (or click it) there, or **+** next to AGENTS, to start one; Close in the project's menu closes the project |
 | `prefix b` | hide or show the sidebar |
+| `prefix Space` (or **🎙️ Commander…** in an agent's menu) | the [Commander](#the-commander): say what you want done with your agents |
 | drag a pane's **label** (its title, "Claude · opus", on its top border) | move the pane, as an editor group in VS Code: a colored zone shows where it goes as you drag. Drop it on another pane's left, right, top or bottom part and it goes there; on its middle and the two swap places; on a tab of the tab bar and it moves into that tab (a tab it leaves empty closes); on the bar past the tabs and it gets a new tab of its own. `Esc`, or letting go on the pane itself, moves nothing. A click on the label focuses the pane; a right-click opens its menu. The sidebar stays where it is |
 | **Ctrl+click** a link in a pane | opens it in your browser: a link the program marked, or an `http`/`https` address written there, whole even when an agent broke it over two lines (other kinds never open); the status line says what opens, or that there is no link under the pointer |
 | **Ctrl+Z** in an agent's pane | Claude Code: undo (its `Ctrl+_`, the last edit of your message taken back); another agent: nothing, as Ctrl+Z would suspend it with no shell to bring it back. In a shell pane Ctrl+Z works as always |
@@ -297,6 +298,25 @@ read from that agent's own conversation, not its screen; a task's reply ends wit
 of its project. A request to **another project** waits for you: a menu on that project's screen,
 **Deliver** or **Discard** (`[bus] cross_project`: `ask` by default, `allow`, `off`). A task's
 target may hand on a task once more, no further. Details: [the agent bus](AGENT-BUS.md).
+
+## The Commander
+
+Press `prefix Space` and a bar opens over the bottom of the window: **🎙️ What should I do?**
+Type it in your words, or speak it with your system's dictation (Win+H on Windows, Fn Fn on
+macOS): "what are my agents doing?", "the api one is asking something, answer yes", "tell the
+codex in web to run the tests and fix what fails", "open a Gemini in api to review the diff".
+
+i-mux's own Claude looks at your agents (their state, their screens) and plans it, and the bar
+shows what it looks at as it goes; the pane it looks at flashes. When it is done, it lists every
+step word for word (`1. → codex (web): "run the tests and fix what fails"`): **Enter** does them
+all, **Esc** drops them. Nothing changes in any agent before your Enter. It can type a message
+into an agent, press keys (Enter, Escape, arrows, Tab, digits, y, n: to answer its question or
+interrupt it), open a new agent in a project, close one, or restart one with another
+environment; it cannot run commands, read or write files or browse. A follow-up within 15
+minutes continues the conversation (`Ctrl+N` starts a new one); **Esc** while it works stops it.
+
+It needs Claude Code installed and signed in; `[commander] model` picks its model
+(`workspace.commander_key_prefix` its key).
 
 ## Plugins
 

@@ -1047,13 +1047,13 @@ slow (about a second).
 
 The owner: "something like OpenAI's Skydive in i-mux, so good that I use it". D220.
 
-- [ ] **T194.1 The commander's tools (MCP) and its plan** · M · D220
+- [x] **T194.1 The commander's tools (MCP) and its plan** · M · D220
   - AC: `imux __commander-mcp --plan <file>` serves list_agents, read_agent, show_agent at
     once and queues send_message, press_keys, new_agent, close_agent, use_environment into
     the plan; read and act tint the pane for a moment; bad targets, keys outside the list
     and empty messages are refused. Tests: each tool with a fake backend, the queue, the
     protocol (initialize, tools/list, tools/call).
-- [ ] **T194.2 The bar: ask, watch, approve** · M · D220
+- [x] **T194.2 The bar: ask, watch, approve** · M · D220
   - AC: `prefix Space` and the agent menu open a popup 12 rows high at the bottom; Enter runs
     Claude locked to the tools (`--tools ""`, strict MCP config, dontAsk, allowed
     `mcp__imux__*`, its own folder) and streams its words and steps; a plan is listed in

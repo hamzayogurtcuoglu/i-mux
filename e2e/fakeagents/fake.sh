@@ -14,6 +14,7 @@
 #   $IMUX_FAKE_LOG/A.headless-reply   print mode's reply (see below)
 #   $IMUX_FAKE_LOG/A.headless-plain   if present, print mode replies with it as it is
 #   $IMUX_FAKE_LOG/A.headless-pause   seconds a streamed print mode waits before its reply
+#   $IMUX_FAKE_LOG/A.headless.sh   sourced in print mode instead of the reply
 #   $IMUX_FAKE_LOG/opencode.go-usage  what `opencode api experimental.usage.limits` prints
 #   FAKE_SCRIPT           evaluated after the control file
 set -u
@@ -116,6 +117,13 @@ if [ -n "$headless" ]; then
 	case "$agent" in
 	claude | codex) cat >"$log/$agent-headless-$n.stdin" ;;
 	esac
+	# $IMUX_FAKE_LOG/A.headless.sh replaces the reply: sourced with $log, $n
+	# and the arguments (the Commander's fake Claude, D220).
+	if [ -f "$log/$agent.headless.sh" ]; then
+		# shellcheck disable=SC1090
+		. "$log/$agent.headless.sh"
+		exit 0
+	fi
 	msg="feat: fake $agent commit message $n"
 	[ -f "$log/$agent.headless-reply" ] && msg=$(cat "$log/$agent.headless-reply")
 	if [ "$agent" = codex ]; then

@@ -249,7 +249,7 @@ func BoundKeys(in *ConfInput) []string {
 	if t.PickerKeyPrefix != "" {
 		ks = append(ks, "prefix "+t.PickerKeyPrefix)
 	}
-	keys := []string{t.SidebarKey, t.SplitRightKey, t.SplitDownKey, t.ResizeKey, t.HelpKey}
+	keys := []string{t.SidebarKey, t.CommanderKey, t.SplitRightKey, t.SplitDownKey, t.ResizeKey, t.HelpKey}
 	if t.SwapPaneKeys {
 		for _, sw := range SwapKeys {
 			keys = append(keys, sw.Key)
@@ -426,6 +426,10 @@ func GenerateConf(in *ConfInput) string {
 	w("# Sidebar on/off, and splits that ask which agent to start.")
 	if k := cfg.Workspace.SidebarKey; k != "" {
 		w("bind    %s %s", Quote(k), runShell(in.Self, "sidebar", "toggle", pane))
+	}
+	if k := cfg.Workspace.CommanderKey; k != "" {
+		w("# The Commander (D220): a bar at the bottom that does what you say with your agents.")
+		w("bind    %s %s", Quote(k), runShell(in.Self, "commander", pane))
 	}
 	if k := cfg.Workspace.SplitRightKey; k != "" {
 		w("bind    %s %s", Quote(k), runShell(in.Self, "__menu", "--split", "h", pane))

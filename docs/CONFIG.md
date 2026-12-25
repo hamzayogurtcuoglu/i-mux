@@ -53,6 +53,7 @@ line number.
 | `web.enabled` | `true` | A click on an HTML file in the explorer asks how to open it: in your browser, served by i-mux on localhost, the page reloading itself when its files change (Live Preview; nothing to install), or to edit or view it. false: the click edits it at once. |
 | `web.open` | `"window"` | How Open Preview and `imux web open` show a page: "window": a window of its own, without tabs or an address bar (Chrome or Edge; under WSL, Windows' own); "tab": a tab of your default browser. |
 | `web.browser` | `""` | A command that opens pages instead, the URL after its words (e.g. "firefox"); "" = the system's browser. |
+| `commander.model` | `""` | The Commander's model (D220): Claude Code's --model, e.g. "sonnet" or "opus"; "" = Claude Code's default. |
 | `engine.backend` | `"core"` | What runs everything on screen: i-mux-core, the engine that ships with i-mux (D87). The imux-core binary next to the imux binary is used, else the one on the PATH; IMUX_ENGINE_BIN overrides both. Any other value, from earlier versions, is ignored with a warning. |
 | `completion.enabled` | `false` | Copilot-like suggestions while you edit a file (Tab accepts): files open in Neovim with GitHub's copilot.vim, in a profile i-mux keeps (imux-nvim). Settings (⚙ on the rail) → Editor → Neovim + Copilot turns it on, sets it up and signs you in. |
 | `workspace.menu_key_root` | `'C-\'` | Key that opens the pane menu without the prefix. "" disables it. |
@@ -62,6 +63,7 @@ line number.
 | `workspace.sidebar` | `true` | Sidebar on the left of each window: panes, agents to continue in, split buttons, sessions, limits and keys, all clickable (ARCHITECTURE §9.3). |
 | `workspace.sidebar_width` | `45` | The sidebar's width in columns (20-80); dragging the panel's edge sets it. |
 | `workspace.sidebar_key_prefix` | `"b"` | prefix + key shows or hides the sidebar. |
+| `workspace.commander_key_prefix` | `"Space"` | prefix + key opens the Commander (D220): say what you want done with your agents; it looks at them and plans it, and does it when you press Enter. "" for none. |
 | `workspace.split_right_key_prefix` | `"v"` | prefix + key splits the active pane (asks which agent to start). |
 | `workspace.split_down_key_prefix` | `"-"` |  |
 | `workspace.swap_pane_keys` | `true` | prefix + H J K L swaps the active pane with the one on that side (never a sidebar, never around the window's edge); the pane keeps the focus. |
@@ -270,6 +272,11 @@ open              = "window"
 # "" = the system's browser.
 browser           = ""
 
+[commander]
+# The Commander's model (D220): Claude Code's --model, e.g. "sonnet" or
+# "opus"; "" = Claude Code's default.
+model             = ""
+
 [engine]
 # What runs everything on screen: i-mux-core, the engine that ships with
 # i-mux (D87). The imux-core binary next to the imux binary is used, else the
@@ -302,6 +309,10 @@ sidebar           = true
 sidebar_width     = 45
 # prefix + key shows or hides the sidebar.
 sidebar_key_prefix = "b"
+# prefix + key opens the Commander (D220): say what you want done with your
+# agents; it looks at them and plans it, and does it when you press Enter.
+# "" for none.
+commander_key_prefix = "Space"
 # prefix + key splits the active pane (asks which agent to start).
 split_right_key_prefix = "v"
 split_down_key_prefix  = "-"

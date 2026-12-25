@@ -6,6 +6,14 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The Commander: `prefix Space` (or 🎙️ Commander… in an agent's menu) opens a bar at the bottom;
+  say what you want done with your agents ("answer the api one's question with yes", "tell the
+  codex in web to run the tests"). i-mux's own Claude looks at them, shows what it looks at, and
+  lists its plan word for word: Enter does it, Esc drops it. It can only message agents, press
+  their keys, open, close or restart them, never run a command or touch a file.
+
 ## [0.117.1] - 2026-12-25
 
 ### Fixed

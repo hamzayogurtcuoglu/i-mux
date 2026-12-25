@@ -364,6 +364,10 @@ func runHeadless(agent, log string, args []string) int {
 		b, _ := io.ReadAll(os.Stdin)
 		_ = os.WriteFile(filepath.Join(log, agent+"-headless-"+ns+".stdin"), b, 0o644)
 	}
+	if body, err := os.ReadFile(filepath.Join(log, agent+".headless.sh")); err == nil {
+		code, _ := shell(string(body), []string{"log=" + log, "n=" + ns, "agent=" + agent}, args)
+		return code
+	}
 	msg := fmt.Sprintf("feat: fake %s commit message %d", agent, n)
 	if m, ok := readTrim(filepath.Join(log, agent+".headless-reply")); ok {
 		msg = m

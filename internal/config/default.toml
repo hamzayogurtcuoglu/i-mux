@@ -156,6 +156,11 @@ open              = "window"
 # "" = the system's browser.
 browser           = ""
 
+[commander]
+# The Commander's model (D220): Claude Code's --model, e.g. "sonnet" or
+# "opus"; "" = Claude Code's default.
+model             = ""
+
 [engine]
 # What runs everything on screen: i-mux-core, the engine that ships with
 # i-mux (D87). The imux-core binary next to the imux binary is used, else the
@@ -188,6 +193,10 @@ sidebar           = true
 sidebar_width     = 45
 # prefix + key shows or hides the sidebar.
 sidebar_key_prefix = "b"
+# prefix + key opens the Commander (D220): say what you want done with your
+# agents; it looks at them and plans it, and does it when you press Enter.
+# "" for none.
+commander_key_prefix = "Space"
 # prefix + key splits the active pane (asks which agent to start).
 split_right_key_prefix = "v"
 split_down_key_prefix  = "-"

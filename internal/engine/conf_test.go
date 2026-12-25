@@ -83,7 +83,7 @@ func TestGenerateConfOptions(t *testing.T) {
 	resize := "imux-resize h,imux-resize j,imux-resize k,imux-resize l,imux-resize Left,imux-resize Down,imux-resize Up,imux-resize Right," +
 		"imux-resize H,imux-resize J,imux-resize K,imux-resize L,imux-resize S-Left,imux-resize S-Down,imux-resize S-Up,imux-resize S-Right," +
 		"imux-resize Escape,imux-resize Enter,imux-resize q,"
-	if ks := BoundKeys(in); strings.Join(ks, ",") != "root C-p,prefix a,prefix S,"+resize+"prefix b,prefix v,prefix -,prefix r,prefix ?,prefix H,prefix J,prefix K,prefix L,prefix c,prefix ,,root C-z,root C-v,root M-v" {
+	if ks := BoundKeys(in); strings.Join(ks, ",") != "root C-p,prefix a,prefix S,"+resize+"prefix b,prefix Space,prefix v,prefix -,prefix r,prefix ?,prefix H,prefix J,prefix K,prefix L,prefix c,prefix ,,root C-z,root C-v,root M-v" {
 		t.Fatalf("BoundKeys %q", ks)
 	}
 	// A reload reads them back, "prefix ," (a comma key) too.

@@ -189,6 +189,11 @@ type Web struct {
 	Browser string `toml:"browser"` // a command that opens the URL; "" = the system's
 }
 
+// Commander is the [commander] section (D220).
+type Commander struct {
+	Model string `toml:"model"` // Claude Code's --model; "" its default
+}
+
 // Explorer is the [explorer] section: the sidebar's Files view.
 type Explorer struct {
 	// ShowHidden shows names starting with a dot in the explorer; search
@@ -227,8 +232,11 @@ type Workspace struct {
 	Sidebar          bool   `toml:"sidebar"`
 	SidebarWidth     int    `toml:"sidebar_width"`
 	SidebarKey       string `toml:"sidebar_key_prefix"`
-	SplitRightKey    string `toml:"split_right_key_prefix"`
-	SplitDownKey     string `toml:"split_down_key_prefix"`
+	// CommanderKey is the prefix key that opens the Commander (D220); ""
+	// for none.
+	CommanderKey  string `toml:"commander_key_prefix"`
+	SplitRightKey string `toml:"split_right_key_prefix"`
+	SplitDownKey  string `toml:"split_down_key_prefix"`
 	// SwapPaneKeys binds prefix H/J/K/L: swap the active pane with the one
 	// on that side (D67).
 	SwapPaneKeys bool `toml:"swap_pane_keys"`
@@ -280,6 +288,7 @@ type Config struct {
 	Paste      Paste             `toml:"paste"`
 	Explorer   Explorer          `toml:"explorer"`
 	Web        Web               `toml:"web"`
+	Commander  Commander         `toml:"commander"`
 	Engine     Engine            `toml:"engine"`
 	Workspace  Workspace         `toml:"workspace"`
 	Theme      theme.Config      `toml:"theme"`
@@ -392,6 +401,7 @@ func Default() *Config {
 			Sidebar:          true,
 			SidebarWidth:     45,
 			SidebarKey:       "b",
+			CommanderKey:     "Space",
 			SplitRightKey:    "v",
 			SplitDownKey:     "-",
 			SwapPaneKeys:     true,
