@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -25,7 +26,7 @@ func TestGateDirs(t *testing.T) {
 	if !IsGateDir(g) {
 		t.Errorf("%s is not a gate", g)
 	}
-	if fi, _ := os.Stat(g); fi.Mode().Perm()&0o077 != 0 {
+	if fi, _ := os.Stat(g); runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 { // Windows: the profile's ACL
 		t.Errorf("gate mode %v", fi.Mode())
 	}
 	for _, bad := range []string{"", "gate-1", filepath.Join(Dir(), "plan-1"), filepath.Join(Dir(), "gate-1", "x"), filepath.Join(os.TempDir(), "gate-1"), filepath.Join(Dir(), "..", "gate-1")} {

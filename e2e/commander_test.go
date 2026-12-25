@@ -190,7 +190,8 @@ func TestCommanderComputer(t *testing.T) {
 	mark := c.Mark()
 	c.Write("\t")
 	c.waitScreenAfter(h, mark, "Which window should I work in?", 15*time.Second)
-	if scr := c.Text(); !strings.Contains(scr, "Mail") || strings.Contains(scr, "Vault") {
+	h.waitFor("the window list", 5*time.Second, func() bool { return strings.Contains(c.Text(), "▶ chrome — Mail") })
+	if scr := c.Text(); strings.Contains(scr, "Vault") || strings.Contains(scr, "term — imux") {
 		t.Errorf("the window list:\n%s", scr)
 	}
 	mark = c.Mark()
