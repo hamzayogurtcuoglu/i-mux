@@ -121,8 +121,9 @@ const T = {
   photo_sending: TR ? "Fotoğraf gönderiliyor…" : "Sending the photo…",
   photo_sent: TR ? "Fotoğraf eklendi: mesajını yazıp gönder" : "Photo added: write your message and send",
   photo_failed: TR ? "Fotoğraf gönderilemedi" : "Could not send the photo",
-  mic_lang_tr: TR ? "🎤 Türkçe · konuşmak için basılı tut" : "🎤 Turkish · hold to talk",
-  mic_lang_en: TR ? "🎤 İngilizce · konuşmak için basılı tut" : "🎤 English · hold to talk",
+  mic_lang_tr: TR ? "🎤 Türkçe" : "🎤 Turkish",
+  mic_lang_en: TR ? "🎤 İngilizce" : "🎤 English",
+  mic_listening: TR ? "Dinliyorum… bitince sus ya da tekrar dokun" : "Listening… pause or tap again when done",
   mic_denied: TR ? "Mikrofon izni yok: tarayıcının ayarlarından izin ver" : "No microphone: allow it in the browser's settings",
   mic_nothing: TR ? "Bir şey duyulmadı" : "Nothing heard",
   mic_failed: TR ? "Ses yazıya çevrilemedi" : "Could not turn the speech into text",
@@ -2171,14 +2172,16 @@ $("#photo").onchange = async () => {
   } catch { toast(T.photo_failed); }
 };
 // --- D219: a message by voice ----------------------------------------------
-// Held, the 🎤 turns speech into text in the box (the browser's own
-// recognition: Google's in Chrome, Apple's in Safari, never i-mux); released,
-// the text stays there to read and send. Nothing is sent by itself. A tap
-// switches Turkish / English. Only on HTTPS, where browsers give it.
+// A tap on the 🎤 listens (a phone's browser gives the microphone only to a
+// tap that ended, not to a finger just put down): the words come into the
+// box (the browser's own recognition: Google's in Chrome, Apple's in Safari,
+// never i-mux); a second tap or a pause stops it and they stay there to read
+// and send. Nothing is sent by itself. A long press switches Turkish /
+// English. Only on HTTPS, where browsers give it.
 const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
 const mic = $("#mic");
 let micLang = localStorage.getItem("imux.mic.lang") || (TR ? "tr-TR" : "en-US");
-let rec = null, micBase = "", micHeard = "", micDown = 0, micErr = "";
+let rec = null, micBase = "", micHeard = "", micErr = "", micPress = null, micLong = false;
 mic.hidden = !(Speech && window.isSecureContext);
 function micStop(abort) {
   if (!rec) return;
@@ -2189,58 +2192,59 @@ function micStart() {
   micBase = text.value && !/\s$/.test(text.value) ? text.value + " " : text.value;
   micHeard = "";
   micErr = "";
-  rec = new Speech();
-  rec.lang = micLang;
-  rec.continuous = true;
-  rec.interimResults = true;
-  rec.onresult = (e) => {
-    let done = "", now = "";
-    for (let i = 0; i < e.results.length; i++) {
-      if (e.results[i].isFinal) done += e.results[i][0].transcript; else now += e.results[i][0].transcript;
-    }
-    micHeard = done + now;
+  const r = new Speech();
+  rec = r;
+  r.lang = micLang;
+  r.continuous = false; // one sentence: it stops when the speaking pauses
+  r.interimResults = true;
+  r.onresult = (e) => {
+    let said = "";
+    for (let i = 0; i < e.results.length; i++) said += e.results[i][0].transcript;
+    micHeard = said;
     text.value = micBase + micHeard;
     grow();
   };
-  rec.onerror = (e) => { micErr = e.error || "failed"; };
-  rec.onend = () => {
+  r.onerror = (e) => { micErr = e.error || "failed"; };
+  r.onend = () => {
+    if (rec !== r) return;
     rec = null;
     mic.classList.remove("live");
     text.value = (micBase + micHeard).replace(/\s+$/, micHeard ? " " : "");
     grow();
-    if (micErr === "not-allowed" || micErr === "service-not-allowed") toast(T.mic_denied, 4000);
+    if (micErr === "not-allowed" || micErr === "service-not-allowed") toast(T.mic_denied + " (" + micErr + ")", 6000);
     else if (micErr === "no-speech" || (!micErr && !micHeard)) toast(T.mic_nothing);
-    else if (micErr && micErr !== "aborted") toast(T.mic_failed);
-    else if (!micErr) text.focus();
+    else if (micErr && micErr !== "aborted") toast(T.mic_failed + " (" + micErr + ")", 5000);
   };
-  try { rec.start(); mic.classList.add("live"); } catch { rec = null; toast(T.mic_failed); }
+  try {
+    r.start();
+    mic.classList.add("live");
+    toast(T.mic_listening, 2500);
+  } catch (e) {
+    rec = null;
+    toast(T.mic_failed + " (" + ((e && e.name) || "start") + ")", 5000);
+  }
 }
-mic.addEventListener("pointerdown", (e) => {
+mic.addEventListener("click", (e) => {
   e.preventDefault();
-  micDown = Date.now();
-  try { mic.setPointerCapture(e.pointerId); } catch { /* released at once */ }
+  if (micLong) { micLong = false; return; } // the end of a long press
   tap();
-  // A press longer than a tap talks; it starts at once so no word is lost.
-  micStart();
+  if (rec) micStop(false); else micStart();
 });
-function micUp() {
-  if (!micDown) return;
-  const held = Date.now() - micDown;
-  micDown = 0;
-  if (held < 350) { // a tap: the language, and nothing heard
+// A long press switches the language.
+mic.addEventListener("pointerdown", () => {
+  clearTimeout(micPress);
+  micLong = false;
+  micPress = setTimeout(() => {
+    micLong = true;
     micStop(true);
     micLang = micLang.startsWith("tr") ? "en-US" : "tr-TR";
     localStorage.setItem("imux.mic.lang", micLang);
-    micErr = "aborted";
     toast(micLang.startsWith("tr") ? T.mic_lang_tr : T.mic_lang_en);
-    return;
-  }
-  micStop(false);
-}
-mic.addEventListener("pointerup", micUp);
-mic.addEventListener("pointercancel", micUp);
+  }, 600);
+});
+for (const ev of ["pointerup", "pointercancel", "pointerleave"]) mic.addEventListener(ev, () => clearTimeout(micPress));
 mic.addEventListener("contextmenu", (e) => e.preventDefault());
-document.addEventListener("visibilitychange", () => { if (document.hidden) { micDown = 0; micStop(true); } });
+document.addEventListener("visibilitychange", () => { if (document.hidden) micStop(true); });
 
 // scaled is the photo as base64 JPEG, at most 2048 px on its longer side.
 async function scaled(file) {
