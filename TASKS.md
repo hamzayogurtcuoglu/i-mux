@@ -1056,6 +1056,11 @@ itself. D219.
     app going to the background stops it; hidden for a watching phone with the message box.
     Tests: the app's files serve the button and its script (Go); checked in a browser.
   - Status: done 2026-12-25. The 🎤 (`#mic`) and the D219 block of `app.js` (`micStart`, `micStop`, `micUp`). `TestVoiceButton` (it only fills the box: no fetch, seal, submit or recording); checked in headless Chrome with a fake recognizer: live text after the typed, kept on release, a tap switches the language, a refusal said, the background stops it.
+- [ ] **T193.2 Tap to talk: the phone's browser gives the microphone only to a tap** · XS · D219
+  - AC: a tap starts listening (red), a second tap or a pause stops it, the words stay in the
+    box, nothing sent; a long press switches the language; a failure is said with the
+    browser's reason. Tests: the script starts on a click (not on a finger put down), stops
+    on a second; checked in headless Chrome with a fake recognizer.
 
 ## M192: Files take files in and give them out, as VS Code's Explorer (added 2026-12-22, at the owner's request)
 
