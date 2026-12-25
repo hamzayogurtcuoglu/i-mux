@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The phone app: hold 🎤 beside the message box and speak; the words come into the box to read
+  and send (nothing is sent by itself). A tap switches Turkish / English. It shows on a relay's
+  or Tailscale's `https://` link.
+
 ## [0.116.0] - 2026-12-23
 
 ### Added

@@ -1048,13 +1048,14 @@ slow (about a second).
 The owner: "a microphone on the phone", safe: hold to talk, shown before it goes, never sent by
 itself. D219.
 
-- [ ] **T193.1 Hold 🎤 to talk into the message box** · S · D219
+- [x] **T193.1 Hold 🎤 to talk into the message box** · S · D219
   - AC: a 🎤 beside the message box where the browser has speech recognition and the page is
     on HTTPS; held, what is said comes into the box live after the typed text; released, it
     stays there and nothing is sent; a tap switches Turkish / English (the phone's language
     first, remembered) with a toast; a refused microphone and nothing heard are said; the
     app going to the background stops it; hidden for a watching phone with the message box.
     Tests: the app's files serve the button and its script (Go); checked in a browser.
+  - Status: done 2026-12-25. The 🎤 (`#mic`) and the D219 block of `app.js` (`micStart`, `micStop`, `micUp`). `TestVoiceButton` (it only fills the box: no fetch, seal, submit or recording); checked in headless Chrome with a fake recognizer: live text after the typed, kept on release, a tap switches the language, a refusal said, the background stops it.
 
 ## M192: Files take files in and give them out, as VS Code's Explorer (added 2026-12-22, at the owner's request)
 

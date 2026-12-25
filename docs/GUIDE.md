@@ -353,7 +353,11 @@ COMPUTERS**, the computers you reach over SSH ([Keys](#keys)).
    `🔑 name`. Only the names reach the phone, never the values. A phone that only watches, and a
    guest, have none of these. **⋯ → Changes** lists what the agent's project changed
    and shows each file's diff; **📎** next to the message box sends a photo or screenshot to the
-   agent (its path is typed in, as a pasted image's; add your words and send). Projects with no
+   agent (its path is typed in, as a pasted image's; add your words and send). **Hold 🎤** and
+   speak: your words come into the message box; release, read them and send with ➤ (nothing is
+   sent by itself). A tap on 🎤 switches Turkish / English. The phone's browser turns the speech
+   into text (Google's service in Chrome, Apple's in Safari), not i-mux; it shows on a relay's or
+   Tailscale's `https://` link, not on a home network's `http://` one. Projects with no
    agent are listed last, with **+** to start one.
 4. A project's terminals are listed under its agents: tap one to see it and type commands. A tap
    on a project's name opens its menu: **Files** (browse the project and read a file or an image),
