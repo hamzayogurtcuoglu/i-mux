@@ -65,6 +65,7 @@ const T = {
   send_readonly: TR ? "Bu telefon sadece izliyor" : "This phone only watches",
   send_gone: TR ? "Bu agent artık yok" : "This agent is gone",
   send_failed: TR ? "Gönderilemedi" : "Not sent",
+  too_long: TR ? "Mesaj çok uzun: en fazla 16.000 bayt (Türkçe harfler 2 sayılır). Bölüp gönder." : "The message is too long: 16,000 bytes at most. Send it in parts.",
   prompt_add: TR ? "Önce kutuya yazın, sonra + ile kaydedin" : "Type it in the box first, then + saves it",
   prompt_saved: TR ? "Kaydedildi" : "Saved",
   prompt_remove: TR ? "“%s” silinsin mi?" : "Remove “%s”?",
@@ -1129,13 +1130,19 @@ function renderChoices(text) {
 }
 
 // --- input ----------------------------------------------------------------
+// MAX_TEXT is the longest message the computer takes, in bytes (D222).
+const MAX_TEXT = 16000;
+const bytes = (s) => new TextEncoder().encode(s).length;
+// send sends a message or keys; true when it arrived.
 async function send(what) {
-  if (!watching) return;
+  if (!watching) return false;
+  if (what.text && bytes(what.text) > MAX_TEXT) { toast(T.too_long, 5000); return false; }
   stick = true;
   const code = await cmd(Object.assign({ op: "send", pane: watching.pane }, what));
-  if (code === 204) return;
-  if (code === 423) return connect();
-  toast(code === 0 ? T.send_offline : code === 403 ? T.send_readonly : code === 404 ? T.send_gone : T.send_failed);
+  if (code === 204) return true;
+  if (code === 423) { connect(); return false; }
+  toast(code === 0 ? T.send_offline : code === 403 ? T.send_readonly : code === 404 ? T.send_gone : code === 413 ? T.too_long : T.send_failed, code === 413 ? 5000 : 2200);
+  return false;
 }
 let toastTimer = null;
 function toast(msg, ms = 2200) {
@@ -1160,9 +1167,14 @@ $("#say").onsubmit = (e) => {
   if (!watching) return;
   tap();
   if (!text.value) { send({ keys: ["Enter"] }); return; }
-  send({ text: text.value.replace(/\r?\n/g, " "), keys: ["Enter"] });
+  // The box empties only once the message arrived: one not sent stays (D222).
+  const msg = text.value;
+  if (bytes(msg) > MAX_TEXT) { toast(T.too_long, 5000); return; }
   text.value = "";
   grow();
+  send({ text: msg.replace(/\r?\n/g, " "), keys: ["Enter"] }).then((ok) => {
+    if (!ok && !text.value) { text.value = msg; grow(); }
+  });
 };
 
 
