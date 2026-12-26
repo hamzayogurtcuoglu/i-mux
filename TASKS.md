@@ -1043,6 +1043,16 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M196: A long message from the phone is pasted, never lost (added 2026-12-26, at the owner's report)
+
+The owner: "the phone has a character limit, I could not send a long message". D222.
+
+- [ ] **T196.1 16,000 bytes, pasted, kept until sent** · S · D222
+  - AC: the phone's send takes up to 16,000 bytes (413 above it); over 1,000 bytes it is pasted
+    (load-buffer from a private file, paste-buffer -p -d, keys after); the phone says a message
+    is too long before sending and keeps a message that was not sent in the box. Tests: the
+    limit, the paste route and its file removed, the web app's length check.
+
 ## M195: The Commander's 🖥️ Computer mode: one window, every step approved (added 2026-12-25, at the owner's request)
 
 The owner: "full control too, like Skydive"; asked, they chose approval of every step and only a
