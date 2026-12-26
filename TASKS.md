@@ -1043,6 +1043,23 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M199: Every CLI can be the Commander (added 2026-12-27, at the owner's request)
+
+The owner: "all of them can be it, why should it not be the Commander". D225.
+
+- [ ] **T199.1 The lock of each CLI** · L · D225
+  - AC: the 🎙️ row shows for every agent CLI; on, the pane opens with the Commander's tools only, in
+    its folder, with none of the user's `args`; a resume, a restart and a restore stay locked.
+    Tests: each CLI's arguments and files, new and resumed, with MCP servers of the user's own;
+    the pane reaching the server; e2e with a CLI other than Claude Code.
+- [ ] **T199.2 Manual and Auto by i-mux** · M · D225
+  - AC: for a CLI other than Claude Code the box asks once before each acting tool, and its third
+    choice goes on by itself; the menu row switches it, the label shows it, a restart is Manual;
+    what D224 asks in Auto is still asked. Tests: each of them; e2e: ask, Auto, off again.
+- [ ] **T199.3 `prefix Space` asks which CLI** · S · D225
+  - AC: with one CLI installed its place menu, with more the list first; the "No agents" pane's
+    🎙️ row the same; the guide and the changelog follow.
+
 ## M198: The Commander is an agent you open, with Manual and Auto (added 2026-12-27, at the owner's request)
 
 The owner: "not a small popup at the bottom: when opening an agent, choose the CLI, then where it
