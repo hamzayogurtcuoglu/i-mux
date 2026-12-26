@@ -158,6 +158,9 @@ func (e *CoreEngine) Screen(ctx context.Context, pane string, lines int) (Screen
 
 // Send types text literally, then the keys, into pane.
 func (e *CoreEngine) Send(ctx context.Context, pane, text string, keys []string) error {
+	if len(text) > PasteOver {
+		return e.paste(ctx, pane, text, keys)
+	}
 	var cmds []engine.Cmd
 	if text != "" {
 		cmds = append(cmds, engine.Cmd{"send-keys", "-t", pane, "-l", "--", text})
@@ -169,6 +172,43 @@ func (e *CoreEngine) Send(ctx context.Context, pane, text string, keys []string)
 		return nil
 	}
 	_, err := e.T.Run(ctx, cmds...)
+	return err
+}
+
+// PasteOver is the length past which a message is pasted, not typed (D222).
+const PasteOver = 1000
+
+// pasteDelay is how long an agent gets to take a paste before its keys.
+var pasteDelay = 150 * time.Millisecond
+
+// paste puts a long message into pane as a desktop paste does (D222): a
+// private file, load-buffer, paste-buffer -p -d, then the keys.
+func (e *CoreEngine) paste(ctx context.Context, pane, text string, keys []string) error {
+	name := fmt.Sprintf("imux-phone-%d-%d", os.Getpid(), time.Now().UnixNano())
+	dir := imuxpaths.Launch()
+	if err := imuxpaths.EnsureDir(dir); err != nil {
+		return err
+	}
+	file := filepath.Join(dir, name+".txt")
+	if err := imuxpaths.WriteFile(file, []byte(text)); err != nil {
+		return err
+	}
+	defer os.Remove(file)
+	if _, err := e.T.Run(ctx,
+		engine.Cmd{"load-buffer", "-b", name, file},
+		engine.Cmd{"paste-buffer", "-p", "-d", "-b", name, "-t", pane}); err != nil {
+		_, _ = e.T.Run(ctx, engine.Cmd{"delete-buffer", "-b", name})
+		return err
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(pasteDelay):
+	}
+	_, err := e.T.Run(ctx, append(engine.Cmd{"send-keys", "-t", pane}, keys...))
 	return err
 }
 

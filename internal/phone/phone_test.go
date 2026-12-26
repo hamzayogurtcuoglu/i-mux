@@ -345,6 +345,13 @@ func TestServer(t *testing.T) {
 	if sent != "%2||C-d,C-z,Home,End,PPage,NPage,DC" {
 		t.Errorf("computer keys sent %q", sent)
 	}
+	// A long message (D222): 16,000 bytes go, more is 413.
+	if c := p.cmd(map[string]any{"op": "send", "pane": "%2", "text": strings.Repeat("ş", MaxText/2)}); c != 204 {
+		t.Errorf("16,000 bytes: %d", c)
+	}
+	if c := p.cmd(map[string]any{"op": "send", "pane": "%2", "text": strings.Repeat("ş", MaxText/2) + "x"}); c != 413 {
+		t.Errorf("too long: %d", c)
+	}
 	if c := p.cmd(map[string]any{"op": "send", "pane": "%9", "text": "x"}); c != 404 {
 		t.Errorf("not an agent: %d", c)
 	}

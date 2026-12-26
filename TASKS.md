@@ -1047,7 +1047,7 @@ slow (about a second).
 
 The owner: "the phone has a character limit, I could not send a long message". D222.
 
-- [ ] **T196.1 16,000 bytes, pasted, kept until sent** · S · D222
+- [x] **T196.1 16,000 bytes, pasted, kept until sent** · S · D222
   - AC: the phone's send takes up to 16,000 bytes (413 above it); over 1,000 bytes it is pasted
     (load-buffer from a private file, paste-buffer -p -d, keys after); the phone says a message
     is too long before sending and keeps a message that was not sent in the box. Tests: the

@@ -127,7 +127,7 @@ func (s *Server) remoteWork(w http.ResponseWriter, r *http.Request, k Key, d *De
 		s.rwWritePart(w, k, d, c, dir)
 	case "rw-exec":
 		cmd := strings.TrimSpace(c.Command)
-		if cmd == "" || len(cmd) > MaxText {
+		if cmd == "" || len(cmd) > MaxCommand {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}

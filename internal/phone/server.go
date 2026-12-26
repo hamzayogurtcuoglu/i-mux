@@ -190,8 +190,12 @@ func init() {
 // MaxLines is the most scrollback the phone may ask for (D110).
 const MaxLines = 500
 
-// MaxText is the longest text the phone may type at once.
-const MaxText = 4000
+// MaxText is the longest message the phone may send at once, in bytes
+// (D222).
+const MaxText = 16000
+
+// MaxCommand is the longest command a remote work runs (D170).
+const MaxCommand = 4000
 
 //go:embed web
 var webFS embed.FS
@@ -445,7 +449,7 @@ type watch struct {
 
 func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 	var req struct{ D, M string }
-	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&req); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 256<<10)).Decode(&req); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
@@ -563,8 +567,12 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "this phone only watches", http.StatusForbidden)
 			return
 		}
-		if c.Pane == "" || len(c.Text) > MaxText {
+		if c.Pane == "" {
 			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		if len(c.Text) > MaxText {
+			http.Error(w, "too long", http.StatusRequestEntityTooLarge)
 			return
 		}
 		var keys []string
