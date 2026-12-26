@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.119.2] - 2026-12-26
+
 ### Fixed
 
 - The Commander's Computer mode listed only the windows on screen. It now lists every open one:
