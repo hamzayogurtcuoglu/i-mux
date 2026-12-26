@@ -51,6 +51,12 @@ func TestDisplay(t *testing.T) {
 			t.Errorf("Display(name %q, title %q) = %q, want %q", c.name, c.title, got, c.want)
 		}
 	}
+	// The Commander (D224) is marked, and called so without a name.
+	for name, want := range map[string]string{"": "🎙️ Commander", "boss": "🎙️ boss"} {
+		if got := (PaneRow{Agent: session.Claude, Name: name, Commander: true}).Display("Shell"); got != want {
+			t.Errorf("the Commander named %q: %q, want %q", name, got, want)
+		}
+	}
 	if got := (PaneRow{}).Display("Shell"); got != "Shell" {
 		t.Errorf("a shell: %q", got)
 	}

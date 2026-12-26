@@ -14,6 +14,7 @@ import (
 // session id, else the newest file of that agent for cwd written during the
 // run (mtime ≥ start, started before the run ended).
 func (w *WS) RefFor(ctx context.Context, f *sources.Finder, e TrailEntry, cwd string) (session.Ref, error) {
+	cwd = e.dir(cwd)
 	if r, err := w.refKnown(ctx, f, e, cwd); err == nil {
 		return r, nil
 	}
@@ -38,6 +39,7 @@ func (w *WS) RefFor(ctx context.Context, f *sources.Finder, e TrailEntry, cwd st
 // refKnown is the session of trail entry e by what the trail recorded: its
 // file, its session id; sources.ErrNotFound when neither finds one.
 func (w *WS) refKnown(ctx context.Context, f *sources.Finder, e TrailEntry, cwd string) (session.Ref, error) {
+	cwd = e.dir(cwd)
 	prov := f.Provider(e.Agent)
 	if prov == nil {
 		return session.Ref{}, sources.ErrNotFound
@@ -87,7 +89,7 @@ func (w *WS) FindResumable(ctx context.Context, f *sources.Finder, p *Pane, to s
 		return nil, false // never ran here, or it is the current run
 	}
 	prior := p.Trail[idx]
-	if prior.SessionID == "" && prior.File == "" {
+	if prior.Commander || prior.SessionID == "" && prior.File == "" {
 		return nil, false
 	}
 	ref, err := w.RefFor(ctx, f, prior, p.CWD)

@@ -117,6 +117,9 @@ func (w *WS) Switch(ctx context.Context, f *sources.Finder, req SwitchReq) (*Swi
 		// the agent opens beside it (the Editor tab's target, D143).
 		req.NewPane = true
 	}
+	if p.IsCommander() {
+		req.NewPane = true // nor is the Commander: it is no conversation to hand over (D224)
+	}
 	if !req.NewPane {
 		lock, err := w.lockPane(ctx, p)
 		if err != nil {
@@ -140,6 +143,9 @@ func (w *WS) Switch(ctx context.Context, f *sources.Finder, req SwitchReq) (*Swi
 	if p.Agent == "" || p.Dead {
 		src = shellSource(p) // context from the pane's last run, if any
 	}
+	if p.IsCommander() {
+		src = &Pane{ID: p.ID, CWD: p.CWD}
+	}
 	res := &SwitchResult{Pane: p.ID, From: src.Agent, To: req.To}
 	var reason *handoff.Reason
 	switch req.Reason {
@@ -159,6 +165,9 @@ func (w *WS) Switch(ctx context.Context, f *sources.Finder, req SwitchReq) (*Swi
 		l.ResumeID, res.Resumed = req.From.ID, true // continue it natively
 		if req.From.CWD != "" {
 			l.CWD = req.From.CWD
+		}
+		if isCommanderRun(l) {
+			l.CWD, l.Commander = p.CWD, true // the Commander's conversation, locked still
 		}
 	} else if src.Agent != "" || req.From != nil {
 		built, err = w.BuildHandoff(ctx, f, HandoffReq{Pane: src, All: all, To: req.To, Reason: reason, From: req.From})
@@ -268,7 +277,7 @@ func (w *WS) Switch(ctx context.Context, f *sources.Finder, req SwitchReq) (*Swi
 // shellSource turns a plain-shell pane into the pane its last run was in.
 func shellSource(p *Pane) *Pane {
 	last := p.Trail.Last()
-	if last == nil {
+	if last == nil || last.Commander {
 		return &Pane{ID: p.ID, CWD: p.CWD}
 	}
 	q := *p
@@ -314,7 +323,7 @@ func (w *WS) respawn(ctx context.Context, p *Pane, l Launch, trail Trail, fallba
 	}
 	trail = trail.Push(te, w.Now())
 	cmds := []engine.Cmd{append(engine.Cmd{"respawn-pane", "-k", "-t", p.ID, "-c", l.CWD}, w.execCmd(specPath)...)}
-	cmds = append(cmds, optCmds(p.ID, te, trail, l.CWD, w.Label(l.Agent))...)
+	cmds = append(cmds, optCmds(p.ID, te, trail, l.CWD, w.runLabel(te))...)
 	// A "No agents" pane that gets an agent is an agent's pane.
 	cmds = append(cmds, engine.Cmd{"set-option", "-p", "-u", "-t", p.ID, sidebar.OptRole})
 	if fallback != "" {

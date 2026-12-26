@@ -110,6 +110,9 @@ func (w *WS) PaneMenu(p *Pane, client string) *Menu {
 	if cur != "" {
 		m.Title = i18n.T("menu.title", session.ShortName(cur))
 	}
+	if p.IsCommander() {
+		m.Title = i18n.T("menu.title", p.Label)
+	}
 	tgt := uiTarget(p.ID, client)
 	if cur != "" {
 		if until := w.LimitedUntilIn(cur, p.Env); until != "" {
@@ -117,7 +120,7 @@ func (w *WS) PaneMenu(p *Pane, client string) *Menu {
 		}
 	}
 	for _, a := range agent.Ordered(w.Cfg) {
-		if a.ID == cur {
+		if a.ID == cur || p.IsCommander() { // never replaced (D224)
 			continue
 		}
 		it := MenuItem{Key: a.Key, Cmd: w.ui(append([]string{"switch", string(a.ID)}, tgt...)...)}

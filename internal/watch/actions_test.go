@@ -160,6 +160,18 @@ func TestAutoOffAndAllLimited(t *testing.T) {
 		t.Fatalf("auto message %q", msg)
 	}
 
+	// Nothing takes the Commander's place, whatever the mode (D224).
+	for _, mode := range []string{"auto", "ask"} {
+		a, r, sp = newActor(t, mode)
+		withBins(a)
+		ev := limitEvent()
+		ev.Commander = true
+		a.OnEvent(context.Background(), ev, clients)
+		if len(sp.args) != 0 || r.find("display-menu") != nil || !strings.Contains(strings.Join(r.find("display-message"), " "), "Claude hit its limit") {
+			t.Fatalf("the Commander's limit, %s: spawned %q, calls %q", mode, sp.args, r.calls)
+		}
+	}
+
 	a, r, sp = newActor(t, "off")
 	withBins(a)
 	a.OnEvent(context.Background(), limitEvent(), nil)

@@ -302,7 +302,7 @@ func runLs(e *Env, args []string) error {
 func init() {
 	register(&command{
 		Name:    "split",
-		Args:    "<agent|shell> [-h|-v] [--before] [--env <name>] [--pane %N]",
+		Args:    "<agent|shell> [-h|-v] [--before] [--env <name>] [--commander] [--pane %N]",
 		Summary: "cmd.split",
 		Run:     runSplit,
 	})
@@ -319,6 +319,7 @@ func runSplit(e *Env, args []string) error {
 	clientF := fs.String("client", "", "engine client to show messages on")
 	fromF := fs.String("from-session", "", "continue this conversation (<agent>:<id>) in the new pane")
 	envF := fs.String("env", "", "start it with this environment (imux env ls)")
+	commanderF := fs.Bool("commander", false, "open it as the Commander (claude only)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -336,6 +337,9 @@ func runSplit(e *Env, args []string) error {
 		if id, err = parseAgentFlag("agent", pos[0]); err != nil {
 			return err
 		}
+	}
+	if *commanderF && (!workspace.CanCommand(id) || *fromF != "") {
+		return &UsageError{Msg: i18n.T("cli.usage", "split claude [-h|-v] [--before] [--env <name>] --commander")}
 	}
 	pane, err := targetPane(*paneF)
 	if err != nil {
@@ -357,7 +361,11 @@ func runSplit(e *Env, args []string) error {
 	}
 	if p.IsEmpty() && *fromF == "" {
 		// The project's "No agents" pane: the agent starts in its place.
-		if err := w.FillEmpty(ctx, p, id, env); err != nil {
+		fill := w.FillEmpty
+		if *commanderF {
+			fill = w.FillCommander
+		}
+		if err := fill(ctx, p, id, env); err != nil {
 			w.Message(ctx, *clientF, pane, err.Error())
 			return err
 		}
@@ -391,7 +399,12 @@ func runSplit(e *Env, args []string) error {
 		fmt.Fprintln(e.Stdout, np)
 		return nil
 	}
-	np, err := w.Split(ctx, p.ID, id, p.CWD, *horiz, *before, env)
+	var np string
+	if *commanderF {
+		np, err = w.SplitCommander(ctx, p, id, *horiz, *before, env)
+	} else {
+		np, err = w.Split(ctx, p.ID, id, p.CWD, *horiz, *before, env)
+	}
 	if err != nil {
 		w.Message(ctx, *clientF, pane, workspace.SwitchError(id, err))
 		return err

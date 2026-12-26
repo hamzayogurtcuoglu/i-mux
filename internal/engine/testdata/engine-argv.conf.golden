@@ -96,7 +96,7 @@ bind -n M-v if-shell -F '#{@imux_agent}' "run-shell -b '{\"argv\":[\"C:\\\\Users
 bind -n C-z if -F '#{==:#{@imux_agent},claude}' { send-keys C-_ } { if -F '#{@imux_agent}' { display-message 'Ctrl+Z would suspend this agent, with no shell here to bring it back: i-mux kept it running' } { send-keys C-z } }
 # Sidebar on/off, and splits that ask which agent to start.
 bind    b run-shell -b '{"argv":["C:\\Users\\test\\AppData\\Local\\Programs\\i-mux\\imux.exe","sidebar","toggle","--pane","#{pane_id}","--client","#{client_name}","--ui"],"quiet":true}'
-# The Commander (D220): a bar at the bottom that does what you say with your agents.
+# The Commander (D224): go to it, or choose where it opens.
 bind    Space run-shell -b '{"argv":["C:\\Users\\test\\AppData\\Local\\Programs\\i-mux\\imux.exe","commander","--pane","#{pane_id}","--client","#{client_name}","--ui"],"quiet":true}'
 bind    v run-shell -b '{"argv":["C:\\Users\\test\\AppData\\Local\\Programs\\i-mux\\imux.exe","__menu","--split","h","--pane","#{pane_id}","--client","#{client_name}","--ui"],"quiet":true}'
 bind    - run-shell -b '{"argv":["C:\\Users\\test\\AppData\\Local\\Programs\\i-mux\\imux.exe","__menu","--split","v","--pane","#{pane_id}","--client","#{client_name}","--ui"],"quiet":true}'

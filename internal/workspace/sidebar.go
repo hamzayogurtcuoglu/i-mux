@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -226,7 +227,14 @@ func (w *WS) SplitMenu(p *Pane, client string, horizontal, before bool, env stri
 // with that environment (D101).
 func (w *WS) NewAgentMenu(p *Pane, client, env string) *Menu {
 	if p.IsEmpty() {
-		return w.SplitMenu(p, client, true, false, env)
+		m := w.SplitMenu(p, client, true, false, env)
+		if w.Installed(session.Claude) {
+			// There is no place to choose: the Commander has its own row.
+			it := MenuItem{Name: sidebar.CommanderMark + " Commander", Key: "m", Cmd: w.ui(append(commanderArg(withEnv([]string{"split", string(session.Claude), "-h"}, env), true), uiTarget(p.ID, client)...)...)}
+			at := slices.IndexFunc(m.Items, func(i MenuItem) bool { return i.Name == "" })
+			m.Items = slices.Insert(m.Items, max(at, 0), it)
+		}
+		return m
 	}
 	place := func(id string) string {
 		return w.ui(append(withEnv([]string{"__menu", "--place", id}, env), uiTarget(p.ID, client)...)...)
@@ -252,8 +260,11 @@ func (w *WS) NewAgentMenu(p *Pane, client, env string) *Menu {
 
 // PlaceMenu asks where agent id (or ShellAgent) opens: in a new pane right
 // of, left of, below or above p, or in a new tab; with environment env
-// ("" none), and the environments to choose another (D101).
-func (w *WS) PlaceMenu(p *Pane, client, id, env string) *Menu {
+// ("" none), and the environments to choose another (D101). With command
+// it opens as the Commander, which the 🎙️ row turns on and off (D224).
+func (w *WS) PlaceMenu(p *Pane, client, id, env string, command bool) *Menu {
+	can := CanCommand(session.AgentID(id))
+	command = command && can
 	name := i18n.T("menu.terminal")
 	if a, ok := agent.Get(session.AgentID(id)); ok {
 		name = a.Short
@@ -266,7 +277,7 @@ func (w *WS) PlaceMenu(p *Pane, client, id, env string) *Menu {
 		if before {
 			args = append(args, "--before")
 		}
-		return w.ui(append(withEnv(args, env), uiTarget(p.ID, client)...)...)
+		return w.ui(append(commanderArg(withEnv(args, env), command), uiTarget(p.ID, client)...)...)
 	}
 	m := &Menu{Title: i18n.T("place.title", name), Items: []MenuItem{
 		{Name: i18n.T("place.right"), Key: "r", Cmd: split("-h", false)},
@@ -274,14 +285,17 @@ func (w *WS) PlaceMenu(p *Pane, client, id, env string) *Menu {
 		{Name: i18n.T("place.down"), Key: "d", Cmd: split("-v", false)},
 		{Name: i18n.T("place.up"), Key: "u", Cmd: split("-v", true)},
 		Separator(),
-		{Name: i18n.T("place.tab"), Key: "t", Cmd: w.ui(append(withEnv([]string{"tab", id}, env), uiTarget(p.ID, client)...)...)},
+		{Name: i18n.T("place.tab"), Key: "t", Cmd: w.ui(append(commanderArg(withEnv([]string{"tab", id}, env), command), uiTarget(p.ID, client)...)...)},
 	}}
-	if id != ShellAgent {
+	if can {
+		m.Items = append(m.Items, Separator(), w.commanderItem(p, client, id, env, command))
+	}
+	if id != ShellAgent && !command {
 		// An agent of its own in a worktree of the project (D72).
 		m.Items = append(m.Items, Separator(), MenuItem{Name: i18n.T("place.worktree"), Key: "w", Cmd: w.WorktreePrompt(p.ID, client, id, env)})
 	}
 	m.Items = append(m.Items, envItems(env, func(e string) string {
-		return w.ui(append(withEnv([]string{"__menu", "--place", id}, e), uiTarget(p.ID, client)...)...)
+		return w.ui(append(commanderArg(withEnv([]string{"__menu", "--place", id}, e), command), uiTarget(p.ID, client)...)...)
 	})...)
 	return m
 }

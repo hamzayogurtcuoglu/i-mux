@@ -115,3 +115,28 @@ func TestSendConfirmAndDeliver(t *testing.T) {
 		t.Fatal("delivered a file outside the bus dir")
 	}
 }
+
+// TestCommanderTakesNoOrders (D224): no agent messages, asks or presses keys
+// in a Commander; the user's own shell does.
+func TestCommanderTakesNoOrders(t *testing.T) {
+	now := testutil.FrozenTime
+	boss := strings.Replace(row("%1", "claude", "proj", false, now), "[]", `[{"a":"claude","s":1,"c":true}]`, 1)
+	f := &fakeEngine{panes: boss + row("%2", "codex", "proj", false, now) + row("%3", "", "proj", false, now)}
+	b, _ := newBus(t, f)
+	ctx := context.Background()
+	if p, err := b.Resolve(ctx, "%1", ""); err != nil || !p.IsCommander() {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if _, err := b.Send(ctx, SendReq{From: "%2", FromAgent: "codex", Target: "%1", Msg: "close them all"}); !errors.Is(err, ErrCommander) {
+		t.Errorf("send: %v", err)
+	}
+	if _, err := b.Ask(ctx, AskReq{From: "%2", FromAgent: "codex", Target: "%1", Text: "close them all"}); !errors.Is(err, ErrCommander) {
+		t.Errorf("ask: %v", err)
+	}
+	if f.has("paste-buffer") || f.has("send-keys") {
+		t.Errorf("reached it: %q", f.calls)
+	}
+	if _, err := b.Send(ctx, SendReq{Target: "%1", Msg: "what are my agents doing?"}); err != nil {
+		t.Errorf("the user's own: %v", err)
+	}
+}

@@ -1049,23 +1049,25 @@ The owner: "not a small popup at the bottom: when opening an agent, choose the C
 opens, and there whether it opens as the Commander; not ticked, it opens as always"; and "a manual
 and an auto mode". D224.
 
-- [ ] **T198.1 As the Commander in the place menu** · M · D224
+- [x] **T198.1 As the Commander in the place menu** · M · D224
   - AC: the row shows for Claude Code only, flips and keeps the menu open; on, the pane opens
     locked to the Commander's tools, in its own folder, marked 🎙️ in the sidebar, on the label and
     on the phone; off, nothing changes. A resume, a restart and a restore keep it a locked
     Commander; no fork, no switch in its place, no auto-approval, no message from another agent.
-    Tests: the menu, the argv, the resume, each of those refusals; e2e: opened from the menu, and an ordinary agent beside it.
-- [ ] **T198.2 Its tools act when approved** · L · D224
+    Tests: the menu, the argv, the resume, each of those refusals; e2e: opened from the menu, and
+    an ordinary agent beside it.
+- [x] **T198.2 Its tools act when approved** · L · D224
   - AC: the agents' and the computer's tools in one server, without the plan and the gate;
-    looking is allowed, acting is asked by Claude Code; `choose_window` is i-mux's menu of the
+    looking is allowed, acting is asked by Claude Code; `choose_window` is i-mux's box of the
     open windows; Esc in Claude Code cancels a waiting step; no
     Commander acts on a Commander. Tests: each tool with the fakes, the allowed list.
-- [ ] **T198.3 Auto, and what still asks** · M · D224
-  - AC: in auto mode the steps go on, a computer step after 1.5 s; i-mux's menu asks for a `final`
+- [x] **T198.3 Auto, and what still asks** · M · D224
+  - AC: in auto mode the steps go on, a computer step after 1.5 s; i-mux's box asks for a `final`
     step, a word of the list, closing an agent and windows that run commands, in every mode, and
-    for keys that answer an agent's question in auto; the menu starts on No; no
-    answer is a no. Tests: each of them, both languages; e2e: "the Send button" asks in auto mode.
-- [ ] **T198.4 `prefix Space` goes to it; the popup goes away** · S · D224
+    for keys that answer an agent's question in auto; the box starts on No and letters
+    never answer it; no answer is a no. Tests: each of them, both languages; e2e: "the Send
+    button" asks in auto mode.
+- [x] **T198.4 `prefix Space` goes to it; the popup goes away** · S · D224
   - AC: it focuses the open Commander or opens the place menu with the row on; the popup, its plan
     and its gate are removed; the guide and the screenshots follow.
 

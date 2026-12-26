@@ -20,6 +20,7 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agenthook"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/commander"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
@@ -61,6 +62,8 @@ type TrailEntry struct {
 	Resumed   bool            `json:"r,omitempty"`
 	// ForkOf is the conversation ("agent:id") this run is a fork of (D154).
 	ForkOf string `json:"fo,omitempty"`
+	// Commander is a run locked to the Commander's tools (D224).
+	Commander bool `json:"c,omitempty"`
 }
 
 // StartTime returns Start as a time.
@@ -276,6 +279,9 @@ type Launch struct {
 	// summary's (Prompt).
 	ForkOf string
 	Fork   bool
+	// Commander starts it locked to the Commander's tools, in the
+	// Commander's folder (D224); CWD stays the project's.
+	Commander bool
 }
 
 // Spec builds the launch spec and the trail entry of a run.
@@ -283,6 +289,9 @@ func (w *WS) Spec(l Launch) (*launch.Spec, TrailEntry, error) {
 	r := w.Bin(l.Agent)
 	if !r.Installed {
 		return nil, TrailEntry{}, &NotInstalledError{Agent: l.Agent}
+	}
+	if isCommanderRun(l) {
+		return w.commanderSpec(l, r)
 	}
 	ac := w.Cfg.Agent(string(l.Agent))
 	tpl := ac.NewArgs
@@ -338,6 +347,15 @@ func (w *WS) Spec(l Launch) (*launch.Spec, TrailEntry, error) {
 			}
 		}
 	}
+	spec, err := w.launchSpec(l, r, argv, l.CWD)
+	if err != nil {
+		return nil, TrailEntry{}, err
+	}
+	return spec, te, nil
+}
+
+// launchSpec is the launch spec of run l: its CLI r with argv in dir.
+func (w *WS) launchSpec(l Launch, r agent.Resolved, argv []string, dir string) (*launch.Spec, error) {
 	pathEnv := r.PathEnv
 	if pathEnv == "" {
 		pathEnv = os.Getenv("PATH")
@@ -347,13 +365,13 @@ func (w *WS) Spec(l Launch) (*launch.Spec, TrailEntry, error) {
 		w.claudeFullscreen(env) // before the pane's environment, which may set its own (D148)
 	}
 	spec := &launch.Spec{
-		Agent: l.Agent, Bin: r.Path, Args: argv, Dir: l.CWD,
+		Agent: l.Agent, Bin: r.Path, Args: argv, Dir: dir,
 		Env: envWith(env, l.Env), Pane: l.Pane, MaxArgBytes: w.Cfg.Handoff.MaxArgBytes,
 	}
 	if err := spec.Validate(); err != nil {
-		return nil, TrailEntry{}, err
+		return nil, err
 	}
-	return spec, te, nil
+	return spec, nil
 }
 
 // envWith adds environment name's variables to env (D84); reserved ones
@@ -412,6 +430,10 @@ func optCmds(target string, te TrailEntry, trail Trail, cwd, label string) []eng
 		}
 		return append(c, k)
 	}
+	mark := unset(sidebar.OptCommander)
+	if te.Commander {
+		mark = set(sidebar.OptCommander, "1")
+	}
 	return []engine.Cmd{
 		set("remain-on-exit", "on"),
 		set(OptAgent, string(te.Agent)),
@@ -419,6 +441,7 @@ func optCmds(target string, te TrailEntry, trail Trail, cwd, label string) []eng
 		set(OptCWD, cwd),
 		set(OptLabel, label),
 		set(OptTrail, trail.String()),
+		mark,
 		// The previous run's state does not carry over to the new one.
 		unset(sidebar.OptState), unset(sidebar.OptStateAt), unset(sidebar.OptDoneAt),
 		unset(sidebar.OptApproved),
@@ -560,7 +583,12 @@ var EnsureWatcher = func(w *WS) {}
 // claudeSettings writes the settings file Claude is started with: only a
 // status line that runs imux (D25). It is rewritten when imux moved.
 func (w *WS) claudeSettings() (string, error) {
-	p := paths.ClaudeSettings()
+	return w.writeClaudeSettings(paths.ClaudeSettings(), false)
+}
+
+// writeClaudeSettings writes claudeSettings to p; the Commander's have a
+// hook more, which tells its tools the permission mode (D224).
+func (w *WS) writeClaudeSettings(p string, commands bool) (string, error) {
 	settings := map[string]any{}
 	if w.Cfg.Limits.ClaudeStatusline {
 		settings["statusLine"] = map[string]any{"type": "command", "command": agenthook.ClaudeStatusLine(w.Self), "padding": 0}
@@ -568,6 +596,10 @@ func (w *WS) claudeSettings() (string, error) {
 	if w.Cfg.Hooks.Enabled {
 		// Claude tells i-mux what it does (D71).
 		settings["hooks"] = agenthook.ClaudeHooks(agenthook.ClaudeHook(w.Self))
+	}
+	if commands {
+		hooks, _ := settings["hooks"].(map[string]any)
+		settings["hooks"] = agenthook.CommanderHooks(hooks, agenthook.ClaudeHook(w.Self), commander.Tool(".*"))
 	}
 	b, err := json.Marshal(settings)
 	if err != nil {

@@ -28,15 +28,7 @@ func (w *WS) Choose(ctx context.Context, pick *quickpick.Pick) (int, error) {
 	defer quickpick.Discard(id)
 	cw, ch := w.clientSize(ctx, pick.Client)
 	pw, ph := quickpick.Size(pick, cw, ch)
-	pop := engine.Cmd{"display-popup", "-c", pick.Client}
-	if pick.Pane != "" {
-		pop = append(pop, "-t", pick.Pane)
-	}
-	pop = append(pop, "-E", "-w", strconv.Itoa(pw), "-h", strconv.Itoa(ph), "-x", "C", "-y", "C")
-	pop = append(pop, engine.Program(w.Self, "__choose", id)...)
-	// A status-line message would freeze the popup's drawing (popmenu.Popup).
-	clear := engine.Cmd{"display-message", "-d", "1", "-c", pick.Client, ""}
-	if _, err := w.T.Waiting(ChooseWait).Run(ctx, clear, pop); err != nil {
+	if err := w.PopupWait(ctx, pick.Client, pick.Pane, pw, ph, ChooseWait, "__choose", id); err != nil {
 		return -1, err
 	}
 	i, ok := quickpick.Chosen(id)
@@ -44,4 +36,20 @@ func (w *WS) Choose(ctx context.Context, pick *quickpick.Pick) (int, error) {
 		return -1, ErrPopupOpen
 	}
 	return i, nil
+}
+
+// PopupWait runs imux with args in a pw×ph popup in the middle of client,
+// over pane ("" its active one), and waits at most wait for it to close. It
+// returns at once when another popup is open on the client.
+func (w *WS) PopupWait(ctx context.Context, client, pane string, pw, ph int, wait time.Duration, args ...string) error {
+	pop := engine.Cmd{"display-popup", "-c", client}
+	if pane != "" {
+		pop = append(pop, "-t", pane)
+	}
+	pop = append(pop, "-E", "-w", strconv.Itoa(pw), "-h", strconv.Itoa(ph), "-x", "C", "-y", "C")
+	pop = append(pop, engine.Program(append([]string{w.Self}, args...)...)...)
+	// A status-line message would freeze the popup's drawing (popmenu.Popup).
+	clear := engine.Cmd{"display-message", "-d", "1", "-c", client, ""}
+	_, err := w.T.Waiting(wait).Run(ctx, clear, pop)
+	return err
 }

@@ -368,6 +368,10 @@ func (p *Pane) IsEmpty() bool { return p.Role == sidebar.RoleEmpty }
 // pane takes it first, so what starts there has it (D101); "" keeps the
 // pane's own.
 func (w *WS) FillEmpty(ctx context.Context, p *Pane, id session.AgentID, env string) error {
+	return w.fillEmpty(ctx, p, Launch{Agent: id, CWD: p.CWD}, env)
+}
+
+func (w *WS) fillEmpty(ctx context.Context, p *Pane, l Launch, env string) error {
 	defer w.RefreshSidebars(ctx)
 	if env != "" && env != p.Env {
 		if err := w.setEnvOpt(ctx, p.ID, env); err != nil {
@@ -375,8 +379,8 @@ func (w *WS) FillEmpty(ctx context.Context, p *Pane, id session.AgentID, env str
 		}
 		p.Env = env
 	}
-	if id != "" {
-		return w.respawn(ctx, p, Launch{Agent: id, CWD: p.CWD}, nil, "")
+	if l.Agent != "" {
+		return w.respawn(ctx, p, l, nil, "")
 	}
 	_, err := w.T.Run(ctx,
 		append(engine.Cmd{"respawn-pane", "-k", "-t", p.ID, "-c", p.CWD}, w.shellCmd(ctx, p.ID, p.CWD, p.Env)...),

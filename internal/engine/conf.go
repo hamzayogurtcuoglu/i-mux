@@ -428,7 +428,7 @@ func GenerateConf(in *ConfInput) string {
 		w("bind    %s %s", Quote(k), runShell(in.Self, "sidebar", "toggle", pane))
 	}
 	if k := cfg.Workspace.CommanderKey; k != "" {
-		w("# The Commander (D220): a bar at the bottom that does what you say with your agents.")
+		w("# The Commander (D224): go to it, or choose where it opens.")
 		w("bind    %s %s", Quote(k), runShell(in.Self, "commander", pane))
 	}
 	if k := cfg.Workspace.SplitRightKey; k != "" {

@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/approve"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/bus"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/commander"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
@@ -16,13 +17,14 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/quickpick"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/version"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/watch"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
 )
 
@@ -34,160 +36,185 @@ func init() {
 		Run:     runCommander,
 	})
 	register(&command{
-		Name:   "__commander",
-		Args:   "[--pane P] [--client C]",
-		Hidden: true,
-		Run:    runCommanderBar,
-	})
-	register(&command{
 		Name:   "__commander-mcp",
-		Args:   "--plan FILE [--client C]",
 		Hidden: true,
 		Run:    runCommanderMCP,
 	})
+	register(&command{
+		Name:   "__commander-ask",
+		Args:   "ID",
+		Hidden: true,
+		Run:    runCommanderAsk,
+	})
 }
 
-// commanderRows is the bar's height: the agents stay in sight above it.
-const commanderRows = "12"
-
-// runCommander opens the Commander's bar (D220) over the bottom of the
-// client's window.
+// runCommander goes to the open Commander (D224), or asks where it opens:
+// the place menu, its 🎙️ row on.
 func runCommander(e *Env, args []string) error {
 	fs := newFlags(e, "commander")
 	paneF := fs.String("pane", "", "the pane it was opened from")
-	clientF := fs.String("client", "", "the client to open it on")
+	clientF := fs.String("client", "", "the client to show it on")
 	if _, err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	pane, err := targetPane(*paneF)
+	if err != nil {
 		return err
 	}
 	w, _, err := newWorkspace(e, false)
 	if err != nil {
 		return err
 	}
-	if err := paths.EnsureDir(commander.Dir()); err != nil {
-		return err
-	}
-	c := engine.Cmd{"display-popup"}
-	if *clientF != "" {
-		c = append(c, "-c", *clientF)
-	}
-	// -y is the popup's bottom line, kept on screen: a large one is the
-	// window's bottom.
-	c = append(c, "-E", "-w", "100%", "-h", commanderRows, "-x", "0", "-y", "9999", "-d", engine.EscapeFormat(commander.Dir()))
-	prog := []string{"__commander"}
-	if *paneF != "" {
-		prog = append(prog, "--pane", *paneF)
-	}
-	if *clientF != "" {
-		prog = append(prog, "--client", *clientF)
-	}
-	return w.T.Spawn(append(c, engine.Program(append([]string{w.Self}, prog...)...)...))
-}
-
-// runCommanderBar is the bar itself, in the popup.
-func runCommanderBar(e *Env, args []string) error {
-	fs := newFlags(e, "__commander")
-	_ = fs.String("pane", "", "the pane it was opened from")
-	clientF := fs.String("client", "", "the client it shows on")
-	if _, err := parseFlags(fs, args); err != nil {
-		return err
-	}
-	w, cfg, err := newWorkspace(e, false)
+	ctx := context.Background()
+	p, err := w.PaneTarget(ctx, pane)
 	if err != nil {
 		return err
 	}
-	k := newCommanderBackend(w, cfg, *clientF)
-	bin := w.Bin(session.Claude)
-	missing := ""
-	if !bin.Installed {
-		missing = i18n.T("commander.no_claude")
+	client := *clientF
+	if client == "" {
+		client = w.ClientFor(ctx, p)
 	}
-	return commander.Run(commander.Options{
-		In: os.Stdin, Out: os.Stdout, Doer: k,
-		Who: func(ctx context.Context) map[string]string {
-			out := map[string]string{}
-			as, _ := k.Agents(ctx)
-			for _, a := range as {
-				out[a.Pane] = a.Who()
-			}
-			return out
-		},
-		Desktop: desktop.Open,
-		Command: func(ctx context.Context, r commander.RunArgs) (*exec.Cmd, error) {
-			return commanderCmd(ctx, w, cfg, bin, *clientF, r)
-		},
-		Unmark:  k.Unmark,
-		Session: commander.LastSession(time.Now()),
-		Missing: missing,
-	})
-}
-
-// commanderCmd is one request's Claude, locked to the commander's tools
-// (commander.Argv), in the Commander's folder, away from any pane.
-func commanderCmd(ctx context.Context, w *workspace.WS, cfg *config.Config, bin agent.Resolved, client string, r commander.RunArgs) (*exec.Cmd, error) {
-	conf, err := commander.MCPConfig(w.Self, r.Plan, client, r.Gate)
+	open, err := w.OpenCommander(ctx, p)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	file := commander.MCPFile(r.Plan)
-	if err := paths.WriteFile(file, conf); err != nil {
-		return nil, err
+	if open != nil {
+		return w.GoTo(ctx, open.ID, client)
 	}
-	prompt := commander.Prompt
-	if r.Gate != "" {
-		prompt = commander.ComputerPrompt // D221
+	if !w.Installed(session.Claude) {
+		err := errors.New(i18n.T("commander.no_claude"))
+		w.Message(ctx, client, p.ID, err.Error())
+		return err
 	}
-	argv := commander.Argv(commander.Spec{
-		Bin: binPath(bin, session.Claude), Model: cfg.Commander.Model, MCPConfig: file, Resume: r.Resume, SessionID: r.Session, Prompt: prompt,
-	})
-	argv = sysx.Command(argv[0], argv[1:]...) // an npm shim's program (§7.9)
-	c := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	c.Dir, c.Env = commander.Dir(), autoEnv(bin.PathEnv)
-	sysx.KillGroupOnCancel(c)
-	c.WaitDelay = 2 * time.Second
-	return c, nil
+	if p.IsEmpty() { // nothing to open beside: it takes the place
+		if err := w.FillCommander(ctx, p, session.Claude, ""); err != nil {
+			w.Message(ctx, client, p.ID, err.Error())
+			return err
+		}
+		return nil
+	}
+	return w.Show(ctx, w.PlaceMenu(p, client, string(session.Claude), "", true), client, p.ID)
 }
 
-// runCommanderMCP is the commander's tools as an MCP server on stdin and
-// stdout (D220): Claude starts it for one request, with its plan file.
+// How a computer step is paced: the time Esc has to stop one nobody was
+// asked about, what the window gets to react, and to come to the front.
+const (
+	commanderPause  = 1500 * time.Millisecond
+	commanderSettle = 500 * time.Millisecond
+	commanderFront  = 2 * time.Second
+)
+
+// runCommanderMCP is the Commander's tools as an MCP server on stdin and
+// stdout: its Claude starts it, in its pane.
 func runCommanderMCP(e *Env, args []string) error {
 	fs := newFlags(e, "__commander-mcp")
-	planF := fs.String("plan", "", "the request's plan file")
-	gateF := fs.String("gate", "", "Computer mode's gate folder (D221)")
-	clientF := fs.String("client", "", "the client show_agent shows on")
 	if _, err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	if !commander.IsPlanFile(*planF) {
-		return &UsageError{Msg: "--plan: not a plan file of the Commander"}
+	pane := engine.PaneOfEnv()
+	if pane == "" {
+		return errors.New("__commander-mcp runs in the Commander's pane")
 	}
-	if *gateF != "" && !commander.IsGateDir(*gateF) {
-		return &UsageError{Msg: "--gate: not a gate folder of the Commander"}
-	}
+	// An engine client started from inside a pane shows no popup on another
+	// client: from here on this process is not in one.
+	_ = os.Unsetenv(engine.EnvSocket)
+	_ = os.Unsetenv(engine.EnvPane)
 	w, cfg, err := newWorkspace(e, false)
 	if err != nil {
 		return err
 	}
-	k := newCommanderBackend(w, cfg, *clientF)
+	k := newCommanderBackend(w, cfg, pane)
 	defer k.marks.Wait() // the tints go before it ends
-	s := &commander.Server{Backend: k, Plan: *planF, Gate: *gateF}
+	s := &commander.Server{
+		Backend: k, User: k, Pane: pane, Open: desktop.Open,
+		Pause: commanderPause, Settle: commanderSettle, FrontWait: commanderFront,
+	}
 	return s.Serve(context.Background(), version.Version, e.Stdin, e.Stdout)
+}
+
+// Ask shows q in a box on the client that shows the Commander, and waits
+// for it to close.
+func (k *commanderBackend) Ask(ctx context.Context, q commander.Question) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, commander.AskWait)
+	defer cancel()
+	p, err := k.w.Pane(ctx, k.pane)
+	if err != nil {
+		return -1, err
+	}
+	client := k.w.ClientFor(ctx, p)
+	if client == "" {
+		return -1, commander.ErrNobody
+	}
+	id, err := commander.SaveQuestion(q)
+	if err != nil {
+		return -1, err
+	}
+	defer commander.DiscardQuestion(id) // a box still open closes
+	w, h := commander.BoxSize(q)
+	for {
+		err := k.w.PopupWait(ctx, client, p.ID, w, h, commander.AskWait, "__commander-ask", id)
+		if ctx.Err() != nil {
+			return -1, nil // cancelled, or nobody answered
+		}
+		if n, shown := quickpick.Chosen(id); shown {
+			return n, nil
+		}
+		if err != nil {
+			if k.w.ClientFor(ctx, p) == "" {
+				return -1, commander.ErrNobody
+			}
+			return -1, err
+		}
+		// Another popup is over the client: one does not open over it.
+		select {
+		case <-ctx.Done():
+			return -1, nil
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+// runCommanderAsk is the box of one question, in its popup.
+func runCommanderAsk(e *Env, args []string) error {
+	fs := newFlags(e, "__commander-ask")
+	rest, err := parseFlags(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(rest) != 1 {
+		return &UsageError{Msg: "__commander-ask takes a question's id"}
+	}
+	if _, _, err := newWorkspace(e, false); err != nil { // the language and the theme
+		return err
+	}
+	return commander.RunBox(rest[0], os.Stdin, os.Stdout)
+}
+
+// Auto reports whether Claude Code called the tool without asking: its mode
+// at this call, as the Commander's hook wrote it.
+func (k *commanderBackend) Auto(ctx context.Context) bool {
+	switch k.w.TakeCommanderMode(ctx, k.pane) {
+	case "default", "manual", "acceptEdits", "plan":
+		return false
+	}
+	return true
 }
 
 // commanderBackend is the commander's tools and steps on the agent bus.
 type commanderBackend struct {
-	w      *workspace.WS
-	b      *bus.Bus
-	cfg    *config.Config
-	client string
-	marks  sync.WaitGroup
+	w     *workspace.WS
+	b     *bus.Bus
+	cfg   *config.Config
+	pane  string // the Commander's
+	marks sync.WaitGroup
 
 	mu     sync.Mutex
 	cached []commander.Agent
 	at     time.Time
 }
 
-func newCommanderBackend(w *workspace.WS, cfg *config.Config, client string) *commanderBackend {
-	return &commanderBackend{w: w, b: bus.New(w), cfg: cfg, client: client}
+func newCommanderBackend(w *workspace.WS, cfg *config.Config, pane string) *commanderBackend {
+	return &commanderBackend{w: w, b: bus.New(w), cfg: cfg, pane: pane}
 }
 
 // Agents are the live agents (no shells, sidebars or editors), with their
@@ -202,12 +229,12 @@ func (k *commanderBackend) Agents(ctx context.Context) ([]commander.Agent, error
 	if err != nil {
 		return nil, err
 	}
-	out, err := k.w.T.Run(ctx, engine.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{" + workspace.OptHook + "}\t#{@imux_env}\t#{@imux_name}"})
+	out, err := k.w.T.Run(ctx, engine.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{" + workspace.OptHook + "}\t#{@imux_env}\t#{@imux_name}\t#{" + sidebar.OptCommander + "}"})
 	if err != nil {
 		return nil, err
 	}
 	extra := map[string][]string{}
-	for _, r := range engine.Rows(out, 4) {
+	for _, r := range engine.Rows(out, 5) {
 		extra[r[0]] = r
 	}
 	st, _ := state.Read()
@@ -220,7 +247,7 @@ func (k *commanderBackend) Agents(ctx context.Context) ([]commander.Agent, error
 		a := commander.Agent{Pane: in.Pane, Project: in.Project, CLI: string(in.Agent), Idle: time.Duration(in.IdleSeconds) * time.Second}
 		hook := ""
 		if r := extra[in.Pane]; r != nil {
-			hook, a.Env, a.Name = r[1], r[2], r[3]
+			hook, a.Env, a.Name, a.Commander = r[1], r[2], r[3], strings.TrimSpace(r[4]) == "1"
 		}
 		a.State = commanderState(in.State, hook)
 		if a.State == commander.StateExited {
@@ -268,13 +295,23 @@ func (k *commanderBackend) Read(ctx context.Context, pane string, n int) (string
 
 // Show brings the pane into the client's view.
 func (k *commanderBackend) Show(ctx context.Context, pane string) error {
-	var cmds []engine.Cmd
-	if k.client != "" {
-		cmds = append(cmds, engine.Cmd{"switch-client", "-c", k.client, "-t", pane})
+	return k.w.GoTo(ctx, pane, k.client(ctx))
+}
+
+// client is the client that shows the Commander, "" none.
+func (k *commanderBackend) client(ctx context.Context) string {
+	p, err := k.w.Pane(ctx, k.pane)
+	if err != nil {
+		return ""
 	}
-	cmds = append(cmds, engine.Cmd{"select-window", "-t", pane}, engine.Cmd{"select-pane", "-t", pane})
-	_, err := k.w.T.Run(ctx, cmds...)
-	return err
+	return k.w.ClientFor(ctx, p)
+}
+
+// Asking reports whether the pane's screen ends in a question: a prompt
+// i-mux knows, or words that ask.
+func (k *commanderBackend) Asking(ctx context.Context, pane string) bool {
+	screen, err := k.w.T.Run(ctx, engine.Cmd{"capture-pane", "-p", "-J", "-t", pane})
+	return err != nil || approve.Find(screen) != nil || watch.Asking(screen)
 }
 
 // markFor is how long a pane looked at or acted on stays tinted.
@@ -300,19 +337,6 @@ func unmark(ctx context.Context, w *workspace.WS, pane string) {
 	_, _ = w.T.Run(ctx,
 		engine.Cmd{"set-option", "-pqu", "-t", pane, "window-style"},
 		engine.Cmd{"set-option", "-pqu", "-t", pane, "window-active-style"})
-}
-
-// Unmark takes every agent's tint away (a run stopped while one was on).
-func (k *commanderBackend) Unmark(ctx context.Context) {
-	ps, err := k.w.Panes(ctx)
-	if err != nil {
-		return
-	}
-	for _, p := range ps {
-		if p.Agent != "" {
-			unmark(ctx, k.w, p.ID)
-		}
-	}
 }
 
 func (k *commanderBackend) Envs() []string { return envfile.Names() }
@@ -361,7 +385,7 @@ func (k *commanderBackend) NewAgent(ctx context.Context, fromPane, cli, env, tex
 	if err != nil {
 		return err
 	}
-	np, err := k.w.NewWindow(ctx, p.ID, id, p.CWD, env, false)
+	np, err := k.w.NewWindow(ctx, p.ID, id, p.CWD, env, true) // behind: the user stays here
 	if err != nil {
 		return err
 	}
@@ -388,7 +412,7 @@ func (k *commanderBackend) UseEnv(ctx context.Context, pane, env string) error {
 	if err := checkEnv(env); err != nil {
 		return err
 	}
-	_, err := k.w.ApplyEnv(ctx, sources.New(k.cfg), pane, env, k.client)
+	_, err := k.w.ApplyEnv(ctx, sources.New(k.cfg), pane, env, k.client(ctx))
 	if errors.Is(err, workspace.ErrEnvBusy) {
 		if p, perr := k.w.Pane(ctx, pane); perr == nil {
 			return errors.New(i18n.T("env.busy", p.Command))

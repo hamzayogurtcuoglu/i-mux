@@ -70,6 +70,9 @@ func (b *Bus) Keys(ctx context.Context, req KeysReq) (string, error) {
 	if p.ID == req.From {
 		return "", fmt.Errorf("%w: %s", ErrSelf, i18n.T("bus.self"))
 	}
+	if err := b.commanders(ctx, p, req.From, req.FromAgent); err != nil {
+		return "", err
+	}
 	cmds := make([]engine.Cmd, 0, len(names))
 	for _, n := range names {
 		cmds = append(cmds, engine.Cmd{"send-keys", "-t", p.ID, n})

@@ -336,7 +336,7 @@ func (w *WS) Restore(ctx context.Context, f *sources.Finder, snap *ProjectSnap) 
 					pane, err = newPaneID(out)
 				}
 			} else {
-				l := Launch{Agent: p.Agent, CWD: snap.Dir, ResumeID: w.resumeID(ctx, f, p, snap.Dir), Env: p.Env}
+				l := Launch{Agent: p.Agent, CWD: snap.Dir, ResumeID: w.resumeID(ctx, f, p, snap.Dir), Env: p.Env, Commander: p.Run != nil && p.Run.Commander}
 				pane, err = w.launchNew(ctx, l, target, create)
 				if err != nil && l.ResumeID != "" {
 					l.ResumeID = "" // start it fresh rather than lose the tab

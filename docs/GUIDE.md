@@ -74,7 +74,7 @@ its search box or the commit message box to type there; `prefix ←` moves the k
 | the **tab bar** at the top, beside the panel · its **+** (or `prefix c`) · **×** · **⏻ Exit** · with more tabs than fit: the mouse wheel over it, **‹** **›** at its ends | one tab per task, with its agents and state; click to switch · a new tab with the agent you pick (`prefix ,` names a tab) · close the tab · back to the terminal, or quit i-mux · scroll the tabs, a tab per notch · a page; **+** and **⏻ Exit** always stay in sight, and the tab you switch to by keys comes into sight |
 | close a project's last agent, or its last tab with **×** | the project stays open and says **No agents**: press an agent's key (or click it) there, or **+** next to AGENTS, to start one; Close in the project's menu closes the project |
 | `prefix b` | hide or show the sidebar |
-| `prefix Space` (or **🎙️ Commander…** in an agent's menu) | the [Commander](#the-commander): say what you want done with your agents |
+| `prefix Space` (or **🎙️ Commander…** in an agent's menu) | go to the [Commander](#the-commander), the agent that directs your other agents and your computer for you, or choose where it opens |
 | drag a pane's **label** (its title, "Claude · opus", on its top border) | move the pane, as an editor group in VS Code: a colored zone shows where it goes as you drag. Drop it on another pane's left, right, top or bottom part and it goes there; on its middle and the two swap places; on a tab of the tab bar and it moves into that tab (a tab it leaves empty closes); on the bar past the tabs and it gets a new tab of its own. `Esc`, or letting go on the pane itself, moves nothing. A click on the label focuses the pane; a right-click opens its menu. The sidebar stays where it is |
 | **Ctrl+click** a link in a pane | opens it in your browser: a link the program marked, or an `http`/`https` address written there, whole even when an agent broke it over two lines (other kinds never open); the status line says what opens, or that there is no link under the pointer |
 | **Ctrl+Z** in an agent's pane | Claude Code: undo (its `Ctrl+_`, the last edit of your message taken back); another agent: nothing, as Ctrl+Z would suspend it with no shell to bring it back. In a shell pane Ctrl+Z works as always |
@@ -301,35 +301,58 @@ target may hand on a task once more, no further. Details: [the agent bus](AGENT-
 
 ## The Commander
 
-Press `prefix Space` and a bar opens over the bottom of the window: **🎙️ What should I do?**
-Type it in your words, or speak it with your system's dictation (Win+H on Windows, Fn Fn on
-macOS): "what are my agents doing?", "the api one is asking something, answer yes", "tell the
-codex in web to run the tests and fix what fails", "open a Gemini in api to review the diff".
+The Commander is an agent you open to direct the others, and your computer, for you. Open it as
+any agent: **+** next to AGENTS, **Claude Code**, and in the menu that asks where it opens choose
+**🎙️ As the Commander: off**: it turns **on** and the menu stays; now choose the place. Left off,
+Claude Code opens as always. `prefix Space` is the short way: it goes to the open Commander, or
+opens that menu with the row on.
 
-i-mux's own Claude looks at your agents (their state, their screens) and plans it, and the bar
-shows what it looks at as it goes; the pane it looks at flashes. When it is done, it lists every
-step word for word (`1. → codex (web): "run the tests and fix what fails"`): **Enter** does them
-all, **Esc** drops them. Nothing changes in any agent before your Enter. It can type a message
-into an agent, press keys (Enter, Escape, arrows, Tab, digits, y, n: to answer its question or
-interrupt it), open a new agent in a project, close one, or restart one with another
-environment; it cannot run commands, read or write files or browse. A follow-up within 15
-minutes continues the conversation (`Ctrl+N` starts a new one); **Esc** while it works stops it.
+It is a pane like the others, marked 🎙️. Type what you want, or speak it with your system's
+dictation (Win+H on Windows, Fn Fn on macOS): "what are my agents doing?", "the api one is asking
+something, answer yes", "tell the codex in web to run the tests and fix what fails", "open a
+Gemini in api to review the diff". It scrolls, resumes and closes like any agent, and stays the
+Commander after a restart or a resume. It can look at your agents, type a message into one, press
+keys in one (Enter, Escape, arrows, Tab, digits, y, n), open a new one in a project, close one,
+or restart one with another environment. It cannot run commands, read or write files or browse;
+other agents cannot message it, and it cannot act on itself or on another Commander.
 
-It needs Claude Code installed and signed in; `[commander] model` picks its model
-(`workspace.commander_key_prefix` its key).
+**On your computer.** Ask for something in a window ("search for flights to Izmir in Chrome",
+"reply to the last mail with thanks") and i-mux lists your open windows, minimized ones and those
+on another desktop too, marked "not on screen" (this terminal and password managers left out):
+you choose one, and the Commander sees and works in that window only. The terminal comes back to
+the front after each step. It is told never to type passwords, payment details or codes: do those
+yourself. On Windows and WSL it uses Windows itself; on macOS the terminal needs Screen Recording
+and Accessibility permission (System Settings → Privacy & Security); on Linux it needs X11 with
+`xdotool` and ImageMagick (Wayland lets no program drive another's window).
 
-**🖥️ Computer mode.** **Tab** in the bar lists your open windows, minimized ones and those on
-another desktop too, marked "not on screen" (this terminal and password managers left out): choose
-one with ↑↓ and Enter, then say what to do in it ("search for flights
-to Izmir", "reply to the last mail with thanks"). Claude sees pictures of that window only, and
-every click, typed text, key or scroll waits in the bar word for word (`🖱️ click the Compose
-button (640, 360)`): **Enter** does it, **n** refuses it, **Esc** stops. Input goes only to the
-window you chose; the terminal comes back to the front after each step. A window that is not on
-screen is restored and comes to the front when it is worked in. It never types passwords,
-payment details or codes: do those yourself. **Tab** goes back to your agents. On Windows and WSL
-it uses Windows itself; on macOS the terminal needs Screen Recording and Accessibility permission
-(System Settings → Privacy & Security); on Linux it needs X11 with `xdotool` and ImageMagick
-(Wayland lets no program drive another's window).
+**Manual and Auto** are Claude Code's own modes: **Shift+Tab** in the Commander's pane switches
+them, and the line under its input shows which one is on.
+
+- **Manual**, how it always opens: Claude Code asks before every step that does something, with
+  its text word for word. Looking (the agents' list and screens, a picture of the window) is not
+  asked.
+- **Auto** (Claude Code's auto mode, where your plan and model have it): it goes on without
+  asking. A step on your computer waits a second and a half first, so **Esc** can stop it.
+
+In both, i-mux itself asks, in a box that starts on **No** (↑↓ choose, Enter answers, Esc is a no;
+what you happen to be typing does not answer it), before the Commander
+
+- closes an agent;
+- sends, posts, submits, buys, pays, deletes, installs, signs in or changes a permission in a
+  window (in Manual such a step may be asked twice, by Claude Code and by i-mux);
+- does anything in a window that can run commands or change the system: a terminal, a code
+  editor, System Settings, Registry Editor, Task Manager;
+
+and in Auto also before it answers another agent's question, and after every 50 steps on your
+computer. No answer within ten minutes, or no terminal open, is a no. The box shows in the
+terminal: the phone cannot answer it.
+
+What a step does is told by the Commander, and by words i-mux knows in English and Turkish: both
+can miss one, and a page can try to mislead it. In Auto, stay and watch.
+
+It needs Claude Code installed and signed in. The first time, Claude Code asks whether you trust
+the folder it runs in, `~/.imux/commander`: it is i-mux's own. `[commander] model` picks its model,
+`workspace.commander_key_prefix` its key.
 
 ## Plugins
 

@@ -79,6 +79,9 @@ func (b *Bus) Send(ctx context.Context, req SendReq) (*SendResult, error) {
 	if p.ID == req.From {
 		return nil, fmt.Errorf("%w: %s", ErrSelf, i18n.T("bus.self"))
 	}
+	if err := b.commanders(ctx, p, req.From, req.FromAgent); err != nil {
+		return nil, err
+	}
 	if err := b.takeRate(req.From); err != nil {
 		return nil, err
 	}

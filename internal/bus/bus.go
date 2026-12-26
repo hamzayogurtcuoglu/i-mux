@@ -296,6 +296,26 @@ func (b *Bus) hashes(ctx context.Context, ids []string) (map[string]uint64, erro
 	return res, nil
 }
 
+// ErrCommander is a message from an agent to a Commander (D224).
+var ErrCommander = errors.New("the Commander works for its user only")
+
+// commanders refuses what another agent sends to a Commander: it acts on
+// the user's agents and computer, for the user alone. A person's own shell
+// may (from is no agent's pane).
+func (b *Bus) commanders(ctx context.Context, p *workspace.Pane, from string, fromAgent session.AgentID) error {
+	if !p.IsCommander() {
+		return nil
+	}
+	if fromAgent == "" && from != "" {
+		if c, err := b.W.Pane(ctx, from); err != nil || c.Agent == "" {
+			return nil
+		}
+	} else if fromAgent == "" {
+		return nil
+	}
+	return fmt.Errorf("%w: %s", ErrCommander, i18n.T("commander.no_reach", p.ID))
+}
+
 // agentPanes lists the server's panes without the sidebars and the editors
 // (D138): they are part of the UI, not something to message or wait for.
 func (b *Bus) agentPanes(ctx context.Context) ([]*workspace.Pane, error) {

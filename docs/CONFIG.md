@@ -63,7 +63,7 @@ line number.
 | `workspace.sidebar` | `true` | Sidebar on the left of each window: panes, agents to continue in, split buttons, sessions, limits and keys, all clickable (ARCHITECTURE §9.3). |
 | `workspace.sidebar_width` | `45` | The sidebar's width in columns (20-80); dragging the panel's edge sets it. |
 | `workspace.sidebar_key_prefix` | `"b"` | prefix + key shows or hides the sidebar. |
-| `workspace.commander_key_prefix` | `"Space"` | prefix + key opens the Commander (D220): say what you want done with your agents; it looks at them and plans it, and does it when you press Enter. "" for none. |
+| `workspace.commander_key_prefix` | `"Space"` | prefix + key goes to the Commander (D224), the agent that directs your other agents and your computer for you, or asks where it opens; "" for none. |
 | `workspace.split_right_key_prefix` | `"v"` | prefix + key splits the active pane (asks which agent to start). |
 | `workspace.split_down_key_prefix` | `"-"` |  |
 | `workspace.swap_pane_keys` | `true` | prefix + H J K L swaps the active pane with the one on that side (never a sidebar, never around the window's edge); the pane keeps the focus. |
@@ -309,9 +309,8 @@ sidebar           = true
 sidebar_width     = 45
 # prefix + key shows or hides the sidebar.
 sidebar_key_prefix = "b"
-# prefix + key opens the Commander (D220): say what you want done with your
-# agents; it looks at them and plans it, and does it when you press Enter.
-# "" for none.
+# prefix + key goes to the Commander (D224), the agent that directs your
+# other agents and your computer for you, or asks where it opens; "" for none.
 commander_key_prefix = "Space"
 # prefix + key splits the active pane (asks which agent to start).
 split_right_key_prefix = "v"

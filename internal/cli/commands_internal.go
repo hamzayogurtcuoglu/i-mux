@@ -66,6 +66,7 @@ func runMenu(e *Env, args []string) error {
 	beforeF := fs.Bool("before", false, "with --split: left or up instead")
 	newF := fs.Bool("new", false, "ask which agent a new pane starts with, then where")
 	placeF := fs.String("place", "", "ask where agent (or shell) opens: right, left, down, up or a new tab")
+	commanderF := fs.Bool("commander", false, "with --place: it opens as the Commander (D224)")
 	envF := fs.String("env", "", "with --new, --place, --split, --tab: the new agent starts with this environment")
 	keysF := fs.Bool("keys", false, "show the keys")
 	pluginsF := fs.Bool("plugins", false, "show the plugins' commands (D190)")
@@ -152,7 +153,7 @@ func runMenu(e *Env, args []string) error {
 	case *newF:
 		m = w.NewAgentMenu(p, client, env)
 	case *placeF != "":
-		m = w.PlaceMenu(p, client, *placeF, env)
+		m = w.PlaceMenu(p, client, *placeF, env, *commanderF)
 	case *sessionsF:
 		if *pinF {
 			m = w.PinMenu(ctx, sources.New(cfg), p, client, *pageF)

@@ -32,6 +32,8 @@ type Agent struct {
 	State string `json:"state,omitempty"` // working, idle or blocked (the watcher's)
 	Since int64  `json:"since,omitempty"` // unix seconds of the state's change
 	Env   string `json:"env,omitempty"`   // the environment its pane runs with, by name (D194)
+	// Commander is the Commander's pane (D224), marked 🎙️.
+	Commander bool `json:"commander,omitempty"`
 }
 
 // Project is a project (an imux session) and its agents.

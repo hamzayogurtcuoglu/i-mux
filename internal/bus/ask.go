@@ -132,6 +132,9 @@ func (b *Bus) Ask(ctx context.Context, req AskReq) (*Request, error) {
 	if p.ID == req.From {
 		return nil, fmt.Errorf("%w: %s", ErrSelf, i18n.T("bus.self"))
 	}
+	if err := b.commanders(ctx, p, req.From, req.FromAgent); err != nil {
+		return nil, err
+	}
 	if p.Agent == "" {
 		return nil, fmt.Errorf("%w: %s", ErrNotAgent, req.Target)
 	}

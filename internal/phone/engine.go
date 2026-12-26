@@ -63,7 +63,7 @@ type branch struct {
 func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 	out, err := e.T.Run(ctx, engine.Cmd{
 		"list-panes", "-a", "-F",
-		"#{session_name}\t#{session_path}\t#{pane_id}\t#{@imux_agent}\t#{@imux_name}\t#{@imux_state}\t#{@imux_state_at}\t#{@imux_role}\t#{pane_dead}\t#{pane_current_command}\t#{@imux_peer}#{@imux_remote}\t#{@imux_env}\t#{pane_title}",
+		"#{session_name}\t#{session_path}\t#{pane_id}\t#{@imux_agent}\t#{@imux_name}\t#{@imux_state}\t#{@imux_state_at}\t#{@imux_role}\t#{pane_dead}\t#{pane_current_command}\t#{@imux_peer}#{@imux_remote}\t#{@imux_env}\t#{pane_title}\t#{@imux_commander}",
 	})
 	if err != nil {
 		return nil, err
@@ -72,7 +72,7 @@ func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 	var order []string
 	paths := map[string]string{}
 	host, _ := os.Hostname()
-	for _, f := range engine.Rows(out, 13) {
+	for _, f := range engine.Rows(out, 14) {
 		p := byName[f[0]]
 		if p == nil {
 			p = &Project{Name: filepath.Base(f[1]), Session: f[0], Agents: []Agent{}}
@@ -98,7 +98,7 @@ func (e *CoreEngine) Projects(ctx context.Context) ([]Project, error) {
 		// names it (D210).
 		id := session.AgentID(f[3])
 		name := agentname.Name(f[4], agentname.Cut(agentname.CleanTitle(f[12], host, id), agentname.MaxTitle), id)
-		p.Agents = append(p.Agents, Agent{Pane: f[2], CLI: f[3], Name: name, State: f[5], Since: since, Env: f[11]})
+		p.Agents = append(p.Agents, Agent{Pane: f[2], CLI: f[3], Name: name, State: f[5], Since: since, Env: f[11], Commander: strings.TrimSpace(f[13]) == "1"})
 	}
 	out2 := make([]Project, 0, len(order))
 	for _, s := range order {

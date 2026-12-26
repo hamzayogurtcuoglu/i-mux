@@ -50,8 +50,17 @@ func TestApprover(t *testing.T) {
 		t.Fatalf("state after the answer: %+v", a.answered[inst("%1")])
 	}
 
-	// The same prompt again: nothing is sent, nothing counted.
+	// The Commander's questions are the user's alone (D224).
 	n := len(f.execs)
+	f.screens["%9"] = prompt
+	boss := row("%9", 0)
+	boss.Commander = true
+	a.Tick(ctx, []PaneRow{row("%1", 1), boss}, f.screens, clk.Now())
+	if len(f.execs) != n {
+		t.Fatalf("the Commander's prompt was answered: %s", commands())
+	}
+
+	// The same prompt again: nothing is sent, nothing counted.
 	a.Tick(ctx, []PaneRow{row("%1", 1)}, f.screens, clk.Now())
 	if len(f.execs) != n {
 		t.Fatalf("the same prompt answered again: %s", commands())

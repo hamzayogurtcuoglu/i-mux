@@ -649,7 +649,10 @@ function watch() { return cmd({ op: "watch", pane: watching.pane, lines }); }
 // --- agents ---------------------------------------------------------------
 const MARK = { claude: "Cl", antigravity: "Ag", copilot: "Cp", codex: "Cx", opencode: "Oc", shell: ">_" };
 const CLI = { claude: "Claude", antigravity: "Antigravity", copilot: "Copilot", codex: "Codex", opencode: "OpenCode" };
-function label(a) { return a.name || (a.cli === "shell" ? T.terminal : CLI[a.cli] || a.cli); }
+function label(a) {
+  if (a.commander) return "🎙️ " + (a.name || "Commander"); // D224
+  return a.name || (a.cli === "shell" ? T.terminal : CLI[a.cli] || a.cli);
+}
 function stateOf(a) { return a.state === "working" || a.state === "blocked" ? a.state : "idle"; }
 function ago(since) {
   if (!since) return "";
@@ -1346,7 +1349,7 @@ function agentMenu(p, a) {
   }
   sections.push({ items: [
     { label: T.rename, run: () => {
-      const name = prompt(T.rename_prompt, a.name || label(a));
+      const name = prompt(T.rename_prompt, a.name || (a.commander ? "Commander" : label(a)));
       if (name && name.trim()) act({ act: "rename", pane: a.pane, name: name.trim().slice(0, 60) });
     } },
     { label: T.close, danger: true, run: () => {

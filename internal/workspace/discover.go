@@ -29,6 +29,7 @@ const discoverSlack = 1500 * time.Millisecond
 // It returns sources.ErrNotFound when nothing matches.
 func (w *WS) Discover(ctx context.Context, f *sources.Finder, p *Pane, all []*Pane) (session.Ref, error) {
 	cur := p.Trail.Last()
+	dir := p.runDir()
 	if p.Agent == "" || cur == nil || cur.Agent != p.Agent {
 		return session.Ref{}, sources.ErrNotFound
 	}
@@ -51,11 +52,11 @@ func (w *WS) Discover(ctx context.Context, f *sources.Finder, p *Pane, all []*Pa
 	if cur.File != "" {
 		if fi, err := os.Stat(cur.File); err == nil {
 			if cur.SessionID != "" {
-				if refs, _ := prov.Find(ctx, session.Query{ID: cur.SessionID, CWD: p.CWD}); len(refs) > 0 {
+				if refs, _ := prov.Find(ctx, session.Query{ID: cur.SessionID, CWD: dir}); len(refs) > 0 {
 					return refs[0], nil
 				}
 			}
-			ref, err := f.Resolve(ctx, cur.Agent, cur.File, p.CWD)
+			ref, err := f.Resolve(ctx, cur.Agent, cur.File, dir)
 			if err == nil {
 				ref.UpdatedAt, ref.Size = fi.ModTime(), fi.Size()
 				return ref, nil
@@ -63,7 +64,7 @@ func (w *WS) Discover(ctx context.Context, f *sources.Finder, p *Pane, all []*Pa
 		}
 	}
 	if cur.SessionID != "" {
-		if refs, _ := prov.Find(ctx, session.Query{ID: cur.SessionID, CWD: p.CWD}); len(refs) > 0 {
+		if refs, _ := prov.Find(ctx, session.Query{ID: cur.SessionID, CWD: dir}); len(refs) > 0 {
 			return refs[0], nil
 		}
 		// Nothing written under the pre-assigned id (yet, or the CLI
@@ -95,7 +96,7 @@ func (w *WS) Discover(ctx context.Context, f *sources.Finder, p *Pane, all []*Pa
 				claimedID[e.SessionID] = true
 			}
 			if q.ID != p.ID && i == len(q.Trail)-1 && e.End == 0 && e.File == "" && e.SessionID == "" &&
-				!q.Dead && q.Agent == cur.Agent && session.SameDir(q.CWD, p.CWD) {
+				!q.Dead && q.Agent == cur.Agent && session.SameDir(q.runDir(), dir) {
 				runs = append(runs, run{q.ID, e.StartTime()})
 			}
 		}
@@ -106,7 +107,7 @@ func (w *WS) Discover(ctx context.Context, f *sources.Finder, p *Pane, all []*Pa
 			since = r.start
 		}
 	}
-	refs, err := prov.Find(ctx, session.Query{CWD: p.CWD, Since: since.Add(-discoverSlack)})
+	refs, err := prov.Find(ctx, session.Query{CWD: dir, Since: since.Add(-discoverSlack)})
 	if err != nil {
 		return session.Ref{}, err
 	}
@@ -157,8 +158,8 @@ func (w *WS) Discover(ctx context.Context, f *sources.Finder, p *Pane, all []*Pa
 // directory, a different id, started (or, without a start time, written)
 // after the run began, and not claimed by any trail entry.
 func (w *WS) forkOf(ctx context.Context, prov session.Provider, p *Pane, cur *TrailEntry, all []*Pane) (session.Ref, bool) {
-	start := cur.StartTime().Add(-discoverSlack)
-	refs, err := prov.Find(ctx, session.Query{CWD: p.CWD, Since: start})
+	start, dir := cur.StartTime().Add(-discoverSlack), p.runDir()
+	refs, err := prov.Find(ctx, session.Query{CWD: dir, Since: start})
 	if err != nil {
 		return session.Ref{}, false
 	}

@@ -79,7 +79,7 @@ func (a *Approver) Tick(ctx context.Context, panes []PaneRow, screens map[string
 		inst := p.ID + "@" + strconv.FormatInt(p.Start.UnixMilli(), 10)
 		live[inst] = true
 		screen := screens[p.ID]
-		if screen == "" {
+		if screen == "" || p.Commander { // the Commander's questions are the user's
 			continue
 		}
 		sum := screenSum(screen)

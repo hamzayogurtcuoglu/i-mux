@@ -44,7 +44,7 @@ func (w *WS) launchNewEntry(ctx context.Context, l Launch, target string, create
 		return "", te, err
 	}
 	opts := func(target string) []engine.Cmd {
-		cmds := optCmds(target, te, append(append(Trail{}, l.Before...), te), l.CWD, w.Label(l.Agent))
+		cmds := optCmds(target, te, append(append(Trail{}, l.Before...), te), l.CWD, w.runLabel(te))
 		if l.Env != "" && envfile.Exists(l.Env) {
 			c := engine.Cmd{"set-option", "-p"}
 			if target != "" {
@@ -166,6 +166,11 @@ func (w *WS) NewWindow(ctx context.Context, fromPane string, id session.AgentID,
 			return "", err
 		}
 	}
+	return w.newWindow(ctx, fromPane, Launch{Agent: id, CWD: cwd, Env: env}, behind)
+}
+
+// newWindow opens a window with run l next to fromPane's.
+func (w *WS) newWindow(ctx context.Context, fromPane string, l Launch, behind bool) (string, error) {
 	win, err := w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", fromPane, "#{window_id}"})
 	if err != nil {
 		return "", err
@@ -174,8 +179,8 @@ func (w *WS) NewWindow(ctx context.Context, fromPane string, id session.AgentID,
 	if behind {
 		target = afterCreate
 	}
-	pane, err := w.launchNew(ctx, Launch{Agent: id, CWD: cwd, Env: env}, target, func(cmd []string) engine.Cmd {
-		return append(newWindowCmd(strings.TrimSpace(win), cwd, behind), cmd...)
+	pane, err := w.launchNew(ctx, l, target, func(cmd []string) engine.Cmd {
+		return append(newWindowCmd(strings.TrimSpace(win), l.CWD, behind), cmd...)
 	})
 	if err == nil {
 		w.maybeSidebar(ctx, pane)
@@ -187,8 +192,13 @@ func (w *WS) NewWindow(ctx context.Context, fromPane string, id session.AgentID,
 // Split opens a pane with agent id next to pane, in the same directory,
 // with environment env ("" none, D101).
 func (w *WS) Split(ctx context.Context, pane string, id session.AgentID, cwd string, horizontal, before bool, env string) (string, error) {
-	return w.launchNew(ctx, Launch{Agent: id, CWD: cwd, Env: env}, "", func(cmd []string) engine.Cmd {
-		return append(splitCmd(pane, cwd, horizontal, before), cmd...)
+	return w.split(ctx, pane, Launch{Agent: id, CWD: cwd, Env: env}, horizontal, before)
+}
+
+// split opens run l in a pane next to pane.
+func (w *WS) split(ctx context.Context, pane string, l Launch, horizontal, before bool) (string, error) {
+	return w.launchNew(ctx, l, "", func(cmd []string) engine.Cmd {
+		return append(splitCmd(pane, l.CWD, horizontal, before), cmd...)
 	})
 }
 

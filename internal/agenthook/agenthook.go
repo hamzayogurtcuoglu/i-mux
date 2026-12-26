@@ -29,6 +29,8 @@ type Report struct {
 	State     string
 	SessionID string
 	File      string // the session's transcript
+	// Mode is the permission mode a tool of the Commander's is called in.
+	Mode string
 }
 
 // ClaudeEvents are the Claude Code hook events i-mux listens to; none runs
@@ -42,6 +44,7 @@ type claudeInput struct {
 	TranscriptPath   string `json:"transcript_path"`
 	NotificationType string `json:"notification_type"`
 	Message          string `json:"message"`
+	PermissionMode   string `json:"permission_mode"`
 }
 
 // Claude reads a Claude Code hook's input; ok is false for input that is
@@ -53,6 +56,8 @@ func Claude(in []byte) (Report, bool) {
 	}
 	r := Report{}
 	switch e.Event {
+	case "PreToolUse": // the Commander's alone (CommanderHooks)
+		r.Mode = e.PermissionMode
 	case "UserPromptSubmit":
 		r.State = Working
 	case "Stop", "SessionStart", "SessionEnd":
@@ -95,6 +100,18 @@ func ClaudeHooks(hook map[string]any) map[string]any {
 	for _, ev := range ClaudeEvents {
 		h[ev] = []any{map[string]any{"hooks": []any{hook}}}
 	}
+	return h
+}
+
+// CommanderHooks is hooks with one more, for the Commander alone (D224):
+// before each tool of its own (matcher), hook tells i-mux the permission
+// mode.
+func CommanderHooks(hooks, hook map[string]any, matcher string) map[string]any {
+	h := map[string]any{}
+	for ev, v := range hooks {
+		h[ev] = v
+	}
+	h["PreToolUse"] = []any{map[string]any{"matcher": matcher, "hooks": []any{hook}}}
 	return h
 }
 

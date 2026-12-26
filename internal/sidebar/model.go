@@ -6,6 +6,7 @@
 package sidebar
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"os/exec"
@@ -39,20 +40,21 @@ import (
 
 // engine options of the sidebar.
 const (
-	OptRole     = "@imux_role"        // pane: "sidebar" on sidebar panes
-	RoleSidebar = "sidebar"           // value of OptRole
-	RoleEmpty   = "empty"             // value of OptRole: "No agents" where a project's last agent closed
-	OptPID      = "@imux_sidebar_pid" // pane: the sidebar process, signaled to redraw
-	OptLast     = "@imux_last"        // window: the agent pane actions apply to
-	OptEnv      = "@imux_env"         // pane: the environment its programs run with (D84)
-	OptState    = "@imux_state"       // pane: "working", "idle" or "blocked", set by the watcher
-	OptStateAt  = "@imux_state_at"    // pane: when the state last changed (unix seconds)
-	OptDoneAt   = "@imux_done_at"     // pane: when its work last ended (unix seconds)
-	OptSeen     = "@imux_seen"        // pane: when the user last looked at it (unix seconds)
-	OptApproved = "@imux_approved"    // pane: prompts i-mux answered since it was last looked at (D112)
-	OptTabAuto  = "@imux_tab_auto"    // window: the tab's name from its agent (tab bar)
-	OptTabState = "@imux_tab_state"   // window: the tab's state glyph with its style (tab bar)
-	OptRank     = "@imux_rank"        // pane: its place among its project's agents, from 1 (D205)
+	OptRole      = "@imux_role"        // pane: "sidebar" on sidebar panes
+	RoleSidebar  = "sidebar"           // value of OptRole
+	RoleEmpty    = "empty"             // value of OptRole: "No agents" where a project's last agent closed
+	OptPID       = "@imux_sidebar_pid" // pane: the sidebar process, signaled to redraw
+	OptLast      = "@imux_last"        // window: the agent pane actions apply to
+	OptEnv       = "@imux_env"         // pane: the environment its programs run with (D84)
+	OptState     = "@imux_state"       // pane: "working", "idle" or "blocked", set by the watcher
+	OptStateAt   = "@imux_state_at"    // pane: when the state last changed (unix seconds)
+	OptDoneAt    = "@imux_done_at"     // pane: when its work last ended (unix seconds)
+	OptSeen      = "@imux_seen"        // pane: when the user last looked at it (unix seconds)
+	OptApproved  = "@imux_approved"    // pane: prompts i-mux answered since it was last looked at (D112)
+	OptTabAuto   = "@imux_tab_auto"    // window: the tab's name from its agent (tab bar)
+	OptTabState  = "@imux_tab_state"   // window: the tab's state glyph with its style (tab bar)
+	OptRank      = "@imux_rank"        // pane: its place among its project's agents, from 1 (D205)
+	OptCommander = "@imux_commander"   // pane: "1" when it runs the Commander (D224)
 )
 
 // TabName is a tab's name from its panes: the target pane's name (# escaped
@@ -119,12 +121,20 @@ type PaneRow struct {
 	// Rank is the agent's place among its project's agents, as the user
 	// dragged it (OptRank, D205); 0 for none.
 	Rank int
+	// Commander is the Commander's pane (D224), marked CommanderMark.
+	Commander bool
 }
+
+// CommanderMark marks the Commander wherever agents are listed.
+const CommanderMark = "🎙️"
 
 // Display is the row's name: the user's name, else the agent's title, else
 // the agent (or "Shell"). A name i-mux gave a fork ("Claude ⑂ 2", D208) is
 // not the user's: the agent's title shows, with the mark.
 func (p PaneRow) Display(shell string) string {
+	if p.Commander {
+		return CommanderMark + " " + cmp.Or(agentname.Name(p.Name, p.Title, p.Agent), "Commander")
+	}
 	if n := agentname.Name(p.Name, p.Title, p.Agent); n != "" {
 		return n
 	}
@@ -277,9 +287,9 @@ const paneFormat = "#{pane_id}\t#{@imux_role}\t#{@imux_agent}\t#{@imux_label}\t#
 	// A view of another computer (D167): kept for its window, not listed.
 	"\t#{@imux_peer}#{@imux_remote}" +
 	// Its place among its project's agents (D205).
-	"\t#{" + OptRank + "}"
+	"\t#{" + OptRank + "}\t#{" + OptCommander + "}"
 
-const paneFields = 28
+const paneFields = 29
 
 // OptRenamePane and OptRename carry a rename through the command prompt:
 // the pane to name and the answer. A prompt's template turns "%1" into the
@@ -584,6 +594,7 @@ func (s *Source) Gather(ctx context.Context, self string) (Model, Window, error)
 		}
 		p.row.Approved, _ = strconv.Atoi(strings.TrimSpace(r[22]))
 		p.row.Rank, _ = strconv.Atoi(strings.TrimSpace(r[27]))
+		p.row.Commander = p.row.Agent != "" && strings.TrimSpace(r[28]) == "1"
 		p.looked = p.active && r[19] != "" && r[19] != "0"
 		if p.cwd == "" {
 			p.cwd = r[8]

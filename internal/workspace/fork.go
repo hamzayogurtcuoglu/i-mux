@@ -98,6 +98,9 @@ func (w *WS) Fork(ctx context.Context, f *sources.Finder, req ForkReq) (*ForkRes
 	if req.From != nil {
 		ref = *req.From
 	} else {
+		if p.IsCommander() {
+			return nil, ErrCommanderFork
+		}
 		if p.Agent == "" || p.Dead {
 			return nil, ErrNothingToFork
 		}
@@ -113,6 +116,9 @@ func (w *WS) Fork(ctx context.Context, f *sources.Finder, req ForkReq) (*ForkRes
 	cwd := p.CWD
 	if ref.CWD != "" {
 		cwd = ref.CWD
+	}
+	if isCommanderRun(Launch{Agent: ref.Agent, CWD: cwd}) {
+		return nil, ErrCommanderFork
 	}
 	kind := w.ForkKindOf(ref.Agent)
 	l := Launch{Agent: ref.Agent, CWD: cwd, Env: env, ForkOf: ref.Key()}
@@ -215,6 +221,9 @@ func ForkError(id session.AgentID, err error) string {
 	if errors.Is(err, ErrNothingToFork) {
 		return i18n.T("fork.nothing")
 	}
+	if errors.Is(err, ErrCommanderFork) {
+		return i18n.T("commander.no_fork")
+	}
 	var ni *NotInstalledError
 	if errors.As(err, &ni) {
 		return err.Error()
@@ -275,7 +284,7 @@ func (w *WS) ForkMenu(p *Pane, client, from string) *Menu {
 // forkItem is the ⑂ Fork… item of pane p's menus, or false when p runs no
 // agent (a shell, an agent that exited).
 func (w *WS) forkItem(p *Pane, client string) (MenuItem, bool) {
-	if p.Agent == "" || p.Dead || !w.Installed(p.Agent) {
+	if p.Agent == "" || p.Dead || p.IsCommander() || !w.Installed(p.Agent) {
 		return MenuItem{}, false
 	}
 	return MenuItem{

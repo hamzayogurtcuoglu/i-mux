@@ -200,7 +200,7 @@ func (w *WS) Restart(ctx context.Context, f *sources.Finder, p *Pane, client str
 	}
 	defer lock.release(ctx)
 	res := &SwitchResult{Pane: p.ID, From: p.Agent, To: p.Agent, Restarted: true, Env: p.Env}
-	l := Launch{Agent: p.Agent, CWD: p.CWD, Pane: p.ID}
+	l := Launch{Agent: p.Agent, CWD: p.CWD, Pane: p.ID, Commander: p.IsCommander()}
 	trail := p.Trail
 	fallback := ""
 	ac := w.Cfg.Agent(string(p.Agent))
@@ -212,7 +212,9 @@ func (w *WS) Restart(ctx context.Context, f *sources.Finder, p *Pane, client str
 	if err == nil && ref.ID != "" && ac.Resume && len(ac.ResumeArgs) > 0 {
 		l.ResumeID, res.Resumed = ref.ID, true
 		trail = recordSource(trail, ref)
-		if built, err := w.BuildHandoff(ctx, f, HandoffReq{Pane: p, All: all, To: p.Agent, From: &ref}); err == nil {
+		if l.Commander {
+			// No fallback: a summary would start it unlocked (D224).
+		} else if built, err := w.BuildHandoff(ctx, f, HandoffReq{Pane: p, All: all, To: p.Agent, From: &ref}); err == nil {
 			if path, err := handoff.Save(built.Doc.Text, built.From, p.Agent, w.Now()); err == nil {
 				spec, _, err := w.Spec(Launch{Agent: p.Agent, CWD: p.CWD, Prompt: w.firstMessage(built.Doc.Text, path, built.From, p.Agent, false, false), Handoff: path, Pane: p.ID, Env: p.Env})
 				if err == nil {

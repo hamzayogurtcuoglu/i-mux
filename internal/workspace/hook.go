@@ -31,6 +31,9 @@ func (w *WS) ReportHook(ctx context.Context, pane string, agent session.AgentID,
 		return nil
 	}
 	var cmds []engine.Cmd
+	if r.Mode != "" {
+		cmds = append(cmds, engine.Cmd{"set-option", "-p", "-q", "-t", pane, OptCommanderMode, r.Mode})
+	}
 	if r.State != "" {
 		cmds = append(cmds,
 			engine.Cmd{"set-option", "-p", "-q", "-t", pane, OptHook, r.State},

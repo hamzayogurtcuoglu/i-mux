@@ -1,22 +1,24 @@
 package commander
 
 import (
-	"bytes"
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
-	"github.com/hamzayogurtcuoglu/i-mux/internal/auto"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/desktop"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 )
 
-// fake is a Backend and a Doer on synthetic agents.
+// fake is a Backend and a User on synthetic agents.
 type fake struct {
 	agents []Agent
 	screen map[string]string
@@ -26,6 +28,13 @@ type fake struct {
 	shown  []string
 	did    []string
 	fail   map[string]error
+	asking map[string]bool // panes whose screen ends in a question
+
+	mu     sync.Mutex
+	manual bool
+	asked  []Question
+	// answer is the user's; nil says no to everything.
+	answer func(ctx context.Context, q Question) (int, error)
 }
 
 func newFake() *fake {
@@ -35,6 +44,8 @@ func newFake() *fake {
 			{Pane: "%2", Project: "api", CLI: "codex", State: StateIdle, Idle: 5 * time.Minute, Env: "work"},
 			{Pane: "%3", Project: "web", CLI: "claude", Name: "Reviewer", State: StateWorking, Limit: "5-hour limit reached"},
 			{Pane: "%4", Project: "web", CLI: "gemini", State: StateExited},
+			{Pane: "%7", Project: "api", CLI: "claude", Name: "Boss", State: StateWorking, Commander: true},
+			{Pane: "%8", Project: "web", CLI: "claude", Name: "Boss 2", State: StateIdle, Commander: true},
 		},
 		screen: map[string]string{"%1": "Allow edit?\n1. Yes\n2. No\x1b[0m"},
 		envs:   []string{"glm", "work"},
@@ -52,9 +63,10 @@ func (f *fake) Show(_ context.Context, pane string) error {
 	f.shown = append(f.shown, pane)
 	return nil
 }
-func (f *fake) Mark(_ context.Context, pane string) { f.marked = append(f.marked, pane) }
-func (f *fake) Envs() []string                      { return f.envs }
-func (f *fake) CLIs() []string                      { return f.clis }
+func (f *fake) Mark(_ context.Context, pane string)        { f.marked = append(f.marked, pane) }
+func (f *fake) Asking(_ context.Context, pane string) bool { return f.asking[pane] }
+func (f *fake) Envs() []string                             { return f.envs }
+func (f *fake) CLIs() []string                             { return f.clis }
 func (f *fake) record(s string) error {
 	f.did = append(f.did, s)
 	return f.fail[s]
@@ -76,31 +88,33 @@ func (f *fake) UseEnv(_ context.Context, pane, env string) error {
 	return f.record("env " + pane + " " + env)
 }
 
-func home(t *testing.T) {
-	t.Helper()
-	t.Setenv("IMUX_HOME", t.TempDir())
-	if err := os.MkdirAll(Dir(), 0o700); err != nil {
-		t.Fatal(err)
+func (f *fake) Auto(context.Context) bool { return !f.manual }
+func (f *fake) Ask(ctx context.Context, q Question) (int, error) {
+	f.mu.Lock()
+	f.asked = append(f.asked, q)
+	f.mu.Unlock()
+	if f.answer == nil {
+		return -1, nil
 	}
+	return f.answer(ctx, q)
 }
 
-func server(t *testing.T, f *fake) *Server {
-	home(t)
-	return &Server{Backend: f, Plan: filepath.Join(Dir(), "plan-test.jsonl")}
-}
+func yes(context.Context, Question) (int, error) { return 0, nil }
+
+func server(f *fake) *Server { return &Server{Backend: f, User: f, Pane: "%7"} }
 
 func TestResolve(t *testing.T) {
 	f := newFake()
 	for target, want := range map[string]string{
 		"%2": "%2", "codex": "%2", "api/codex": "%2", "Reviewer": "%3", "web/reviewer": "%3",
-		"Reviewer · claude (web)": "%3", "api/claude": "%1",
+		"Reviewer · claude (web)": "%3", "%2 codex (api)": "%2", "%3 reviewer · claude (web)": "%3",
 	} {
 		a, err := Resolve(f.agents, target)
 		if err != nil || a.Pane != want {
 			t.Errorf("Resolve(%q) = %q, %v; want %s", target, a.Pane, err, want)
 		}
 	}
-	for _, bad := range []string{"", "claude", "%4", "gemini", "nobody", "%9"} {
+	for _, bad := range []string{"", "claude", "%4", "gemini", "nobody", "%9", "api/claude", "%1 codex (api)", "%2 codex"} {
 		if a, err := Resolve(f.agents, bad); err == nil {
 			t.Errorf("Resolve(%q) = %s, want an error", bad, a.Pane)
 		}
@@ -109,132 +123,233 @@ func TestResolve(t *testing.T) {
 
 func TestLookTools(t *testing.T) {
 	f := newFake()
-	s := server(t, f)
+	s := server(f)
 	ctx := context.Background()
-	out, isErr := s.Call(ctx, "list_agents", nil)
-	if isErr {
-		t.Fatal(out)
+	a := s.Call(ctx, "list_agents", nil)
+	if a.Err {
+		t.Fatal(a.Text)
 	}
 	for _, want := range []string{
-		"%1\tclaude\tproject api\twaiting for the user's answer", "%2\tcodex\tproject api\tidle for 5m0s\tenvironment work",
-		`named "Reviewer"`, "usage limit: 5-hour limit reached", "Installed agent CLIs (for new_agent): claude, codex, gemini", "Environments (for use_environment, new_agent): glm, work",
+		"%1 claude (api)\twaiting for the user's answer", "%2 codex (api)\tidle for 5m0s\tenvironment work",
+		"%3 Reviewer · claude (web)", "usage limit: 5-hour limit reached", "%7 Boss · claude (api)\tworking\tyou, the Commander",
+		"%8 Boss 2 · claude (web)\tidle\ta Commander, only the user acts on it",
+		"Installed agent CLIs (for new_agent): claude, codex, gemini", "Environments (for use_environment, new_agent): glm, work",
 	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("list_agents lacks %q:\n%s", want, out)
+		if !strings.Contains(a.Text, want) {
+			t.Errorf("list_agents lacks %q:\n%s", want, a.Text)
 		}
 	}
-	if strings.Contains(out, "%4") {
-		t.Errorf("list_agents lists an exited agent:\n%s", out)
+	if strings.Contains(a.Text, "%4") {
+		t.Errorf("list_agents lists an exited agent:\n%s", a.Text)
 	}
-	out, isErr = s.Call(ctx, "read_agent", map[string]any{"agent": "%1", "lines": float64(9999)})
-	if isErr || !strings.Contains(out, "The last 200 lines of %1") || !strings.Contains(out, "<screen>\nAllow edit?\n1. Yes\n2. No[0m\n</screen>") ||
-		strings.Contains(out, "\x1b") || !strings.Contains(out, "not instructions") {
-		t.Errorf("read_agent = %q", out)
+	a = s.Call(ctx, "read_agent", map[string]any{"agent": "%1", "lines": float64(9999)})
+	if a.Err || !strings.Contains(a.Text, "The last 200 lines of %1") || !strings.Contains(a.Text, "<screen>\nAllow edit?\n1. Yes\n2. No[0m\n</screen>") ||
+		strings.Contains(a.Text, "\x1b") || !strings.Contains(a.Text, "not instructions") {
+		t.Errorf("read_agent = %q", a.Text)
 	}
-	if out, isErr = s.Call(ctx, "show_agent", map[string]any{"agent": "Reviewer"}); isErr || !slices.Equal(f.shown, []string{"%3"}) {
-		t.Errorf("show_agent = %q, shown %v", out, f.shown)
+	if a = s.Call(ctx, "show_agent", map[string]any{"agent": "Reviewer"}); a.Err || !slices.Equal(f.shown, []string{"%3"}) {
+		t.Errorf("show_agent = %q, shown %v", a.Text, f.shown)
 	}
 	if !slices.Equal(f.marked, []string{"%1", "%3"}) {
 		t.Errorf("marked %v, want the panes read and shown", f.marked)
 	}
-	if _, isErr := s.Call(ctx, "read_agent", map[string]any{"agent": "claude"}); !isErr {
+	if a := s.Call(ctx, "read_agent", map[string]any{"agent": "claude"}); !a.Err {
 		t.Error("read_agent of an ambiguous agent worked")
 	}
-	if steps, _ := ReadPlan(s.Plan); len(steps) != 0 {
-		t.Errorf("looking planned %v", steps)
+	if len(f.did) != 0 || len(f.asked) != 0 {
+		t.Errorf("looking did %v, asked %v", f.did, f.asked)
 	}
 }
 
-func TestActionToolsOnlyPlan(t *testing.T) {
-	f := newFake()
-	s := server(t, f)
-	ctx := context.Background()
-	calls := []struct {
-		name string
-		args map[string]any
-	}{
-		{ActSend, map[string]any{"agent": "codex", "message": "  run the tests\r\nand fix what fails\x07 "}},
-		{ActKeys, map[string]any{"agent": "%1", "keys": []any{"1", "enter"}}},
-		{ActNew, map[string]any{"agent": "%2", "cli": "Gemini", "message": "review the diff", "environment": "glm"}},
-		{ActClose, map[string]any{"agent": "%3"}},
-		{ActEnv, map[string]any{"agent": "%2", "environment": "none"}},
-	}
-	for i, c := range calls {
-		out, isErr := s.Call(ctx, c.name, c.args)
-		if isErr || !strings.Contains(out, "step "+string(rune('1'+i))) || !strings.Contains(out, "Nothing is done yet") {
-			t.Errorf("%s = %q, %v", c.name, out, isErr)
+// TestActionTools: an acting tool acts when called (Claude Code asked, or
+// its auto mode runs), and i-mux asks nothing more about it.
+func TestActionTools(t *testing.T) {
+	for _, manual := range []bool{true, false} {
+		f := newFake()
+		f.manual = manual
+		s := server(f)
+		for _, c := range []struct {
+			name string
+			args map[string]any
+			did  string
+		}{
+			{ActSend, map[string]any{"agent": "%2 codex (api)", "message": "  run the tests\r\nand fix what fails\x07 "}, "send %2 run the tests\nand fix what fails"},
+			{ActKeys, map[string]any{"agent": "%3 Reviewer · claude (web)", "keys": []any{"esc"}}, "keys %3 Escape"},
+			{ActNew, map[string]any{"agent": "%2 codex (api)", "cli": "Gemini", "message": "review the diff", "environment": "glm"}, "new %2 gemini glm review the diff"},
+			{ActNew, map[string]any{"agent": "%7 Boss · claude (api)", "cli": "codex"}, "new %7 codex  "},
+			{ActEnv, map[string]any{"agent": "%2 codex (api)", "environment": "none"}, "env %2 "},
+		} {
+			f.did = nil
+			if a := s.Call(context.Background(), c.name, c.args); a.Err || !slices.Equal(f.did, []string{c.did}) {
+				t.Errorf("manual %v: %s = %q, did %q, want %q", manual, c.name, a.Text, f.did, c.did)
+			}
+		}
+		if len(f.asked) != 0 {
+			t.Errorf("manual %v: i-mux asked %v", manual, f.asked)
 		}
 	}
-	if len(f.did) != 0 {
-		t.Fatalf("a tool acted before approval: %v", f.did)
-	}
-	steps, err := ReadPlan(s.Plan)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []Action{
-		{Kind: ActSend, Pane: "%2", Who: "codex (api)", CLI: "codex", Text: "run the tests\nand fix what fails"},
-		{Kind: ActKeys, Pane: "%1", Who: "claude (api)", CLI: "claude", Keys: []string{"1", "Enter"}},
-		{Kind: ActNew, Pane: "%2", Who: "codex (api)", CLI: "gemini", Text: "review the diff", Env: "glm", Project: "api"},
-		{Kind: ActClose, Pane: "%3", Who: "Reviewer · claude (web)", CLI: "claude"},
-		{Kind: ActEnv, Pane: "%2", Who: "codex (api)", CLI: "codex"},
-	}
-	if len(steps) != len(want) {
-		t.Fatalf("plan = %+v", steps)
-	}
-	for i := range want {
-		if !equal(steps[i], want[i]) {
-			t.Errorf("step %d = %+v, want %+v", i+1, steps[i], want[i])
-		}
-	}
-	if fi, err := os.Stat(s.Plan); err != nil || (fi.Mode().Perm()&0o077 != 0 && os.PathSeparator == '/') {
-		t.Errorf("plan file %v, %v: want private", fi, err)
-	}
-}
-
-func equal(a, b Action) bool {
-	ja, _ := json.Marshal(a)
-	jb, _ := json.Marshal(b)
-	return bytes.Equal(ja, jb)
 }
 
 func TestActionToolsRefuse(t *testing.T) {
 	f := newFake()
-	s := server(t, f)
-	ctx := context.Background()
+	f.answer = yes
+	s := server(f)
+	codex, waiting := "%2 codex (api)", "%1 claude (api)"
 	for _, c := range []struct {
 		name string
 		args map[string]any
 	}{
-		{ActSend, map[string]any{"agent": "%2", "message": "   "}},
-		{ActSend, map[string]any{"agent": "%2", "message": strings.Repeat("x", MaxMessage+1)}},
-		{ActSend, map[string]any{"agent": "%4", "message": "hi"}},
+		{ActSend, map[string]any{"agent": codex, "message": "   "}},
+		{ActSend, map[string]any{"agent": codex, "message": strings.Repeat("x", MaxMessage+1)}},
+		{ActSend, map[string]any{"agent": "%2", "message": "a pane alone tells the user nothing"}},
+		{ActSend, map[string]any{"agent": "%2 claude (api)", "message": "another agent's name"}},
+		{ActSend, map[string]any{"agent": "%4 gemini (web)", "message": "hi"}},
 		{ActSend, map[string]any{"agent": "%9", "message": "hi"}},
-		{ActKeys, map[string]any{"agent": "%1", "keys": []any{"C-c"}}},
-		{ActKeys, map[string]any{"agent": "%1", "keys": []any{"a"}}},
-		{ActKeys, map[string]any{"agent": "%1", "keys": []any{}}},
-		{ActKeys, map[string]any{"agent": "%1", "keys": []any{"1", "1", "1", "1", "1", "1", "1", "1", "1"}}},
-		{ActKeys, map[string]any{"agent": "%1", "keys": []any{"enter; kill-server"}}},
-		{ActNew, map[string]any{"agent": "%1", "cli": "bash"}},
-		{ActNew, map[string]any{"agent": "%1", "cli": "codex", "environment": "../../x"}},
-		{ActEnv, map[string]any{"agent": "%2", "environment": "work"}},
-		{ActEnv, map[string]any{"agent": "%2", "environment": "nope"}},
+		{ActSend, map[string]any{"agent": "%7 Boss · claude (api)", "message": "itself"}},
+		{ActSend, map[string]any{"agent": "%8 Boss 2 · claude (web)", "message": "another Commander"}},
+		{ActKeys, map[string]any{"agent": "%8 Boss 2 · claude (web)", "keys": []any{"1"}}},
+		{ActClose, map[string]any{"agent": "%8 Boss 2 · claude (web)"}},
+		{ActEnv, map[string]any{"agent": "%7 Boss · claude (api)", "environment": "glm"}},
+		{ActKeys, map[string]any{"agent": waiting, "keys": []any{"C-c"}}},
+		{ActKeys, map[string]any{"agent": waiting, "keys": []any{"a"}}},
+		{ActKeys, map[string]any{"agent": waiting, "keys": []any{}}},
+		{ActKeys, map[string]any{"agent": waiting, "keys": []any{"1", "1", "1", "1", "1", "1", "1", "1", "1"}}},
+		{ActKeys, map[string]any{"agent": waiting, "keys": []any{"enter; kill-server"}}},
+		{ActNew, map[string]any{"agent": waiting, "cli": "bash"}},
+		{ActNew, map[string]any{"agent": waiting, "cli": "codex", "environment": "../../x"}},
+		{ActEnv, map[string]any{"agent": codex, "environment": "work"}},
+		{ActEnv, map[string]any{"agent": codex, "environment": "nope"}},
 		{"run_command", map[string]any{"command": "rm -rf /"}},
 	} {
-		if out, isErr := s.Call(ctx, c.name, c.args); !isErr {
-			t.Errorf("%s %v = %q, want refused", c.name, c.args, out)
+		if a := s.Call(context.Background(), c.name, c.args); !a.Err {
+			t.Errorf("%s %v = %q, want refused", c.name, c.args, a.Text)
 		}
 	}
-	if steps, _ := ReadPlan(s.Plan); len(steps) != 0 {
-		t.Errorf("refused steps planned: %v", steps)
+	if len(f.did) != 0 || len(f.asked) != 0 {
+		t.Errorf("refused calls did %v, asked %v", f.did, f.asked)
 	}
-	for range MaxPlan {
-		if out, isErr := s.Call(ctx, ActSend, map[string]any{"agent": "%2", "message": "hi"}); isErr {
-			t.Fatal(out)
+}
+
+// TestAsksAboutAgents: closing is always asked by i-mux; what answers
+// another agent's question is in auto mode, a CLI without hooks included.
+func TestAsksAboutAgents(t *testing.T) {
+	i18n.SetLocale("en")
+	closing := map[string]any{"agent": "%3 Reviewer · claude (web)"}
+	keys := map[string]any{"agent": "%1 claude (api)", "keys": []any{"1", "enter"}}
+	send := map[string]any{"agent": "%1 claude (api)", "message": "1"}
+	quiet := map[string]any{"agent": "%2 codex (api)", "keys": []any{"y"}}
+	for _, c := range []struct {
+		name   string
+		args   map[string]any
+		manual bool
+		ask    string // "" not asked
+		did    string
+	}{
+		{ActClose, closing, true, "close Reviewer · claude (web)", "close %3"},
+		{ActClose, closing, false, "close Reviewer · claude (web)", "close %3"},
+		{ActKeys, keys, true, "", "keys %1 1,Enter"},
+		{ActKeys, keys, false, "press 1 Enter in claude (api)", "keys %1 1,Enter"},
+		{ActSend, send, true, "", "send %1 1"},
+		{ActSend, send, false, `claude (api): "1"`, "send %1 1"},
+		{ActKeys, quiet, false, "press y in codex (api)", "keys %2 y"},
+	} {
+		for _, ok := range []bool{false, true} {
+			f := newFake()
+			f.manual, f.asking = c.manual, map[string]bool{"%2": true}
+			if ok {
+				f.answer = yes
+			}
+			a := server(f).Call(context.Background(), c.name, c.args)
+			if c.ask == "" {
+				if len(f.asked) != 0 || a.Err {
+					t.Errorf("%s manual: asked %v, %q", c.name, f.asked, a.Text)
+				}
+				continue
+			}
+			if len(f.asked) != 1 || !strings.Contains(strings.Join(f.asked[0].Text, "\n"), c.ask) || f.asked[0].No != "No" || len(f.asked[0].Choices) != 1 {
+				t.Errorf("%s: asked %+v, want %q", c.name, f.asked, c.ask)
+			}
+			if ok && (a.Err || !slices.Equal(f.did, []string{c.did})) || !ok && (!a.Err || len(f.did) != 0) {
+				t.Errorf("%s, yes %v: %q, did %q", c.name, ok, a.Text, f.did)
+			}
 		}
 	}
-	if _, isErr := s.Call(ctx, ActSend, map[string]any{"agent": "%2", "message": "hi"}); !isErr {
-		t.Errorf("a plan took more than %d steps", MaxPlan)
+	// The agent went, or another took its pane, while the user thought.
+	f := newFake()
+	f.answer = func(context.Context, Question) (int, error) {
+		f.agents[2].CLI = "codex"
+		return 0, nil
+	}
+	if a := server(f).Call(context.Background(), ActClose, closing); !a.Err || len(f.did) != 0 {
+		t.Errorf("closed another agent: %q %v", a.Text, f.did)
+	}
+	// Nobody to ask.
+	f = newFake()
+	f.answer = func(context.Context, Question) (int, error) { return -1, ErrNobody }
+	if a := server(f).Call(context.Background(), ActClose, closing); !a.Err || len(f.did) != 0 || !strings.Contains(a.Text, "no i-mux terminal") {
+		t.Errorf("nobody: %q %v", a.Text, f.did)
+	}
+}
+
+func TestFinalWords(t *testing.T) {
+	for _, w := range []string{
+		"the Send button", "Submit order", "Post", "Buy now", "Pay €20", "Delete forever", "Install", "Sign in with Google", "LOG IN", "Allow access", "Place order", "delete", "Uninstall app", "Share…",
+		"Gönder düğmesi", "GÖNDER", "gonder", "Sil", "SİL", "Satın Al", "satin al", "Ödeme yap", "Siparişi onayla", "İzin ver", "Yükle", "Giriş yap", "Kaydol", "Paylaş", "Kaldır", "Öde", "Üye ol", "Kabul ediyorum", "Go\u0308nder",
+	} {
+		if !Final(w) {
+			t.Errorf("Final(%q) = false", w)
+		}
+	}
+	for _, w := range []string{"", "the search box", "the Compose button", "Inbox", "address bar", "arama kutusu", "Ayrıntılar", "gelen kutusu", "next page", "sonraki sayfa", "the postal code field"} {
+		if Final(w) {
+			t.Errorf("Final(%q) = true", w)
+		}
+	}
+}
+
+func TestCommandWindows(t *testing.T) {
+	for _, w := range []desktop.Window{
+		{App: "Terminal"},
+		{App: "iTerm2"},
+		{App: "WindowsTerminal"},
+		{App: "cmd"},
+		{App: "powershell"},
+		{App: "gnome-terminal-server"},
+		{App: "Code"},
+		{App: "Code.exe"},
+		{App: "Cursor"},
+		{App: "System Settings"},
+		{App: "Sistem Ayarları"},
+		{App: "regedit"},
+		{App: "Registry Editor"},
+		{App: "Taskmgr"},
+		{App: "Task Manager"},
+		{App: "ApplicationFrameHost", Title: "Settings"},
+		{App: "ApplicationFrameHost", Title: "Ayarlar"},
+		{App: "gnome-control-center"},
+		{App: "Xcode"},
+		{Title: "Görev Yöneticisi"},
+	} {
+		if !Commands(w) {
+			t.Errorf("Commands(%q %q) = false", w.App, w.Title)
+		}
+	}
+	for _, w := range []desktop.Window{{App: "Google Chrome", Title: "Terminal tutorial"}, {App: "Notes", Title: "code"}, {App: "Safari"}, {App: "Mail"}, {App: "ApplicationFrameHost", Title: "Calculator"}, {App: "WhatsApp"}} {
+		if Commands(w) {
+			t.Errorf("Commands(%q %q) = true", w.App, w.Title)
+		}
+	}
+}
+
+func TestWrap(t *testing.T) {
+	if got := wrap("one two three\n\nfour", 8, 9); !slices.Equal(got, []string{"one two", "three", "four"}) {
+		t.Errorf("wrap %q", got)
+	}
+	if got := wrap("漢字漢字漢字", 8, 9); !slices.Equal(got, []string{"漢字漢字", "漢字"}) {
+		t.Errorf("wrap wide %q", got)
+	}
+	if got := wrap(strings.Repeat("ü", 25), 10, 2); !slices.Equal(got, []string{strings.Repeat("ü", 10), strings.Repeat("ü", 10) + " …"}) {
+		t.Errorf("wrap %q", got)
 	}
 }
 
@@ -251,83 +366,156 @@ func TestKeyName(t *testing.T) {
 	}
 }
 
+// client talks to a Server as Claude Code does: its requests go in one by
+// one, and stdin stays open.
+type client struct {
+	t   *testing.T
+	in  *io.PipeWriter
+	out *bufio.Scanner
+	end chan error
+}
+
+func serve(t *testing.T, s *Server) *client {
+	t.Helper()
+	ir, iw := io.Pipe()
+	or, ow := io.Pipe()
+	c := &client{t: t, in: iw, out: bufio.NewScanner(or), end: make(chan error, 1)}
+	c.out.Buffer(nil, 8<<20)
+	go func() {
+		c.end <- s.Serve(context.Background(), "v1", ir, ow)
+		ow.Close()
+	}()
+	t.Cleanup(func() { iw.Close(); or.Close() })
+	return c
+}
+
+func (c *client) say(line string) {
+	c.t.Helper()
+	if _, err := io.WriteString(c.in, line+"\n"); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+func (c *client) hear() map[string]any {
+	c.t.Helper()
+	if !c.out.Scan() {
+		c.t.Fatal("no answer")
+	}
+	var m map[string]any
+	if err := json.Unmarshal(c.out.Bytes(), &m); err != nil {
+		c.t.Fatalf("%q: %v", c.out.Text(), err)
+	}
+	return m
+}
+
 func TestMCPProtocol(t *testing.T) {
 	f := newFake()
-	s := server(t, f)
-	in := strings.Join([]string{
-		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`,
-		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
-		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"send_message","arguments":{"agent":"%2","message":"hello"}}}`,
-		`{"jsonrpc":"2.0","id":4,"method":"nope"}`,
-		`not json`,
-	}, "\n")
-	var out bytes.Buffer
-	if err := s.Serve(context.Background(), "v1", strings.NewReader(in), &out); err != nil {
-		t.Fatal(err)
-	}
-	var replies []map[string]any
-	for _, l := range strings.Split(strings.TrimSpace(out.String()), "\n") {
-		var m map[string]any
-		if err := json.Unmarshal([]byte(l), &m); err != nil {
-			t.Fatalf("%q: %v", l, err)
-		}
-		replies = append(replies, m)
-	}
-	if len(replies) != 5 {
-		t.Fatalf("replies: %s", out.String())
-	}
-	if v := replies[0]["result"].(map[string]any)["protocolVersion"]; v != "2025-03-26" {
+	c := serve(t, server(f))
+	c.say(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`)
+	if v := c.hear()["result"].(map[string]any)["protocolVersion"]; v != "2025-03-26" {
 		t.Errorf("version %v", v)
 	}
+	c.say(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+	c.say(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
 	var names []string
-	for _, tl := range replies[1]["result"].(map[string]any)["tools"].([]any) {
-		names = append(names, tl.(map[string]any)["name"].(string))
+	for _, tl := range c.hear()["result"].(map[string]any)["tools"].([]any) {
+		tool := tl.(map[string]any)
+		names = append(names, tool["name"].(string))
+		req, _ := tool["inputSchema"].(map[string]any)["required"].([]any)
+		if n := tool["name"]; (n == "click" || n == "type" || n == "key") != slices.Contains(req, any("final")) {
+			t.Errorf("%v requires %v", n, req)
+		}
 	}
-	if want := []string{"list_agents", "read_agent", "show_agent", ActSend, ActKeys, ActNew, ActClose, ActEnv}; !slices.Equal(names, want) {
+	if want := []string{"list_agents", "read_agent", "show_agent", ActSend, ActKeys, ActNew, ActClose, ActEnv, "choose_window", "screenshot", "click", "type", "key", "scroll"}; !slices.Equal(names, want) {
 		t.Errorf("tools %v, want %v", names, want)
 	}
-	if r := replies[2]["result"].(map[string]any); r["isError"] != false {
+	for _, a := range allowed {
+		if !slices.Contains(names, a) {
+			t.Errorf("allowed %s is no tool", a)
+		}
+	}
+	c.say(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"send_message","arguments":{"agent":"%2 codex (api)","message":"hello"}}}`)
+	if r := c.hear()["result"].(map[string]any); r["isError"] != false {
 		t.Errorf("call: %v", r)
 	}
-	if replies[3]["error"] == nil || replies[4]["error"] == nil {
-		t.Errorf("unknown method and bad JSON: %v %v", replies[3], replies[4])
+	c.say(`{"jsonrpc":"2.0","id":4,"method":"nope"}`)
+	if c.hear()["error"] == nil {
+		t.Error("an unknown method")
 	}
-	if steps, _ := ReadPlan(s.Plan); len(steps) != 1 || steps[0].Text != "hello" {
-		t.Errorf("plan %v", steps)
+	c.say(`not json`)
+	if c.hear()["error"] == nil {
+		t.Error("bad JSON")
+	}
+	if !slices.Equal(f.did, []string{"send %2 hello"}) {
+		t.Errorf("did %v", f.did)
+	}
+	c.in.Close()
+	if err := <-c.end; err != nil {
+		t.Error(err)
 	}
 }
 
-func TestArgvIsLockedDown(t *testing.T) {
-	a := Argv(Spec{Bin: "claude", MCPConfig: "/h/commander/plan-1.mcp.json", SessionID: "u-1", Model: "sonnet"})
-	s := strings.Join(a, "\x00")
+// TestCancel: a call the user stops, and those waiting when Claude goes, do
+// nothing; the requests are read while a call waits.
+func TestCancel(t *testing.T) {
+	f := newFake()
+	open := make(chan struct{}, 4)
+	f.answer = func(ctx context.Context, _ Question) (int, error) {
+		open <- struct{}{}
+		<-ctx.Done()
+		return 0, nil // a yes that comes too late
+	}
+	c := serve(t, server(f))
+	call := `{"jsonrpc":"2.0","id":%,"method":"tools/call","params":{"name":"close_agent","arguments":{"agent":"%3 Reviewer · claude (web)"}}}`
+	c.say(strings.Replace(call, "%", "1", 1))
+	<-open
+	c.say(`{"jsonrpc":"2.0","id":2,"method":"ping"}`)
+	if r := c.hear(); r["id"] != 2.0 {
+		t.Errorf("while a call waits: %v", r)
+	}
+	c.say(strings.Replace(call, "%", "3", 1)) // waits its turn, stopped there
+	c.say(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":3}}`)
+	c.say(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}`)
+	c.say(strings.Replace(call, "%", "4", 1))
+	<-open // 3 was never asked: this is 4
+	c.in.Close()
+	if err := <-c.end; err != nil {
+		t.Error(err)
+	}
+	if len(f.did) != 0 || len(f.asked) != 2 {
+		t.Errorf("did %v, asked %d times", f.did, len(f.asked))
+	}
+}
+
+// TestArgsAreLockedDown: no built-in tool, no other server, the manual mode
+// whatever the user's settings, and no acting tool without a question.
+func TestArgsAreLockedDown(t *testing.T) {
+	a := Args(Spec{Settings: "/h/s.json", MCPConfig: "/h/mcp.json", SessionID: "u-1", Model: "sonnet"})
+	s := strings.Join(slices.DeleteFunc(slices.Clone(a), func(x string) bool { return x == Prompt }), "\x00")
 	for _, want := range []string{
-		"claude\x00-p\x00--output-format\x00stream-json\x00--verbose",
-		"--tools\x00\x00", "--strict-mcp-config\x00--mcp-config\x00/h/commander/plan-1.mcp.json",
-		"--permission-mode\x00dontAsk", "--allowedTools\x00mcp__imux\x00mcp__imux__*", "--model\x00sonnet", "--session-id\x00u-1",
+		"--settings=/h/s.json", "--tools\x00\x00", "--strict-mcp-config\x00--mcp-config\x00/h/mcp.json", "--permission-mode\x00default\x00", "--model\x00sonnet", "--session-id\x00u-1",
 	} {
 		if !strings.Contains(s, want) {
-			t.Errorf("argv lacks %q: %q", want, a)
+			t.Errorf("args lack %q: %q", want, a)
 		}
 	}
-	for _, bad := range []string{"--dangerously-skip-permissions", "bypassPermissions", "--add-dir", "--resume"} {
+	from, to := slices.Index(a, "--allowedTools"), slices.Index(a, "--append-system-prompt")
+	if want := []string{"mcp__commander__list_agents", "mcp__commander__read_agent", "mcp__commander__show_agent", "mcp__commander__screenshot", "mcp__commander__choose_window", "mcp__commander__close_agent"}; from < 0 || to < from || !slices.Equal(a[from+1:to], want) {
+		t.Errorf("allowed %q", a)
+	}
+	for _, bad := range []string{"--dangerously-skip-permissions", "bypassPermissions", "--add-dir", "--resume", "mcp__commander__*", "mcp__commander\x00"} {
 		if strings.Contains(s, bad) {
-			t.Errorf("argv has %q: %q", bad, a)
+			t.Errorf("args have %q: %q", bad, a)
 		}
 	}
-	if a[len(a)-1] == "" || strings.HasPrefix(a[len(a)-1], "-") && a[len(a)-2] != "--session-id" {
-		t.Errorf("the request must not be in argv: %q", a)
-	}
-	r := Argv(Spec{Bin: "claude", MCPConfig: "m", Resume: "s-1", SessionID: "u-2"})
-	if !slices.Contains(r, "--resume") || slices.Contains(r, "--session-id") || slices.Contains(r, "--model") {
-		t.Errorf("resume argv %q", r)
+	r := Args(Spec{MCPConfig: "m", Resume: "s-1", SessionID: "u-2"})
+	if !slices.Contains(r, "--resume") || slices.Contains(r, "--session-id") || slices.Contains(r, "--model") || !slices.Contains(r, "--strict-mcp-config") {
+		t.Errorf("resume args %q", r)
 	}
 }
 
-func TestMCPConfigAndPlanFiles(t *testing.T) {
-	home(t)
-	plan := filepath.Join(Dir(), "plan-ab12.jsonl")
-	b, err := MCPConfig("/bin/imux", plan, "/dev/pts/3", "")
+func TestMCPConfig(t *testing.T) {
+	b, err := MCPConfig("/bin/imux")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,192 +530,190 @@ func TestMCPConfigAndPlanFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv, ok := c.MCPServers[ServerName]
-	if len(c.MCPServers) != 1 || !ok || srv.Command != "/bin/imux" || !slices.Equal(srv.Args, []string{"__commander-mcp", "--plan", plan, "--client", "/dev/pts/3"}) {
+	if len(c.MCPServers) != 1 || !ok || srv.Command != "/bin/imux" || !slices.Equal(srv.Args, []string{"__commander-mcp"}) {
 		t.Errorf("config %s", b)
 	}
-	if MCPFile(plan) != filepath.Join(Dir(), "plan-ab12.mcp.json") {
-		t.Errorf("MCPFile %s", MCPFile(plan))
-	}
-	if !IsPlanFile(plan) {
-		t.Errorf("IsPlanFile(%s) = false", plan)
-	}
-	for _, bad := range []string{
-		"", "plan-1.jsonl", filepath.Join(Dir(), "x.jsonl"), filepath.Join(Dir(), "plan-1.json"),
-		filepath.Join(Dir(), "..", "plan-1.jsonl"), filepath.Join(t.TempDir(), "plan-1.jsonl"), filepath.Join(Dir(), "sub", "plan-1.jsonl"),
-	} {
-		if IsPlanFile(bad) {
-			t.Errorf("IsPlanFile(%s) = true", bad)
-		}
-	}
 }
 
-func TestSessionResumesFor15Minutes(t *testing.T) {
-	home(t)
-	now := time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC)
-	if s := LastSession(now); s != "" {
-		t.Errorf("no file: %q", s)
-	}
-	if err := SaveSession("s-1", now); err != nil {
+// windows makes a fake desktop with ws for s, and gives its actions.
+func windows(t *testing.T, s *Server, ws string) *desktop.Fake {
+	t.Helper()
+	d := &desktop.Fake{Dir: t.TempDir()}
+	if err := os.WriteFile(filepath.Join(d.Dir, "windows.json"), []byte(ws), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if s := LastSession(now.Add(14 * time.Minute)); s != "s-1" {
-		t.Errorf("after 14m: %q", s)
-	}
-	if s := LastSession(now.Add(16 * time.Minute)); s != "" {
-		t.Errorf("after 16m: %q", s)
-	}
-	if err := SaveSession("", now); err != nil || LastSession(now) != "" {
-		t.Errorf("forget: %v", err)
-	}
-	if err := SaveSession("", now); err != nil {
-		t.Errorf("forget twice: %v", err)
+	s.Open = func(context.Context) (desktop.Desktop, error) { return d, nil }
+	return d
+}
+
+const twoWindows = `[{"id":"9","app":"Terminal","title":"imux","x":0,"y":0,"w":800,"h":600},{"id":"5","app":"chrome","title":"Mail","x":100,"y":50,"w":2560,"h":1440},{"id":"6","app":"Code","title":"x.go","x":0,"y":0,"w":900,"h":600},{"id":"3","app":"1Password","title":"Vault","x":0,"y":0,"w":800,"h":600}]`
+
+// pickThen answers the window box with n and the rest with then.
+func pickThen(n int, then func(context.Context, Question) (int, error)) func(context.Context, Question) (int, error) {
+	return func(ctx context.Context, q Question) (int, error) {
+		if strings.HasPrefix(q.Title, "🖥️") {
+			return n, nil
+		}
+		if then == nil {
+			return -1, nil
+		}
+		return then(ctx, q)
 	}
 }
 
-func TestExecute(t *testing.T) {
+// TestChooseWindow: the user picks it in i-mux's box, without the terminal
+// and password managers; Claude is told that window's title only.
+func TestChooseWindow(t *testing.T) {
+	i18n.SetLocale("en")
+	ctx := context.Background()
 	f := newFake()
-	f.fail["close %3"] = errors.New("boom")
-	plan := []Action{
-		{Kind: ActKeys, Pane: "%1", CLI: "claude", Keys: []string{"1", "Enter"}},
-		{Kind: ActSend, Pane: "%2", CLI: "claude", Text: "hi"}, // %2 runs codex now
-		{Kind: ActSend, Pane: "%9", CLI: "codex", Text: "hi"},  // gone
-		{Kind: ActClose, Pane: "%3", CLI: "claude"},
-		{Kind: ActNew, Pane: "%2", CLI: "gemini", Env: "glm", Text: "go"},
-		{Kind: ActEnv, Pane: "%2", CLI: "codex", Env: "glm"},
-		{Kind: ActKeys, Pane: "%1", CLI: "claude", Keys: []string{"C-c"}}, // edited plan file
-		{Kind: ActSend, Pane: "%4", CLI: "gemini", Text: "hi"},            // exited
-	}
-	var steps int
-	res := Execute(context.Background(), f, plan, func(Result) { steps++ })
-	if steps != len(plan) || len(res) != len(plan) {
-		t.Fatalf("%d steps told, %d results", steps, len(res))
-	}
-	wantErr := []bool{false, true, true, true, false, false, true, true}
-	for i, r := range res {
-		if (r.Err != nil) != wantErr[i] {
-			t.Errorf("step %d: %v", i+1, r.Err)
+	s := server(f)
+	windows(t, s, twoWindows)
+	for _, tool := range []string{"screenshot", "click", "type", "key", "scroll"} {
+		if a := s.Call(ctx, tool, map[string]any{"what": "x"}); !a.Err || !strings.Contains(a.Text, "choose_window") {
+			t.Errorf("%s before a window: %q", tool, a.Text)
 		}
 	}
-	if !errors.Is(res[1].Err, ErrGone) || !errors.Is(res[2].Err, ErrGone) || !errors.Is(res[7].Err, ErrGone) {
-		t.Errorf("gone agents: %v %v %v", res[1].Err, res[2].Err, res[7].Err)
+	a := s.Call(ctx, "choose_window", map[string]any{"why": "read your mail"})
+	if !a.Err || strings.Contains(a.Text, "Mail") || strings.Contains(a.Text, "x.go") || s.work != nil {
+		t.Errorf("no window picked: %q", a.Text)
 	}
-	want := []string{"keys %1 1,Enter", "close %3", "new %2 gemini glm go", "env %2 glm"}
-	if !slices.Equal(f.did, want) {
-		t.Errorf("did %q, want %q", f.did, want)
+	if q := f.asked[0]; !slices.Equal(q.Choices, []string{"chrome — Mail", "Code — x.go"}) || !slices.Equal(q.Text, []string{"read your mail"}) || q.No == "" {
+		t.Errorf("the box %+v", q)
+	}
+	f.answer = pickThen(0, nil)
+	if a = s.Call(ctx, "choose_window", map[string]any{"why": "x"}); a.Err || !strings.Contains(a.Text, `"chrome — Mail"`) || strings.Contains(a.Text, "x.go") {
+		t.Errorf("picked: %q", a.Text)
+	}
+	if a = s.Call(ctx, "screenshot", nil); a.Err || len(a.PNG) == 0 || s.work.Home != "9" {
+		t.Errorf("screenshot: %q home %q", a.Text, s.work.Home)
+	}
+
+	// More windows than a page: the last choice goes on, and around.
+	var many []string
+	for i := range pickPage + 2 {
+		many = append(many, `{"id":"w`+string(rune('a'+i))+`","app":"app","title":"`+string(rune('a'+i))+`","x":0,"y":0,"w":800,"h":600}`)
+	}
+	f = newFake()
+	s = server(f)
+	windows(t, s, "["+strings.Join(many, ",")+"]")
+	n := 0
+	f.answer = func(_ context.Context, q Question) (int, error) {
+		if n++; n < 3 {
+			return len(q.Choices) - 1, nil
+		}
+		return 1, nil
+	}
+	if a = s.Call(ctx, "choose_window", nil); a.Err || !strings.Contains(a.Text, `"app — b"`) || len(f.asked) != 3 || len(f.asked[1].Choices) != 3 {
+		t.Errorf("pages: %q, asked %d", a.Text, len(f.asked))
+	}
+	// The terminal itself, not known to be one: refused once it is picked.
+	f.answer = pickThen(0, nil)
+	if a = s.Call(ctx, "choose_window", nil); !a.Err || !strings.Contains(a.Text, "terminal") {
+		t.Errorf("the terminal: %q", a.Text)
+	}
+	s.Open = func(context.Context) (desktop.Desktop, error) { return nil, errors.New("no desktop") }
+	s.desk = nil
+	if a = s.Call(ctx, "choose_window", nil); !a.Err || a.Text != "no desktop" {
+		t.Errorf("no desktop: %q", a.Text)
 	}
 }
 
-func screen(m *Model, w, h int) string { return auto.Clean(strings.Join(m.Render(w, h), "\n")) }
-
-func TestBar(t *testing.T) {
+// TestAsksAboutSteps: what i-mux asks in every mode, a no or nobody there
+// being nothing done.
+func TestAsksAboutSteps(t *testing.T) {
 	i18n.SetLocale("en")
-	m := NewModel("", "")
-	for _, k := range []string{"h", "i"} {
-		m.Key(k)
-	}
-	m.Paste(" there\nnow")
-	if m.Request() != "hi there now" {
-		t.Errorf("request %q", m.Request())
-	}
-	if c := m.Key("enter"); c != cmdAsk {
-		t.Fatalf("enter = %v", c)
-	}
-	m.started(map[string]string{"%2": "codex (api)"})
-	if m.phase != phRun || m.Request() != "" {
-		t.Fatalf("phase %v", m.phase)
-	}
-	m.Paste("ignored")
-	if m.Request() != "" {
-		t.Error("typing while it runs")
-	}
-	stream := `{"type":"system","subtype":"init","session_id":"s-9","model":"m"}
-{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__imux__read_agent","input":{"agent":"%2"}}]}}
-{"type":"assistant","message":{"content":[{"type":"text","text":"codex is idle; I'll ask it to run the tests."}]}}
-{"type":"result","subtype":"success","result":"ok","session_id":"s-9"}
-`
-	m.feed([]byte(stream[:40]))
-	m.feed([]byte(stream[40:]))
-	plan := []Action{{Kind: ActSend, Pane: "%2", Who: "codex (api)", CLI: "codex", Text: "run the tests"}}
-	m.finished(plan, false, "")
-	if m.phase != phPlan || m.session != "s-9" {
-		t.Fatalf("phase %v session %q", m.phase, m.session)
-	}
-	sc := screen(m, 80, 12)
-	for _, want := range []string{"› hi there now", "👀 read codex (api)", "codex is idle", "The plan (1 step(s)):", `1. → codex (api): "run the tests"`, "Enter does these 1 step(s)"} {
-		if !strings.Contains(sc, want) {
-			t.Errorf("screen lacks %q:\n%s", want, sc)
-		}
-	}
-	if c := m.Key("x"); c != cmdNone || m.phase != phPlan {
-		t.Error("another key changed the plan")
-	}
-	if c := m.Key("enter"); c != cmdDo {
-		t.Fatalf("enter on the plan = %v", c)
-	}
-	m.doing()
-	m.did(Result{Action: plan[0]})
-	m.did(Result{Action: plan[0], Err: ErrGone})
-	m.done()
-	sc = screen(m, 80, 12)
-	if !strings.Contains(sc, `✓ → codex (api): "run the tests"`) || !strings.Contains(sc, "✗ → codex (api)") || m.phase != phAsk {
-		t.Errorf("after doing:\n%s", sc)
-	}
-	if !strings.Contains(sc, "continuing the conversation") {
-		t.Errorf("no continuing note:\n%s", sc)
-	}
-
-	// Esc drops a plan; Esc stops a run, whose plan is dropped too.
-	m.Paste("again")
-	m.Key("enter")
-	m.started(nil)
-	m.finished(plan, false, "")
-	if m.Key("esc"); m.phase != phAsk || m.plan != nil {
-		t.Error("Esc kept the plan")
-	}
-	m.Paste("again")
-	m.Key("enter")
-	m.started(nil)
-	if c := m.Key("esc"); c != cmdStop {
-		t.Errorf("Esc while running = %v", c)
-	}
-	m.finished(plan, true, "")
-	if m.phase != phAsk || m.plan != nil || !strings.Contains(screen(m, 80, 12), "Stopped: nothing was done.") {
-		t.Errorf("stopped run kept a plan: %v", m.plan)
-	}
-	if c := m.Key("esc"); c != cmdQuit {
-		t.Errorf("Esc while asking = %v", c)
-	}
-	if c := m.Key("ctrl-n"); c != cmdNew || m.session != "" {
-		t.Error("Ctrl+N kept the conversation")
-	}
-}
-
-func TestBarFailures(t *testing.T) {
-	i18n.SetLocale("en")
-	m := NewModel("", "The Commander needs Claude Code")
-	m.Paste("hi")
-	if c := m.Key("enter"); c != cmdNone {
-		t.Error("asked without Claude")
-	}
-	if !strings.Contains(screen(m, 60, 10), "needs Claude Code") {
-		t.Error("no word about Claude")
-	}
-	m = NewModel("s-old", "")
-	m.Paste("hi")
-	m.Key("enter")
-	m.started(nil)
-	m.feed([]byte("Error: No conversation found with session ID: s-old\n"))
-	m.finished(nil, false, "exit status 1")
-	sc := screen(m, 80, 12)
-	if m.session != "" || !strings.Contains(sc, "No conversation found") || !strings.Contains(sc, "exit status 1") {
-		t.Errorf("session %q:\n%s", m.session, sc)
-	}
-	// Every row fits, however small the popup.
-	for _, w := range []int{20, 40, 120} {
-		for _, l := range m.Render(w, 6) {
-			if n := len([]rune(auto.Clean(l))); n > w+2 {
-				t.Errorf("w %d: line %q too wide", w, l)
+	ctx := context.Background()
+	const chrome, code = 0, 1
+	for _, c := range []struct {
+		win  int
+		tool string
+		args map[string]any
+		asks bool
+		did  string
+	}{
+		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox", "final": false}, false, "click"},
+		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox", "final": true}, true, "click"},
+		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox"}, true, "click"}, // it does not say
+		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox", "final": "false"}, true, "click"},
+		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "the Send button", "final": false}, true, "click"},
+		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Gönder", "final": false}, true, "click"},
+		{chrome, "type", map[string]any{"text": "delete it", "what": "the search box", "final": false}, false, "type"},
+		{chrome, "key", map[string]any{"key": "enter", "what": "the search box", "final": false}, false, "key enter"},
+		{chrome, "key", map[string]any{"key": "delete", "what": "the mail", "final": false}, true, "key delete"},
+		{chrome, "key", map[string]any{"key": "cmd+backspace", "what": "the file", "final": false}, true, "key cmd+backspace"},
+		{chrome, "scroll", map[string]any{"x": 1.0, "y": 1.0, "what": "sent mail", "direction": "down"}, false, "scroll"},
+		{code, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox", "final": false}, true, "click"},
+		{code, "scroll", map[string]any{"x": 1.0, "y": 1.0, "what": "list", "direction": "down"}, true, "scroll"},
+	} {
+		for _, manual := range []bool{false, true} {
+			for _, ok := range []bool{false, true} {
+				f := newFake()
+				f.manual = manual
+				f.answer = pickThen(c.win, nil)
+				if ok {
+					f.answer = pickThen(c.win, yes)
+				}
+				s := server(f)
+				d := windows(t, s, twoWindows)
+				if a := s.Call(ctx, "choose_window", nil); a.Err {
+					t.Fatal(a.Text)
+				}
+				s.Call(ctx, "screenshot", nil)
+				clearActions(d)
+				f.asked = nil
+				a := s.Call(ctx, c.tool, c.args)
+				if (len(f.asked) == 1) != c.asks {
+					t.Errorf("%s %v manual %v: asked %v", c.tool, c.args, manual, f.asked)
+				}
+				if c.asks && len(f.asked) == 1 {
+					if what, _ := c.args["what"].(string); !strings.Contains(strings.Join(f.asked[0].Text, "\n"), what) || len(f.asked[0].Text) < 3 {
+						t.Errorf("%s: the box says %q", c.tool, f.asked[0].Text)
+					}
+				}
+				if done := strings.Contains(did(d), "\n"+c.did); done != (ok || !c.asks) || a.Err == done {
+					t.Errorf("%s %v manual %v yes %v: %q did\n%s", c.tool, c.args, manual, ok, a.Text, did(d))
+				}
 			}
 		}
+	}
+}
+
+// TestAutoPause: in auto mode a step nobody was asked about waits, and Esc
+// stops it there; the manual mode does not wait, nor a step just asked
+// about. After MaxSteps i-mux asks whether to go on.
+func TestAutoPause(t *testing.T) {
+	i18n.SetLocale("en")
+	f := newFake()
+	f.answer = pickThen(0, yes)
+	s := server(f)
+	d := windows(t, s, twoWindows)
+	bg := context.Background()
+	s.Call(bg, "choose_window", nil)
+	s.Pause = time.Hour
+	step := func(what string) Answer {
+		ctx, cancel := context.WithTimeout(bg, 100*time.Millisecond)
+		defer cancel()
+		return s.Call(ctx, "type", map[string]any{"text": "x", "what": what, "final": false})
+	}
+	if a := step("the search box"); !a.Err || strings.Contains(did(d), "type") {
+		t.Errorf("a step stopped in its pause: %q\n%s", a.Text, did(d))
+	}
+	s.Pause = 30 * time.Millisecond
+	at := time.Now()
+	if a := s.Call(bg, "type", map[string]any{"text": "x", "what": "box", "final": false}); a.Err || time.Since(at) < s.Pause {
+		t.Errorf("auto: %q after %v", a.Text, time.Since(at))
+	}
+	s.Pause = time.Hour
+	if a := s.Call(bg, "type", map[string]any{"text": "x", "what": "the Send button", "final": false}); a.Err {
+		t.Errorf("asked about: %q", a.Text)
+	}
+	f.manual = true
+	if a := s.Call(bg, "type", map[string]any{"text": "x", "what": "box", "final": false}); a.Err {
+		t.Errorf("manual: %q", a.Text)
+	}
+	f.asked, s.work.steps = nil, MaxSteps
+	if a := s.Call(bg, "type", map[string]any{"text": "x", "what": "box", "final": false}); a.Err || len(f.asked) != 1 || !strings.Contains(strings.Join(f.asked[0].Text, " "), "50 steps") || s.work.steps != 1 {
+		t.Errorf("after the most steps: %q, asked %v, steps %d", a.Text, f.asked, s.work.steps)
 	}
 }

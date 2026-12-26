@@ -232,8 +232,8 @@ type Workspace struct {
 	Sidebar          bool   `toml:"sidebar"`
 	SidebarWidth     int    `toml:"sidebar_width"`
 	SidebarKey       string `toml:"sidebar_key_prefix"`
-	// CommanderKey is the prefix key that opens the Commander (D220); ""
-	// for none.
+	// CommanderKey is the prefix key that goes to the Commander, or opens
+	// it (D224); "" for none.
 	CommanderKey  string `toml:"commander_key_prefix"`
 	SplitRightKey string `toml:"split_right_key_prefix"`
 	SplitDownKey  string `toml:"split_down_key_prefix"`

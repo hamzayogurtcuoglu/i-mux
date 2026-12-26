@@ -193,9 +193,8 @@ sidebar           = true
 sidebar_width     = 45
 # prefix + key shows or hides the sidebar.
 sidebar_key_prefix = "b"
-# prefix + key opens the Commander (D220): say what you want done with your
-# agents; it looks at them and plans it, and does it when you press Enter.
-# "" for none.
+# prefix + key goes to the Commander (D224), the agent that directs your
+# other agents and your computer for you, or asks where it opens; "" for none.
 commander_key_prefix = "Space"
 # prefix + key splits the active pane (asks which agent to start).
 split_right_key_prefix = "v"

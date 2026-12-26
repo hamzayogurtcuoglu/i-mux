@@ -356,6 +356,7 @@ func runTab(e *Env, args []string) error {
 	paneF := fs.String("pane", "", "a pane of the project (default: this pane)")
 	clientF := fs.String("client", "", "client for messages")
 	envF := fs.String("env", "", "start it with this environment (imux env ls)")
+	commanderF := fs.Bool("commander", false, "open it as the Commander (claude only)")
 	behindF := fs.Bool("behind", false, "open it behind the current tab, which stays shown (the phone's +)")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
@@ -374,6 +375,9 @@ func runTab(e *Env, args []string) error {
 		if id, err = parseAgentFlag("agent", pos[0]); err != nil {
 			return err
 		}
+	}
+	if *commanderF && !workspace.CanCommand(id) {
+		return &UsageError{Msg: i18n.T("cli.usage", "tab claude [--env <name>] --commander")}
 	}
 	pane, err := targetPane(*paneF)
 	if err != nil {
@@ -406,7 +410,12 @@ func runTab(e *Env, args []string) error {
 		w.Message(ctx, *clientF, p.ID, err.Error())
 		return err
 	}
-	np, err := w.NewWindow(ctx, p.ID, id, p.CWD, env, *behindF)
+	var np string
+	if *commanderF {
+		np, err = w.NewCommanderWindow(ctx, p, id, env, *behindF)
+	} else {
+		np, err = w.NewWindow(ctx, p.ID, id, p.CWD, env, *behindF)
+	}
 	if err != nil {
 		w.Message(ctx, *clientF, p.ID, err.Error())
 		return err

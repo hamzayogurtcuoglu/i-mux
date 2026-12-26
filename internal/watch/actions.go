@@ -103,7 +103,11 @@ func (a *Actor) OnEvent(ctx context.Context, ev Event, clients []Client) bool {
 		a.logf("pane %s %s: every other agent is limited; notified", ev.Pane, ev.Agent)
 		return true
 	}
-	switch w.Cfg.OnLimit {
+	onLimit := w.Cfg.OnLimit
+	if ev.Commander {
+		onLimit = "off" // told only: it is not replaced (D224)
+	}
+	switch onLimit {
 	case "auto":
 		to := targets[0]
 		spawn := a.Spawn

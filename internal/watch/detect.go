@@ -38,6 +38,9 @@ type PaneRow struct {
 	// Env is the environment the pane runs with (@imux_env, D84): with the
 	// agent, the account a limit is recorded for (D214).
 	Env string
+	// Commander is the Commander's pane (D224): its questions are the
+	// user's alone, and nothing takes its place.
+	Commander bool
 }
 
 // Client is one attached client.
@@ -57,6 +60,7 @@ type Event struct {
 	Session   string
 	Env       string // the pane's environment: the limit is that account's (D214)
 	At        time.Time
+	Commander bool // the Commander's pane: no other agent takes its place (D224)
 }
 
 // Key is the account the event's limit is recorded for (D214).
@@ -109,7 +113,7 @@ type Detector struct {
 }
 
 const (
-	listFormat   = "#{pane_id}\t#{@imux_agent}\t#{@imux_start}\t#{pane_dead}\t#{pane_height}\t#{session_name}\t#{pane_dead_status}#{pane_dead_signal}\t#{pane_width}\t#{@imux_hook}\t#{@imux_hook_at}\t#{@imux_approved}\t#{@imux_env}"
+	listFormat   = "#{pane_id}\t#{@imux_agent}\t#{@imux_start}\t#{pane_dead}\t#{pane_height}\t#{session_name}\t#{pane_dead_status}#{pane_dead_signal}\t#{pane_width}\t#{@imux_hook}\t#{@imux_hook_at}\t#{@imux_approved}\t#{@imux_env}\t#{@imux_commander}"
 	clientFormat = "#{client_name}\t#{client_control_mode}\t#{client_session}\t#{client_activity}"
 )
 
@@ -151,8 +155,8 @@ func (d *Detector) Tick(ctx context.Context) (bool, error) {
 	var panes, agents []PaneRow
 	nudge := false
 	nudges := map[string]int{}
-	for _, r := range engine.Rows(sec["panes"], 12) {
-		p := PaneRow{ID: r[0], Agent: session.AgentID(r[1]), Dead: r[3] == "1", Session: r[5], Hook: r[8], Env: r[11]}
+	for _, r := range engine.Rows(sec["panes"], 13) {
+		p := PaneRow{ID: r[0], Agent: session.AgentID(r[1]), Dead: r[3] == "1", Session: r[5], Hook: r[8], Env: r[11], Commander: strings.TrimSpace(r[12]) == "1"}
 		if ms, err := strconv.ParseInt(r[9], 10, 64); err == nil && ms > 0 {
 			p.HookAt = time.UnixMilli(ms)
 		}
@@ -375,7 +379,7 @@ func (d *Detector) scan(ctx context.Context, p PaneRow, screen string, clients [
 			continue
 		}
 		d.logf("pane %s %s: %s", p.ID, p.Agent, pat.ID)
-		ev := Event{Pane: p.ID, Agent: p.Agent, Severity: pat.Severity, Text: line, PatternID: pat.ID, Session: p.Session, Env: p.Env, At: now}
+		ev := Event{Pane: p.ID, Agent: p.Agent, Severity: pat.Severity, Text: line, PatternID: pat.ID, Session: p.Session, Env: p.Env, At: now, Commander: p.Commander}
 		if d.OnEvent != nil && d.OnEvent(ctx, ev, clients) {
 			d.cooldown[p.ID] = now.Add(d.Cfg.Cooldown.Duration)
 		}

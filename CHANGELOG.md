@@ -6,6 +6,27 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Open an agent as the Commander: the menu that asks where Claude Code opens has a row
+  **🎙️ As the Commander: off / on**. On, the pane is the Commander: it directs your other agents
+  and works in a window of your computer, and can do nothing else. Left off, Claude Code opens as
+  always. It is a pane like the others, marked 🎙️ in the sidebar, on its label and on the phone; a
+  restart or a resume keeps it the Commander.
+- The Commander has a Manual and an Auto mode, Claude Code's own (Shift+Tab). In Manual every step
+  is asked; in Auto it goes on by itself, and i-mux still asks before it closes an agent, answers
+  another agent's question, sends, buys, deletes or installs something, or works in a window that
+  can run commands.
+
+### Changed
+
+- `prefix Space` goes to the open Commander, or opens the menu that asks where it opens.
+
+### Removed
+
+- The Commander's bar at the bottom of the window, with its plan and its Computer mode: the
+  Commander's pane does both.
+
 ## [0.119.2] - 2026-12-26
 
 ### Fixed

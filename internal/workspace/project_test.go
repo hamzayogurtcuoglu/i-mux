@@ -42,7 +42,7 @@ func TestNewAgentAndPlaceMenus(t *testing.T) {
 		!strings.Contains(last.Cmd, "-I http://localhost:3000") || !strings.Contains(unslot(last.Cmd), "web open --from-option") {
 		t.Errorf("new agent menu ends with %+v", last)
 	}
-	m = w.PlaceMenu(p, "", "codex", "")
+	m = w.PlaceMenu(p, "", "codex", "", false)
 	if m.Title != "Codex: open where?" {
 		t.Errorf("title %q", m.Title)
 	}
@@ -81,13 +81,13 @@ func TestMenusOfferEnvironments(t *testing.T) {
 		}
 		return b.String()
 	}
-	if m := w.PlaceMenu(p, "", "claude", ""); strings.Contains(names(m), "🔑") {
+	if m := w.PlaceMenu(p, "", "claude", "", false); strings.Contains(names(m), "🔑") {
 		t.Fatalf("no environments, yet:\n%s", names(m))
 	}
 	writeEnv(t, "glm", "TOKEN=x\n")
 	writeEnv(t, "proxy", "HTTPS_PROXY=http://proxy.test:8080\n")
 
-	m := w.PlaceMenu(p, "c1", "claude", "")
+	m := w.PlaceMenu(p, "c1", "claude", "", false)
 	n := len(m.Items)
 	if it := m.Items[n-2]; it.Name != "🔑 With glm…" || it.Key != "1" || !strings.Contains(it.Cmd, "__menu --place claude --env glm --pane %3 --client c1") {
 		t.Errorf("glm: %+v", it)
@@ -99,7 +99,7 @@ func TestMenusOfferEnvironments(t *testing.T) {
 		t.Errorf("right, without an environment: %q", c)
 	}
 
-	m = w.PlaceMenu(p, "c1", "claude", "glm")
+	m = w.PlaceMenu(p, "c1", "claude", "glm", false)
 	if m.Title != "Claude · 🔑 glm: open where?" || strings.Contains(names(m), "With glm") || !strings.Contains(names(m), "🔑 Without glm…") {
 		t.Errorf("for glm: %q\n%s", m.Title, names(m))
 	}
@@ -113,7 +113,7 @@ func TestMenusOfferEnvironments(t *testing.T) {
 			t.Errorf("%s: %q, want %q", key, c, want)
 		}
 	}
-	if c := cmdOf(w.PlaceMenu(p, "", ShellAgent, "glm"), "d"); !strings.Contains(c, "split shell -v --env glm --pane %3") {
+	if c := cmdOf(w.PlaceMenu(p, "", ShellAgent, "glm", false), "d"); !strings.Contains(c, "split shell -v --env glm --pane %3") {
 		t.Errorf("a terminal with glm: %q", c)
 	}
 
