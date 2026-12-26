@@ -1043,6 +1043,17 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M197: Computer mode lists every open window (added 2026-12-26, at the owner's report)
+
+The owner: "only Notes shows; I want to see everything that is open". D223.
+
+- [ ] **T197.1 Minimized windows and those on another desktop, listed and worked in** · M · D223
+  - AC: macOS, Windows and X11 list windows that are not on screen after those that are, marked
+    so, without helper windows; a picture the system cannot take where the window is is taken
+    with it in front, and the terminal comes back; bringing one to the front restores it and
+    goes to its desktop. Tests: the order and the mark, the filter, the picture's way round,
+    the front window under a full-screen app's toolbar.
+
 ## M196: A long message from the phone is pasted, never lost (added 2026-12-26, at the owner's report)
 
 The owner: "the phone has a character limit, I could not send a long message". D222.
