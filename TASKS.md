@@ -1043,6 +1043,21 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M198: Computer mode's Auto switch (added 2026-12-27, at the owner's request)
+
+The owner: "approving every step, let us have it automatic too, a manual and an auto mode". D224.
+
+- [ ] **T198.1 Manual and Auto in the bar** · M · D224
+  - AC: the title shows the mode; Shift+Tab and a click change it, `a` at a waiting step does it
+    and turns Auto on; Manual at each opening and each window chosen. In Auto a step is shown,
+    waits 1.5 s and is done; Esc stops, n refuses, Enter does it at once. Tests: the switch, the
+    pause, each key in it; e2e: a request of two steps done without Enter, one stopped by Esc.
+- [ ] **T198.2 What still waits for Enter** · S · D224
+  - AC: a step marked `final`, one whose `what` has a word of the list (English, Turkish), and
+    every step in a window that runs commands or changes the system wait for Enter in Auto; a
+    call without `final` counts as final. Tests: each of the three, the words in both languages;
+    e2e: "the Send button" waits in Auto.
+
 ## M197: Computer mode lists every open window (added 2026-12-26, at the owner's report)
 
 The owner: "only Notes shows; I want to see everything that is open". D223.
