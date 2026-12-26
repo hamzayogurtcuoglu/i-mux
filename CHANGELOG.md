@@ -6,6 +6,15 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.119.1] - 2026-12-26
+
+### Fixed
+
+- The phone took a message of at most 4,000 bytes (about 2,000 Turkish characters) and lost a
+  longer one with only "Not sent". It now takes 16,000 bytes, pastes a long message into the
+  agent as a desktop paste does, says when one is too long, and keeps a message that was not
+  sent in the box.
+
 ## [0.119.0] - 2026-12-26
 
 ### Added
