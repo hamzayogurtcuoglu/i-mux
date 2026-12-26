@@ -244,6 +244,9 @@ type Worker struct {
 	steps int
 	// Settle is how long the window gets to react before its picture.
 	Settle time.Duration
+	// FrontWait is how long the window gets to come to the front: another
+	// desktop slides in first (D223).
+	FrontWait time.Duration
 }
 
 // Check reads a call: the step, or why it is refused.
@@ -319,15 +322,18 @@ func (k *Worker) Check(r GateReq) (Step, error) {
 // chosen window only, then a new picture and the terminal back in front.
 func (k *Worker) Do(ctx context.Context, s Step) (GateAns, []byte) {
 	if s.Look() {
-		return k.shot(ctx, "")
+		if a, img := k.shot(ctx, ""); a.OK {
+			return a, img
+		}
+		// No picture where the window is (another desktop): with it in front.
 	}
 	defer k.home(ctx)
-	if err := k.Desk.Focus(ctx, k.Win.ID); err != nil {
-		return GateAns{Text: "The window could not be brought to the front: " + err.Error() + ". Nothing was done."}, nil
+	if err := k.front(ctx); err != nil {
+		return GateAns{Text: err.Error()}, nil
 	}
-	time.Sleep(k.Settle / 2)
-	if front, err := k.Desk.Front(ctx); err != nil || front != k.Win.ID {
-		return GateAns{Text: "Another window stayed in front of the chosen one: nothing was done."}, nil
+	if s.Look() {
+		time.Sleep(k.Settle)
+		return k.shot(ctx, "")
 	}
 	var x, y int
 	if s.Tool == "click" || s.Tool == "scroll" {
@@ -361,6 +367,22 @@ func (k *Worker) Do(ctx context.Context, s Step) (GateAns, []byte) {
 	k.steps++
 	time.Sleep(k.Settle)
 	return k.shot(ctx, "Done. ")
+}
+
+// front brings the chosen window to the front, or says why nothing was done.
+func (k *Worker) front(ctx context.Context) error {
+	if err := k.Desk.Focus(ctx, k.Win.ID); err != nil {
+		return fmt.Errorf("The window could not be brought to the front: %w. Nothing was done.", err) //nolint:staticcheck // said to Claude as it is
+	}
+	time.Sleep(k.Settle / 2)
+	for end := time.Now().Add(k.FrontWait); ; time.Sleep(100 * time.Millisecond) {
+		if id, err := k.Desk.Front(ctx); err == nil && id == k.Win.ID {
+			return nil
+		}
+		if ctx.Err() != nil || !time.Now().Before(end) {
+			return errors.New("Another window stayed in front of the chosen one: nothing was done.") //nolint:staticcheck // said to Claude as it is
+		}
+	}
 }
 
 func (k *Worker) shot(ctx context.Context, lead string) (GateAns, []byte) {

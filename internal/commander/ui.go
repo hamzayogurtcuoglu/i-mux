@@ -694,7 +694,7 @@ func Run(o Options) error {
 						break
 					}
 					desk = ev.desk
-					worker = &Worker{Desk: desk, Home: ev.home, Settle: 500 * time.Millisecond}
+					worker = &Worker{Desk: desk, Home: ev.home, Settle: 500 * time.Millisecond, FrontWait: 2 * time.Second}
 					m.picking(desktop.Choosable(ev.wins, ev.home))
 				case ev.stepDone:
 					busy = false

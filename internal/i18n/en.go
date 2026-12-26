@@ -827,6 +827,7 @@ var en = map[string]string{
 	"commander.step_scroll_up":         "scroll up in %s (%d)",
 	"commander.computer_title":         "Computer · %s",
 	"commander.pick_title":             "Which window should I work in?",
+	"commander.away":                   "not on screen",
 	"commander.hint_computer":          "Enter asks · Tab: back to your agents · Esc closes",
 	"commander.opening_desktop":        "Opening the desktop…",
 	"commander.pick":                   "↑↓ choose a window · Enter works in it",

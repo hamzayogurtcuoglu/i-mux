@@ -56,31 +56,57 @@ public static class ImuxDesk {
 	[DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
 	[DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
 	[DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
+	[StructLayout(LayoutKind.Sequential)] struct WINDOWPLACEMENT { public int length, flags, showCmd, minX, minY, maxX, maxY; public RECT normal; }
+	[DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT p);
+	[ComImport, Guid("a5cd92ff-29be-454c-8d04-d82879fb3f1b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+	public interface IVirtualDesktopManager {
+		[PreserveSig] int IsWindowOnCurrentVirtualDesktop(IntPtr h, out int on);
+	}
+	static IVirtualDesktopManager desktops;
 
 	static ImuxDesk() { SetProcessDPIAware(); }
 
 	static IntPtr H(string id) { return new IntPtr(long.Parse(id)); }
+	static bool Cloaked(IntPtr h) {
+		int c = 0;
+		DwmGetWindowAttribute(h, 14, out c, 4);
+		return c != 0;
+	}
+	// Elsewhere: a cloaked window is on another virtual desktop, not a
+	// suspended app's (which Windows says is on this one).
+	static bool Elsewhere(IntPtr h) {
+		try {
+			if (desktops == null) desktops = (IVirtualDesktopManager)Activator.CreateInstance(System.Type.GetTypeFromCLSID(new Guid("aa509086-5ca9-4c25-8f95-589d3c07b48a")));
+			int on = 1;
+			return desktops.IsWindowOnCurrentVirtualDesktop(h, out on) == 0 && on == 0;
+		} catch (Exception) { return false; }
+	}
 	static string Flat(string s) { return s.Replace("\t", " ").Replace("\r", " ").Replace("\n", " "); }
 
 	public static string Windows() {
 		var sb = new StringBuilder();
 		EnumWindows(delegate(IntPtr h, IntPtr l) {
 			if (!IsWindowVisible(h) || GetAncestor(h, 2) != h) return true;
-			int cloaked = 0;
-			DwmGetWindowAttribute(h, 14, out cloaked, 4);
-			if (cloaked != 0) return true;
+			bool away = Cloaked(h);
+			if (away && !Elsewhere(h)) return true;
 			int n = GetWindowTextLength(h);
 			if (n == 0) return true;
 			var t = new StringBuilder(n + 1);
 			GetWindowText(h, t, n + 1);
 			RECT r;
 			GetWindowRect(h, out r);
+			if (IsIconic(h)) {
+				away = true;
+				var p = new WINDOWPLACEMENT();
+				p.length = Marshal.SizeOf(typeof(WINDOWPLACEMENT));
+				if (GetWindowPlacement(h, ref p)) r = p.normal; // the size it is restored to
+			}
 			uint pid;
 			GetWindowThreadProcessId(h, out pid);
 			string app = "";
 			try { app = Process.GetProcessById((int)pid).ProcessName; } catch (Exception) {}
 			sb.Append(h.ToInt64()).Append('\t').Append(Flat(app)).Append('\t').Append(r.Left).Append('\t').Append(r.Top).Append('\t')
-				.Append(r.Right - r.Left).Append('\t').Append(r.Bottom - r.Top).Append('\t').Append(Flat(t.ToString())).Append('\n');
+				.Append(r.Right - r.Left).Append('\t').Append(r.Bottom - r.Top).Append('\t').Append(away ? 1 : 0).Append('\t').Append(Flat(t.ToString())).Append('\n');
 			return true;
 		}, IntPtr.Zero);
 		return sb.ToString();
@@ -88,6 +114,7 @@ public static class ImuxDesk {
 
 	public static string Shot(string id, int maxW) {
 		IntPtr h = H(id);
+		if (Cloaked(h)) throw new Exception("the window is on another desktop");
 		if (IsIconic(h)) ShowWindow(h, 4);
 		RECT r;
 		if (!GetWindowRect(h, out r)) throw new Exception("the window is not there any more");
@@ -340,8 +367,8 @@ func psBool(b bool) string {
 func parseWindows(s string) []Window {
 	var out []Window
 	for _, l := range strings.Split(s, "\n") {
-		f := strings.SplitN(strings.TrimRight(l, "\r"), "\t", 7)
-		if len(f) < 7 {
+		f := strings.SplitN(strings.TrimRight(l, "\r"), "\t", 8)
+		if len(f) < 8 {
 			continue
 		}
 		n := make([]int, 4)
@@ -353,7 +380,7 @@ func parseWindows(s string) []Window {
 		if !ok {
 			continue
 		}
-		out = append(out, Window{ID: f[0], App: clean(f[1]), X: n[0], Y: n[1], W: n[2], H: n[3], Title: clean(f[6])})
+		out = append(out, Window{ID: f[0], App: clean(f[1]), X: n[0], Y: n[1], W: n[2], H: n[3], Away: f[6] == "1", Title: clean(f[7])})
 	}
 	return out
 }

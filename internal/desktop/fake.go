@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -17,7 +18,8 @@ import (
 // Fake is a desktop in a folder, for the tests (IMUX_DESKTOP_FAKE): its
 // windows are windows.json, the one in front the file front (else the
 // first), a picture is a plain image of the window's size, and every
-// action is a line of actions.log.
+// action is a line of actions.log. A window that is away has no picture
+// until it is in front.
 type Fake struct {
 	Dir string
 	mu  sync.Mutex
@@ -56,6 +58,9 @@ func (f *Fake) Shot(ctx context.Context, id string) (Shot, error) {
 	w, err := f.window(ctx, id)
 	if err != nil {
 		return Shot{}, err
+	}
+	if front, err := f.Front(ctx); w.Away && (err != nil || front != id) {
+		return Shot{}, errors.New("the window is not on screen")
 	}
 	pw, ph := min(w.W, MaxWidth), w.H*min(w.W, MaxWidth)/max(w.W, 1)
 	img := image.NewGray(image.Rect(0, 0, max(pw, 1), max(ph, 1)))

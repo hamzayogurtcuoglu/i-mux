@@ -318,12 +318,14 @@ minutes continues the conversation (`Ctrl+N` starts a new one); **Esc** while it
 It needs Claude Code installed and signed in; `[commander] model` picks its model
 (`workspace.commander_key_prefix` its key).
 
-**🖥️ Computer mode.** **Tab** in the bar lists your desktop's windows (this terminal and password
-managers left out): choose one with ↑↓ and Enter, then say what to do in it ("search for flights
+**🖥️ Computer mode.** **Tab** in the bar lists your open windows, minimized ones and those on
+another desktop too, marked "not on screen" (this terminal and password managers left out): choose
+one with ↑↓ and Enter, then say what to do in it ("search for flights
 to Izmir", "reply to the last mail with thanks"). Claude sees pictures of that window only, and
 every click, typed text, key or scroll waits in the bar word for word (`🖱️ click the Compose
 button (640, 360)`): **Enter** does it, **n** refuses it, **Esc** stops. Input goes only to the
-window you chose; the terminal comes back to the front after each step. It never types passwords,
+window you chose; the terminal comes back to the front after each step. A window that is not on
+screen is restored and comes to the front when it is worked in. It never types passwords,
 payment details or codes: do those yourself. **Tab** goes back to your agents. On Windows and WSL
 it uses Windows itself; on macOS the terminal needs Screen Recording and Accessibility permission
 (System Settings → Privacy & Security); on Linux it needs X11 with `xdotool` and ImageMagick

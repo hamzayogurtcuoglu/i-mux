@@ -289,6 +289,29 @@ func TestWorkerDo(t *testing.T) {
 	}
 }
 
+// TestWorkerAway: a window that is not on screen comes to the front for its
+// picture and the terminal comes back; nothing is pressed for it.
+func TestWorkerAway(t *testing.T) {
+	k, d := desk(t)
+	ctx := context.Background()
+	ws := `[{"id":"9","app":"term","title":"imux","x":0,"y":0,"w":800,"h":600},{"id":"5","app":"chrome","title":"Mail","x":100,"y":50,"w":2560,"h":1440,"away":true}]`
+	_ = os.WriteFile(filepath.Join(d.Dir, "windows.json"), []byte(ws), 0o600)
+	a, img := k.Do(ctx, Step{Tool: "screenshot"})
+	if want := "focus 5\nshot 5\nfocus 9\n"; !a.OK || len(img) == 0 || did(d) != want {
+		t.Errorf("look %+v did\n%s\nwant\n%s", a, did(d), want)
+	}
+	if k.steps != 0 {
+		t.Errorf("a look counted as %d steps", k.steps)
+	}
+	// It does not come to the front: no picture of anything else.
+	clearActions(d)
+	_ = os.WriteFile(filepath.Join(d.Dir, "front.locked"), nil, 0o600)
+	a, img = k.Do(ctx, Step{Tool: "screenshot"})
+	if a.OK || img != nil || strings.Contains(did(d), "shot") {
+		t.Errorf("locked front: %+v\n%s", a, did(d))
+	}
+}
+
 func TestBarComputer(t *testing.T) {
 	i18n.SetLocale("en")
 	m := NewModel("s-1", "")
@@ -304,11 +327,11 @@ func TestBarComputer(t *testing.T) {
 		t.Errorf("no windows:\n%s", screen(m, 80, 12))
 	}
 	m.Key("tab")
-	m.picking([]desktop.Window{{ID: "1", App: "chrome", Title: "Mail", W: 100, H: 100}, {ID: "2", App: "code", Title: "x.go\x1b[31m", W: 100, H: 100}})
+	m.picking([]desktop.Window{{ID: "1", App: "chrome", Title: "Mail", W: 100, H: 100, Away: true}, {ID: "2", App: "code", Title: "x.go\x1b[31m", W: 100, H: 100}})
 	m.Key("down")
 	m.Key("down")
 	sc := screen(m, 80, 12)
-	if !strings.Contains(sc, "▶ code") || strings.Contains(sc, "\x1b[31m") {
+	if !strings.Contains(sc, "Mail · not on screen") || strings.Count(sc, "not on screen") != 1 || !strings.Contains(sc, "▶ code") || strings.Contains(sc, "\x1b[31m") {
 		t.Errorf("pick:\n%s", sc)
 	}
 	if c := m.Key("enter"); c != cmdPick {

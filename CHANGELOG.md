@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The Commander's Computer mode listed only the windows on screen. It now lists every open one:
+  minimized windows and those on another desktop or in full screen come after the others, marked
+  "not on screen", and are restored and brought to the front when Claude works in them.
+
 ## [0.119.1] - 2026-12-26
 
 ### Fixed

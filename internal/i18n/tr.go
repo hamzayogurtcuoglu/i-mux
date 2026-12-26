@@ -828,6 +828,7 @@ var tr = map[string]string{
 	"commander.step_scroll_up":         "yukarı kaydır: %s (%d)",
 	"commander.computer_title":         "Bilgisayar · %s",
 	"commander.pick_title":             "Hangi pencerede çalışayım?",
+	"commander.away":                   "ekranda değil",
 	"commander.hint_computer":          "Enter sorar · Tab: agent'lara dön · Esc kapatır",
 	"commander.opening_desktop":        "Masaüstü açılıyor…",
 	"commander.pick":                   "↑↓ pencere seç · Enter onda çalışır",

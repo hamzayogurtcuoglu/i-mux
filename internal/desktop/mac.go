@@ -36,17 +36,35 @@ func (m *mac) osa(ctx context.Context, lang, script string, args ...string) (str
 	return strings.TrimSpace(string(out)), nil
 }
 
+// macWindowsJS lists the windows on screen, front to back, then the others
+// (D223): in the Dock, hidden, or on another Space. An app keeps hidden
+// helper windows too: one off the screen counts when it has a title, a
+// window's size and a regular app (one with a Dock icon).
 const macWindowsJS = `ObjC.import('CoreGraphics');
+ObjC.import('AppKit');
 function run(argv) {
-	var l = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1 | 16, 0))) || [];
-	var out = [];
-	for (var i = 0; i < l.length; i++) {
-		var w = l[i];
-		if (w.kCGWindowLayer !== 0) continue;
+	function list(opt) { return ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(opt, 0))) || []; }
+	var out = [], seen = {}, regular = {};
+	function add(w, away) {
 		var b = w.kCGWindowBounds || {};
-		out.push({id: String(w.kCGWindowNumber), app: w.kCGWindowOwnerName || '', title: w.kCGWindowName || '', pid: w.kCGWindowOwnerPID || 0,
+		seen[w.kCGWindowNumber] = true;
+		out.push({id: String(w.kCGWindowNumber), app: w.kCGWindowOwnerName || '', title: w.kCGWindowName || '', pid: w.kCGWindowOwnerPID || 0, away: away,
 			x: Math.round(b.X || 0), y: Math.round(b.Y || 0), w: Math.round(b.Width || 0), h: Math.round(b.Height || 0)});
 	}
+	function isRegular(pid) {
+		if (!(pid in regular)) {
+			var a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(pid);
+			regular[pid] = !a.isNil() && Number(a.activationPolicy) === 0;
+		}
+		return regular[pid];
+	}
+	list(1 | 16).forEach(function (w) { if (w.kCGWindowLayer === 0) add(w, false); });
+	list(16).forEach(function (w) {
+		var b = w.kCGWindowBounds || {};
+		if (w.kCGWindowLayer !== 0 || seen[w.kCGWindowNumber] || !w.kCGWindowName || !(w.kCGWindowAlpha > 0)) return;
+		if (!(b.Width >= 100 && b.Height >= 100) || !isRegular(w.kCGWindowOwnerPID)) return;
+		add(w, true);
+	});
 	return JSON.stringify(out);
 }`
 
@@ -124,11 +142,35 @@ func (m *mac) Shot(ctx context.Context, id string) (Shot, error) {
 	return shotOf(b, w.Window)
 }
 
+// macFocusJS brings a window to the front: argv is its process, title and
+// place. System Events knows only this Space's windows and the minimized
+// ones, so one on another Space is looked for again after its app came to
+// the front, which goes there. An app may add to the title there
+// ("Inbox - Google Chrome"), so a title that starts so, or the same place,
+// will do; the caller checks which window is in front.
 const macFocusJS = `function run(argv) {
-	var se = Application('System Events');
-	var p = se.processes.whose({unixId: parseInt(argv[0], 10)})[0];
+	var p = Application('System Events').processes.whose({unixId: parseInt(argv[0], 10)})[0];
+	var title = argv[1], at = argv.slice(2).map(Number);
+	function name(w) { try { return w.name() || ''; } catch (e) { return ''; } }
+	function there(w) {
+		try {
+			var a = w.position().concat(w.size());
+			return a.every(function (v, i) { return Math.abs(v - at[i]) < 2; });
+		} catch (e) { return false; }
+	}
+	function find() {
+		var ws = [];
+		try { ws = p.windows(); } catch (e) {}
+		return ws.find(function (w) { return name(w) === title && there(w); }) ||
+			ws.find(function (w) { return title && name(w) === title; }) ||
+			ws.find(function (w) { return title && name(w).indexOf(title) === 0; }) ||
+			ws.find(there);
+	}
+	var w = find();
+	if (w) { try { var m = w.attributes.byName('AXMinimized'); if (m.value()) m.value = false; } catch (e) {} }
 	p.frontmost = true;
-	if (argv[1]) { try { p.windows.whose({name: argv[1]})[0].actions.byName('AXRaise').perform(); } catch (e) {} }
+	for (var i = 0; !w && i < 10; i++) { delay(0.1); w = find(); }
+	if (w) { try { w.actions.byName('AXRaise').perform(); } catch (e) {} }
 	return '';
 }`
 
@@ -137,16 +179,42 @@ func (m *mac) Focus(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	_, err = m.osa(ctx, "JavaScript", macFocusJS, strconv.Itoa(w.PID), w.Title)
+	_, err = m.osa(ctx, "JavaScript", macFocusJS, strconv.Itoa(w.PID), w.Title,
+		strconv.Itoa(w.X), strconv.Itoa(w.Y), strconv.Itoa(w.W), strconv.Itoa(w.H))
 	return err
 }
 
 func (m *mac) Front(ctx context.Context) (string, error) {
-	ws, err := m.list(ctx) // front to back
-	if err != nil || len(ws) == 0 {
+	ws, err := m.list(ctx)
+	if err != nil {
 		return "", err
 	}
-	return ws[0].ID, nil
+	return macFront(ws), nil
+}
+
+// macFront is the window in front, of a list front to back. A full-screen
+// app's toolbar is a window of its own, without a title, along the top of
+// the app's window: the window under it is the one in front.
+func macFront(ws []macWindow) string {
+	if len(ws) == 0 || ws[0].Away {
+		return ""
+	}
+	f := ws[0]
+	if f.Title != "" || f.H > 150 {
+		return f.ID
+	}
+	for _, w := range ws[1:] {
+		if w.Away || w.PID != f.PID {
+			break
+		}
+		if w.Title != "" {
+			if w.X == f.X && w.Y == f.Y && w.W == f.W && w.H > f.H {
+				return w.ID
+			}
+			break
+		}
+	}
+	return f.ID
 }
 
 const macClickJS = `ObjC.import('CoreGraphics');

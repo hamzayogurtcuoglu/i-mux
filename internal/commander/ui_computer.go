@@ -156,11 +156,18 @@ func (m *Model) pickLines(w, room int) []string {
 	}
 	var out []string
 	for i := start; i < len(m.wins) && len(out) < room; i++ {
-		name := sidebar.Fit(clean(m.wins[i].Name(), false), w-5)
+		away := ""
+		if m.wins[i].Away {
+			away = " · " + i18n.T("commander.away")
+		}
+		name := sidebar.Fit(clean(m.wins[i].Name(), false), max(w-5-sidebar.DisplayWidth(away), 1))
+		if away != "" {
+			name = strings.TrimRight(name, " ") // the mark beside the name
+		}
 		if i == m.pick {
-			out = append(out, " "+accent+"▶ "+reset+bold+name+reset)
+			out = append(out, " "+accent+"▶ "+reset+bold+name+reset+muted+away+reset)
 		} else {
-			out = append(out, "   "+muted+name+reset)
+			out = append(out, "   "+muted+name+away+reset)
 		}
 	}
 	return out

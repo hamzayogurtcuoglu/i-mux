@@ -1047,7 +1047,7 @@ slow (about a second).
 
 The owner: "only Notes shows; I want to see everything that is open". D223.
 
-- [ ] **T197.1 Minimized windows and those on another desktop, listed and worked in** · M · D223
+- [x] **T197.1 Minimized windows and those on another desktop, listed and worked in** · M · D223
   - AC: macOS, Windows and X11 list windows that are not on screen after those that are, marked
     so, without helper windows; a picture the system cannot take where the window is is taken
     with it in front, and the terminal comes back; bringing one to the front restores it and

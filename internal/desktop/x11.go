@@ -60,14 +60,30 @@ func (d *x11) window(ctx context.Context, id string) (Window, error) {
 }
 
 func (d *x11) Windows(ctx context.Context) ([]Window, error) {
-	s, err := d.run(ctx, "xdotool", "search", "--onlyvisible", "--name", ".")
-	if err != nil && s == "" {
-		return nil, nil // none
-	}
+	// None found is an error with nothing written.
+	s, _ := d.run(ctx, "xdotool", "search", "--onlyvisible", "--name", ".")
 	var out []Window
-	for _, id := range strings.Fields(s) {
+	seen := map[string]bool{}
+	add := func(id string, away bool) {
+		seen[id] = true
 		if w, err := d.window(ctx, id); err == nil && w.Title != "" && w.W >= 50 && w.H >= 50 {
+			w.Away = away
 			out = append(out, w)
+		}
+	}
+	for _, id := range strings.Fields(s) {
+		add(id, false)
+	}
+	// The others: minimized, or on another desktop. Programs keep unmapped
+	// helper windows too; the window manager gives a desktop only to those
+	// it manages.
+	s, _ = d.run(ctx, "xdotool", "search", "--name", ".")
+	for _, id := range strings.Fields(s) {
+		if seen[id] {
+			continue
+		}
+		if _, err := d.run(ctx, "xdotool", "get_desktop_for_window", id); err == nil {
+			add(id, true)
 		}
 	}
 	return out, nil

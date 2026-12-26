@@ -32,6 +32,9 @@ type Window struct {
 	Y int `json:"y"`
 	W int `json:"w"`
 	H int `json:"h"`
+	// Away is a window that is not on screen: minimized, or on another
+	// desktop (D223).
+	Away bool `json:"away,omitempty"`
 }
 
 // Name is how the user knows the window: "Chrome — Inbox".
@@ -69,10 +72,13 @@ func (s Shot) Screen(x, y int) (int, int) {
 
 // Desktop is a system's desktop.
 type Desktop interface {
+	// Windows are the open windows, those not on screen too (Away).
 	Windows(ctx context.Context) ([]Window, error)
-	// Shot takes a picture of the window, at most MaxWidth wide.
+	// Shot takes a picture of the window, at most MaxWidth wide; it may
+	// fail for one that is not on screen.
 	Shot(ctx context.Context, id string) (Shot, error)
-	// Focus brings the window to the front.
+	// Focus brings the window to the front: restored when minimized, on
+	// its own desktop.
 	Focus(ctx context.Context, id string) error
 	// Front is the window in front.
 	Front(ctx context.Context) (string, error)
@@ -139,7 +145,7 @@ func Private(w Window) bool {
 }
 
 // Choosable is the windows to offer: named, not tiny, not private, not
-// home (the terminal i-mux runs in).
+// home (the terminal i-mux runs in); those on screen first.
 func Choosable(ws []Window, home string) []Window {
 	var out []Window
 	for _, w := range ws {
@@ -148,6 +154,15 @@ func Choosable(ws []Window, home string) []Window {
 		}
 		out = append(out, w)
 	}
+	slices.SortStableFunc(out, func(a, b Window) int {
+		switch {
+		case a.Away == b.Away:
+			return 0
+		case b.Away:
+			return -1
+		}
+		return 1
+	})
 	return out
 }
 

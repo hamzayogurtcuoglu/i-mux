@@ -93,8 +93,8 @@ func TestPowerShellStaysData(t *testing.T) {
 }
 
 func TestParseWindows(t *testing.T) {
-	ws := parseWindows("131234\tchrome\t-8\t0\t1936\t1048\tInbox - Gmail\r\n42\tnotepad\t10\t20\t300\t200\tnotes\tx.txt\nbad line\n7\tx\ta\t0\t1\t1\tt\n")
-	if len(ws) != 2 || ws[0] != (Window{ID: "131234", App: "chrome", X: -8, Y: 0, W: 1936, H: 1048, Title: "Inbox - Gmail"}) || ws[1].Title != "notes\tx.txt" && ws[1].Title != "notes x.txt" {
+	ws := parseWindows("131234\tchrome\t-8\t0\t1936\t1048\t0\tInbox - Gmail\r\n42\tnotepad\t10\t20\t300\t200\t1\tnotes\tx.txt\nbad line\n7\tx\ta\t0\t1\t1\t0\tt\n")
+	if len(ws) != 2 || ws[0] != (Window{ID: "131234", App: "chrome", X: -8, Y: 0, W: 1936, H: 1048, Title: "Inbox - Gmail"}) || !ws[1].Away || ws[1].Title != "notes\tx.txt" && ws[1].Title != "notes x.txt" {
 		t.Errorf("parseWindows = %+v", ws)
 	}
 }
@@ -102,6 +102,7 @@ func TestParseWindows(t *testing.T) {
 func TestChoosable(t *testing.T) {
 	ws := []Window{
 		{ID: "1", App: "WindowsTerminal", Title: "imux", W: 800, H: 600},
+		{ID: "8", App: "Mail", Title: "away", W: 800, H: 600, Away: true},
 		{ID: "2", App: "chrome", Title: "Inbox", W: 800, H: 600},
 		{ID: "3", App: "1Password", Title: "Vault", W: 800, H: 600},
 		{ID: "4", App: "KeePassXC", Title: "db", W: 800, H: 600},
@@ -113,8 +114,37 @@ func TestChoosable(t *testing.T) {
 	for _, w := range Choosable(ws, "1") {
 		ids = append(ids, w.ID)
 	}
-	if strings.Join(ids, ",") != "2,7" {
+	if strings.Join(ids, ",") != "2,7,8" {
 		t.Errorf("Choosable = %v", ids)
+	}
+}
+
+// TestMacFront: a full-screen app's toolbar is not another window; anything
+// else without a title in front is.
+func TestMacFront(t *testing.T) {
+	win := func(id, title string, pid, x, y, w, h int) macWindow {
+		return macWindow{Window: Window{ID: id, Title: title, X: x, Y: y, W: w, H: h}, PID: pid}
+	}
+	full := win("5", "Mail", 7, 0, 0, 1470, 923)
+	away := full
+	away.Away = true
+	for name, c := range map[string]struct {
+		ws   []macWindow
+		want string
+	}{
+		"none":              {nil, ""},
+		"plain":             {[]macWindow{full, win("9", "term", 1, 0, 0, 800, 600)}, "5"},
+		"toolbar":           {[]macWindow{win("6", "", 7, 0, 0, 1470, 52), full}, "5"},
+		"two strips":        {[]macWindow{win("6", "", 7, 0, 0, 1470, 52), win("8", "", 7, 0, 0, 1470, 30), full}, "5"},
+		"another app's":     {[]macWindow{win("6", "", 8, 0, 0, 1470, 52), full}, "6"},
+		"a popup in it":     {[]macWindow{win("6", "", 7, 200, 100, 400, 52), full}, "6"},
+		"a sheet over it":   {[]macWindow{win("6", "", 7, 0, 0, 1470, 600), full}, "6"},
+		"all away":          {[]macWindow{away}, ""},
+		"window under away": {[]macWindow{win("6", "", 7, 0, 0, 1470, 52), away}, "6"},
+	} {
+		if got := macFront(c.ws); got != c.want {
+			t.Errorf("%s: front %q, want %q", name, got, c.want)
+		}
 	}
 }
 

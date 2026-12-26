@@ -156,7 +156,8 @@ func TestCommander(t *testing.T) {
 }
 
 // TestCommanderComputer (T195.1, T195.2): Tab in the bar offers the
-// desktop's windows, the terminal and password managers left out; in the
+// desktop's windows, one not on screen last and marked so (T197.1), the
+// terminal and password managers left out; in the
 // window chosen a picture goes to Claude at once, but a click happens only
 // after Enter and a step refused with n never happens.
 func TestCommanderComputer(t *testing.T) {
@@ -164,6 +165,7 @@ func TestCommanderComputer(t *testing.T) {
 	testutil.WriteFile(t, filepath.Join(deskDir, "windows.json"), []byte(`[`+
 		`{"id":"9","app":"term","title":"imux","x":0,"y":0,"w":800,"h":600},`+
 		`{"id":"3","app":"1Password","title":"Vault","x":0,"y":0,"w":800,"h":600},`+
+		`{"id":"4","app":"notes","title":"todo","x":0,"y":0,"w":800,"h":600,"away":true},`+
 		`{"id":"5","app":"chrome","title":"Mail","x":100,"y":50,"w":2560,"h":1440}]`))
 	t.Setenv("IMUX_DESKTOP_FAKE", deskDir)
 	h := newH(t, "[workspace]\nsidebar = false\nagent_bar = false\ntabs = false\n")
@@ -191,7 +193,7 @@ func TestCommanderComputer(t *testing.T) {
 	c.Write("\t")
 	c.waitScreenAfter(h, mark, "Which window should I work in?", 15*time.Second)
 	h.waitFor("the window list", 5*time.Second, func() bool { return strings.Contains(c.Text(), "▶ chrome — Mail") })
-	if scr := c.Text(); strings.Contains(scr, "Vault") || strings.Contains(scr, "term — imux") {
+	if scr := c.Text(); strings.Contains(scr, "Vault") || strings.Contains(scr, "term — imux") || !strings.Contains(scr, "notes — todo · not on screen") {
 		t.Errorf("the window list:\n%s", scr)
 	}
 	mark = c.Mark()
