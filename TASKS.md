@@ -1043,20 +1043,28 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
-## M198: Computer mode's Auto switch (added 2026-12-27, at the owner's request)
+## M198: The Commander is an agent you open, with Manual and Auto (added 2026-12-27, at the owner's request)
 
-The owner: "approving every step, let us have it automatic too, a manual and an auto mode". D224.
+The owner: "not a small popup at the bottom: when opening an agent, choose the CLI, then where it
+opens, and there whether it opens as the Commander; not ticked, it opens as always"; and "a manual
+and an auto mode". D224.
 
-- [ ] **T198.1 Manual and Auto in the bar** · M · D224
-  - AC: the title shows the mode; Shift+Tab and a click change it, `a` at a waiting step does it
-    and turns Auto on; Manual at each opening and each window chosen. In Auto a step is shown,
-    waits 1.5 s and is done; Esc stops, n refuses, Enter does it at once. Tests: the switch, the
-    pause, each key in it; e2e: a request of two steps done without Enter, one stopped by Esc.
-- [ ] **T198.2 What still waits for Enter** · S · D224
-  - AC: a step marked `final`, one whose `what` has a word of the list (English, Turkish), and
-    every step in a window that runs commands or changes the system wait for Enter in Auto; a
-    call without `final` counts as final. Tests: each of the three, the words in both languages;
-    e2e: "the Send button" waits in Auto.
+- [ ] **T198.1 As the Commander in the place menu** · M · D224
+  - AC: the row shows for Claude Code only, flips and keeps the menu open; on, the pane opens
+    locked to the Commander's tools, in its own folder, marked 🎙️ in the sidebar, on the label and
+    on the phone; off, nothing changes. A resume keeps it a locked Commander. Tests: the menu, the
+    argv, the resume; e2e: opened from the menu, and an ordinary agent beside it.
+- [ ] **T198.2 Its tools act when approved** · L · D224
+  - AC: the agents' and the computer's tools in one server, without the plan and the gate;
+    looking is allowed, acting is asked by Claude Code; `choose_window` is always asked; no
+    Commander acts on a Commander. Tests: each tool with the fakes, the allowed list.
+- [ ] **T198.3 Auto, and what still asks** · M · D224
+  - AC: in auto mode the steps go on, a computer step after 1.5 s; i-mux's menu asks for a `final`
+    step, a word of the list, closing an agent and windows that run commands, in every mode; no
+    answer is a no. Tests: each of them, both languages; e2e: "the Send button" asks in auto mode.
+- [ ] **T198.4 `prefix Space` goes to it; the popup goes away** · S · D224
+  - AC: it focuses the open Commander or opens the place menu with the row on; the popup, its plan
+    and its gate are removed; the guide and the screenshots follow.
 
 ## M197: Computer mode lists every open window (added 2026-12-26, at the owner's report)
 
