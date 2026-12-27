@@ -98,7 +98,7 @@ const T = {
   need_home: TR ? "iPhone'da önce Paylaş → Ana Ekrana Ekle, sonra oradan açın" : "On an iPhone, Share → Add to Home Screen first, then open it from there",
   lock_done: TR ? "Kilitlendi: açarken Face ID / parmak izi sorulacak" : "Locked: opening asks for Face ID / fingerprint",
   lock_removed: TR ? "Kilit kaldırıldı" : "Lock removed",
-  as_commander: TR ? "🎙️ Commander olarak aç" : "🎙️ As the Commander",
+  as_commander: TR ? "🎙️ Commander olarak" : "🎙️ As the Commander",
   commander_lock: TR ? "Önce bu telefonu Face ID / parmak iziyle kilitleyin" : "First lock this phone with Face ID / fingerprint",
   commander_https: TR ? "Uygulamayı relay'in ya da Tailscale'in https adresinden açın" : "Open the app from the relay's or Tailscale's https address",
   ask_signed: TR ? "Evet demek Face ID / parmak izi ister" : "A yes asks for Face ID / fingerprint",
@@ -1421,30 +1421,28 @@ function agentMenu(p, a) {
   ] });
   openSheet(label(a) + " · " + p.name, sections);
 }
-function newAgentMenu(p) {
-  openSheet(T.new_agent + " · " + p.name, [
-    { items: clis.map((c) => ({
-      label: c.name, mark: c.id, run: () => act({ act: "new", pane: p.pane || p.agents[0].pane, cli: c.id }),
-    })) },
-    ...commanderItems(p),
-    { items: [{ label: T.new_terminal, mark: "shell", run: () => newTerminal(p) }] },
-  ]);
+// newAgentMenu opens an agent; as: as the Commander (D233), off each time.
+function newAgentMenu(p, as) {
+  const list = as ? clis.filter((c) => c.commander) : clis;
+  const sections = [...commanderSwitch(p, as), { items: list.map((c) => ({
+    label: c.name, mark: c.id,
+    run: () => act({ act: "new", pane: p.pane || p.agents[0].pane, cli: c.id, ...(as && { commander: true }) }, { 428: T.commander_lock }),
+  })) }];
+  if (!as) sections.push({ items: [{ label: T.new_terminal, mark: "shell", run: () => newTerminal(p) }] });
+  openSheet(T.new_agent + " · " + p.name, sections);
 }
-// commanderItems open the agent as the Commander (D229): from a phone locked
-// with a passkey only, which one without is offered to set first.
-function commanderItems(p) {
-  const can = clis.filter((c) => c.commander);
-  if (!canCommand || !can.length) return [];
+// commanderSwitch is the menu's switch for the Commander (D229, D233): from a
+// phone locked with a passkey only; on one without, it sets the lock first.
+function commanderSwitch(p, as) {
+  if (!canCommand || !clis.some((c) => c.commander)) return [];
+  const it = { label: T.as_commander, toggle: true, on: !!as, run: () => newAgentMenu(p, !as) };
   if (!hasLock) {
     const no = lockSupport();
-    return [{ title: T.as_commander, items: [no
-      ? { label: T.lock, note: T.commander_https, disabled: true }
-      : { label: T.lock, note: T.commander_lock, run: async () => { await lockOn(); if (hasLock) newAgentMenu(p); } }] }];
+    it.note = no ? T.commander_https : T.commander_lock;
+    it.disabled = !!no;
+    it.run = async () => { await lockOn(); newAgentMenu(p, hasLock); };
   }
-  return [{ title: T.as_commander, items: can.map((c) => ({
-    label: c.name, mark: c.id,
-    run: () => act({ act: "new", pane: p.pane || p.agents[0].pane, cli: c.id, commander: true }, { 428: T.commander_lock }),
-  })) }];
+  return [{ items: [it] }];
 }
 // act asks the server to do it; true when it did. why: what to say for
 // an answer of the action's own (status → text).
