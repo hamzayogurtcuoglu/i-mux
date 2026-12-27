@@ -1043,6 +1043,18 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M203: Red runs of the e2e tests on Ubuntu (added 2026-12-27)
+
+CI's e2e job went red on two of four pushes. On loaded machines two tests failed: one read a file
+in the middle of `git stash`, the other found a fault of the tab strip's.
+
+- [ ] **T203.1 The strip keeps the current tab in sight; the tests wait** · S · D145
+  - AC: the engine gives up on a format after 100 ms, which a busy machine with many tabs reaches:
+    the strip's place is then empty, and it follows the current tab instead of starting at the first
+    one. `TestSourceControlMenus` waits for the stash to end. On GitHub a red e2e run names its
+    tests in the run's annotations, which need no sign-in to read. Tests: `TestTabStrip` with an
+    empty place; the whole suite on loaded Ubuntu machines.
+
 ## M202: A job starts when something happens (added 2026-12-27, at the owner's request)
 
 The owner: "or can git or another trigger start it". D228.
