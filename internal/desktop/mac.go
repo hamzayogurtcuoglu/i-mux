@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -277,32 +278,68 @@ func (m *mac) Front(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return macFront(ws), nil
+	front, under := macFront(ws)
+	if under == nil {
+		return front, nil
+	}
+	b, err := m.osa(ctx, "JavaScript", macKeyJS, strconv.Itoa(under.PID))
+	if err == nil && macKeyIn(b, under.Window) {
+		return under.ID, nil
+	}
+	return front, nil
+}
+
+// macKeyJS is the place and size of the window that takes the keys, of the
+// process argv.
+const macKeyJS = `function run(argv) {
+	var p = Application('System Events').processes.whose({unixId: parseInt(argv[0], 10)})[0];
+	var w = p.attributes.byName('AXFocusedWindow').value();
+	return JSON.stringify(w.position().concat(w.size()));
+}`
+
+// macKeyIn reports whether macKeyJS's answer is w.
+func macKeyIn(answer string, w Window) bool {
+	var at []float64
+	if json.Unmarshal([]byte(answer), &at) != nil || len(at) != 4 {
+		return false
+	}
+	for i, v := range []int{w.X, w.Y, w.W, w.H} {
+		if math.Abs(at[i]-float64(v)) >= 2 {
+			return false
+		}
+	}
+	return true
 }
 
 // macFront is the window in front, of a list front to back. A full-screen
 // app's toolbar is a window of its own, without a title, along the top of
-// the app's window: the window under it is the one in front.
-func macFront(ws []macWindow) string {
+// the app's window: the window under it is the one in front. Another small
+// one without a title may be a bubble (a word suggested while typing, D232),
+// which takes no keys, or a question, which does: under is then the app's
+// window it lies on, in front if that has the keys.
+func macFront(ws []macWindow) (front string, under *macWindow) {
 	if len(ws) == 0 || ws[0].Away {
-		return ""
+		return "", nil
 	}
 	f := ws[0]
 	if f.Title != "" || f.H > 150 {
-		return f.ID
+		return f.ID, nil
 	}
-	for _, w := range ws[1:] {
+	for i, w := range ws[1:] {
 		if w.Away || w.PID != f.PID {
 			break
 		}
 		if w.Title != "" {
 			if w.X == f.X && w.Y == f.Y && w.W == f.W && w.H > f.H {
-				return w.ID
+				return w.ID, nil
+			}
+			if f.X < w.X+w.W && w.X < f.X+f.W && f.Y < w.Y+w.H && w.Y < f.Y+f.H {
+				return f.ID, &ws[i+1]
 			}
 			break
 		}
 	}
-	return f.ID
+	return f.ID, nil
 }
 
 const macClickJS = `ObjC.import('CoreGraphics');

@@ -130,20 +130,31 @@ func TestMacFront(t *testing.T) {
 	away.Away = true
 	for name, c := range map[string]struct {
 		ws   []macWindow
-		want string
+		want string // "/5": or the app's window 5, if it has the keys
 	}{
 		"none":              {nil, ""},
 		"plain":             {[]macWindow{full, win("9", "term", 1, 0, 0, 800, 600)}, "5"},
 		"toolbar":           {[]macWindow{win("6", "", 7, 0, 0, 1470, 52), full}, "5"},
 		"two strips":        {[]macWindow{win("6", "", 7, 0, 0, 1470, 52), win("8", "", 7, 0, 0, 1470, 30), full}, "5"},
 		"another app's":     {[]macWindow{win("6", "", 8, 0, 0, 1470, 52), full}, "6"},
-		"a popup in it":     {[]macWindow{win("6", "", 7, 200, 100, 400, 52), full}, "6"},
+		"a popup in it":     {[]macWindow{win("6", "", 7, 200, 100, 400, 52), full}, "6/5"},
+		"beside it":         {[]macWindow{win("6", "", 7, 1500, 100, 66, 22), full}, "6"},
+		"a word suggested":  {[]macWindow{win("6", "", 7, 77, 172, 66, 22), win("8", "", 7, 69, 157, 82, 45), full}, "6/5"},
 		"a sheet over it":   {[]macWindow{win("6", "", 7, 0, 0, 1470, 600), full}, "6"},
 		"all away":          {[]macWindow{away}, ""},
 		"window under away": {[]macWindow{win("6", "", 7, 0, 0, 1470, 52), away}, "6"},
 	} {
-		if got := macFront(c.ws); got != c.want {
+		got, under := macFront(c.ws)
+		if under != nil {
+			got += "/" + under.ID
+		}
+		if got != c.want {
 			t.Errorf("%s: front %q, want %q", name, got, c.want)
+		}
+	}
+	for answer, want := range map[string]bool{"[0,0,1470,923]": true, "[0,1,1470,923.5]": true, "[200,100,400,52]": false, "[0,0]": false, "": false} {
+		if macKeyIn(answer, full.Window) != want {
+			t.Errorf("the keys in %q: not %v", answer, want)
 		}
 	}
 }
