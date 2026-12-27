@@ -157,6 +157,13 @@ footer { flex: none; padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px);
   -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .choices button.current { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
 .choices button.current b { background: var(--accent); color: var(--on-accent); }
+/* The Commander's question (D229). */
+.ask { max-height: 60vh; overflow-y: auto; margin-bottom: 8px; padding: 12px; border-radius: 14px;
+  border: 1px solid var(--accent); background: var(--surface); }
+.ask h3 { margin: 0 0 6px; font-size: 15px; }
+.ask p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.ask .choices { margin: 10px 0 6px; }
+.ask small { opacity: .7; }
 .keys { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
 /* More keys to the right: the bar fades at its edge. */
 .keys.more { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent);
