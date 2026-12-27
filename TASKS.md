@@ -1059,7 +1059,7 @@ The owner: "all of them can be it, why should it not be the Commander". D225.
 - [x] **T199.3 `prefix Space` asks which CLI** · S · D225
   - AC: with one CLI installed its place menu, with more the list first; the "No agents" pane's
     🎙️ row the same; the guide and the changelog follow.
-- [ ] **T199.4 The Commander's e2e tests on Windows** · S · D225, T90.9
+- [x] **T199.4 The Commander's e2e tests on Windows** · S · D225, T90.9
   - AC: `TestCommander`, `TestCommanderComputer` and `TestCommanderCodex` leave
     `e2e/skips_windows_test.go` and pass on CI's `windows` job. What starts the Commander's server
     moves out of the tests' sh scripts into the fake agents, `fake.sh` and its Go port alike; the

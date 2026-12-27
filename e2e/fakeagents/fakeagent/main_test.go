@@ -52,6 +52,7 @@ func TestSameAsFakeSh(t *testing.T) {
 			{agent: "claude", args: []string{"--version"}},
 			{agent: "codex", args: []string{"--version"}, env: []string{"FAKE_VERSION=1.2.3"}},
 			{agent: "opencode", args: []string{"models"}},
+			{agent: "codex", args: []string{"features", "list"}},
 			{agent: "copilot", args: []string{"--help"}},
 			{agent: "antigravity", args: []string{"update", "--yes"}},
 			{agent: "opencode", args: []string{"api", "experimental.usage.limits"}},

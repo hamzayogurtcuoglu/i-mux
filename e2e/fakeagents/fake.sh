@@ -10,6 +10,7 @@
 #
 # Behavior controls (all optional):
 #   $IMUX_FAKE_LOG/A.sh   sourced after start-up (print a limit line, sleep, exit 3, ...)
+#   $IMUX_FAKE_LOG/A.commander   if present, a claude or codex opened as the Commander starts its server (below)
 #   $IMUX_FAKE_LOG/A.nosession   if present, no session file is written
 #   $IMUX_FAKE_LOG/A.headless-reply   print mode's reply (see below)
 #   $IMUX_FAKE_LOG/A.headless-plain   if present, print mode replies with it as it is
@@ -288,6 +289,36 @@ mv -f "$log/.$agent-$n.env.tmp" "$log/$agent-$n.env"
 
 echo "fake $agent ready (run $n, pane $pane)"
 echo "argc $# · last argument $(printf %s "$last" | wc -c | tr -d ' ') bytes"
+
+# The Commander (D224, D225): with $log/A.commander, claude started with the
+# Commander's --mcp-config, or codex with its -c arguments, starts the server
+# they name and passes it each line added to $log/commander.calls, stdin
+# staying open as the real ones keep it; its answers are $log/commander.mcp.
+# Codex gives it the variables its arguments name and little of its own. Any
+# other run does nothing here.
+commander_server() {
+	server="" vars="" prev=""
+	for a in "$@"; do
+		case "$agent:$a" in
+		claude:*/commander/mcp.json)
+			[ "$prev" = --mcp-config ] && server=$(sed -n 's/^ *"command": "\(.*\)",*$/\1/p' "$a")
+			;;
+		codex:mcp_servers.commander.command=*) server=$(printf %s "${a#*=}" | sed 's/^"//; s/"$//') ;;
+		codex:mcp_servers.commander.env=*) vars=$(printf %s "${a#*=}" | sed 's/^{//; s/}$//') ;;
+		esac
+		prev="$a"
+	done
+	[ -n "$server" ] || return 0
+	: >>"$log/commander.calls"
+	if [ "$agent" = claude ]; then
+		tail -n +1 -f "$log/commander.calls" | "$server" __commander-mcp >"$log/commander.mcp" 2>&1 &
+		return 0
+	fi
+	printf %s "$vars" | awk '{ gsub(/",/, "\"\n"); print }' >"$log/commander.env"
+	# shellcheck disable=SC2016
+	tail -n +1 -f "$log/commander.calls" | env -i HOME="$HOME" PATH="$PATH" sh -c 'set -a; . "$1"; exec "$2" __commander-mcp' sh "$log/commander.env" "$server" >"$log/commander.mcp" 2>&1 &
+}
+[ -e "$log/$agent.commander" ] && commander_server "$@"
 
 # shellcheck disable=SC1090
 [ -f "$log/$agent.sh" ] && . "$log/$agent.sh"

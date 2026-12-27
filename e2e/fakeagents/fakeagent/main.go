@@ -168,6 +168,11 @@ func run(args []string) int {
 		fmt.Fprintf(out, "%s is up to date\n", agent)
 		return 0
 	}
+	// Codex's features, which its Commander turns off (D225), are not runs.
+	if agent == "codex" && joinArgs(args) == "features list" {
+		fmt.Fprint(out, "apps  stable  true\nshell_tool  stable  true\n")
+		return 0
+	}
 	// MCP settings (D123's `<cli> mcp add|remove`) are not runs.
 	if len(args) > 0 && args[0] == "mcp" {
 		appendLine(filepath.Join(log, agent+".mcp"), joinArgs(args))
@@ -261,6 +266,12 @@ func run(args []string) int {
 
 	fmt.Fprintf(out, "fake %s ready (run %d, pane %s)\n", agent, n, pane)
 	fmt.Fprintf(out, "argc %d · last argument %d bytes\n", len(args), len(last))
+
+	if exists(filepath.Join(log, agent+".commander")) {
+		if err := commanderServer(log, agent, args); err != nil {
+			fmt.Fprintln(out, "the Commander's server:", err)
+		}
+	}
 
 	vars := []string{"log=" + log, "n=" + ns, "agent=" + agent}
 	if ctl := filepath.Join(log, agent+".sh"); exists(ctl) {

@@ -14,43 +14,8 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
-// commanderClaude is the Commander's Claude (D224), sourced by fake-claude
-// once it runs ($log/claude.sh): started with the Commander's --mcp-config
-// it starts the server that names and passes it each line added to
-// $log/commander.calls, stdin staying open as Claude Code keeps it. An
-// ordinary Claude does nothing here.
-const commanderClaude = `cfg="" prev=""
-for a in "$@"; do
-	[ "$prev" = --mcp-config ] && cfg="$a"
-	prev="$a"
-done
-case "$cfg" in
-*/commander/mcp.json)
-	cmd=$(sed -n 's/^ *"command": "\(.*\)",*$/\1/p' "$cfg")
-	: >>"$log/commander.calls"
-	tail -n +1 -f "$log/commander.calls" | "$cmd" __commander-mcp >"$log/commander.mcp" 2>&1 &
-	;;
-esac
-`
-
-// commanderCodex is the Commander's Codex (D225), as commanderClaude: it
-// starts the server its -c arguments name, with the environment they give
-// and, as Codex does, little of its own.
-const commanderCodex = `cmd="" vars=""
-for a in "$@"; do
-	case "$a" in
-	mcp_servers.commander.command=*) cmd=$(printf %s "${a#*=}" | sed 's/^"//; s/"$//') ;;
-	mcp_servers.commander.env=*) vars=$(printf %s "${a#*=}" | sed 's/^{//; s/}$//') ;;
-	esac
-done
-if [ -n "$cmd" ]; then
-	printf %s "$vars" | awk '{ gsub(/",/, "\"\n"); print }' >"$log/commander.env"
-	: >>"$log/commander.calls"
-	tail -n +1 -f "$log/commander.calls" | env -i HOME="$HOME" PATH="$PATH" sh -c 'set -a; . "$1"; exec "$2" __commander-mcp' sh "$log/commander.env" "$cmd" >"$log/commander.mcp" 2>&1 &
-fi
-`
-
-// commander is an open Commander and the calls its CLI makes.
+// commander is an open Commander and the calls its CLI makes: the fake
+// agent (A.commander) starts the server and passes it commander.calls.
 type commander struct {
 	h    *H
 	c    *Client
@@ -145,7 +110,7 @@ func (k *commander) asked(mark int, want string, yes bool) {
 // i-mux, and a no, or a call stopped, does nothing.
 func TestCommander(t *testing.T) {
 	h := newH(t, "[workspace]\nsidebar = false\nagent_bar = false\ntabs = false\n")
-	testutil.WriteFile(t, filepath.Join(h.Log, "claude.sh"), []byte(commanderClaude))
+	testutil.WriteFile(t, filepath.Join(h.Log, "claude.commander"), nil)
 	agent := h.startSession("codex")
 	h.run("codex", 1)
 	name := agent + " codex (" + filepath.Base(h.Homes.Project) + ")"
@@ -234,7 +199,7 @@ func TestCommanderComputer(t *testing.T) {
 		`{"id":"5","app":"chrome","title":"Mail","x":100,"y":50,"w":2560,"h":1440}]`))
 	t.Setenv("IMUX_DESKTOP_FAKE", deskDir)
 	h := newH(t, "[workspace]\nsidebar = false\nagent_bar = false\ntabs = false\n")
-	testutil.WriteFile(t, filepath.Join(h.Log, "claude.sh"), []byte(commanderClaude))
+	testutil.WriteFile(t, filepath.Join(h.Log, "claude.commander"), nil)
 	h.startSession("codex")
 	h.run("codex", 1)
 	actions := func() string {
@@ -304,7 +269,7 @@ func TestCommanderComputer(t *testing.T) {
 // what it always does, and the menu's row turns Auto off again.
 func TestCommanderCodex(t *testing.T) {
 	h := newH(t, "[workspace]\nsidebar = false\nagent_bar = false\ntabs = false\n")
-	testutil.WriteFile(t, filepath.Join(h.Log, "codex.sh"), []byte(commanderCodex))
+	testutil.WriteFile(t, filepath.Join(h.Log, "codex.commander"), nil)
 	agent := h.startSession("claude")
 	h.run("claude", 1)
 	name := agent + " claude (" + filepath.Base(h.Homes.Project) + ")"
