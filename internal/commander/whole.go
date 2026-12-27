@@ -58,18 +58,17 @@ func (s *Server) chooseAll(ctx context.Context, all []desktop.Window) Answer {
 	return Answer{Text: "The user picked Everything: the whole screen and every program. Open what you need with open_app, or take a screenshot." + over}
 }
 
-// keepsFront reports whether the program stays in front after a step on the
-// whole screen: nobody is asked in the terminal, and the user's hands can
-// stop it.
+// keepsFront reports whether the program stays in front after a step (D231,
+// D232): nobody is asked in the terminal, and the user's hands can stop it.
 func (s *Server) keepsFront(ctx context.Context, mode Mode) bool {
-	if !s.work.Whole {
-		return false
-	}
 	if s.User.Away() {
 		return true
 	}
+	if mode != ModeAuto {
+		return false
+	}
 	_, ok := s.rested(ctx)
-	return ok && mode == ModeAuto
+	return ok
 }
 
 // hits are the windows a click at the screen's point (x, y) can reach: what

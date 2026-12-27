@@ -197,7 +197,7 @@ type Server struct {
 	// Open opens the desktop, once, when a window is first chosen.
 	Open func(ctx context.Context) (desktop.Desktop, error)
 	// Pause is how long a computer step nobody was asked about waits, so
-	// that Esc can stop it.
+	// the user can stop it.
 	Pause time.Duration
 
 	ctx  context.Context // Serve's: what outlives one call

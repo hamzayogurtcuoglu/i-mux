@@ -19,6 +19,7 @@ const chatWindows = `[{"id":"9","app":"Terminal","title":"imux","x":0,"y":0,"w":
 type fakeWaker struct {
 	mu    sync.Mutex
 	busy  bool
+	works bool // a wake makes it busy
 	name  string
 	woken []string
 }
@@ -28,6 +29,7 @@ func (w *fakeWaker) Wake(_ context.Context, text string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.woken = append(w.woken, text)
+	w.busy = w.busy || w.works
 	return nil
 }
 
@@ -244,10 +246,10 @@ func TestWatchRefuses(t *testing.T) {
 }
 
 // TestWatchHands (T201.2): with a watch on, a step waits for the user's
-// hands; given up, the Commander is woken once they rest. Without a watch
-// nothing waits.
+// hands; given up, the Commander is woken once they rest. Without a watch it
+// waits in Auto only, where the window stays in front (D232).
 func TestWatchHands(t *testing.T) {
-	s, w, _, d := watched(t)
+	s, w, f, d := watched(t)
 	ctx := context.Background()
 	step := map[string]any{"text": "hi", "what": "the message box", "effect": "none"}
 	put(t, d, "idle", "0.5")
@@ -268,8 +270,57 @@ func TestWatchHands(t *testing.T) {
 	s.unwatch()
 	time.Sleep(600 * time.Millisecond) // the idle time is newer than the step's end now
 	put(t, d, "idle", "0")
+	if a := s.Call(ctx, "type", step); !a.Err || !strings.Contains(a.Text, "Stop here") {
+		t.Errorf("no watch, Auto: %q", a.Text)
+	}
+	f.manual = true
 	if a := s.Call(ctx, "type", step); a.Err {
-		t.Errorf("no watch: %q", a.Text)
+		t.Errorf("no watch, Manual: %q", a.Text)
+	}
+}
+
+// TestWatchGivesBack (D232): once the Commander has answered, the window the
+// user was in is in front again, unless they are at work or went elsewhere.
+func TestWatchGivesBack(t *testing.T) {
+	for _, c := range []struct {
+		name, front, idle string // as the turn ends
+		back              bool
+	}{
+		{"answered", "", "", true},
+		{"the user's hands", "", "0", false},
+		{"another window", "9", "", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, w, _, d := watched(t)
+			w.mu.Lock()
+			w.works = true
+			w.mu.Unlock()
+			put(t, d, "front", "6")
+			put(t, d, "lines", "3")
+			wakes(t, w, 1)
+			ctx := context.Background()
+			for range 2 {
+				if a := s.Call(ctx, "type", map[string]any{"text": "hi", "what": "the message box", "effect": "none"}); a.Err {
+					t.Fatal(a.Text)
+				}
+			}
+			if n := strings.Count(did(d), "focus"); n != 1 || !strings.Contains(did(d), "focus 5\n") {
+				t.Errorf("two steps:\n%s", did(d))
+			}
+			clearActions(d)
+			if c.front != "" {
+				put(t, d, "front", c.front)
+			}
+			if c.idle != "" {
+				time.Sleep(600 * time.Millisecond) // newer than the last step
+				put(t, d, "idle", c.idle)
+			}
+			w.set(false)
+			time.Sleep(150 * time.Millisecond)
+			if got := strings.Contains(did(d), "focus 6\n"); got != c.back {
+				t.Errorf("given back %v, want %v:\n%s", got, c.back, did(d))
+			}
+		})
 	}
 }
 

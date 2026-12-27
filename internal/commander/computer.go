@@ -91,8 +91,8 @@ func (s *Server) computer(ctx context.Context, name string, args map[string]any)
 }
 
 // approve asks the user what i-mux itself asks about a step; one it does
-// not ask about, and nobody was asked about, waits Pause, so that Esc can
-// stop it.
+// not ask about, and nobody was asked about, waits Pause, so that they
+// can stop it.
 func (s *Server) approve(ctx context.Context, st Step, mode Mode) error {
 	why := ""
 	switch {
@@ -207,7 +207,7 @@ func (s *Server) choose(ctx context.Context, why string) Answer {
 	}
 	w := wins[pick]
 	// They picked it in the terminal, which is the window in front now, and
-	// comes back there after each step. From the phone (D229) any program may
+	// comes back when they are asked there. From the phone (D229) any program may
 	// be in front, the one picked too, but no terminal.
 	home, _ = s.desk.Front(ctx)
 	if home == w.ID && (!s.User.Away() || Commands(w)) {
@@ -303,7 +303,7 @@ func (s Step) Look() bool { return s.Tool == "screenshot" }
 type Worker struct {
 	Desk  desktop.Desktop
 	Win   desktop.Window
-	Home  string // the terminal's window, brought back after each step; "" none
+	Home  string // the terminal's window, brought back after a step unless Keep; "" none
 	last  *desktop.Shot
 	steps int
 	// Settle is how long the window gets to react before its picture.
@@ -316,11 +316,12 @@ type Worker struct {
 
 	// Whole is everything on the screen, not one window (D231): Win is then
 	// the one in front in the latest picture, "" none, stack all that it
-	// showed. HomeApp is the terminal's program. Keep leaves the window in
-	// front after a step.
-	Whole, Keep bool
-	HomeApp     string
-	stack       []desktop.Window
+	// showed. HomeApp is the terminal's program.
+	Whole bool
+	// Keep leaves the window in front after a step (D232).
+	Keep    bool
+	HomeApp string
+	stack   []desktop.Window
 }
 
 // Check reads a call: the step, or why it is refused.
@@ -427,7 +428,8 @@ func (k *Worker) Check(tool string, args map[string]any) (Step, error) {
 }
 
 // Do does a checked step: a picture at once; an action (approved) in the
-// chosen window only, then a new picture and the terminal back in front.
+// chosen window only, then a new picture and, unless Keep, the terminal back
+// in front.
 func (k *Worker) Do(ctx context.Context, s Step) Answer {
 	if err := locked(ctx, k.Desk); err != nil {
 		return fail(err)
@@ -441,7 +443,9 @@ func (k *Worker) Do(ctx context.Context, s Step) Answer {
 		}
 		// No picture where the window is (another desktop): with it in front.
 	}
-	defer k.home(context.WithoutCancel(ctx)) // a step stopped half way too
+	if !k.Keep {
+		defer k.home(context.WithoutCancel(ctx)) // a step stopped half way too
+	}
 	if err := k.front(ctx); err != nil {
 		return fail(err)
 	}
@@ -496,6 +500,9 @@ func (k *Worker) input(ctx context.Context, s Step, x, y int) error {
 
 // front brings the chosen window to the front, or says why nothing was done.
 func (k *Worker) front(ctx context.Context) error {
+	if id, err := k.Desk.Front(ctx); err == nil && id == k.Win.ID {
+		return nil // focusing it again closes its menus
+	}
 	if err := k.Desk.Focus(ctx, k.Win.ID); err != nil {
 		return fmt.Errorf("The window could not be brought to the front: %w. Nothing was done.", err) //nolint:staticcheck // said to Claude as it is
 	}

@@ -39,7 +39,7 @@ const (
 // errHands is a step not done, for the user's hands were on the computer.
 var errHands = errors.New("the user is using the computer: nothing was done. End your turn now; i-mux wakes you again when they pause")
 
-// errBusy is the same without a watch, on the whole screen.
+// errBusy is the same without a watch.
 var errBusy = errors.New("the user is using the computer: nothing was done. Stop here, say what is left to do, and go on when they tell you to")
 
 // Waker is what a watch needs of the Commander's own pane.
@@ -245,6 +245,8 @@ func (s *Server) keepWatch(ctx context.Context, k *watcher) {
 
 // lookOn is the watch itself; why it ended, "" when somebody ended it.
 func (s *Server) lookOn(ctx context.Context, k *watcher) string {
+	var woke time.Time
+	was := "" // in front as the Commander was woken, until its turn is over
 	for sleep(ctx, s.Look) {
 		if !s.Waker.Watching(ctx) {
 			return "" // the user ended it, from the menu
@@ -254,6 +256,10 @@ func (s *Server) lookOn(ctx context.Context, k *watcher) string {
 		}
 		if !s.Waker.Ready(ctx) {
 			continue
+		}
+		if was != "" {
+			s.giveBack(ctx, k, was, woke)
+			was = ""
 		}
 		now, gone := s.lookAt(ctx, k)
 		if gone {
@@ -288,14 +294,32 @@ func (s *Server) lookOn(ctx context.Context, k *watcher) string {
 		if k.whole {
 			find = " (open_app brings it to the front)"
 		}
+		front, _ := s.desk.Front(ctx)
+		at := time.Now()
 		if err := s.Waker.Wake(ctx, fmt.Sprintf("[i-mux] The part of %s you watch changed. Take a screenshot%s and look. Something new from the person or the chat the user named: do what the user asked for. Nothing new for you: end your turn with one short line.", k.name, find)); err != nil {
 			continue
 		}
+		was, woke = front, at
 		k.mu.Lock()
 		k.seen, k.again = now, false
 		k.mu.Unlock()
 	}
 	return ""
+}
+
+// giveBack brings the window was, in front as the Commander was woken, back
+// once it has answered (D232), unless the user is at work or something else
+// came to the front since.
+func (s *Server) giveBack(ctx context.Context, k *watcher, was string, woke time.Time) {
+	if at := s.acted.Load(); was == k.win.ID || at == nil || at.Before(woke) {
+		return
+	}
+	if d, ok := s.rested(ctx); ok && d < handsRest {
+		return
+	}
+	if id, err := s.desk.Front(ctx); err == nil && id == k.win.ID {
+		_ = s.desk.Focus(ctx, was)
+	}
 }
 
 // lookAt is the watched part now, nil when there is no picture of it; gone
@@ -365,9 +389,9 @@ func (s *Server) rested(ctx context.Context) (d time.Duration, ok bool) {
 }
 
 // waitHands waits, while a watch is on or the program stays in front of the
-// terminal (D231: the user's hands stop it then, not Esc), until the user's hands rest: they
-// may not be looking, and what they type would go to the window a step
-// brings to the front.
+// terminal (D232: the user's hands stop it then, not Esc), until the user's
+// hands rest: they may not be looking, and what they type would go to the
+// window a step brings to the front.
 func (s *Server) waitHands(ctx context.Context) error {
 	k := s.eye.Load()
 	if k == nil && !s.work.Keep {

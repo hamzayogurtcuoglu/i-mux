@@ -1048,11 +1048,11 @@ slow (about a second).
 Goal: in Auto the program worked in stays in front until the Commander is done, and the phone's **+** has
 one list of CLIs with a switch for the Commander.
 
-- [ ] **T207.1 The chosen window stays in front in Auto** · S · D232
+- [x] **T207.1 The chosen window stays in front in Auto** · S · D232
   - One window as Everything: no way back to the terminal between steps in Auto and from the phone, no
     second focus on a window already in front, the user's hands pause it; Manual as before.
   - A watch's answer: the window the user was in comes back once, when the turn is over.
-- [ ] **T207.2 The Commander as a switch on the phone** · S · D233
+- [x] **T207.2 The Commander as a switch on the phone** · S · D233
   - The switch above the CLIs, off at each opening; the lock is set from it; one list.
 
 ## M206: The Commander on the whole screen (added 2026-12-27, at the owner's request)

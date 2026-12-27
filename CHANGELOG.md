@@ -6,6 +6,13 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- In Auto the window the Commander works in stays in front: the terminal no longer comes back
+  after every step, only when i-mux has to ask you. Move the mouse or press a key to stop
+  it. After it answers a message it was watching for, the window you were in comes back.
+- On the phone, **+** lists each CLI once, with a switch **🎙️ As the Commander** above them.
+
 ## [0.125.0] - 2026-12-27
 
 ### Added

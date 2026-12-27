@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/desktop"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
@@ -210,7 +211,7 @@ func TestAskModeComputer(t *testing.T) {
 	k, d := desk(t)
 	f := newFake()
 	s := server(f)
-	s.work, f.each = k, true
+	s.work, s.desk, f.each = k, d, true
 	s.Call(ctx, "screenshot", nil)
 	if len(f.asked) != 0 {
 		t.Fatalf("a picture was asked: %+v", f.asked)
@@ -239,6 +240,57 @@ func TestAskModeComputer(t *testing.T) {
 	}
 	if len(f.asked) != 5 || f.each {
 		t.Errorf("Auto: asked %d times", len(f.asked))
+	}
+}
+
+// TestWindowStaysInFront (D232): in Auto the chosen window comes to the front
+// once and stays; the terminal comes back to ask, and after each step in
+// Manual; the user's hands stop it.
+func TestWindowStaysInFront(t *testing.T) {
+	i18n.SetLocale("en")
+	ctx := context.Background()
+	k, d := desk(t)
+	f := newFake()
+	s := server(f)
+	s.work, s.desk, s.HandsWait = k, d, 50*time.Millisecond
+	mustLook(t, s)
+	clearActions(d)
+	field := map[string]any{"text": "hi", "what": "the To field", "effect": "none"}
+	three := func() string {
+		t.Helper()
+		for range 3 {
+			if a := s.Call(ctx, "type", field); a.Err {
+				t.Fatal(a.Text)
+			}
+		}
+		return strings.Join(strings.Fields(strings.ReplaceAll(did(d), "type \"hi\"\nshot 5\n", "T ")), " ")
+	}
+	if got := three(); got != "focus 5 T T T" {
+		t.Errorf("Auto: %s", got)
+	}
+	clearActions(d)
+	f.answer = func(context.Context, Question) (int, error) {
+		if did(d) != "focus 9\n" {
+			t.Errorf("asked behind the window:\n%s", did(d))
+		}
+		return 0, nil
+	}
+	if a := s.Call(ctx, "key", map[string]any{"key": "enter", "what": "pay", "effect": "final"}); a.Err || len(f.asked) != 1 || !strings.HasSuffix(did(d), "focus 5\nkey enter\nshot 5\n") {
+		t.Errorf("a purchase: %q, asked %d\n%s", a.Text, len(f.asked), did(d))
+	}
+
+	clearActions(d)
+	long := time.Now().Add(-time.Minute)
+	s.acted.Store(&long)
+	put(t, d, "idle", "1")
+	if a := s.Call(ctx, "type", field); !a.Err || !strings.Contains(a.Text, "the user is using the computer") || did(d) != "" {
+		t.Errorf("over the user's hands: %q\n%s", a.Text, did(d))
+	}
+
+	f.manual = true
+	put(t, d, "front", "9")
+	if got := three(); got != "focus 5 T focus 9 focus 5 T focus 9 focus 5 T focus 9" {
+		t.Errorf("Manual: %s", got)
 	}
 }
 

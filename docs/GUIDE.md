@@ -345,15 +345,22 @@ one, or restart one with another environment. It cannot run commands, write file
 below for each CLI); other agents cannot message it, and it cannot act on itself or on another
 Commander.
 
-**On your computer.** Ask for something in a window ("search for flights to Izmir in Chrome",
-"reply to the last mail with thanks") and i-mux lists your open windows, minimized ones and those
-on another desktop too, marked "not on screen" (this terminal and password managers left out):
-you choose one, and the Commander sees and works in that window only, or **🖥️ Everything**, the
-first in the list (below). The terminal comes back to the front after each step. It is told never to type passwords, payment details or codes: do those
-yourself. The model you use must read pictures. On Windows and WSL it uses Windows itself; on
-macOS the terminal needs Screen Recording and Accessibility permission (System Settings → Privacy
-& Security); on Linux it needs X11 with `xdotool` and ImageMagick (Wayland lets no program drive
-another's window).
+**On your computer.** Ask for something in a window ("search for flights to Izmir in Chrome", "reply
+to the last mail with thanks") and i-mux lists your open windows, minimized ones and those on
+another desktop too, marked "not on screen" (this terminal and password managers left out): you
+choose one, and the Commander sees and works in that window only, or **🖥️ Everything**, the first in
+the list (below). In Auto, and when you answer on the phone, the window stays in front, also when
+the Commander is done, and the terminal comes back only to ask you something; in Manual it comes back
+after each step. It is told never to type passwords, payment details or codes: do those yourself.
+The model you use must read pictures. On Windows and WSL it uses Windows itself; on macOS the
+terminal needs Screen Recording and Accessibility permission (System Settings → Privacy & Security);
+on Linux it needs X11 with `xdotool` and ImageMagick (Wayland lets no program drive another's
+window).
+
+**To stop it in Auto, move the mouse or press a key**: with the window in front, Esc does not reach
+the Commander. It waits until you have not touched them for 3 seconds, and gives up after 2 minutes;
+in the terminal, Esc stops it for good. (On Linux this needs `xprintidle`; without it the terminal
+comes back after each step.)
 
 **🖥️ Everything** gives it the whole screen: it can click anything on it, the Dock or the taskbar
 too, go from one program to another, and open one that is not open ("open Notes and write down the
@@ -364,9 +371,6 @@ should not see.
   questions there. A password manager is black in the picture and closed to it.
 - What is asked is the same as in one window (below), and text typed into Spotlight, the Start menu's
   search or File Explorer too, as it can start a program.
-- In Auto, and when you answer on the phone, the program stays in front between steps, so Esc does
-  not reach the Commander: **move the mouse or press a key instead**. It waits until you have not
-  touched them for 3 seconds, and gives up after 2 minutes; in the terminal, Esc stops it for good.
 - In Manual the terminal comes back after each step, which closes an open menu.
 - With more than one screen it sees the one the window in front is on (on Linux, all as one). Linux
   needs `xprop` too (`x11-utils`), and `gio` or `gtk-launch` to open programs.
@@ -382,9 +386,10 @@ watching**.
 
 - The computer has to stay awake and unlocked, the Commander open, and the chat's window open on
   your desktop: a minimized one, or one on another desktop, is not watched until it is back.
-- To answer, the window comes to the front for a moment. It waits until your keyboard and mouse have
-  rested for 3 seconds, so that nothing you type lands in the chat (on Linux with `xprintidle`
-  installed; without it, it does not wait).
+- To answer, the window comes to the front, and the one you were in comes back when the Commander is
+  done (in Manual, the terminal does). It waits until your keyboard and mouse have rested for 3
+  seconds, so that nothing you type lands in the chat (on Linux with `xprintidle` installed; without
+  it, it does not wait).
 - With a line half typed in the Commander's pane, i-mux waits until you send or clear it.
 - It leaves to you anything about money, a promise, a meeting or a private matter, and what it is
   not sure of. It can be wrong: nobody reads an answer before it goes out.
@@ -396,8 +401,8 @@ of the window) is not asked in either.
   Claude Code, Claude Code itself asks. For the other CLIs i-mux asks, in a box: **No**, **Yes, do
   it**, or **Yes, and go on by itself (Auto)**.
 - **Auto**: it goes on without asking, a message you asked it to send included ("answer Ada in my
-  style" in WhatsApp). A step on your computer waits a second and a half first, so
-  **Esc** can stop it. In Claude Code it is its own auto mode (where your plan and model have it):
+  style" in WhatsApp). A step on your computer waits a second and a half first, so that you can
+  stop it (above). In Claude Code it is its own auto mode (where your plan and model have it):
   **Shift+Tab** switches, and the line under its input shows it. For the other CLIs choose it in the
   box, or in the pane's menu, **🎙️ Auto (goes on by itself)**, which also turns it off; the pane's
   label shows **Auto**. Their own modes change nothing here.
@@ -431,13 +436,14 @@ other MCP servers turned off, and without the arguments your `config.toml` gives
 - **Antigravity**: an MCP server that comes with one of your plugins is not turned off;
   Antigravity asks you itself before it uses it, unless a rule of yours allows it.
 
-**From your phone** ([Your phone](#your-phone-or-another-computer)): **+** on a project lists the
-CLIs under **🎙️ As the Commander**. What i-mux asks (which window, a purchase, closing an agent)
-shows on the phone and on the computer at once; the first answer counts, and the computer says
-which phone gave it. With no terminal open it waits for the phone, up to 10 minutes.
+**From your phone** ([Your phone](#your-phone-or-another-computer)): **+** on a project has the
+switch **🎙️ As the Commander** above the CLIs: turn it on, then choose one. What i-mux asks (which
+window, a purchase, closing an agent) shows on the phone and on the computer at once; the first
+answer counts, and the computer says which phone gave it. With no terminal open it waits for the
+phone, up to 10 minutes.
 
 - The phone has to be yours, with control, and locked with Face ID, a fingerprint or its PIN (the
-  menu offers to set the lock first). That needs an `https://` address: a relay's or Tailscale's.
+  switch sets the lock first). That needs an `https://` address: a relay's or Tailscale's.
 - Each yes asks for Face ID, the fingerprint or the PIN again, and the computer checks the phone's
   signature for that very question and answer: a phone left open in someone else's hands cannot say
   yes to them. A no needs none. What Claude Code asks itself in Manual is answered as any agent's
