@@ -285,7 +285,7 @@ func runPhoneServe(_ *Env, _ []string) error {
 	if cfg, _, err := config.Load(paths.Config()); err == nil {
 		for _, a := range agent.Ordered(cfg) {
 			if agent.Resolve(cfg, a.ID, nil).Installed {
-				eng.CLIs = append(eng.CLIs, phone.CLI{ID: string(a.ID), Name: a.Short})
+				eng.CLIs = append(eng.CLIs, phone.CLI{ID: string(a.ID), Name: a.Short, Commander: workspace.CanCommand(a.ID)})
 			}
 		}
 	}

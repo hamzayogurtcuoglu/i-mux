@@ -227,7 +227,11 @@ func (e *CoreEngine) Act(ctx context.Context, a Action) error {
 	case "new":
 		// A tab of its own, behind the desktop's: beside an agent it would
 		// halve that agent's screen on the phone (D116).
-		return e.imux(ctx, "tab", "--behind", "--pane", a.Pane, a.CLI)
+		args := []string{"tab", "--behind", "--pane", a.Pane}
+		if a.Commander {
+			args = append(args, "--commander") // D229
+		}
+		return e.imux(ctx, append(args, a.CLI)...)
 	case "rename":
 		return e.imux(ctx, "rename", "--pane", a.Pane, a.Name)
 	case "env":

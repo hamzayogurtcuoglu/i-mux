@@ -62,7 +62,8 @@ type challenge struct {
 	until time.Time
 }
 
-// newChallenge makes the device's challenge, replacing any other.
+// newChallenge makes the challenge id, a device's (or a question's for it,
+// askPurpose), replacing any other of that name.
 func (s *Server) newChallenge(id string) []byte {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)

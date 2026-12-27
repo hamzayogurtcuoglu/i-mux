@@ -808,6 +808,7 @@ var en = map[string]string{
 	"commander.ask_title":              "The Commander asks: do this?",
 	"commander.ask_yes":                "Yes, do it",
 	"commander.box_keys":               "↑↓ choose · Enter answers · Esc is no",
+	"commander.answered_on":            "🎙️ Answered on %s",
 	"commander.ask_no":                 "No",
 	"commander.why_close":              "Its work in progress stops.",
 	"commander.why_answer":             "This answers a question the agent asks you.",

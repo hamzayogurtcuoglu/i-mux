@@ -87,20 +87,8 @@ func TestDialogRender(t *testing.T) {
 	}
 }
 
-func TestQuestionFiles(t *testing.T) {
+func TestBoxBadID(t *testing.T) {
 	testutil.Isolate(t)
-	id, err := SaveQuestion(Question{Title: "x"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if fi, err := os.Stat(questionFile(id)); err != nil || testutil.ModesApply && fi.Mode().Perm() != 0o600 {
-		t.Errorf("%v %v", fi, err)
-	}
-	DiscardQuestion(id)
-	DiscardQuestion("../x")
-	if _, err := os.Stat(questionFile(id)); err == nil {
-		t.Error("not removed")
-	}
 	if err := RunBox("../x", os.Stdin, os.Stdout); err == nil {
 		t.Error("a bad id")
 	}

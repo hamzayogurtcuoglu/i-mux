@@ -34,6 +34,7 @@ type fake struct {
 	manual bool
 	each   bool // ModeAsk, until GoAuto
 	unsaid bool // ModeUnknown
+	away   bool // answers come from the phone
 	asked  []Question
 	// answer is the user's; nil says no to everything.
 	answer func(ctx context.Context, q Question) (int, error)
@@ -116,6 +117,8 @@ func (f *fake) Ask(ctx context.Context, q Question) (int, error) {
 	}
 	return f.answer(ctx, q)
 }
+
+func (f *fake) Away() bool { return f.away }
 
 func yes(context.Context, Question) (int, error) { return 0, nil }
 
@@ -634,6 +637,12 @@ func TestChooseWindow(t *testing.T) {
 	f.answer = pickThen(0, nil)
 	if a = s.Call(ctx, "choose_window", nil); !a.Err || !strings.Contains(a.Text, "terminal") {
 		t.Errorf("the terminal: %q", a.Text)
+	}
+	// Picked on the phone (D229) the window in front may be any program, but
+	// none that runs commands.
+	f.away = true
+	if a = s.Call(ctx, "choose_window", nil); a.Err || !strings.Contains(a.Text, `"app — a"`) {
+		t.Errorf("in front, picked on the phone: %q", a.Text)
 	}
 	s.Open = func(context.Context) (desktop.Desktop, error) { return nil, errors.New("no desktop") }
 	s.desk = nil

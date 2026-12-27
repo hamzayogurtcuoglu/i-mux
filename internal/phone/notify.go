@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/askbox"
 )
 
 // The notifier (D117): while a device has a push subscription, the agents
@@ -87,9 +90,29 @@ func (s *Server) notifyOnce(ctx context.Context, last map[string]seen) map[strin
 	if err != nil {
 		return last
 	}
+	var qs []askbox.Pending
+	if as, ok := s.Engine.(Asker); ok {
+		qs = as.Questions(ctx)
+	}
 	now := map[string]seen{}
 	for _, p := range ps {
 		for _, a := range p.Agents {
+			to := subs
+			if a.Commander { // not there for a guest (D229)
+				to = slices.DeleteFunc(slices.Clone(subs), func(d Device) bool { return d.Guest })
+			}
+			if q := questionOf(qs, a); q != nil {
+				// Its question, once, to the phones that may answer; they are
+				// locked, so it says no more than that an agent needs them.
+				now["?"+q.ID] = seen{}
+				if _, known := last["?"+q.ID]; !known && last != nil {
+					for _, d := range to {
+						if d.Commands() {
+							s.push(ctx, d, s.notification(d, p, a))
+						}
+					}
+				}
+			}
 			at := s.now()
 			if a.Since > 0 {
 				at = time.Unix(a.Since, 0)
@@ -109,11 +132,11 @@ func (s *Server) notifyOnce(ctx context.Context, last map[string]seen) map[strin
 				if an, ok := s.Engine.(Answerer); ok {
 					hash, _ = an.PromptHash(ctx, a.Pane)
 				}
-				for _, d := range subs {
+				for _, d := range to {
 					s.push(ctx, d, s.withActions(s.notification(d, p, a), d, hash))
 				}
 			case was.state == "working" && a.State != "working" && at.Sub(was.since) >= DoneAfter:
-				for _, d := range subs {
+				for _, d := range to {
 					if !d.Push.NoDone {
 						s.push(ctx, d, s.finished(d, p, a))
 					}

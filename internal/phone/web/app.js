@@ -98,6 +98,12 @@ const T = {
   need_home: TR ? "iPhone'da önce Paylaş → Ana Ekrana Ekle, sonra oradan açın" : "On an iPhone, Share → Add to Home Screen first, then open it from there",
   lock_done: TR ? "Kilitlendi: açarken Face ID / parmak izi sorulacak" : "Locked: opening asks for Face ID / fingerprint",
   lock_removed: TR ? "Kilit kaldırıldı" : "Lock removed",
+  as_commander: TR ? "🎙️ Commander olarak aç" : "🎙️ As the Commander",
+  commander_lock: TR ? "Önce bu telefonu Face ID / parmak iziyle kilitleyin" : "First lock this phone with Face ID / fingerprint",
+  commander_https: TR ? "Uygulamayı relay'in ya da Tailscale'in https adresinden açın" : "Open the app from the relay's or Tailscale's https address",
+  ask_signed: TR ? "Evet demek Face ID / parmak izi ister" : "A yes asks for Face ID / fingerprint",
+  ask_gone: TR ? "Bu soru artık beklemiyor" : "This question does not wait any more",
+  ask_failed: TR ? "Onaylanmadı, hiçbir şey yapılmadı" : "Not approved, nothing was done",
   lock_failed: TR ? "Kilit kurulamadı" : "Could not set the lock",
   locked_title: TR ? "i-mux kilitli" : "i-mux is locked",
   locked_body: TR ? "Bu telefonun Face ID'si, parmak izi ya da şifresiyle açın." : "Unlock it with this phone's Face ID, fingerprint or PIN.",
@@ -490,6 +496,7 @@ let clis = [], manage = false; // the installed CLIs; whether the server acts (D
 // D117, D118: notifications, the lock, and what else the server offers.
 let vapid = "", pushOn = false, hasLock = false, locked = false;
 let approveOn = null, canChanges = false, canLimits = false, canFolders = false, canConv = false, canEnvs = false;
+let canCommand = false; // a Commander, once this phone is locked (D229)
 // The views over the list or a pane (changes, a diff, files, a file, git):
 // each a step back (D118, D119).
 const views = [];
@@ -527,6 +534,7 @@ function handle(m) {
     canFolders = !!m.folders;
     canConv = !!m.conversation;
     canEnvs = !!m.envs; // an environment from the phone (D194)
+    canCommand = !!m.commander;
     look = m.theme || null;
     applyTheme();
     if (views.length) return;
@@ -537,7 +545,7 @@ function handle(m) {
     if (locked) return;
     if (pendingOpen && openPending()) return;
     if (views.length) return;
-    if (watching) { updatePaneTitle(); if (wide()) renderList(true); } else renderList();
+    if (watching) { updatePaneTitle(); renderAsk(); if (wide()) renderList(true); } else renderList();
   } else if (m.t === "screen" && watching && m.pane === watching.pane) {
     renderScreen(m.screen);
   }
@@ -872,6 +880,7 @@ function showPane() {
   if (wide()) renderList(true); // the list beside it, this agent marked (D157)
   $("#back").hidden = false;
   $("#more").hidden = !(canManage() || canChanges || canFolders);
+  renderAsk();
   const x = watching && find(watching.pane);
   const shell = !!(x && x.a.cli === "shell");
   // Earlier lines: the screen's scrollback (D110). On the alternate screen
@@ -1119,7 +1128,8 @@ function compact(asking) {
 $("#expand").onclick = () => { tap(); expanded = true; compact(true); };
 function renderChoices(text) {
   const box = $("#choices");
-  const cs = readOnly ? [] : choices(text);
+  // i-mux's own question comes first (D229).
+  const cs = readOnly || askOf() ? [] : choices(text);
   box.replaceChildren();
   box.hidden = !cs.length;
   if (!cs.length) expanded = false;
@@ -1130,6 +1140,56 @@ function renderChoices(text) {
     b.onclick = () => { tap(); send({ keys: [String(c.n)] }); };
     box.append(b);
   }
+}
+
+// --- D229: the Commander's question ------------------------------------------
+// askOf is the question i-mux asks for the Commander shown, or null.
+function askOf() {
+  const x = watching && find(watching.pane);
+  return (x && !readOnly && x.a.ask) || null;
+}
+let askShown = ""; // the question drawn: its id and hash
+// renderAsk shows it, its words as text only, with No first.
+function renderAsk() {
+  const box = $("#ask"), q = askOf();
+  const is = q ? q.id + q.hash : "";
+  if (is === askShown) return;
+  askShown = is;
+  box.replaceChildren();
+  box.hidden = !q;
+  if (lastText) renderChoices(lastText);
+  if (!q) return;
+  box.append(el("h3", "", q.title));
+  for (const l of q.text || []) box.append(el("p", "", l));
+  const row = el("div", "choices");
+  [q.no, ...(q.choices || [])].forEach((name, i) => {
+    const b = el("button", i ? "" : "current");
+    b.append(el("span", "", name));
+    b.onclick = () => { tap(); answerAsk(q, i - 1, box); };
+    row.append(b);
+  });
+  box.append(row, el("small", "", T.ask_signed));
+}
+// answerAsk answers question q with choice n (-1: No). A yes is signed with
+// this phone's passkey, for that question and that choice only.
+async function answerAsk(q, n, box) {
+  const what = { pane: watching.pane, ask: q.id, prompt: q.hash, choice: n };
+  const buttons = box.querySelectorAll("button");
+  buttons.forEach((b) => (b.disabled = true));
+  let code = 0;
+  try {
+    let cred;
+    if (n >= 0) {
+      const [c, m] = await cmdReply(Object.assign({ op: "ask-challenge" }, what));
+      code = c;
+      if (c === 200) cred = await signed(m);
+    }
+    if (n < 0 || cred) code = await cmd(Object.assign({ op: "ask-answer" }, what, cred ? { cred } : {}));
+  } catch { code = -1; } // Face ID cancelled
+  if (code === 204) { toast(T.done); return; }
+  buttons.forEach((b) => (b.disabled = false));
+  if (code === 423) { connect(); return; }
+  toast(code === 0 ? T.send_offline : code === 409 || code === 404 ? T.ask_gone : code === 428 ? T.commander_lock : T.ask_failed, 4000);
 }
 
 // --- input ----------------------------------------------------------------
@@ -1366,8 +1426,25 @@ function newAgentMenu(p) {
     { items: clis.map((c) => ({
       label: c.name, mark: c.id, run: () => act({ act: "new", pane: p.pane || p.agents[0].pane, cli: c.id }),
     })) },
+    ...commanderItems(p),
     { items: [{ label: T.new_terminal, mark: "shell", run: () => newTerminal(p) }] },
   ]);
+}
+// commanderItems open the agent as the Commander (D229): from a phone locked
+// with a passkey only, which one without is offered to set first.
+function commanderItems(p) {
+  const can = clis.filter((c) => c.commander);
+  if (!canCommand || !can.length) return [];
+  if (!hasLock) {
+    const no = lockSupport();
+    return [{ title: T.as_commander, items: [no
+      ? { label: T.lock, note: T.commander_https, disabled: true }
+      : { label: T.lock, note: T.commander_lock, run: async () => { await lockOn(); if (hasLock) newAgentMenu(p); } }] }];
+  }
+  return [{ title: T.as_commander, items: can.map((c) => ({
+    label: c.name, mark: c.id,
+    run: () => act({ act: "new", pane: p.pane || p.agents[0].pane, cli: c.id, commander: true }, { 428: T.commander_lock }),
+  })) }];
 }
 // act asks the server to do it; true when it did. why: what to say for
 // an answer of the action's own (status → text).
@@ -1592,25 +1669,30 @@ async function lockOn() {
 async function lockOff() {
   if ((await cmd({ op: "lock-off" })) === 204) { hasLock = false; toast(T.lock_removed); }
 }
+// signed is the passkey's signature of the computer's challenge m, after
+// Face ID, a fingerprint or the phone's PIN.
+async function signed(m) {
+  const a = await navigator.credentials.get({ publicKey: {
+    challenge: b64uDecode(m.challenge),
+    rpId: location.hostname,
+    allowCredentials: [{ type: "public-key", id: b64uDecode(m.id) }],
+    userVerification: "required",
+    timeout: 60000,
+  } });
+  const r = a.response;
+  return {
+    id: b64uEncode(new Uint8Array(a.rawId)),
+    client: b64uEncode(new Uint8Array(r.clientDataJSON)),
+    auth: b64uEncode(new Uint8Array(r.authenticatorData)),
+    sig: b64uEncode(new Uint8Array(r.signature)),
+  };
+}
 async function unlock() {
   $("#lock-error").hidden = true;
   try {
     const [code, m] = await cmdReply({ op: "lock-challenge" });
     if (code !== 200 || !m.id) throw new Error(code);
-    const a = await navigator.credentials.get({ publicKey: {
-      challenge: b64uDecode(m.challenge),
-      rpId: location.hostname,
-      allowCredentials: [{ type: "public-key", id: b64uDecode(m.id) }],
-      userVerification: "required",
-      timeout: 60000,
-    } });
-    const r = a.response;
-    const code2 = await cmd({ op: "unlock", cred: {
-      id: b64uEncode(new Uint8Array(a.rawId)),
-      client: b64uEncode(new Uint8Array(r.clientDataJSON)),
-      auth: b64uEncode(new Uint8Array(r.authenticatorData)),
-      sig: b64uEncode(new Uint8Array(r.signature)),
-    } });
+    const code2 = await cmd({ op: "unlock", cred: await signed(m) });
     if (code2 !== 204) throw new Error(code2);
     connect(); // everything again, unlocked
   } catch {

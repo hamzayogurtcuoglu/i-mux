@@ -34,6 +34,9 @@ type Agent struct {
 	Env   string `json:"env,omitempty"`   // the environment its pane runs with, by name (D194)
 	// Commander is the Commander's pane (D224), marked 🎙️.
 	Commander bool `json:"commander,omitempty"`
+	// Ask is the question i-mux asks for it, for a device that may answer
+	// (D229).
+	Ask *Ask `json:"ask,omitempty"`
 }
 
 // Project is a project (an imux session) and its agents.
@@ -137,12 +140,16 @@ type Engine interface {
 type CLI struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Commander: it can be one (D225).
+	Commander bool `json:"commander,omitempty"`
 }
 
 // Action is what the phone asks done to an agent (D116): switch (continue
-// it in CLI), rename (to Name), close, or new (an agent of CLI beside it).
+// it in CLI), rename (to Name), close, or new (an agent of CLI beside it, as
+// the Commander or not).
 type Action struct {
 	Op, Pane, CLI, Name string
+	Commander           bool
 }
 
 // Manager is an Engine that can also act on the agents (D116); the phone
@@ -384,6 +391,12 @@ type Cmd struct {
 	Act  string `json:"act,omitempty"`
 	CLI  string `json:"cli,omitempty"`
 	Name string `json:"name,omitempty"`
+	// Commander opens the new agent as one; Ask and Choice (its place, -1
+	// for No) are ask-challenge's and ask-answer's, Prompt the question's
+	// hash (D229).
+	Commander bool   `json:"commander,omitempty"`
+	Ask       string `json:"ask,omitempty"`
+	Choice    *int   `json:"choice,omitempty"`
 	// Push is the device's notifications' subscription; none turns them
 	// off (D117).
 	Push *Subscription `json:"push,omitempty"`
@@ -536,6 +549,13 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	if d.Guest && c.Pane != "" {
+		// The Commander is not there for a guest (D229).
+		if a := s.agent(ctx, c.Pane); a == nil || a.Commander {
+			http.Error(w, "no such agent", http.StatusNotFound)
+			return
+		}
+	}
 	newHere := c.Op == "act" && c.Act == "new" && s.isProjectPane(ctx, c.Pane)
 	// A terminal may be watched, typed into, renamed, closed, split (D119)
 	// or given an environment (D194); not by a guest (D160).
@@ -663,6 +683,9 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		return
+	case "ask-challenge", "ask-answer":
+		s.ask(ctx, w, k, d, c) // the Commander's question (D229)
+		return
 	case "conversation":
 		// Only an agent's: the check above refused other panes (D126).
 		cv, ok := s.Engine.(Conversationer)
@@ -780,20 +803,37 @@ var guestOps = map[string]bool{
 
 // forGuest is the projects as a guest sees them (D160): their agents, no
 // terminals and no pane to start one in, nor the environments the agents
-// run with (D194).
+// run with (D194), and no Commander, which works on the owner's own windows
+// (D229).
 func forGuest(ps []Project) []Project {
 	out := make([]Project, 0, len(ps))
 	for _, p := range ps {
 		p.Shells, p.Pane = nil, ""
-		agents := make([]Agent, len(p.Agents))
-		for i, a := range p.Agents {
+		agents := make([]Agent, 0, len(p.Agents))
+		for _, a := range p.Agents {
+			if a.Commander {
+				continue
+			}
 			a.Env = ""
-			agents[i] = a
+			agents = append(agents, a)
 		}
 		p.Agents = agents
 		out = append(out, p)
 	}
 	return out
+}
+
+// unwatchHidden ends the watch key when its pane is not in ps: a Commander is
+// listed a moment before it is marked as one (D229).
+func (s *Server) unwatchHidden(key string, ps []Project) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	pane := s.watch[key].pane
+	if pane != "" && !slices.ContainsFunc(ps, func(p Project) bool {
+		return slices.ContainsFunc(p.Agents, func(a Agent) bool { return a.Pane == pane })
+	}) {
+		delete(s.watch, key)
+	}
 }
 
 // act checks and runs an action (D116): an HTTP status and message when it
@@ -821,6 +861,16 @@ func (s *Server) act(ctx context.Context, d *Device, c Cmd) (int, string) {
 			return http.StatusNotFound, "no such agent"
 		}
 		a.CLI = c.CLI
+		if c.Commander { // D229
+			i := slices.IndexFunc(m.Installed(), func(x CLI) bool { return x.ID == c.CLI && x.Commander })
+			switch _, ok := s.asker(d); {
+			case !ok || c.Act != "new" || i < 0:
+				return http.StatusBadRequest, "no Commander here"
+			case !d.Commands():
+				return http.StatusPreconditionRequired, "lock this phone first"
+			}
+			a.Commander = true
+		}
 	case "rename":
 		name := strings.TrimSpace(c.Name)
 		if !validName(name) {
@@ -1345,6 +1395,9 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) (msgs []any, g
 		if a, ok := s.Engine.(ApproveSetter); ok && !d.Guest {
 			hello["approve"] = a.Approving()
 		}
+		if _, ok := s.asker(d); ok {
+			hello["commander"] = true // once it is locked (D229)
+		}
 		if s.envsFor(d) {
 			hello["envs"] = true // an environment applied from the phone (D194)
 		}
@@ -1377,7 +1430,9 @@ func (s *Server) collect(ctx context.Context, f *feed, d *Device) (msgs []any, g
 		if ps, err := s.Engine.Projects(ctx); err == nil {
 			if d.Guest {
 				ps = forGuest(ps)
+				s.unwatchHidden(watchKey(d.ID, f.stream), ps)
 			}
+			ps = s.withQuestions(ctx, ps, d)
 			b, _ := json.Marshal(ps)
 			if sum := sha256.Sum256(b); sum != f.lastAgents {
 				f.lastAgents = sum

@@ -7,10 +7,12 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/approve"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/askbox"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/bus"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/commander"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
@@ -18,6 +20,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/envfile"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/phone"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/quickpick"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
@@ -212,47 +215,73 @@ func runCommanderMCP(e *Env, args []string) error {
 	return s.Serve(context.Background(), version.Version, e.Stdin, e.Stdout)
 }
 
-// Ask shows q in a box on the client that shows the Commander, and waits
-// for it to close.
+// Ask shows q in a box on the client that shows the Commander and on the
+// phones that may answer (D229), and waits for the first answer.
 func (k *commanderBackend) Ask(ctx context.Context, q commander.Question) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, commander.AskWait)
 	defer cancel()
+	k.away.Store(false)
 	p, err := k.w.Pane(ctx, k.pane)
 	if err != nil {
 		return -1, err
 	}
-	client := k.w.ClientFor(ctx, p)
-	if client == "" {
+	phones := phone.DefaultStore()
+	if k.w.ClientFor(ctx, p) == "" && !phones.CanAnswer() {
 		return -1, commander.ErrNobody
 	}
-	id, err := commander.SaveQuestion(q)
+	q.Pane, q.At = k.pane, time.Now()
+	id, err := askbox.Save(q)
 	if err != nil {
 		return -1, err
 	}
-	defer commander.DiscardQuestion(id) // a box still open closes
+	defer func() { // a box still open closes
+		askbox.Discard(id)
+		quickpick.Discard(id)
+	}()
 	w, h := commander.BoxSize(q)
 	for {
-		err := k.w.PopupWait(ctx, client, p.ID, w, h, commander.AskWait, "__commander-ask", id)
+		client := k.w.ClientFor(ctx, p)
+		var err error
+		if client != "" {
+			err = k.w.PopupWait(ctx, client, p.ID, w, h, commander.AskWait, "__commander-ask", id)
+		}
+		if r, ok := askbox.Answered(id); ok {
+			if r.From != "" {
+				k.away.Store(true)
+				k.w.Message(context.WithoutCancel(ctx), client, p.ID, i18n.T("commander.answered_on", r.From))
+			}
+			return r.N, nil
+		}
 		if ctx.Err() != nil {
 			return -1, nil // cancelled, or nobody answered
 		}
-		if n, shown := quickpick.Chosen(id); shown {
-			return n, nil
-		}
-		if err != nil {
-			if k.w.ClientFor(ctx, p) == "" {
-				return -1, commander.ErrNobody
-			}
+		_, shown := quickpick.Chosen(id)
+		gone := k.w.ClientFor(ctx, p) == ""
+		switch {
+		case gone && !phones.CanAnswer():
+			return -1, commander.ErrNobody
+		case gone: // the terminal closed, not the box: the phone's turn
+			quickpick.Discard(id)
+		case shown:
+			return -1, nil // the box was closed
+		case err != nil:
 			return -1, err
 		}
 		// Another popup is over the client: one does not open over it.
+		wait := time.Second
+		if gone {
+			wait = 300 * time.Millisecond
+		}
 		select {
 		case <-ctx.Done():
 			return -1, nil
-		case <-time.After(time.Second):
+		case <-time.After(wait):
 		}
 	}
 }
+
+// Away reports whether the last answer came from the phone.
+func (k *commanderBackend) Away() bool { return k.away.Load() }
 
 // runCommanderAsk is the box of one question, in its popup.
 func runCommanderAsk(e *Env, args []string) error {
@@ -306,6 +335,7 @@ type commanderBackend struct {
 	cfg   *config.Config
 	pane  string // the Commander's
 	marks sync.WaitGroup
+	away  atomic.Bool // the last answer came from the phone (D229)
 
 	mu     sync.Mutex
 	cached []commander.Agent

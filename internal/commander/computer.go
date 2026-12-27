@@ -170,9 +170,10 @@ func (s *Server) choose(ctx context.Context, why string) Answer {
 	}
 	w := wins[pick]
 	// They picked it in the terminal, which is the window in front now, and
-	// comes back there after each step.
+	// comes back there after each step. From the phone (D229) any program may
+	// be in front, the one picked too, but no terminal.
 	home, _ = s.desk.Front(ctx)
-	if home == w.ID {
+	if home == w.ID && (!s.User.Away() || Commands(w)) {
 		return Answer{Text: "That window is the terminal i-mux runs in: you cannot work in it.", Err: true}
 	}
 	s.work = &Worker{Desk: s.desk, Win: w, Home: home, Settle: s.Settle, FrontWait: s.FrontWait, Saw: func(sh desktop.Shot) {

@@ -1047,10 +1047,10 @@ slow (about a second).
 
 The owner: "let me open it on the phone too, but no security hole, everything cryptographic". D229.
 
-- [ ] **T204.1 A guest has no Commander** · S · D160, D229
+- [x] **T204.1 A guest has no Commander** · S · D160, D229
   - AC: a guest is not sent a Commander, and may not watch, read, answer or type to one, with
     control or without; it gets no notification about one. Tests: each of them.
-- [ ] **T204.2 Open it and answer its box on the phone** · L · D229
+- [x] **T204.2 Open it and answer its box on the phone** · L · D229
   - AC: only the owner's phone with control and a lock opens one, is sent the question and answers
     it; a yes needs a passkey's signature made for that question and that choice, once; the first
     answer, the computer's or the phone's, counts; with no terminal attached the phone's is waited

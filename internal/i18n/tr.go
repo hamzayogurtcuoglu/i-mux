@@ -809,6 +809,7 @@ var tr = map[string]string{
 	"commander.ask_title":              "Commander soruyor: bunu yapsın mı?",
 	"commander.ask_yes":                "Evet, yap",
 	"commander.box_keys":               "↑↓ seç · Enter yanıtlar · Esc hayır",
+	"commander.answered_on":            "🎙️ Şuradan cevaplandı: %s",
 	"commander.ask_no":                 "Hayır",
 	"commander.why_close":              "Süren işi yarıda kalır.",
 	"commander.why_answer":             "Bu, agent'ın sana sorduğu bir soruyu yanıtlar.",

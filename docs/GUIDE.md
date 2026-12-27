@@ -397,8 +397,8 @@ what you happen to be typing does not answer it), before the Commander
   editor, System Settings, Registry Editor, Task Manager;
 
 and in Auto also before it answers another agent's question, and after every 50 steps on your
-computer. No answer within ten minutes, or no terminal open, is a no. The box shows in the
-terminal: the phone cannot answer it.
+computer. No answer within ten minutes, or nowhere to ask (no terminal open and no phone that may
+answer, see below), is a no.
 
 What a step does is told by the Commander, and by words i-mux knows in English and Turkish: both
 can miss one, and a page or a message can try to mislead it. In Auto nobody reads a message before
@@ -412,6 +412,21 @@ other MCP servers turned off, and without the arguments your `config.toml` gives
   versions (0.100 and 0.130 among those tried) can still look at a picture file.
 - **Antigravity**: an MCP server that comes with one of your plugins is not turned off;
   Antigravity asks you itself before it uses it, unless a rule of yours allows it.
+
+**From your phone** ([Your phone](#your-phone-or-another-computer)): **+** on a project lists the
+CLIs under **🎙️ As the Commander**. What i-mux asks (which window, a purchase, closing an agent)
+shows on the phone and on the computer at once; the first answer counts, and the computer says
+which phone gave it. With no terminal open it waits for the phone, up to 10 minutes.
+
+- The phone has to be yours, with control, and locked with Face ID, a fingerprint or its PIN (the
+  menu offers to set the lock first). That needs an `https://` address: a relay's or Tailscale's.
+- Each yes asks for Face ID, the fingerprint or the PIN again, and the computer checks the phone's
+  signature for that very question and answer: a phone left open in someone else's hands cannot say
+  yes to them. A no needs none. What Claude Code asks itself in Manual is answered as any agent's
+  question, without it.
+- A phone that only watches is not shown the question, and a guest does not see the Commander at
+  all.
+- The computer has to be awake and unlocked for it to work in a window.
 
 The CLI must be installed and signed in. The first time it may ask whether you trust the folder it
 runs in, `~/.imux/commander`: it is i-mux's own. `[commander] model` picks Claude Code's model (the

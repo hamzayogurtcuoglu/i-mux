@@ -6,6 +6,21 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.124.0] - 2026-12-27
+
+### Added
+
+- The Commander from the phone: **+** on a project opens an agent **🎙️ As the Commander**, and what
+  i-mux asks for it (which window, a purchase, closing an agent) shows on the phone too. Only your
+  own phone, locked with Face ID, a fingerprint or its PIN, can do so, and each yes is signed with
+  it for that one question.
+
+### Security
+
+- Someone else's phone or i-mux (a guest) that you allowed control could type to an open Commander,
+  and so reach your windows. A guest does not see a Commander any more, and may not watch, read or
+  type to one.
+
 ### Fixed
 
 - With many tabs open on a very busy computer, a click on a tab could scroll the tab bar back to the

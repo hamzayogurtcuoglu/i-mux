@@ -5,9 +5,9 @@ import (
 	"errors"
 	"slices"
 	"strings"
-	"time"
 	"unicode"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/askbox"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/desktop"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
@@ -20,22 +20,19 @@ import (
 // Auto (D226).
 
 // AskWait is how long a question waits for the user.
-const AskWait = 10 * time.Minute
+const AskWait = askbox.Wait
 
-// Question is what one box asks: Text says what it is about, a line each;
-// the first choice, where it starts, is always No, then Choices.
-type Question struct {
-	Title   string
-	Text    []string
-	No      string
-	Choices []string
-}
+// Question is what one box asks.
+type Question = askbox.Question
 
-// User is the person at i-mux's terminal.
+// User is the person at i-mux's terminal, or at their phone (D229).
 type User interface {
 	// Ask shows q and waits for the choice: its place in Choices, or -1
 	// for a no (No, the box closed, AskWait over).
 	Ask(ctx context.Context, q Question) (int, error)
+	// Away reports whether the last answer came from the user's phone (D229):
+	// the window in front is then not the one they answered in.
+	Away() bool
 	// Mode is who approves the tool being called. It is asked once for each
 	// acting call.
 	Mode(ctx context.Context) Mode
@@ -60,8 +57,9 @@ const (
 	ModeAsk
 )
 
-// ErrNobody is a question nobody can see: no terminal shows i-mux.
-var ErrNobody = errors.New("the user has no i-mux terminal open to be asked on: nothing was done. Tell them this step needs their yes there")
+// ErrNobody is a question nobody can see: no terminal shows i-mux, and no
+// phone may answer.
+var ErrNobody = errors.New("the user has no i-mux terminal open to be asked on, nor a paired phone locked with Face ID, a fingerprint or a PIN: nothing was done. Tell them this step needs their yes there")
 
 var errNo = errors.New("the user said no to this step, or did not answer: nothing was done. Do not try it again; ask what they want instead")
 
@@ -195,7 +193,7 @@ func fold(s string) string {
 // commandNames the whole of it.
 var (
 	commandApps = []string{
-		"terminal", "iterm", "warp", "kitty", "alacritty", "wezterm", "ghostty", "konsole", "xterm", "tilix", "terminator", "tabby", "conhost", "powershell", "putty", "mobaxterm",
+		"terminal", "iterm", "warp", "kitty", "alacritty", "wezterm", "ghostty", "konsole", "xterm", "tilix", "terminator", "tabby", "conhost", "powershell", "putty", "mobaxterm", "ptyxis", "guake", "yakuake", "terminology", "rxvt", "retro-term", "termius", "securecrt",
 		"visual studio", "vscod", "cursor", "windsurf", "sublime", "intellij", "idea", "pycharm", "goland", "webstorm", "phpstorm", "rubymine", "clion", "rider", "datagrip", "android studio", "xcode",
 		"emacs", "neovide", "gvim", "macvim", "jupyter", "notepad++", "script editor", "automator", "betik duzenleyici",
 		"system settings", "system preferences", "systemsettings", "sistem ayarlari", "sistem tercihleri", "control-center", "control panel", "denetim masasi",

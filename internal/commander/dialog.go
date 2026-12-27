@@ -1,17 +1,14 @@
 package commander
 
 import (
-	"encoding/json"
 	"errors"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/askbox"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/popmenu"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/quickpick"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
@@ -30,30 +27,6 @@ const (
 	boxOpening = 500 * time.Millisecond
 	boxTyping  = time.Second
 )
-
-// SaveQuestion keeps q for the box that shows it, under a new id.
-func SaveQuestion(q Question) (string, error) {
-	id, err := popmenu.NewID()
-	if err != nil {
-		return "", err
-	}
-	b, err := json.Marshal(q)
-	if err != nil {
-		return "", err
-	}
-	return id, os.WriteFile(questionFile(id), b, 0o600)
-}
-
-func questionFile(id string) string { return filepath.Join(paths.Menus(), id+".ask.json") }
-
-// DiscardQuestion removes what the question id and its answer left; a box
-// that still shows it closes.
-func DiscardQuestion(id string) {
-	if popmenu.ValidID(id) {
-		_ = os.Remove(questionFile(id))
-		quickpick.Discard(id)
-	}
-}
 
 // dialog is the box's state.
 type dialog struct {
@@ -133,19 +106,14 @@ func (d *dialog) render(w, h int) []string {
 }
 
 // RunBox shows the question id in the popup it runs in and keeps its
-// answer. It closes when the question is discarded, or after AskWait.
+// answer. It closes when the question is discarded or answered elsewhere, or
+// after AskWait.
 func RunBox(id string, in, out *os.File) error {
-	if !popmenu.ValidID(id) {
-		return errors.New("bad question id")
-	}
-	b, err := os.ReadFile(questionFile(id))
+	p, err := askbox.Load(id)
 	if err != nil {
 		return err
 	}
-	var q Question
-	if err := json.Unmarshal(b, &q); err != nil {
-		return err
-	}
+	q := p.Question
 	fd := int(in.Fd())
 	restore, err := sidebar.RawMode(fd)
 	if err != nil {
@@ -184,8 +152,8 @@ func RunBox(id string, in, out *os.File) error {
 		if err != nil {
 			return nil // the popup went away
 		}
-		if _, err := os.Stat(questionFile(id)); err != nil {
-			return nil // nobody asks any more
+		if !askbox.Waits(id) {
+			return nil // nobody asks any more, or the phone answered (D229)
 		}
 		if b == nil {
 			continue
@@ -204,7 +172,10 @@ func RunBox(id string, in, out *os.File) error {
 				}
 			}
 			if d.done {
-				return quickpick.SetChosen(id, d.answer())
+				if err := askbox.Answer(id, p.Hash, askbox.Reply{N: d.answer()}); !errors.Is(err, askbox.ErrGone) {
+					return err
+				}
+				return nil // the phone was first
 			}
 		}
 	}
