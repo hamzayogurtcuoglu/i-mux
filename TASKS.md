@@ -1048,10 +1048,10 @@ slow (about a second).
 CI's e2e job went red on two of four pushes. On loaded machines two tests failed: one read a file
 in the middle of `git stash`, the other found a fault of the tab strip's.
 
-- [ ] **T203.1 The strip keeps the current tab in sight; the tests wait** · S · D145
+- [x] **T203.1 The strip keeps the current tab in sight; the tests wait** · S · D145
   - AC: the engine gives up on a format after 100 ms, which a busy machine with many tabs reaches:
-    the strip's place is then empty, and it follows the current tab instead of starting at the first
-    one. `TestSourceControlMenus` waits for the stash to end. On GitHub a red e2e run names its
+    the strip's place is then empty or wrong, and after a click it follows the current tab instead
+    of starting at the first one. `TestSourceControlMenus` waits for the stash to end. On GitHub a red e2e run names its
     tests in the run's annotations, which need no sign-in to read. Tests: `TestTabStrip` with an
     empty place; the whole suite on loaded Ubuntu machines.
 

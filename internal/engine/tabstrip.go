@@ -147,9 +147,10 @@ func TabsRoom() string {
 // tabsScrolled is true while the strip is scrolled: it was scrolled on the
 // current window, the list has room, and the tabs reach past its end from
 // the strip's start (else, a tab closed or a wider terminal, it follows the
-// current tab).
+// current tab). An empty place is none: the engine gives up on a formula after
+// 100 ms, on a busy machine with many tabs (T203.1).
 func tabsScrolled() string {
-	return "#{&&:#{==:#{" + OptTabsFor + "},#{active_window_index}}," +
+	return "#{&&:#{==:#{" + OptTabsFor + "},#{active_window_index}},#{n:" + tabsPlace + "}," +
 		fe(">", TabsRoom(), fnum(tabsMinRoom)) + "," + fe("<=", fe("+", tabsPlace, TabsRoom()), tabsWidth()) + "}"
 }
 
@@ -294,6 +295,18 @@ func tabsSetX(opt string) string {
 const tabsSetFor = "set -F " + OptTabsFor + " '#{active_window_index}'"
 
 func tabsSet(opt string) string { return tabsSetX(opt) + " ; " + tabsSetFor }
+
+// tabsCheck forgets the place after a click when it does not show the new
+// current tab whole (a tab wider than the list: its start): the engine gives
+// up on a formula after 100 ms, with what it has so far, on a busy machine
+// with many tabs. Given up on itself, the check forgets too, and the strip
+// follows the current tab (T203.1).
+func tabsCheck() string {
+	least := fmin(tabsCurrentW(), fminus(TabsRoom(), tabMarkW-1))
+	ok := "#{&&:#{n:" + tabsPlace + "}," + fe(">=", tabsCurrentAt(), tabsPlace) + "," +
+		fe("<=", fe("+", tabsCurrentAt(), least), fe("+", tabsPlace, TabsRoom())) + "}"
+	return "if -F " + Quote(ok) + " {} { set -u " + OptTabsX + " ; set -u " + OptTabsFor + " }"
+}
 
 // tabsForget clears the strip's place once another window is current, so
 // going back to the window it was scrolled on does not bring it back: a

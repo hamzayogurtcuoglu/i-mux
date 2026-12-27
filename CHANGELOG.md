@@ -6,6 +6,11 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- With many tabs open on a very busy computer, a click on a tab could scroll the tab bar back to the
+  first tabs, the one clicked out of sight.
+
 ## [0.123.0] - 2026-12-27
 
 ### Added

@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -295,7 +296,17 @@ func TestTabStrip(t *testing.T) {
 	shown := num(engine.TabsAt(strconv.Itoa(x + 2)))
 	c.Click(0, pad+4, 1)
 	x -= 3
-	want("a tab in sight clicked", x, shown)
+	// The engine gives up on a formula after 100 ms: on a loaded machine (CI)
+	// the strip then follows the tab clicked, which is in sight, but not where
+	// it was (T203.1). Exactly there it has to be on a machine at rest.
+	exact := waitScale == 1
+	kept, forgotten := fmt.Sprintf("%d %d %d", x, shown, shown), fmt.Sprintf("  %d", shown)
+	var got string
+	h.waitFor("a tab in sight clicked: "+kept, 5*time.Second, func() bool { got = place(); return got == kept || !exact && got == forgotten })
+	if got == forgotten { // as the click leaves it, for what follows
+		h.mustEngine("set-option", "-t", session, engine.OptTabsFor, strconv.Itoa(shown))
+		h.mustEngine("set-option", "-t", session, engine.OptTabsX, strconv.Itoa(x))
+	}
 
 	// The tab › cuts: a click switches to it and brings it whole, the strip
 	// starting at a tab as after a notch. The press scrolls the strip, so
@@ -319,12 +330,16 @@ func TestTabStrip(t *testing.T) {
 	for deadline := time.Now().Add(5 * time.Second); !ok && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		_, room = geom()
 		state = place()
-		n, err := strconv.Atoi(strings.Fields(state + " -")[0])
+		if ok = !exact && state == "  "+strconv.Itoa(cut); ok {
+			break
+		}
+		n, err := strconv.Atoi(strings.Split(state, " ")[0])
 		if err != nil {
 			continue
 		}
 		first := num(engine.TabsAt(strconv.Itoa(n + 2)))
-		ok = column(first) == n+1 && column(cut) >= n+1 && column(cut+1)-1 <= n+room-2
+		ok = column(first) == n+1 && column(cut) >= n+1 && column(cut+1)-1 <= n+room-2 ||
+			!exact && column(cut) >= n && column(cut+1)-1 <= n+room
 	}
 	if !ok {
 		t.Fatalf("strip %q (x, scrolled on, current) with room %d: tab %d at %d–%d", state, room, cut, column(cut), column(cut+1)-1)
@@ -334,6 +349,13 @@ func TestTabStrip(t *testing.T) {
 	// follows the current tab, going back too.
 	c.Write(keyPrefix + "n")
 	h.waitFor("the place forgotten", 5*time.Second, func() bool { return place() == "  "+strconv.Itoa(cut+1) })
+
+	// An empty place is none: the current tab stays in sight (T203.1).
+	h.mustEngine("set-option", "-t", session, engine.OptTabsFor, strconv.Itoa(cut+1))
+	h.mustEngine("set-option", "-t", session, engine.OptTabsX, "")
+	mark = c.Mark()
+	h.mustEngine("refresh-client", "-t", client)
+	c.waitScreenAfter(h, mark, "tab"+strconv.Itoa(cut+1), 5*time.Second)
 
 	mark = c.Mark()
 	c.Click(0, width-4, 1)

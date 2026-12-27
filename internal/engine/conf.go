@@ -495,8 +495,8 @@ func GenerateConf(in *ConfInput) string {
 			w("# A click on another tab switches to it and leaves the tab strip where it is, but for showing")
 			w("# that tab whole (D145).")
 			keep := "#{&&:#{==:#{mouse_status_line},0},#{==:#{mouse_status_range},window},#{!:#{window_active}}," + tabsOver() + "}"
-			switchTab = fmt.Sprintf("if -F -t= %s { %s ; switch-client -t= ; %s ; %s } { switch-client -t= }",
-				Quote(keep), tabsSetX(optTabsKeep), tabsSetFor, tabsSetX(optTabsShow))
+			switchTab = fmt.Sprintf("if -F -t= %s { %s ; switch-client -t= ; %s ; %s ; %s } { switch-client -t= }",
+				Quote(keep), tabsSetX(optTabsKeep), tabsSetFor, tabsSetX(optTabsShow), tabsCheck())
 			w("bind -n MouseDown1Status { %s ; %s ; if -F %s {} { %s } }", press, at, Quote("#{m:imux:*,#{mouse_status_range}}"), switchTab)
 		} else {
 			w("bind -n MouseDown1Status { %s ; %s ; if-shell -F %s %s }", press, at,

@@ -32,6 +32,14 @@ for f in "$tmp"/shard*; do
 done
 wait
 
+# On GitHub a red run's annotations name what failed: its log needs a
+# sign-in to read, they do not (T203.1).
+annotate() {
+	[ -n "${GITHUB_ACTIONS:-}" ] || return 0
+	grep -E '^ *--- FAIL|^panic|^ +[a-z_]+_test\.go:[0-9]+: [^-]' "$1" | cut -c1-300 | head -n 12 |
+		sed -e 's/%/%25/g' | awk '{ s = s $0 "%0A" } END { if (s != "") print "::error title=e2e::" s }'
+}
+
 fail=0
 for f in "$tmp"/shard*; do
 	case "$f" in *.log | *.code) continue ;; esac
@@ -39,6 +47,7 @@ for f in "$tmp"/shard*; do
 	if [ "$(cat "$f.code")" != 0 ]; then
 		echo "--- $(basename "$f") ($n tests) FAILED:"
 		cat "$f.log"
+		annotate "$f.log"
 		fail=1
 	else
 		echo "ok   $(basename "$f") ($n tests) $(tail -n 1 "$f.log")"
@@ -46,7 +55,11 @@ for f in "$tmp"/shard*; do
 done
 
 echo "--- the latency tests, alone"
-"$bin" -test.run "^($serial)\$" -test.count=1 -test.timeout 10m || fail=1
+if ! "$bin" -test.run "^($serial)\$" -test.count=1 -test.timeout 10m >"$tmp/alone.log" 2>&1; then
+	fail=1
+	annotate "$tmp/alone.log"
+fi
+cat "$tmp/alone.log"
 
 cd "$root"
 go test -tags e2e -count=1 ./e2e/fakeagents/... || fail=1

@@ -183,9 +183,8 @@ func TestSourceControlMenus(t *testing.T) {
 	c.waitScreenAfter(h, mark, "Stash message", 5*time.Second)
 	c.Write("wip #2\r")
 	h.waitFor("stashed", 5*time.Second, func() bool { return strings.Contains(git("stash", "list"), "wip #2") })
-	if out := git("status", "--porcelain", "--", "a.txt"); out != "" {
-		t.Errorf("a.txt still changed: %q", out)
-	}
+	// git lists the stash before it puts the files back.
+	h.waitFor("a.txt unchanged", 5*time.Second, func() bool { return git("status", "--porcelain", "--", "a.txt") == "" })
 
 	// The branch → Checkout to… → "feat" and Enter: the best match.
 	time.Sleep(500 * time.Millisecond)
