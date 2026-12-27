@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.125.0] - 2026-12-27
+
 ### Added
 
 - **🖥️ Everything** at the top of the Commander's window box, on the phone too: it sees the whole
