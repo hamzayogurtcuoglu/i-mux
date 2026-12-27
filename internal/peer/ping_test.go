@@ -37,7 +37,9 @@ func TestPing(t *testing.T) {
 			t.Fatal(err)
 		}
 		d, older, err := c.Ping(ctx)
-		if err != nil || older || d <= 0 {
+		// 0 is a time too: Windows' clock moves every 0.5 ms or so, and a
+		// ping on loopback can end within one step of it.
+		if err != nil || older || d < 0 {
 			t.Errorf("relay %v: %v %v %v", relay, d, older, err)
 		}
 		if err := o.st.Forget(c.ID); err != nil {
