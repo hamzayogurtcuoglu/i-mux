@@ -1043,6 +1043,22 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M204: The Commander from the phone (added 2026-12-27, at the owner's request)
+
+The owner: "let me open it on the phone too, but no security hole, everything cryptographic". D229.
+
+- [ ] **T204.1 A guest has no Commander** · S · D160, D229
+  - AC: a guest is not sent a Commander, and may not watch, read, answer or type to one, with
+    control or without; it gets no notification about one. Tests: each of them.
+- [ ] **T204.2 Open it and answer its box on the phone** · L · D229
+  - AC: only the owner's phone with control and a lock opens one, is sent the question and answers
+    it; a yes needs a passkey's signature made for that question and that choice, once; the first
+    answer, the computer's or the phone's, counts; with no terminal attached the phone's is waited
+    for. Tests: a yes without a signature, with an unlock's, with one for another choice, question
+    or phone, one used twice, a late one and a changed question are all refused; a phone that only
+    watches, has no lock or is a guest sees and does nothing; e2e: a Commander opened with the
+    phone's command asks, the phone answers, the step runs and the computer's box closes.
+
 ## M203: Red runs of the e2e tests on Ubuntu (added 2026-12-27)
 
 CI's e2e job went red on two of four pushes. On loaded machines two tests failed: one read a file
