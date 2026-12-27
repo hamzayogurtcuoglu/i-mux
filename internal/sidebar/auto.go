@@ -11,6 +11,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/skills"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/textfmt"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/trigger"
 )
 
 // The Scheduler view (§9.3 "Scheduler", D61): the project's agents and
@@ -33,7 +34,8 @@ type AutoItem struct {
 	Last    *auto.Run      // its newest run
 	Running bool
 	Since   time.Time // when the run going on started
-	Next    time.Time // when it runs next (zero: by hand, or paused)
+	Next    time.Time // when it runs next (zero: by hand, at an event, or paused)
+	Problem string    // what keeps its event from it (trigger.Problem…)
 }
 
 // AutoItems are the definitions of the project at root (personal agents
@@ -76,6 +78,9 @@ func AutoItems(root, home string, ss []auto.Schedule, now time.Time) []AutoItem 
 		}
 		if w := s.Parsed(); !s.Paused && !it.Gone && !w.Manual() {
 			_, it.Next = w.Due(s.Created, auto.LastStart(s.ID), now)
+			if w.On != "" {
+				it.Problem = trigger.Problem(s.ID)
+			}
 		}
 	}
 	return items
@@ -229,6 +234,11 @@ func (m Model) scheduledRows(it AutoItem, w int, ic Icons) []Line {
 	if it.Gone {
 		parts = []string{i18n.T("auto.gone_row")}
 	}
+	color := muted
+	if it.Problem != "" {
+		key := "auto.on_problem." + it.Problem
+		parts, color = []string{"⚠ " + i18n.T(key)}, yellow
+	}
 	right, rw := "", 0
 	if !it.Next.IsZero() && !it.Running {
 		nx := "→ " + textfmt.Clock(m.Now, it.Next)
@@ -239,7 +249,7 @@ func (m Model) scheduledRows(it AutoItem, w int, ic Icons) []Line {
 			right, rw = " "+muted+nx+reset, DisplayWidth(nx)+1
 		}
 	}
-	out = append(out, Line{Text: "     " + muted + fit(strings.Join(parts, " · "), max(w-6-rw, 1)) + reset + right + " ", Action: click})
+	out = append(out, Line{Text: "     " + color + fit(strings.Join(parts, " · "), max(w-6-rw, 1)) + reset + right + " ", Action: click})
 	if it.Gone && it.Last == nil {
 		return out
 	}

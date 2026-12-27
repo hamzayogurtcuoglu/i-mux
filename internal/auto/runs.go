@@ -38,6 +38,7 @@ type Run struct {
 	Session string    `json:"session,omitempty"` // the CLI's conversation, to continue it
 	Manual  bool      `json:"manual,omitempty"`  // started by hand
 	Command string    `json:"command,omitempty"` // the command line, the prompt as <prompt>
+	Outside bool      `json:"outside,omitempty"` // it read what an outsider wrote (D228)
 }
 
 // Duration is how long the run took.

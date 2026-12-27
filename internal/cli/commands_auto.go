@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/trigger"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/auto"
@@ -443,8 +444,18 @@ func (a *autoCmd) panelOptions(t target) autodialog.Options {
 			o.When = t.sched.Parsed().String()
 		}
 	}
+	if trigger.IsGit(a.ctx, t.root) {
+		o.Events = append(o.Events, "on "+auto.OnCommit)
+		if trigger.Repo(a.ctx, t.root) != "" {
+			o.Events = append(o.Events, "on "+auto.OnPR, "on "+auto.OnCI)
+		}
+	}
+	o.Events = append(o.Events, "on "+auto.OnAgent)
 	if ss, err := auto.Load(); err == nil {
 		for _, s := range ss {
+			if s.Project == t.root && s.ID != t.id && !s.Parsed().Manual() {
+				o.Events = append(o.Events, auto.When{On: auto.OnAfter, After: s.Name}.String())
+			}
 			id := session.AgentID(s.CLI)
 			if s.Model != "" && !containsStr(o.Used[id], s.Model) {
 				o.Used[id] = append(o.Used[id], s.Model)
@@ -782,11 +793,20 @@ func (a *autoCmd) exec(id string) error {
 	// Started on schedule twice at once (the watcher, and the Run panel
 	// starting it at once): the second, which waited for the first's lock,
 	// is not due any more.
-	if due, _ := s.Parsed().Due(s.Created, auto.LastStart(id), time.Now()); !a.manual && (!due || s.Paused) {
-		ex.Abort()
-		return nil
+	var ev trigger.Event
+	if !a.manual {
+		when, due := s.Parsed(), false
+		if when.On != "" {
+			ev, due = trigger.Take(id) // it waits for the run, once (D228)
+		} else {
+			due, _ = when.Due(s.Created, auto.LastStart(id), time.Now())
+		}
+		if !due || s.Paused {
+			ex.Abort()
+			return nil
+		}
 	}
-	r := auto.Run{Start: time.Now(), Manual: a.manual, CLI: s.CLI, Model: s.Model}
+	r := auto.Run{Start: time.Now(), Manual: a.manual, CLI: s.CLI, Model: s.Model, Outside: ev.Outside}
 	finish := func() error {
 		r.End = time.Now()
 		prev := auto.Last(id)
@@ -822,6 +842,11 @@ func (a *autoCmd) exec(id string) error {
 	if l := a.w.State().ActiveLimit(string(cli), a.w.Now()); l != nil && l.Blocking() {
 		return skip(i18n.T("auto.limited", session.ShortName(cli), a.w.LimitedUntil(cli)))
 	}
+	// What an outsider wrote is never read with full access (D228).
+	readOnly := s.ReadOnly() || ev.Outside
+	if ev.Outside && cli == session.OpenCode {
+		return skip(i18n.T("auto.outside", session.ShortName(cli)))
+	}
 	var prev *auto.Run
 	for _, old := range auto.Runs(id) {
 		if old.Report != "" {
@@ -831,7 +856,7 @@ func (a *autoCmd) exec(id string) error {
 	}
 	prompt := auto.Prompt(auto.PromptInput{
 		Def: d, CLI: cli, When: s.Parsed().English(), Dir: s.Project, Prev: prev,
-		Lang: i18n.T("skills.language"), Now: r.Start, Manual: a.manual,
+		Lang: i18n.T("skills.language"), Now: r.Start, Manual: a.manual, Event: ev.Text,
 	})
 	uuid, outFile := "", ""
 	switch cli {
@@ -841,7 +866,7 @@ func (a *autoCmd) exec(id string) error {
 		outFile = filepath.Join(auto.Dir(id), "reply.txt")
 		_ = os.Remove(outFile)
 	}
-	inv, err := auto.Command(cli, binPath(bin, cli), d, s.Model, prompt, s.ReadOnly(), outFile, uuid)
+	inv, err := auto.Command(cli, binPath(bin, cli), d, s.Model, prompt, readOnly, outFile, uuid)
 	if err != nil {
 		return skip(err.Error())
 	}
@@ -907,7 +932,7 @@ func autoEnv(pathEnv string) []string {
 	var env []string
 	for _, kv := range engine.DetachedEnv(os.Environ()) {
 		switch k, _, _ := strings.Cut(kv, "="); k {
-		case "NO_COLOR":
+		case "NO_COLOR", "GIT_REFLOG_ACTION":
 			continue
 		case "PATH":
 			if pathEnv != "" {
@@ -919,7 +944,7 @@ func autoEnv(pathEnv string) []string {
 	if pathEnv != "" {
 		env = append(env, "PATH="+pathEnv)
 	}
-	return append(env, "NO_COLOR=1")
+	return append(env, "NO_COLOR=1", "GIT_REFLOG_ACTION="+auto.ReflogAction)
 }
 
 // tell notifies about a run (§9.3 "Notifications"): a report, or a failure

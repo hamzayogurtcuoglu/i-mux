@@ -69,7 +69,8 @@ func Path() string { return filepath.Join(paths.Home(), "schedules.toml") }
 func lockPath() string { return filepath.Join(paths.Home(), "schedules.lock") }
 
 const header = "# i-mux's Scheduler (the Schedule view writes this file; you may edit it).\n" +
-	"# when: 5m, 2h, hourly, \"09:00 18:30\", or \"\" (only by hand); access: full or read.\n\n"
+	"# when: 5m, 2h, hourly, \"09:00 18:30\", \"on commit\", \"on pr\", \"on ci\", \"on agent\",\n" +
+	"# \"after <job>\", or \"\" (only by hand); access: full or read.\n\n"
 
 // Load reads schedules.toml (none when it is missing).
 func Load() ([]Schedule, error) {

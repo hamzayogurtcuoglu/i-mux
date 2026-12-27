@@ -1047,13 +1047,13 @@ slow (about a second).
 
 The owner: "or can git or another trigger start it". D228.
 
-- [ ] **T202.1 Commits, agents and other jobs** · L · D228
+- [x] **T202.1 Commits, agents and other jobs** · L · D228
   - AC: `on commit`, `on agent` and `after <job>` are stored, typed and chosen in the Run panel, and
     start the job once per event with what happened in its prompt; a job's own commit, a change of
     branch, a circle of jobs and the first look start none; 12 an hour at most. Tests: each of them
     with a real git repository in a temporary folder; e2e: a commit starts a job, whose report
     starts the next one.
-- [ ] **T202.2 Pull requests and CI from GitHub** · L · D228
+- [x] **T202.2 Pull requests and CI from GitHub** · L · D228
   - AC: a new pull request and a red run start the job once, through `gh` or without signing in;
     3 red in a row at most; an outsider's pull request runs read only; a private repository without
     `gh` and GitHub's limit are said on the row. Tests: a fake GitHub and a fake `gh`; e2e: a pull

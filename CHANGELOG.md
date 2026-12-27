@@ -6,6 +6,16 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.123.0] - 2026-12-27
+
+### Added
+
+- Jobs that start by themselves: in ⏰ a job's time can also be new commits, a new pull request on
+  GitHub, a red CI run, an agent that finishes, or another job's report. The run is told what
+  happened (the commits, the pull request with its diff, the red jobs). Private repositories work
+  through `gh`; an outsider's pull request is always looked at read only; a job's own commits start
+  nothing.
+
 ## [0.122.0] - 2026-12-27
 
 ### Added

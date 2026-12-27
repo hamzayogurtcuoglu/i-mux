@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/auto"
@@ -15,6 +16,10 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/limits"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/plugin"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sidebar"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/skills"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/trigger"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/watch"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/webview"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/workspace"
@@ -114,6 +119,83 @@ func keepSchedules(self string, logger *log.Logger) {
 	}
 }
 
+// keepTriggers starts the jobs whose event happened (D228): on its own, as
+// GitHub may take its time to answer.
+func keepTriggers(self string, w *trigger.Watcher, logger *log.Logger) {
+	every := ScheduleCheckEvery
+	if d, err := time.ParseDuration(os.Getenv("IMUX_AUTO_CHECK")); err == nil && d > 0 {
+		every = d // tests
+	}
+	for ; ; time.Sleep(every) {
+		ss, err := auto.Load()
+		if err != nil {
+			continue // keepSchedules says it
+		}
+		for _, s := range w.Due(context.Background(), ss, time.Now()) {
+			if err := auto.Launch(self, s.ID, false); err != nil {
+				logger.Printf("schedule %s: %v", s.ID, err)
+				continue
+			}
+			logger.Printf("schedule %s (%s) started: %s", s.ID, s.Name, s.When)
+		}
+	}
+}
+
+// cliLimited reports a job whose CLI has reached its usage limit.
+func cliLimited(w *workspace.WS) func(auto.Schedule) bool {
+	return func(s auto.Schedule) bool {
+		st, err := state.Read()
+		if err != nil || s.CLI == "" {
+			return false
+		}
+		l := st.ActiveLimit(s.CLI, w.Now())
+		return l != nil && l.Blocking()
+	}
+}
+
+// agentPanes calls fn with each agent's pane: its id, project, agent and
+// state; the Commander is none.
+func agentPanes(ctx context.Context, t *engine.Client, fn func(pane, project, agent, st string)) {
+	out, err := t.Run(ctx, engine.Cmd{"list-panes", "-a", "-F", "#{pane_id}\t#{session_path}\t#{@imux_agent}\t#{" + sidebar.OptState + "}\t#{" + sidebar.OptCommander + "}"})
+	if err != nil {
+		return
+	}
+	for _, r := range engine.Rows(out, 5) {
+		if r[2] != "" && r[4] == "" {
+			fn(r[0], skills.Root(r[1]), r[2], r[3])
+		}
+	}
+}
+
+// agentWorks reports whether an agent of a project works, or asks.
+func agentWorks(t *engine.Client) func(context.Context, string) bool {
+	return func(ctx context.Context, project string) bool {
+		busy := false
+		agentPanes(ctx, t, func(_, p, _, st string) {
+			busy = busy || filepath.Clean(p) == filepath.Clean(project) && (st == sidebar.StateWorking || st == sidebar.StateBlocked)
+		})
+		return busy
+	}
+}
+
+// agentsFinished tells the jobs' events of the agents that ended their work.
+func agentsFinished(ctx context.Context, t *engine.Client, w *trigger.Watcher, evs []watch.PaneEvent) {
+	ended := map[string]bool{}
+	for _, e := range evs {
+		if e.Kind == watch.EventFinished {
+			ended[e.Pane] = true
+		}
+	}
+	if len(ended) == 0 {
+		return
+	}
+	agentPanes(ctx, t, func(pane, project, agent, _ string) {
+		if ended[pane] {
+			w.Finished(project, agent, time.Now())
+		}
+	})
+}
+
 // newTicker builds the watcher's per-tick work from the config.
 var newTicker = func(cfg *config.Config, logger *log.Logger) (watch.Ticker, *engine.Client, error) {
 	tc := engine.New(paths.EngineConf())
@@ -135,6 +217,8 @@ var newTicker = func(cfg *config.Config, logger *log.Logger) (watch.Ticker, *eng
 	go keepMachines(tc, cfg.Notify, logger) // other computers' agents (D73)
 	go keepPeers(tc, cfg.Notify, logger)    // linked computers (D161)
 	go keepSchedules(w.Self, logger)
+	events := &trigger.Watcher{GitHub: trigger.NewGitHub(), Working: agentWorks(tc), Held: cliLimited(w)}
+	go keepTriggers(w.Self, events, logger)
 	actor := &watch.Actor{W: w, Log: logger}
 	keeper := &watch.StatusKeeper{W: w}
 	// The plugins' [[on]] entries (D190) get the events notifications do,
@@ -144,6 +228,7 @@ var newTicker = func(cfg *config.Config, logger *log.Logger) (watch.Ticker, *eng
 	states := &watch.PaneStates{T: tc, Notify: func(ctx context.Context, evs []watch.PaneEvent) {
 		notify(ctx, evs)
 		pw.panes(ctx, evs)
+		agentsFinished(ctx, tc, events, evs)
 	}}
 	states.Load(context.Background())
 	// Auto-approve (D112): the watcher answers the agents' permission prompts

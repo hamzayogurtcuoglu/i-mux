@@ -8,6 +8,7 @@ package autodialog
 import (
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -63,6 +64,7 @@ type Options struct {
 	AgentModel  string          // the agent's own model (its front matter)
 	Owner       session.AgentID // the CLI the agent is written for: AgentModel is its default
 	When        string          // its schedule (stored form), "" none
+	Events      []string        // what can start it besides the clock (stored form, D228)
 	AtWhen      bool            // open at its time (Change schedule…), else at Now
 	ReadOnly    bool
 	Used        map[session.AgentID][]string // models used before, per CLI
@@ -114,7 +116,7 @@ type Model struct {
 	err      string
 	models   map[session.AgentID][]string
 	asked    map[session.AgentID]bool
-	from     [rows]int // the first chip shown of a row too long
+	from     [rows + 1]int // the first chip shown of a line too long (the last: the events')
 	hits     []hit
 }
 
@@ -186,7 +188,7 @@ func (m *Model) chips(row int) []chip {
 	case rowWhen:
 		cs = append(cs, chip{label: i18n.T("auto.panel.now")})
 		seen := map[string]bool{"": true}
-		for _, v := range []string{"5m", "15m", "hourly", "09:00", m.o.When, m.whenV} {
+		for _, v := range slices.Concat([]string{"5m", "15m", "hourly", "09:00"}, m.o.Events, []string{m.o.When, m.whenV}) {
 			if w, err := auto.ParseWhen(v); err == nil && !seen[w.String()] {
 				seen[w.String()] = true
 				cs = append(cs, chip{label: w.Label(), value: w.String()})
@@ -245,10 +247,19 @@ func (m *Model) choose(row, i int) {
 			if row == rowModel {
 				m.model = cs[i].value
 			} else {
-				m.whenV = cs[i].value
+				m.setWhen(cs[i].value)
 			}
 		}
 	}
+}
+
+// setWhen chooses a time. A new pull request is read only at first: anyone
+// may have written it (D228).
+func (m *Model) setWhen(v string) {
+	if pr := "on " + auto.OnPR; v == pr && m.whenV != pr && m.o.When != pr {
+		m.readOnly = true
+	}
+	m.whenV = v
 }
 
 // Key applies a key; it reports whether the panel ends.
@@ -297,6 +308,11 @@ func (m *Model) Key(k string) (Result, bool) {
 				m.typing[m.row], m.text[m.row] = true, nil
 			}
 			m.text[m.row] = append(m.text[m.row], r)
+			if m.row == rowWhen {
+				if w, err := auto.ParseWhen(string(m.text[m.row])); err == nil && w.On == auto.OnPR {
+					m.readOnly = true // as its chip does
+				}
+			}
 		case rowCLI:
 			for i, c := range m.o.CLIs {
 				if c.Key == k {
@@ -400,6 +416,9 @@ func (m *Model) summary() string {
 	}
 	w, _ := auto.ParseWhen(r.When)
 	s := i18n.T("auto.panel.sum_every", w.Label(), who, access, m.o.Project)
+	if w.On != "" {
+		return s + " " + i18n.T("auto.panel.sum_event")
+	}
 	created, last := m.o.Created, m.o.LastStart
 	if r.When != m.o.When || created.IsZero() {
 		created = m.o.Now // a new time counts from now
@@ -451,25 +470,35 @@ func (m *Model) chipText(row int, c chip, chosen, focused bool) (string, int) {
 	return " " + muted + strings.ReplaceAll(label, reset, reset+muted) + reset + " ", w
 }
 
-// chipLine draws a row's chips in avail columns from column x0 (1-based)
-// of screen row y; a row too long shows a window around its choice.
-func (m *Model) chipLine(row, avail, x0, y int) string {
-	cs := m.chips(row)
-	sel := m.sel(row)
+// times is how many chips of the time row are times, on a line of their own;
+// the events and the typed one follow on the next (D228).
+const times = 5
+
+// chipLine draws a row's chips lo to hi in avail columns from column x0
+// (1-based) of screen row y; a line too long shows a window around its choice.
+func (m *Model) chipLine(row, lo, hi, avail, x0, y int) string {
+	cs := m.chips(row)[:hi]
+	sel, slot := m.sel(row), row
+	if lo > 0 {
+		slot = rows
+	}
 	focused := m.row == row
 	texts := make([]string, len(cs))
 	widths := make([]int, len(cs))
 	total := 0
 	for i, c := range cs {
+		if i < lo {
+			continue
+		}
 		texts[i], widths[i] = m.chipText(row, c, i == sel, focused)
 		total += widths[i]
 	}
-	from := 0
-	if total > avail {
-		from = min(m.from[row], sel)
+	from := lo
+	if total > avail && sel >= lo && sel < hi {
+		from = max(min(m.from[slot], sel), lo)
 		for from < sel {
 			w := 2 // " ›"
-			if from > 0 {
+			if from > lo {
 				w += 2 // "‹ "
 			}
 			for i := from; i <= sel; i++ {
@@ -481,10 +510,10 @@ func (m *Model) chipLine(row, avail, x0, y int) string {
 			from++
 		}
 	}
-	m.from[row] = from
+	m.from[slot] = from
 	var b strings.Builder
 	x := x0
-	if from > 0 {
+	if from > lo {
 		b.WriteString(faint + "‹ " + reset)
 		x += 2
 	}
@@ -539,7 +568,14 @@ func (m *Model) Render(w, h int) []string {
 		if row == rowCLI && len(m.o.CLIs) == 0 {
 			line += yellow + i18n.T("auto.panel.no_cli") + reset
 		} else {
-			line += m.chipLine(row, w-x0, x0, len(out)+1)
+			n := len(m.chips(row))
+			if row == rowWhen && len(m.o.Events) > 0 {
+				out = append(out, line+m.chipLine(row, 0, times, w-x0, x0, len(out)+1))
+				line, n = strings.Repeat(" ", x0-1)+m.chipLine(row, times, n, w-x0, x0, len(out)+1), 0
+			}
+			if n > 0 {
+				line += m.chipLine(row, 0, n, w-x0, x0, len(out)+1)
+			}
 		}
 		out = append(out, line)
 	}
@@ -600,6 +636,9 @@ func Height(o Options) int {
 	// blank, the buttons, a blank and the hint.
 	h := 15
 	if strings.TrimSpace(o.Description) != "" {
+		h++
+	}
+	if len(o.Events) > 0 {
 		h++
 	}
 	return h

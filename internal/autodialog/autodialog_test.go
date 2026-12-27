@@ -70,6 +70,67 @@ func TestPanelDefaults(t *testing.T) {
 	}
 }
 
+// TestPanelEvents (T202.1, T202.2): what can start it stands on a line of its
+// own, by the arrows, a click or typed; a new pull request is read only
+// until the user says otherwise.
+func TestPanelEvents(t *testing.T) {
+	i18n.SetLocale("en")
+	o := opts()
+	o.Events = []string{"on commit", "on pr", "on ci", "on agent", "after tests", "after a job with a long name"}
+	m := New(o)
+	s := screen(m, 92, 17)
+	if !strings.Contains(s, "When       Now  every 5 min  every 15 min  hourly  daily 09:00\n") ||
+		!strings.Contains(s, "  on new commits  on a new PR  when CI fails  when an agent finishes  ›\n") ||
+		!strings.Contains(s, "🚀 Run now    Cancel") || Height(o) != Height(opts())+1 {
+		t.Fatalf("panel:\n%s", s)
+	}
+	keys(m, "down", "down", "right", "right", "right", "right", "right")
+	if r, _, _ := m.chosen(); r.When != "on commit" || r.ReadOnly {
+		t.Errorf("commit: %+v", r)
+	}
+	if s := screen(m, 92, 17); !strings.Contains(s, "Runs on new commits with Claude · haiku, full access, in scc. While i-mux is open.") || !strings.Contains(s, "⏰ Schedule") {
+		t.Errorf("commit:\n%s", s)
+	}
+	keys(m, "right")
+	if r, _, _ := m.chosen(); r.When != "on pr" || !r.ReadOnly {
+		t.Errorf("pull request: %+v", r)
+	}
+	keys(m, "down", "left", "up")
+	if r, _, _ := m.chosen(); r.ReadOnly {
+		t.Error("the user's choice of access is not kept")
+	}
+	keys(m, "end")
+	if s := screen(m, 92, 17); !strings.Contains(s, "‹ ") || !strings.Contains(s, "✎") {
+		t.Errorf("the end of the line:\n%s", s)
+	}
+	keys(m, strings.Split("after tests", "")...)
+	if r, done := m.Key("enter"); !done || r.When != "after tests" {
+		t.Errorf("typed: %+v %v", r, done)
+	}
+	m = New(o)
+	keys(m, "down", "down", "p", "r")
+	if r, _, _ := m.chosen(); r.When != "on pr" || !r.ReadOnly {
+		t.Errorf("typed pr: %+v", r)
+	}
+	// A click on the second line.
+	m = New(o)
+	ls := m.Render(92, 17)
+	for y, l := range ls {
+		p := sidebar.Plain(l)
+		if i := strings.Index(p, "when CI fails"); i >= 0 {
+			m.Click(sidebar.DisplayWidth(p[:i])+1, y+1)
+		}
+	}
+	if r, _, _ := m.chosen(); r.When != "on ci" {
+		t.Errorf("clicked: %+v", r)
+	}
+	// Changed later, its event is chosen, and its access stays the user's.
+	o.When, o.AtWhen = "on pr", true
+	if r, _, _ := New(o).chosen(); r.When != "on pr" || r.ReadOnly {
+		t.Errorf("again: %+v", r)
+	}
+}
+
 // TestPanelChoices (T66.6): the CLI by arrow or letter (its models come
 // in the background), a model chosen or typed, a time chosen or typed (a
 // wrong one says so), read only.

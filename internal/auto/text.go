@@ -12,6 +12,11 @@ import (
 // 09:00 18:30", "by hand".
 func (w When) Label() string {
 	switch {
+	case w.On == OnAfter:
+		return i18n.T("auto.on_after", w.After)
+	case w.On != "":
+		key := "auto.on_" + w.On
+		return i18n.T(key)
 	case w.Every > 0:
 		var p []string
 		d := w.Every

@@ -10,11 +10,35 @@ import (
 )
 
 // When is a schedule's time: every Every, every hour on the hour, or every
-// day at the times in At. The zero When runs only when started by hand.
+// day at the times in At; or On, when something happens (D228). The zero When
+// runs only when started by hand.
 type When struct {
 	Every  time.Duration
 	Hourly bool
-	At     []int // minutes after midnight, sorted
+	At     []int  // minutes after midnight, sorted
+	On     string // OnCommit…
+	After  string // OnAfter: the job it follows
+}
+
+// What starts a job besides the clock (D228).
+const (
+	OnCommit = "commit"
+	OnPR     = "pr"
+	OnCI     = "ci"
+	OnAgent  = "agent"
+	OnAfter  = "after"
+)
+
+// ReflogAction marks a run's own commits in git's reflog
+// (GIT_REFLOG_ACTION), so that they start no job.
+const ReflogAction = "imux-job"
+
+// events are the words an event is typed with.
+var events = map[string]string{
+	"commit": OnCommit, "new commit": OnCommit, "yeni commit": OnCommit,
+	"pr": OnPR, "new pr": OnPR, "yeni pr": OnPR, "pull request": OnPR, "new pull request": OnPR,
+	"ci": OnCI, "ci failed": OnCI, "ci fails": OnCI, "ci kırılınca": OnCI, "ci kırmızı": OnCI,
+	"agent": OnAgent, "agent done": OnAgent, "agent finished": OnAgent, "agent bitince": OnAgent,
 }
 
 // MinEvery is the shortest interval: each run is a model call.
@@ -26,8 +50,18 @@ var ErrTooOften = errors.New("at most once a minute")
 // ParseWhen reads a time as the Scheduler stores and the user types it:
 // "" (by hand), "5m", "90s"-style durations ("10 min", "5dk", "2 saat"),
 // "hourly" ("saat başı"), or times of the day ("09:00 18:30", "9:30").
+//
+// Or what starts it: "on commit", "on pr", "on ci", "on agent" ("on" may be
+// left out), "after <job>".
 func ParseWhen(s string) (When, error) {
-	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.TrimSpace(s)
+	if f := strings.Fields(s); len(f) > 1 && (strings.EqualFold(f[0], OnAfter) || strings.EqualFold(f[0], "sonra")) {
+		return When{On: OnAfter, After: strings.Join(f[1:], " ")}, nil
+	}
+	s = strings.ToLower(s)
+	if on := events[strings.TrimPrefix(s, "on ")]; on != "" {
+		return When{On: on}, nil
+	}
 	switch s {
 	case "", "manual", "elle":
 		return When{}, nil
@@ -110,11 +144,18 @@ func parseEvery(s string) (time.Duration, error) {
 }
 
 // Manual reports a schedule that runs only when started by hand.
-func (w When) Manual() bool { return w.Every == 0 && !w.Hourly && len(w.At) == 0 }
+func (w When) Manual() bool {
+	return w.Every == 0 && !w.Hourly && len(w.At) == 0 && w.On == ""
+}
 
-// String is the stored form: "5m", "2h", "1h30m", "hourly", "09:00 18:30", "".
+// String is the stored form: "5m", "2h", "1h30m", "hourly", "09:00 18:30",
+// "on commit", "after tests", "".
 func (w When) String() string {
 	switch {
+	case w.On == OnAfter:
+		return "after " + w.After
+	case w.On != "":
+		return "on " + w.On
 	case w.Every > 0:
 		return short(w.Every)
 	case w.Hourly:
@@ -133,6 +174,12 @@ func (w When) String() string {
 // on the hour", "every day at 09:00 and 18:30"; "" by hand.
 func (w When) English() string {
 	switch {
+	case w.On == OnAfter:
+		return fmt.Sprintf("after the job %q", w.After)
+	case w.On != "":
+		return map[string]string{
+			OnCommit: "at new commits", OnPR: "at a new pull request", OnCI: "when CI fails", OnAgent: "when an agent finished",
+		}[w.On]
 	case w.Every > 0:
 		return "every " + short(w.Every)
 	case w.Hourly:
@@ -163,7 +210,7 @@ func short(d time.Duration) string {
 }
 
 // Next is the first time after `after` the schedule is due (in after's
-// time zone); the zero time for one that runs only by hand. An interval's
+// time zone); the zero time for one that runs only by hand or at an event. An interval's
 // next time is after + Every.
 func (w When) Next(after time.Time) time.Time {
 	switch {
@@ -190,7 +237,7 @@ func (w When) Next(after time.Time) time.Time {
 // first occurrence after the last run, or after the schedule was made: a
 // time missed while i-mux was closed runs once when it opens.
 func (w When) Due(created, last, now time.Time) (bool, time.Time) {
-	if w.Manual() {
+	if w.Manual() || w.On != "" {
 		return false, time.Time{}
 	}
 	if w.Every > 0 && last.IsZero() {
