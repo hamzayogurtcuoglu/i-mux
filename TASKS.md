@@ -1043,6 +1043,22 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M202: A job starts when something happens (added 2026-12-27, at the owner's request)
+
+The owner: "or can git or another trigger start it". D228.
+
+- [ ] **T202.1 Commits, agents and other jobs** · L · D228
+  - AC: `on commit`, `on agent` and `after <job>` are stored, typed and chosen in the Run panel, and
+    start the job once per event with what happened in its prompt; a job's own commit, a change of
+    branch, a circle of jobs and the first look start none; 12 an hour at most. Tests: each of them
+    with a real git repository in a temporary folder; e2e: a commit starts a job, whose report
+    starts the next one.
+- [ ] **T202.2 Pull requests and CI from GitHub** · L · D228
+  - AC: a new pull request and a red run start the job once, through `gh` or without signing in;
+    3 red in a row at most; an outsider's pull request runs read only; a private repository without
+    `gh` and GitHub's limit are said on the row. Tests: a fake GitHub and a fake `gh`; e2e: a pull
+    request opened on the fake starts a job, read only.
+
 ## M201: The Commander answers when a message comes (added 2026-12-27, at the owner's request)
 
 The owner: "when something comes from WhatsApp or elsewhere, answer it". D227.
