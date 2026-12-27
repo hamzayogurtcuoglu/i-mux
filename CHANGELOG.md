@@ -6,21 +6,25 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.120.0] - 2026-12-27
+
 ### Added
 
-- Open an agent as the Commander: the menu that asks where Claude Code opens has a row
-  **🎙️ As the Commander: off / on**. On, the pane is the Commander: it directs your other agents
-  and works in a window of your computer, and can do nothing else. Left off, Claude Code opens as
-  always. It is a pane like the others, marked 🎙️ in the sidebar, on its label and on the phone; a
-  restart or a resume keeps it the Commander.
-- The Commander has a Manual and an Auto mode, Claude Code's own (Shift+Tab). In Manual every step
-  is asked; in Auto it goes on by itself, and i-mux still asks before it closes an agent, answers
-  another agent's question, sends, buys, deletes or installs something, or works in a window that
-  can run commands.
+- Open an agent as the Commander, whichever CLI it is (Claude Code, Codex, Antigravity, Copilot,
+  OpenCode): the menu that asks where it opens has a row **🎙️ As the Commander: off / on**. On, the
+  pane is the Commander: it directs your other agents and works in a window of your computer, and
+  can do nothing else. Left off, the CLI opens as always. It is a pane like the others, marked 🎙️ in
+  the sidebar, on its label and on the phone; a restart or a resume keeps it the Commander. Codex
+  must be 0.100 or newer for it: an older one cannot leave its shell out, and i-mux says so.
+- The Commander has a Manual and an Auto mode. In Manual every step is asked; in Auto it goes on by
+  itself, and i-mux still asks before it closes an agent, answers another agent's question, sends,
+  buys, deletes or installs something, or works in a window that can run commands. In Claude Code
+  they are its own modes (Shift+Tab); for the others i-mux asks, and Auto is a choice in its box and
+  a row in the pane's menu.
 
 ### Changed
 
-- `prefix Space` goes to the open Commander, or opens the menu that asks where it opens.
+- `prefix Space` goes to the open Commander, or asks which CLI it is and where it opens.
 
 ### Removed
 

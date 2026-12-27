@@ -228,9 +228,9 @@ func (w *WS) SplitMenu(p *Pane, client string, horizontal, before bool, env stri
 func (w *WS) NewAgentMenu(p *Pane, client, env string) *Menu {
 	if p.IsEmpty() {
 		m := w.SplitMenu(p, client, true, false, env)
-		if w.Installed(session.Claude) {
+		if w.CommanderMenu(p, client, env) != nil {
 			// There is no place to choose: the Commander has its own row.
-			it := MenuItem{Name: sidebar.CommanderMark + " Commander", Key: "m", Cmd: w.ui(append(commanderArg(withEnv([]string{"split", string(session.Claude), "-h"}, env), true), uiTarget(p.ID, client)...)...)}
+			it := MenuItem{Name: sidebar.CommanderMark + " Commander…", Key: "m", Cmd: w.ui(append(withEnv([]string{"__menu", "--commander"}, env), uiTarget(p.ID, client)...)...)}
 			at := slices.IndexFunc(m.Items, func(i MenuItem) bool { return i.Name == "" })
 			m.Items = slices.Insert(m.Items, max(at, 0), it)
 		}

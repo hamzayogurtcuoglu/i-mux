@@ -32,6 +32,7 @@ type fake struct {
 
 	mu     sync.Mutex
 	manual bool
+	each   bool // ModeAsk, until GoAuto
 	asked  []Question
 	// answer is the user's; nil says no to everything.
 	answer func(ctx context.Context, q Question) (int, error)
@@ -88,7 +89,21 @@ func (f *fake) UseEnv(_ context.Context, pane, env string) error {
 	return f.record("env " + pane + " " + env)
 }
 
-func (f *fake) Auto(context.Context) bool { return !f.manual }
+func (f *fake) Mode(context.Context) Mode {
+	switch {
+	case f.each:
+		return ModeAsk
+	case f.manual:
+		return ModeAsked
+	}
+	return ModeAuto
+}
+
+func (f *fake) GoAuto(context.Context) error {
+	f.each = false
+	return nil
+}
+
 func (f *fake) Ask(ctx context.Context, q Question) (int, error) {
 	f.mu.Lock()
 	f.asked = append(f.asked, q)

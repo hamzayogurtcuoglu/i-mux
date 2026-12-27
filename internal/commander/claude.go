@@ -1,12 +1,13 @@
-// Package commander is i-mux's Commander (D220, D224): a Claude Code in a
-// pane of its own that directs the user's other agents and, in one window
+// Package commander is i-mux's Commander (D220, D224, D225): an agent CLI in
+// a pane of its own that directs the user's other agents and, in one window
 // the user picks, their computer. It is locked to the tools here, an MCP
-// server (`imux __commander-mcp`): no shell, no files, no web.
+// server (`imux __commander-mcp`): no shell, no files, no web. claude.go is
+// Claude Code's lock, clis.go the others'.
 //
-// The tools that look run at once. The ones that act run when called,
-// after Claude Code's own permission question (its manual mode) or without
-// it (its auto mode); what cannot be undone is asked by i-mux itself, in a
-// box the model cannot switch off, whatever the mode (ask.go).
+// The tools that look run at once. The ones that act are asked first, by
+// Claude Code's own permission question or, for the other CLIs, by i-mux
+// (manual), or not (auto); what cannot be undone is asked by i-mux itself,
+// in a box the model cannot switch off, whatever the mode (ask.go).
 package commander
 
 import (
@@ -16,7 +17,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 )
 
-// Dir is the Commander's own folder: Claude runs in it, so no project's
+// Dir is the Commander's own folder: its CLI runs in it, so no project's
 // settings, instructions or hooks come with it.
 func Dir() string { return filepath.Join(paths.Home(), "commander") }
 
@@ -78,9 +79,9 @@ func MCPConfig(self string) ([]byte, error) {
 func MCPFile() string      { return filepath.Join(Dir(), "mcp.json") }
 func SettingsFile() string { return filepath.Join(Dir(), "claude-settings.json") }
 
-// Prompt is what the Commander is told besides Claude Code's own prompt
+// Prompt is what the Commander is told besides its CLI's own prompt
 // (English: the model reads it).
-const Prompt = `You are i-mux's Commander. i-mux runs the user's coding agents (Claude Code, Codex, Gemini, Copilot and others) side by side, each in its own pane, grouped by project. The user tells you what they want done with their agents, or in a window of their computer, and you do it with your tools (mcp__commander__*), your only ones: you cannot run commands, read or write files or browse yourself. The agents do the work, you direct them.
+const Prompt = `You are i-mux's Commander. i-mux runs the user's coding agents (Claude Code, Codex, Antigravity, Copilot, OpenCode and others) side by side, each in its own pane, grouped by project. The user tells you what they want done with their agents, or in a window of their computer, and you do it with the tools of your "commander" MCP server, your only ones: you cannot run commands, read or write files or browse yourself. The agents do the work, you direct them.
 
 Agents:
 - list_agents, read_agent and show_agent only look. Look before you act: list the agents, and read an agent's screen before you message it or answer its question.

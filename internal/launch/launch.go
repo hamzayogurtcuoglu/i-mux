@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
@@ -104,6 +105,43 @@ func (s *Spec) Environ(base []string) []string {
 		out = append(out, k+"="+over[k])
 	}
 	return out
+}
+
+// EnvMark in an argument stands for the variables i-mux needs in a program
+// the agent starts, as a TOML table: Codex gives its MCP servers only a few
+// of its own (D225). FillEnv puts them in when the run starts, as only then
+// its pane is known.
+const EnvMark = "{imux_env}"
+
+// markVars are EnvMark's variables, besides those that start with IMUX_:
+// the pane's, the desktop's and where the CLIs keep their files. The home
+// folder, the PATH and the like Codex passes on itself.
+var markVars = map[string]bool{
+	engine.EnvSocket: true, engine.EnvPane: true,
+	"DISPLAY": true, "WAYLAND_DISPLAY": true, "XAUTHORITY": true, "DBUS_SESSION_BUS_ADDRESS": true, "WSL_DISTRO_NAME": true, "WSL_INTEROP": true,
+	"XDG_RUNTIME_DIR": true, "XDG_SESSION_TYPE": true, "XDG_CONFIG_HOME": true, "XDG_DATA_HOME": true, "XDG_STATE_HOME": true,
+	"CLAUDE_CONFIG_DIR": true, "CODEX_HOME": true, "COPILOT_HOME": true,
+}
+
+// FillEnv replaces EnvMark in the arguments, for a run started from base.
+func (s *Spec) FillEnv(base []string) {
+	table := ""
+	for i, a := range s.Args {
+		if !strings.Contains(a, EnvMark) {
+			continue
+		}
+		if table == "" {
+			var kv []string
+			for _, e := range s.Environ(base) {
+				if k, v, _ := strings.Cut(e, "="); markVars[k] || strings.HasPrefix(k, "IMUX_") {
+					b, _ := json.Marshal(v)
+					kv = append(kv, k+"="+string(b))
+				}
+			}
+			table = "{" + strings.Join(kv, ",") + "}"
+		}
+		s.Args[i] = strings.ReplaceAll(a, EnvMark, table)
+	}
 }
 
 // Write stores the spec in ~/.imux/launch with mode 0600 and returns its path.

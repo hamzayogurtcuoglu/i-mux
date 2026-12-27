@@ -33,7 +33,24 @@ case "$cfg" in
 esac
 `
 
-// commander is an open Commander and the calls its Claude makes.
+// commanderCodex is the Commander's Codex (D225), as commanderClaude: it
+// starts the server its -c arguments name, with the environment they give
+// and, as Codex does, little of its own.
+const commanderCodex = `cmd="" vars=""
+for a in "$@"; do
+	case "$a" in
+	mcp_servers.commander.command=*) cmd=$(printf %s "${a#*=}" | sed 's/^"//; s/"$//') ;;
+	mcp_servers.commander.env=*) vars=$(printf %s "${a#*=}" | sed 's/^{//; s/}$//') ;;
+	esac
+done
+if [ -n "$cmd" ]; then
+	printf %s "$vars" | awk '{ gsub(/",/, "\"\n"); print }' >"$log/commander.env"
+	: >>"$log/commander.calls"
+	tail -n +1 -f "$log/commander.calls" | env -i HOME="$HOME" PATH="$PATH" sh -c 'set -a; . "$1"; exec "$2" __commander-mcp' sh "$log/commander.env" "$cmd" >"$log/commander.mcp" 2>&1 &
+fi
+`
+
+// commander is an open Commander and the calls its CLI makes.
 type commander struct {
 	h    *H
 	c    *Client
@@ -41,13 +58,21 @@ type commander struct {
 	id   int
 }
 
-// openCommander presses prefix Space and opens the Commander on the right.
-func openCommander(h *H, c *Client) *commander {
+// openCommander presses prefix Space, chooses Claude and opens it as the
+// Commander on the right.
+func openCommander(h *H, c *Client) *commander { return openCommanderWith(h, c, "claude", "c") }
+
+// openCommanderWith is openCommander for the CLI with this key.
+func openCommanderWith(h *H, c *Client, cli, key string) *commander {
 	h.t.Helper()
 	before := h.mustEngine("list-panes", "-a", "-F", "#{pane_id}")
-	c.openWith(h, keyPrefix+" ", "As the Commander: on")
+	c.openWith(h, keyPrefix+" ", "Commander: which agent?")
+	mark := c.Mark()
+	c.Write(key)
+	c.waitScreenAfter(h, mark, "As the Commander: on", 10*time.Second)
+	runs := h.runs(cli)
 	c.Write("r")
-	h.run("claude", h.runs("claude")+1)
+	h.run(cli, runs+1)
 	for _, p := range strings.Fields(h.mustEngine("list-panes", "-a", "-F", "#{pane_id}")) {
 		if !strings.Contains(before+"\n", p+"\n") {
 			return &commander{h: h, c: c, pane: p}
@@ -113,8 +138,8 @@ func (k *commander) asked(mark int, want string, yes bool) {
 	k.c.Write("\r")
 }
 
-// TestCommander (T198.1, T198.2, T198.4): prefix Space offers the places
-// with the 🎙️ row on; the pane that opens is Claude locked to i-mux's
+// TestCommander (T198.1, T198.2, T198.4, T199.3): prefix Space asks which
+// CLI, then the place with the 🎙️ row on; the pane that opens is Claude locked to i-mux's
 // tools, an ordinary Claude opens beside it as always, and prefix Space
 // goes back to it. Its message reaches an agent; closing one is asked by
 // i-mux, and a no, or a call stopped, does nothing.
@@ -138,7 +163,7 @@ func TestCommander(t *testing.T) {
 			t.Errorf("argv lacks %q: %q", want, argv)
 		}
 	}
-	if got := h.paneOpt(k.pane, "#{@imux_commander} #{@imux_label} #{@imux_cwd}"); got != "1 🎙️ Commander "+h.Homes.Project {
+	if got := h.paneOpt(k.pane, "#{@imux_commander} #{@imux_label} #{@imux_cwd}"); got != "1 🎙️ Commander · Claude "+h.Homes.Project {
 		t.Errorf("the pane's options %q", got)
 	}
 
@@ -271,4 +296,81 @@ func TestCommanderComputer(t *testing.T) {
 	if a := actions(); !strings.Contains(a, "key enter") || !strings.HasSuffix(a, "focus 9\n") {
 		t.Errorf("the approved key, and the terminal in front again:\n%s", a)
 	}
+}
+
+// TestCommanderCodex (T199.1, T199.2): Codex as the Commander: locked, its
+// tools' server in its pane though Codex gives it little of the
+// environment; i-mux asks before each step until Auto is chosen, still asks
+// what it always does, and the menu's row turns Auto off again.
+func TestCommanderCodex(t *testing.T) {
+	h := newH(t, "[workspace]\nsidebar = false\nagent_bar = false\ntabs = false\n")
+	testutil.WriteFile(t, filepath.Join(h.Log, "codex.sh"), []byte(commanderCodex))
+	agent := h.startSession("claude")
+	h.run("claude", 1)
+	name := agent + " claude (" + filepath.Base(h.Homes.Project) + ")"
+	c, _ := h.attach(140, 40)
+	time.Sleep(500 * time.Millisecond)
+	k := openCommanderWith(h, c, "codex", "x")
+	argv := strings.Join(h.run("codex", 1), "\x00")
+	for _, want := range []string{"features.shell_tool=false", "-s\x00read-only\x00-a\x00never", `mcp_servers.commander.default_tools_approval_mode="approve"`, `TMUX_PANE="` + k.pane + `"`} {
+		if !strings.Contains(argv, want) {
+			t.Errorf("argv lacks %q: %q", want, argv)
+		}
+	}
+	dir := filepath.Join(h.Homes.Imux, "commander")
+	if d := h.runEnv("codex", 1)["PWD"]; d != dir {
+		t.Errorf("it runs in %q, want %q", d, dir)
+	}
+	state := func() string { return h.paneOpt(k.pane, "#{@imux_commander} #{@imux_commander_auto} #{@imux_label}") }
+	if got := state(); got != "1  🎙️ Commander · Codex" {
+		t.Errorf("the pane's options %q", got)
+	}
+
+	k.line(`{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`)
+	k.call("list_agents", `{}`) // looking is not asked
+	k.answer(name)
+	send := func(text string) int {
+		mark := c.Mark()
+		k.call("send_message", `{"agent":"`+name+`","message":"`+text+`"}`)
+		return mark
+	}
+	got := func(text string) bool { return strings.Contains(h.stdinOf("claude", 1), text) }
+	k.asked(send("first try"), "first try", false)
+	k.answer("said no")
+	k.asked(send("second try"), "second try", true)
+	k.answer("Sent to claude")
+	h.waitFor("the message", 10*time.Second, func() bool { return got("second try") })
+	if got("first try") {
+		t.Error("a refused message was sent")
+	}
+
+	// The third choice: from here on by itself.
+	mark := send("third try")
+	c.waitScreenAfter(h, mark, "go on by itself (Auto)", 15*time.Second)
+	time.Sleep(700 * time.Millisecond)
+	c.Write("\x1b[B")
+	time.Sleep(150 * time.Millisecond)
+	c.Write("\x1b[B")
+	time.Sleep(150 * time.Millisecond)
+	c.Write("\r")
+	k.answer("Sent to claude")
+	if got := state(); got != "1 1 🎙️ Commander · Codex · Auto" {
+		t.Errorf("in Auto the pane's options are %q", got)
+	}
+	send("fourth try")
+	k.answer("Sent to claude")
+	mark = c.Mark()
+	k.call("close_agent", `{"agent":"`+name+`"}`)
+	k.asked(mark, "close claude", false)
+	k.answer("said no")
+
+	// Off again, as the menu's row does it.
+	if o, e, err := h.imuxEnv(h.inside(agent), "__commander-auto", "off", "--pane", k.pane); err != nil {
+		t.Fatalf("__commander-auto: %v %s%s", err, o, e)
+	}
+	if got := state(); got != "1  🎙️ Commander · Codex" {
+		t.Errorf("Auto off, the pane's options are %q", got)
+	}
+	k.asked(send("fifth try"), "fifth try", false)
+	k.answer("said no")
 }

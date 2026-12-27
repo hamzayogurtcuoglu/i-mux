@@ -444,7 +444,7 @@ func optCmds(target string, te TrailEntry, trail Trail, cwd, label string) []eng
 		mark,
 		// The previous run's state does not carry over to the new one.
 		unset(sidebar.OptState), unset(sidebar.OptStateAt), unset(sidebar.OptDoneAt),
-		unset(sidebar.OptApproved),
+		unset(sidebar.OptApproved), unset(OptCommanderAuto),
 	}
 }
 

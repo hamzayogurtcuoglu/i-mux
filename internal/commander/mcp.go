@@ -27,7 +27,7 @@ type rpcError struct {
 }
 
 // Serve answers MCP requests from in on out until in ends, when what still
-// waits is dropped: Claude is gone. Tools run one at a time, in order; the
+// waits is dropped: the CLI is gone. Tools run one at a time, in order; the
 // requests are read meanwhile, so a call the user stops (Esc, Claude Code's
 // notifications/cancelled) ends where it waits.
 func (s *Server) Serve(ctx context.Context, version string, in io.Reader, out io.Writer) error {
@@ -141,7 +141,7 @@ func (s *Server) call(ctx context.Context, m message) (any, *rpcError) {
 	return map[string]any{"content": content, "isError": a.Err}, nil
 }
 
-// instructions is what initialize tells Claude about the tools.
+// instructions is what initialize tells the CLI about the tools.
 const instructions = "The tools of i-mux's Commander: look at the user's coding agents and act on them, and work in the one window of their computer the user picks."
 
 func (s *Server) handle(version string, m message) (any, *rpcError) {

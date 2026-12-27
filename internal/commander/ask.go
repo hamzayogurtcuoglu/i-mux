@@ -35,11 +35,26 @@ type User interface {
 	// Ask shows q and waits for the choice: its place in Choices, or -1
 	// for a no (No, the box closed, AskWait over).
 	Ask(ctx context.Context, q Question) (int, error)
-	// Auto reports whether the CLI ran the tool being called without
-	// asking the user; a mode that is not known is one. It is asked once
-	// for each acting call.
-	Auto(ctx context.Context) bool
+	// Mode is who approves the tool being called. It is asked once for each
+	// acting call.
+	Mode(ctx context.Context) Mode
+	// GoAuto makes the calls after this one ModeAuto: the user's choice in
+	// a ModeAsk box.
+	GoAuto(ctx context.Context) error
 }
+
+// Mode is who approves an acting call.
+type Mode int
+
+const (
+	// ModeAuto: nobody was asked, and i-mux asks only what it always does.
+	// A mode that is not known is this one.
+	ModeAuto Mode = iota
+	// ModeAsked: the CLI has asked the user (Claude Code's manual mode).
+	ModeAsked
+	// ModeAsk: the CLI does not ask; i-mux does, once for every call (D225).
+	ModeAsk
+)
 
 // ErrNobody is a question nobody can see: no terminal shows i-mux.
 var ErrNobody = errors.New("the user has no i-mux terminal open to be asked on: nothing was done. Tell them this step needs their yes there")
@@ -48,18 +63,35 @@ var errNo = errors.New("the user said no to this step, or did not answer: nothin
 
 // confirm asks the user to approve what, for the reason why.
 func (s *Server) confirm(ctx context.Context, what, why string) error {
-	q := Question{Title: "🎙️ " + i18n.T("commander.ask_title"), Text: wrap(what, 64, 8), No: i18n.T("commander.ask_no"), Choices: []string{i18n.T("commander.ask_yes")}}
+	_, err := s.ask(ctx, what, why, i18n.T("commander.ask_yes"))
+	return err
+}
+
+// approveCall asks the user to approve a call the CLI did not ask about
+// (ModeAsk); they may let the ones after it go on too.
+func (s *Server) approveCall(ctx context.Context, what string) error {
+	n, err := s.ask(ctx, what, "", i18n.T("commander.ask_yes"), i18n.T("commander.ask_auto"))
+	if err != nil || n == 0 {
+		return err
+	}
+	return s.User.GoAuto(ctx)
+}
+
+// ask shows what and why with the ways to say yes; the one chosen, or an
+// error for a no.
+func (s *Server) ask(ctx context.Context, what, why string, yes ...string) (int, error) {
+	q := Question{Title: "🎙️ " + i18n.T("commander.ask_title"), Text: wrap(what, 64, 8), No: i18n.T("commander.ask_no"), Choices: yes}
 	q.Text = append(q.Text, wrap(why, 64, 2)...)
 	n, err := s.User.Ask(ctx, q)
 	switch {
 	case err != nil:
-		return err
+		return 0, err
 	case ctx.Err() != nil:
-		return ctx.Err()
-	case n != 0:
-		return errNo
+		return 0, ctx.Err()
+	case n < 0 || n >= len(yes):
+		return 0, errNo
 	}
-	return nil
+	return n, nil
 }
 
 // wrap breaks s into lines of at most w columns, at most n of them (the

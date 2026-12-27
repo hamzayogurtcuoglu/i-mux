@@ -53,7 +53,7 @@ line number.
 | `web.enabled` | `true` | A click on an HTML file in the explorer asks how to open it: in your browser, served by i-mux on localhost, the page reloading itself when its files change (Live Preview; nothing to install), or to edit or view it. false: the click edits it at once. |
 | `web.open` | `"window"` | How Open Preview and `imux web open` show a page: "window": a window of its own, without tabs or an address bar (Chrome or Edge; under WSL, Windows' own); "tab": a tab of your default browser. |
 | `web.browser` | `""` | A command that opens pages instead, the URL after its words (e.g. "firefox"); "" = the system's browser. |
-| `commander.model` | `""` | The Commander's model (D220): Claude Code's --model, e.g. "sonnet" or "opus"; "" = Claude Code's default. |
+| `commander.model` | `""` | The Commander's model when it is Claude Code (D220): its --model, e.g. "sonnet" or "opus"; "" = Claude Code's default. The other CLIs use the model they are set to. |
 | `engine.backend` | `"core"` | What runs everything on screen: i-mux-core, the engine that ships with i-mux (D87). The imux-core binary next to the imux binary is used, else the one on the PATH; IMUX_ENGINE_BIN overrides both. Any other value, from earlier versions, is ignored with a warning. |
 | `completion.enabled` | `false` | Copilot-like suggestions while you edit a file (Tab accepts): files open in Neovim with GitHub's copilot.vim, in a profile i-mux keeps (imux-nvim). Settings (⚙ on the rail) → Editor → Neovim + Copilot turns it on, sets it up and signs you in. |
 | `workspace.menu_key_root` | `'C-\'` | Key that opens the pane menu without the prefix. "" disables it. |
@@ -273,8 +273,9 @@ open              = "window"
 browser           = ""
 
 [commander]
-# The Commander's model (D220): Claude Code's --model, e.g. "sonnet" or
-# "opus"; "" = Claude Code's default.
+# The Commander's model when it is Claude Code (D220): its --model, e.g.
+# "sonnet" or "opus"; "" = Claude Code's default. The other CLIs use the
+# model they are set to.
 model             = ""
 
 [engine]

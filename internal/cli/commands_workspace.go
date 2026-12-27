@@ -319,7 +319,7 @@ func runSplit(e *Env, args []string) error {
 	clientF := fs.String("client", "", "engine client to show messages on")
 	fromF := fs.String("from-session", "", "continue this conversation (<agent>:<id>) in the new pane")
 	envF := fs.String("env", "", "start it with this environment (imux env ls)")
-	commanderF := fs.Bool("commander", false, "open it as the Commander (claude only)")
+	commanderF := fs.Bool("commander", false, "open it as the Commander")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -339,7 +339,7 @@ func runSplit(e *Env, args []string) error {
 		}
 	}
 	if *commanderF && (!workspace.CanCommand(id) || *fromF != "") {
-		return &UsageError{Msg: i18n.T("cli.usage", "split claude [-h|-v] [--before] [--env <name>] --commander")}
+		return &UsageError{Msg: i18n.T("cli.usage", "split <agent> [-h|-v] [--before] [--env <name>] --commander")}
 	}
 	pane, err := targetPane(*paneF)
 	if err != nil {

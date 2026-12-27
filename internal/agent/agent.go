@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -340,6 +341,22 @@ func Probe(ctx context.Context, path, pathEnv string, withStderr bool, args ...s
 // first version-looking token of its stdout.
 func ProbeVersion(path, pathEnv string) string {
 	return versionRe.FindString(string(Probe(context.Background(), path, pathEnv, false, "--version")))
+}
+
+// Older reports whether version a ("0.38.0") is older than b; one that is
+// not known is.
+func Older(a, b string) bool {
+	pa, pb := versionParts(a), versionParts(b)
+	return slices.Compare(pa[:], pb[:]) < 0
+}
+
+func versionParts(v string) [3]int {
+	var out [3]int
+	v, _, _ = strings.Cut(versionRe.FindString(v), "-")
+	for i, p := range strings.SplitN(v, ".", 3) {
+		out[i], _ = strconv.Atoi(p)
+	}
+	return out
 }
 
 // RefreshCache resolves every agent in the current (interactive) process and

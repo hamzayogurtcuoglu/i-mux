@@ -12,6 +12,9 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/paths"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
+
+	"github.com/BurntSushi/toml"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
 )
 
 const helperEnv = "IMUX_LAUNCH_TEST_SPEC"
@@ -144,5 +147,21 @@ func TestExecRejectsTooLarge(t *testing.T) {
 	err := Exec(&Spec{Bin: "/bin/echo", Args: []string{strings.Repeat("x", 200)}, MaxArgBytes: 100})
 	if !errors.Is(err, ErrTooLarge) || called {
 		t.Fatalf("err=%v called=%v", err, called)
+	}
+}
+
+// TestFillEnv: the mark becomes a TOML table of the pane's variables, and
+// nothing else of the environment.
+func TestFillEnv(t *testing.T) {
+	s := &Spec{Pane: "%7", Agent: "codex", Env: map[string]string{"CODEX_HOME": `C:\x "y"`}, Args: []string{"-c", "a.env=" + EnvMark, "plain"}}
+	s.FillEnv([]string{engine.EnvPane + "=%7", "IMUX_HOME=/h", "OPENAI_API_KEY=secret", "PATH=/bin", "DISPLAY=:0"})
+	var doc struct {
+		A struct{ Env map[string]string }
+	}
+	if _, err := toml.Decode(s.Args[1], &doc); err != nil || doc.A.Env[engine.EnvPane] != "%7" || doc.A.Env["CODEX_HOME"] != `C:\x "y"` || doc.A.Env["DISPLAY"] != ":0" || len(doc.A.Env) != 6 {
+		t.Errorf("table %v %v", doc, err)
+	}
+	if s.Args[0] != "-c" || s.Args[2] != "plain" {
+		t.Errorf("args %q", s.Args)
 	}
 }

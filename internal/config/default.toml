@@ -157,8 +157,9 @@ open              = "window"
 browser           = ""
 
 [commander]
-# The Commander's model (D220): Claude Code's --model, e.g. "sonnet" or
-# "opus"; "" = Claude Code's default.
+# The Commander's model when it is Claude Code (D220): its --model, e.g.
+# "sonnet" or "opus"; "" = Claude Code's default. The other CLIs use the
+# model they are set to.
 model             = ""
 
 [engine]

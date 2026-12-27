@@ -256,7 +256,7 @@ func (s *Server) Call(ctx context.Context, name string, args map[string]any) Ans
 func (s *Server) act(ctx context.Context, kind string, args map[string]any) Answer {
 	str := func(k string) string { v, _ := args[k].(string); return strings.TrimSpace(v) }
 	bad := func(format string, a ...any) Answer { return Answer{Text: fmt.Sprintf(format, a...), Err: true} }
-	auto := s.User.Auto(ctx)
+	mode := s.User.Mode(ctx)
 	a, err := s.resolve(ctx, str("agent"))
 	if err != nil {
 		return fail(err)
@@ -311,7 +311,7 @@ func (s *Server) act(ctx context.Context, kind string, args map[string]any) Answ
 
 	who := clean(a.Who(), false)
 	// Text typed at a question can answer it as a key does.
-	answers := auto && (kind == ActKeys || kind == ActSend) && (a.State == StateWaiting || s.Backend.Asking(ctx, a.Pane))
+	answers := mode == ModeAuto && (kind == ActKeys || kind == ActSend) && (a.State == StateWaiting || s.Backend.Asking(ctx, a.Pane))
 	switch {
 	case kind == ActClose:
 		err = s.confirm(ctx, i18n.T("commander.do_close", who), i18n.T("commander.why_close"))
@@ -319,6 +319,8 @@ func (s *Server) act(ctx context.Context, kind string, args map[string]any) Answ
 		err = s.confirm(ctx, i18n.T("commander.do_keys", strings.Join(keys, " "), who), i18n.T("commander.why_answer"))
 	case answers:
 		err = s.confirm(ctx, i18n.T("commander.do_send", who, text), i18n.T("commander.why_answer"))
+	case mode == ModeAsk:
+		err = s.approveCall(ctx, describeAct(kind, who, text, keys, cli, env, a.Project))
 	}
 	if err != nil {
 		return fail(err)
@@ -348,6 +350,26 @@ func (s *Server) act(ctx context.Context, kind string, args map[string]any) Answ
 		return fail(err)
 	}
 	return Answer{Text: done}
+}
+
+// describeAct is an agent call as the user approves it (ModeAsk).
+func describeAct(kind, who, text string, keys []string, cli, env, project string) string {
+	switch kind {
+	case ActSend:
+		return i18n.T("commander.do_send", who, text)
+	case ActKeys:
+		return i18n.T("commander.do_keys", strings.Join(keys, " "), who)
+	case ActNew:
+		d := i18n.T("commander.do_new", cli, orDash(project))
+		if env != "" {
+			d += " · 🔑 " + env
+		}
+		if text != "" {
+			d += fmt.Sprintf(": %q", text)
+		}
+		return d
+	}
+	return i18n.T("commander.do_env", who, cmp.Or(env, "-"))
 }
 
 func (s *Server) resolve(ctx context.Context, target string) (Agent, error) {

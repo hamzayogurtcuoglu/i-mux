@@ -256,3 +256,14 @@ func TestInstallCommand(t *testing.T) {
 		t.Errorf("configured: %q", got)
 	}
 }
+
+func TestOlder(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{{"0.38.0", "0.65.0", true}, {"0.65.0", "0.65.0", false}, {"0.180.0", "0.65.0", false}, {"1.0", "0.65.0", false}, {"0.64.9-alpha.1", "0.65.0", true}, {"", "0.65.0", true}} {
+		if got := Older(c.a, c.b); got != c.want {
+			t.Errorf("Older(%q, %q) = %v", c.a, c.b, got)
+		}
+	}
+}

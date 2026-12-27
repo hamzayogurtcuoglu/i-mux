@@ -36,6 +36,12 @@ func init() {
 		Run:     runCommander,
 	})
 	register(&command{
+		Name:   "__commander-auto",
+		Args:   "on|off --pane P [--client C]",
+		Hidden: true,
+		Run:    runCommanderAuto,
+	})
+	register(&command{
 		Name:   "__commander-mcp",
 		Hidden: true,
 		Run:    runCommanderMCP,
@@ -81,19 +87,46 @@ func runCommander(e *Env, args []string) error {
 	if open != nil {
 		return w.GoTo(ctx, open.ID, client)
 	}
-	if !w.Installed(session.Claude) {
-		err := errors.New(i18n.T("commander.no_claude"))
+	m := w.CommanderMenu(p, client, "")
+	if m == nil {
+		err := errors.New(i18n.T("commander.no_cli"))
 		w.Message(ctx, client, p.ID, err.Error())
 		return err
 	}
-	if p.IsEmpty() { // nothing to open beside: it takes the place
-		if err := w.FillCommander(ctx, p, session.Claude, ""); err != nil {
-			w.Message(ctx, client, p.ID, err.Error())
-			return err
-		}
-		return nil
+	return w.Show(ctx, m, client, p.ID)
+}
+
+// runCommanderAuto turns a Commander's Auto on or off (D225): its menu's
+// row, for a CLI without modes of its own.
+func runCommanderAuto(e *Env, args []string) error {
+	fs := newFlags(e, "__commander-auto")
+	paneF := fs.String("pane", "", "the Commander's pane")
+	clientF := fs.String("client", "", "the client to show messages on")
+	pos, err := parseFlags(fs, args)
+	if err != nil {
+		return err
 	}
-	return w.Show(ctx, w.PlaceMenu(p, client, string(session.Claude), "", true), client, p.ID)
+	if len(pos) != 1 || pos[0] != "on" && pos[0] != "off" {
+		return &UsageError{Msg: i18n.T("cli.usage", "__commander-auto on|off --pane P")}
+	}
+	pane, err := targetPane(*paneF)
+	if err != nil {
+		return err
+	}
+	w, _, err := newWorkspace(e, false)
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	p, err := w.PaneTarget(ctx, pane)
+	if err != nil {
+		return err
+	}
+	if err := w.SetCommanderAuto(ctx, p, pos[0] == "on"); err != nil {
+		w.Message(ctx, *clientF, p.ID, err.Error())
+		return err
+	}
+	return nil
 }
 
 // How a computer step is paced: the time Esc has to stop one nobody was
@@ -105,7 +138,7 @@ const (
 )
 
 // runCommanderMCP is the Commander's tools as an MCP server on stdin and
-// stdout: its Claude starts it, in its pane.
+// stdout: its CLI starts it, in its pane.
 func runCommanderMCP(e *Env, args []string) error {
 	fs := newFlags(e, "__commander-mcp")
 	if _, err := parseFlags(fs, args); err != nil {
@@ -190,14 +223,31 @@ func runCommanderAsk(e *Env, args []string) error {
 	return commander.RunBox(rest[0], os.Stdin, os.Stdout)
 }
 
-// Auto reports whether Claude Code called the tool without asking: its mode
-// at this call, as the Commander's hook wrote it.
-func (k *commanderBackend) Auto(ctx context.Context) bool {
+// Mode is who approves the call that runs now. Claude Code asks, but in its
+// auto mode: its mode is what the Commander's hook wrote for this call. The
+// other CLIs do not ask, so i-mux does until the user turns Auto on (D225).
+func (k *commanderBackend) Mode(ctx context.Context) commander.Mode {
+	p, err := k.w.Pane(ctx, k.pane)
+	if err != nil || !p.AsksItself() {
+		if err == nil && k.w.CommanderAuto(ctx, k.pane) {
+			return commander.ModeAuto
+		}
+		return commander.ModeAsk
+	}
 	switch k.w.TakeCommanderMode(ctx, k.pane) {
 	case "default", "manual", "acceptEdits", "plan":
-		return false
+		return commander.ModeAsked
 	}
-	return true
+	return commander.ModeAuto
+}
+
+// GoAuto turns the Commander's Auto on.
+func (k *commanderBackend) GoAuto(ctx context.Context) error {
+	p, err := k.w.Pane(ctx, k.pane)
+	if err != nil {
+		return err
+	}
+	return k.w.SetCommanderAuto(ctx, p, true)
 }
 
 // commanderBackend is the commander's tools and steps on the agent bus.

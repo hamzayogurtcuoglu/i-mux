@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/agent"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agenthook"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/commander"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/config"
@@ -79,7 +80,7 @@ func TestCommanderSpec(t *testing.T) {
 		}
 	}
 	for _, l := range []Launch{
-		{Agent: "antigravity", CWD: h.Project, Commander: true},
+		{Agent: "antigravity", CWD: h.Project, Commander: true, Prompt: "x"},
 		{Agent: "claude", CWD: h.Project, Commander: true, Fork: true, ResumeID: "s-1", ForkOf: "claude:s-1"},
 		{Agent: "claude", CWD: h.Project, Commander: true, Prompt: "x"},
 	} {
@@ -140,7 +141,7 @@ func TestCommanderStaysLocked(t *testing.T) {
 		}
 		if slices.Contains(c, "respawn-pane") {
 			line := strings.Join(c, " ")
-			if !strings.Contains(line, "@imux_cwd "+h.Project) || !strings.Contains(line, sidebar.OptCommander+" 1") || !strings.Contains(line, "@imux_label 🎙️ Commander") || !strings.Contains(line, `"c":true`) {
+			if !strings.Contains(line, "@imux_cwd "+h.Project) || !strings.Contains(line, sidebar.OptCommander+" 1") || !strings.Contains(line, "@imux_label 🎙️ Commander · Claude ;") || !strings.Contains(line, `"c":true`) {
 				t.Errorf("options %s", line)
 			}
 		}
@@ -212,8 +213,8 @@ func TestCommanderNotReplaced(t *testing.T) {
 	}
 }
 
-// TestPlaceMenuCommander: the 🎙️ row, off unless turned on, for Claude
-// alone; it flips and opens the menu again, and every place passes it on.
+// TestPlaceMenuCommander: the 🎙️ row, off unless turned on, for every
+// agent; it flips and opens the menu again, and every place passes it on.
 func TestPlaceMenuCommander(t *testing.T) {
 	i18n.SetLocale("en")
 	w, _, _ := testWS(t)
@@ -227,13 +228,14 @@ func TestPlaceMenuCommander(t *testing.T) {
 		}
 		return MenuItem{}
 	}
-	for _, id := range []string{"codex", "antigravity", "copilot", "opencode", ShellAgent} {
-		if it := row(w.PlaceMenu(p, "c1", id, "", true)); it.Name != "" {
-			t.Errorf("%s: %+v", id, it)
+	for _, id := range []string{"codex", "antigravity", "copilot", "opencode"} { // D225
+		m := w.PlaceMenu(p, "c1", id, "", true)
+		if it := row(m); it.Name != "🎙️ As the Commander: on" || !strings.Contains(cmdOf(m, "r"), "split "+id+" -h --commander") {
+			t.Errorf("%s: %+v %q", id, it, cmdOf(m, "r"))
 		}
-		if m := w.PlaceMenu(p, "c1", id, "", true); strings.Contains(cmdOf(m, "r"), "--commander") {
-			t.Errorf("%s opens as the Commander: %q", id, cmdOf(m, "r"))
-		}
+	}
+	if m := w.PlaceMenu(p, "c1", ShellAgent, "", true); row(m).Name != "" || strings.Contains(cmdOf(m, "r"), "--commander") {
+		t.Errorf("a terminal opens as the Commander: %+v", m)
 	}
 	off := w.PlaceMenu(p, "c1", "claude", "", false)
 	if it := row(off); it.Name != "🎙️ As the Commander: off" || !strings.Contains(it.Cmd, "__menu --place claude --commander --pane %3 --client c1") {
@@ -258,7 +260,7 @@ func TestPlaceMenuCommander(t *testing.T) {
 	}
 	// A project without agents has no places: the Commander has its own row.
 	empty := &Pane{ID: "%4", CWD: "/x", Role: sidebar.RoleEmpty}
-	if it := row(w.NewAgentMenu(empty, "", "")); !strings.Contains(it.Cmd, "split claude -h --commander --pane %4") {
+	if it := row(w.NewAgentMenu(empty, "", "")); !strings.Contains(it.Cmd, "__menu --commander --pane %4") {
 		t.Errorf("empty: %+v", it)
 	}
 }
@@ -313,5 +315,174 @@ func TestCommanderMode(t *testing.T) {
 	f.errs["display-message"] = "no such pane"
 	if m := w.TakeCommanderMode(ctx, "%1"); m != "" {
 		t.Errorf("no pane: %q", m)
+	}
+}
+
+// lockedOther fails unless spec s is a Commander of a CLI other than
+// Claude: started with want, in its folder, with none of the user's args.
+func lockedOther(t *testing.T, s *launch.Spec, want ...string) {
+	t.Helper()
+	line := strings.Join(s.Args, "\x00")
+	for _, x := range want {
+		if !strings.Contains(line, x) {
+			t.Errorf("%s: no %q: %q", s.Agent, x, s.Args)
+		}
+	}
+	if strings.Contains(line, "--yolo") || s.Dir != commander.Dir() {
+		t.Errorf("%s in %s: %q", s.Agent, s.Dir, s.Args)
+	}
+}
+
+// TestCommanderOtherCLIs (D225): every CLI opens and resumes locked, its
+// files written, the user's own MCP servers turned off, whatever the
+// user's config says.
+func TestCommanderOtherCLIs(t *testing.T) {
+	testutil.SkipOnWindows(t, "POSIX agent paths (/opt/bin); Windows spawns agents in the e2e suite")
+	w, _, h := testWS(t)
+	bins := map[session.AgentID]agent.Resolved{}
+	for _, id := range commander.CLIs {
+		bins[id] = agent.Resolved{Agent: id, Installed: true, Path: "/opt/bin/" + string(id), PathEnv: "/opt/bin", Version: "0.100.0"}
+		ac := w.Cfg.Agents[string(id)]
+		ac.Args, ac.NewArgs, ac.ResumeArgs = []string{"--yolo"}, []string{"--yolo", "{prompt}"}, []string{"--yolo", "{id}"}
+	}
+	w.SetBins(bins)
+	codexList(t, "shell_tool stable true\nplugins stable true\n")
+	testutil.WriteFile(t, filepath.Join(h.Home, ".codex", "config.toml"), []byte("[mcp_servers.github]\ncommand = \"x\"\n"))
+	testutil.WriteFile(t, filepath.Join(h.Home, ".gemini", "config", "mcp_config.json"), []byte(`{"mcpServers":{"github":{"command":"x"}}}`))
+	t.Setenv("CODEX_HOME", filepath.Join(h.Home, ".codex"))
+	for _, c := range []struct {
+		id     session.AgentID
+		want   string
+		resume string
+		file   string
+		in     string
+	}{
+		{"codex", "mcp_servers.github.enabled=false\x00-c\x00features.shell_tool=false\x00-c\x00features.plugins=false\x00-c\x00web_search", "never\x00resume\x00s-1", "AGENTS.md", "i-mux's Commander"},
+		{"copilot", "--available-tools=commander-list_agents,", "--resume\x00s-1", "copilot-mcp.json", w.Self},
+		{"antigravity", "--agent\x00commander", "--conversation\x00s-1", "antigravity-settings.json", "mcp(github/*)"},
+		{"opencode", "--standalone\x00--session\x00", "--session\x00s-1", "opencode.json", `"policies"`},
+	} {
+		s, te, err := w.Spec(Launch{Agent: c.id, CWD: h.Project, Commander: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		lockedOther(t, s, c.want)
+		if !te.Commander || te.Resumed || (te.SessionID != "") != (c.id == "opencode") || te.SessionID != "" && !slices.Contains(s.Args, te.SessionID) {
+			t.Errorf("%s: %+v %q", c.id, te, s.Args)
+		}
+		if b, err := os.ReadFile(filepath.Join(commander.Dir(), c.file)); err != nil || !strings.Contains(string(b), c.in) {
+			t.Errorf("%s: %s: %v %s", c.id, c.file, err, b)
+		}
+		// Resumed, also when only its folder says what it is.
+		for _, l := range []Launch{{Agent: c.id, CWD: h.Project, ResumeID: "s-1", Commander: true}, {Agent: c.id, CWD: commander.Dir(), ResumeID: "s-1"}} {
+			s, te, err := w.Spec(l)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lockedOther(t, s, c.want, c.resume)
+			if !te.Commander || !te.Resumed || te.SessionID != "s-1" {
+				t.Errorf("%s resumed: %+v", c.id, te)
+			}
+		}
+	}
+}
+
+// codexList has `codex features list` print list.
+func codexList(t *testing.T, list string) {
+	old := codexFeatureList
+	t.Cleanup(func() { codexFeatureList = old })
+	codexFeatureList = func(agent.Resolved) string { return list }
+}
+
+// TestCommanderOldCodex: a Codex that cannot be locked is not opened as the
+// Commander, new or resumed; as an ordinary agent it is.
+func TestCommanderOldCodex(t *testing.T) {
+	testutil.SkipOnWindows(t, "POSIX agent paths (/opt/bin); Windows spawns agents in the e2e suite")
+	i18n.SetLocale("en")
+	w, _, h := testWS(t)
+	for _, v := range []string{"0.38.0", "0.99.9", "", "0.200.0"} {
+		codexList(t, "shell_tool stable true\n")
+		if v == "0.200.0" { // new, but its shell is no feature to turn off
+			codexList(t, "apps stable true\n")
+		}
+		w.SetBins(map[session.AgentID]agent.Resolved{"codex": {Agent: "codex", Installed: true, Path: "/opt/bin/codex", PathEnv: "/opt/bin", Version: v}})
+		for _, l := range []Launch{{Agent: "codex", CWD: h.Project, Commander: true}, {Agent: "codex", CWD: commander.Dir(), ResumeID: "s-1"}} {
+			_, _, err := w.Spec(l)
+			var old *OldCodexError
+			if !errors.As(err, &old) || !strings.Contains(SwitchError("codex", err), "update it to 0.100.0 or newer") {
+				t.Errorf("%q: %v", v, err)
+			}
+		}
+		if _, _, err := w.Spec(Launch{Agent: "codex", CWD: h.Project}); err != nil {
+			t.Errorf("an ordinary Codex %q: %v", v, err)
+		}
+	}
+}
+
+// TestCommanderAuto (D225): the menus' row turns i-mux's Auto on and off for
+// a CLI without modes of its own; a start turns it off.
+func TestCommanderAuto(t *testing.T) {
+	i18n.SetLocale("en")
+	w, f, _ := testWS(t)
+	ctx := context.Background()
+	pane := func(id session.AgentID, commander bool) *Pane {
+		return &Pane{ID: "%5", Agent: id, CWD: "/x", Label: "L", Trail: Trail{{Agent: id, Start: 1, Commander: commander}}}
+	}
+	last := func() string { return strings.Join(f.calls[len(f.calls)-1], " ") }
+	codex := pane("codex", true)
+	if err := w.SetCommanderAuto(ctx, codex, true); err != nil || !strings.Contains(last(), "-t %5 @imux_commander_auto 1") || !strings.Contains(last(), "@imux_label 🎙️ Commander · Codex · Auto") {
+		t.Errorf("on: %v %q", err, last())
+	}
+	if err := w.SetCommanderAuto(ctx, codex, false); err != nil || !strings.Contains(last(), "-u -t %5 @imux_commander_auto") || strings.Contains(last(), "Auto") {
+		t.Errorf("off: %v %q", err, last())
+	}
+	for _, p := range []*Pane{pane("claude", true), pane("codex", false)} {
+		if err := w.SetCommanderAuto(ctx, p, true); err == nil {
+			t.Errorf("%s got i-mux's Auto", p.Agent)
+		}
+		if it, ok := w.autoItem(p, "c1"); ok {
+			t.Errorf("%s: %+v", p.Agent, it)
+		}
+	}
+	for state, want := range map[string]string{"": "off __commander-auto on", "1\n": "on __commander-auto off"} {
+		f.replies["show-options"] = state
+		name, cmd, _ := strings.Cut(want, " ")
+		if got := cmdOf(w.PaneMenu(codex, "c1"), "o"); !strings.Contains(got, cmd+" --pane %5 --client c1") {
+			t.Errorf("auto %q: %q", state, got)
+		}
+		if it, ok := w.autoItem(codex, "c1"); !ok || it.Name != "🎙️ Auto (goes on by itself): "+name {
+			t.Errorf("auto %q: %+v", state, it)
+		}
+	}
+	unset := false
+	for _, c := range optCmds("%5", TrailEntry{Agent: "codex", Commander: true}, nil, "/x", "L") {
+		unset = unset || slices.Contains(c, "-u") && slices.Contains(c, OptCommanderAuto)
+	}
+	if !unset {
+		t.Error("a start keeps Auto")
+	}
+}
+
+// TestCommanderMenu: which CLI first, when there is a choice.
+func TestCommanderMenu(t *testing.T) {
+	i18n.SetLocale("en")
+	w, _, _ := testWS(t)
+	p := &Pane{ID: "%3", CWD: "/x"}
+	empty := &Pane{ID: "%4", CWD: "/x", Role: sidebar.RoleEmpty}
+	m := w.CommanderMenu(p, "c1", "")
+	if m == nil || len(m.Items) != 2 || !strings.Contains(cmdOf(m, "c"), "__menu --place claude --commander --pane %3 --client c1") || !strings.Contains(cmdOf(m, "a"), "--place antigravity --commander") {
+		t.Errorf("two: %+v", m)
+	}
+	if m := w.CommanderMenu(empty, "", ""); m == nil || !strings.Contains(cmdOf(m, "a"), "split antigravity -h --commander --pane %4") {
+		t.Errorf("no agents: %+v", m)
+	}
+	one := agent.Resolved{Agent: "codex", Installed: true, Path: "/opt/bin/codex"}
+	w.SetBins(map[session.AgentID]agent.Resolved{"codex": one})
+	if m := w.CommanderMenu(p, "", ""); m == nil || !strings.Contains(cmdOf(m, "r"), "split codex -h --commander") {
+		t.Errorf("one: %+v", m)
+	}
+	w.SetBins(map[session.AgentID]agent.Resolved{"codex": {Agent: "codex"}})
+	if m := w.CommanderMenu(p, "", ""); m != nil {
+		t.Errorf("none: %+v", m)
 	}
 }

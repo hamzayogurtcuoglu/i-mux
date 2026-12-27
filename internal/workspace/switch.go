@@ -391,6 +391,10 @@ func SwitchError(to session.AgentID, err error) string {
 	if errors.As(err, &ni) {
 		return err.Error()
 	}
+	var old *OldCodexError
+	if errors.As(err, &old) {
+		return err.Error()
+	}
 	return i18n.T("switch.failed", session.ShortName(to), err.Error())
 }
 

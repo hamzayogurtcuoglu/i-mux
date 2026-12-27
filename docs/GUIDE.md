@@ -301,45 +301,51 @@ target may hand on a task once more, no further. Details: [the agent bus](AGENT-
 
 ## The Commander
 
-The Commander is an agent you open to direct the others, and your computer, for you. Open it as
-any agent: **+** next to AGENTS, **Claude Code**, and in the menu that asks where it opens choose
-**🎙️ As the Commander: off**: it turns **on** and the menu stays; now choose the place. Left off,
-Claude Code opens as always. `prefix Space` is the short way: it goes to the open Commander, or
+The Commander is an agent you open to direct the others, and your computer, for you. Any agent
+CLI can be it: Claude Code, Codex, Antigravity, Copilot or OpenCode. Open it as any agent: **+**
+next to AGENTS, the CLI, and in the menu that asks where it opens choose **🎙️ As the Commander:
+off**: it turns **on** and the menu stays; now choose the place. Left off, the CLI opens as
+always. `prefix Space` is the short way: it goes to the open Commander, or asks which CLI and
 opens that menu with the row on.
 
 It is a pane like the others, marked 🎙️. Type what you want, or speak it with your system's
 dictation (Win+H on Windows, Fn Fn on macOS): "what are my agents doing?", "the api one is asking
-something, answer yes", "tell the codex in web to run the tests and fix what fails", "open a
-Gemini in api to review the diff". It scrolls, resumes and closes like any agent, and stays the
-Commander after a restart or a resume. It can look at your agents, type a message into one, press
-keys in one (Enter, Escape, arrows, Tab, digits, y, n), open a new one in a project, close one,
-or restart one with another environment. It cannot run commands, read or write files or browse;
-other agents cannot message it, and it cannot act on itself or on another Commander.
+something, answer yes", "tell the codex in web to run the tests and fix what fails", "open an
+Antigravity in api to review the diff". It scrolls, resumes and closes like any agent, and stays
+the Commander after a restart or a resume. It can look at your agents, type a message into one,
+press keys in one (Enter, Escape, arrows, Tab, digits, y, n), open a new one in a project, close
+one, or restart one with another environment. It cannot run commands, write files or browse (see
+below for each CLI); other agents cannot message it, and it cannot act on itself or on another
+Commander.
 
 **On your computer.** Ask for something in a window ("search for flights to Izmir in Chrome",
 "reply to the last mail with thanks") and i-mux lists your open windows, minimized ones and those
 on another desktop too, marked "not on screen" (this terminal and password managers left out):
 you choose one, and the Commander sees and works in that window only. The terminal comes back to
 the front after each step. It is told never to type passwords, payment details or codes: do those
-yourself. On Windows and WSL it uses Windows itself; on macOS the terminal needs Screen Recording
-and Accessibility permission (System Settings → Privacy & Security); on Linux it needs X11 with
-`xdotool` and ImageMagick (Wayland lets no program drive another's window).
+yourself. The model you use must read pictures. On Windows and WSL it uses Windows itself; on
+macOS the terminal needs Screen Recording and Accessibility permission (System Settings → Privacy
+& Security); on Linux it needs X11 with `xdotool` and ImageMagick (Wayland lets no program drive
+another's window).
 
-**Manual and Auto** are Claude Code's own modes: **Shift+Tab** in the Commander's pane switches
-them, and the line under its input shows which one is on.
+**Manual and Auto.** It always opens in Manual. Looking (the agents' list and screens, a picture
+of the window) is not asked in either.
 
-- **Manual**, how it always opens: Claude Code asks before every step that does something, with
-  its text word for word. Looking (the agents' list and screens, a picture of the window) is not
-  asked.
-- **Auto** (Claude Code's auto mode, where your plan and model have it): it goes on without
-  asking. A step on your computer waits a second and a half first, so **Esc** can stop it.
+- **Manual**: every step that does something is asked first, with its text word for word. In
+  Claude Code, Claude Code itself asks. For the other CLIs i-mux asks, in a box: **No**, **Yes, do
+  it**, or **Yes, and go on by itself (Auto)**.
+- **Auto**: it goes on without asking. A step on your computer waits a second and a half first, so
+  **Esc** can stop it. In Claude Code it is its own auto mode (where your plan and model have it):
+  **Shift+Tab** switches, and the line under its input shows it. For the other CLIs choose it in the
+  box, or in the pane's menu, **🎙️ Auto (goes on by itself)**, which also turns it off; the pane's
+  label shows **Auto**. Their own modes change nothing here.
 
 In both, i-mux itself asks, in a box that starts on **No** (↑↓ choose, Enter answers, Esc is a no;
 what you happen to be typing does not answer it), before the Commander
 
 - closes an agent;
 - sends, posts, submits, buys, pays, deletes, installs, signs in or changes a permission in a
-  window (in Manual such a step may be asked twice, by Claude Code and by i-mux);
+  window (in Claude Code's Manual such a step may be asked twice, by Claude Code and by i-mux);
 - does anything in a window that can run commands or change the system: a terminal, a code
   editor, System Settings, Registry Editor, Task Manager;
 
@@ -350,9 +356,18 @@ terminal: the phone cannot answer it.
 What a step does is told by the Commander, and by words i-mux knows in English and Turkish: both
 can miss one, and a page can try to mislead it. In Auto, stay and watch.
 
-It needs Claude Code installed and signed in. The first time, Claude Code asks whether you trust
-the folder it runs in, `~/.imux/commander`: it is i-mux's own. `[commander] model` picks its model,
-`workspace.commander_key_prefix` its key.
+**What keeps it to these tools** is each CLI's own way: i-mux starts it with its own tools and your
+other MCP servers turned off, and without the arguments your `config.toml` gives that CLI.
+
+- **Codex** must be 0.100 or newer: an older one cannot leave its shell, your MCP servers and its
+  web search out, so i-mux does not open it as the Commander and asks you to update it. Some
+  versions (0.100 and 0.130 among those tried) can still look at a picture file.
+- **Antigravity**: an MCP server that comes with one of your plugins is not turned off;
+  Antigravity asks you itself before it uses it, unless a rule of yours allows it.
+
+The CLI must be installed and signed in. The first time it may ask whether you trust the folder it
+runs in, `~/.imux/commander`: it is i-mux's own. `[commander] model` picks Claude Code's model (the
+others use the one they are set to), `workspace.commander_key_prefix` its key.
 
 ## Plugins
 

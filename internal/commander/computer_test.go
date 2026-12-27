@@ -187,3 +187,37 @@ func TestDescribeStep(t *testing.T) {
 		t.Error("tr")
 	}
 }
+
+// TestAskModeComputer (D225): i-mux asks once before a step of a CLI that
+// does not, with Auto to choose, and a final one without it.
+func TestAskModeComputer(t *testing.T) {
+	i18n.SetLocale("en")
+	ctx := context.Background()
+	k, d := desk(t)
+	f := newFake()
+	s := server(f)
+	s.work, f.each = k, true
+	s.Call(ctx, "screenshot", nil)
+	if len(f.asked) != 0 {
+		t.Fatalf("a picture was asked: %+v", f.asked)
+	}
+	field := map[string]any{"text": "hi", "what": "the To field", "final": false}
+	if a := s.Call(ctx, "type", field); !a.Err || strings.Contains(did(d), "type") || len(f.asked) != 1 || len(f.asked[0].Choices) != 2 {
+		t.Errorf("no: %q asked %+v\n%s", a.Text, f.asked, did(d))
+	}
+	f.answer = yes
+	k.steps = MaxSteps // each is asked: no count to ask about
+	if a := s.Call(ctx, "type", field); a.Err || !strings.Contains(did(d), "type") || len(f.asked) != 2 || len(f.asked[1].Choices) != 2 {
+		t.Errorf("yes: %q asked %+v", a.Text, f.asked)
+	}
+	if a := s.Call(ctx, "key", map[string]any{"key": "enter", "what": "send the mail", "final": true}); a.Err || len(f.asked) != 3 || len(f.asked[2].Choices) != 1 {
+		t.Errorf("final: %q asked %+v", a.Text, f.asked)
+	}
+	f.answer = func(context.Context, Question) (int, error) { return 1, nil }
+	for range 2 {
+		s.Call(ctx, "type", field)
+	}
+	if len(f.asked) != 4 || f.each {
+		t.Errorf("Auto: asked %d times", len(f.asked))
+	}
+}

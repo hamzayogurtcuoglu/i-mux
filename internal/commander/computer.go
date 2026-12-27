@@ -34,7 +34,7 @@ func (s *Server) computer(ctx context.Context, name string, args map[string]any)
 	case name != "screenshot":
 		// The mode is told for each acting call: read it even when the
 		// call is refused.
-		auto := s.User.Auto(ctx)
+		mode := s.User.Mode(ctx)
 		if s.work == nil {
 			break
 		}
@@ -42,7 +42,7 @@ func (s *Server) computer(ctx context.Context, name string, args map[string]any)
 		if err != nil {
 			return fail(err)
 		}
-		if err := s.approve(ctx, st, auto); err != nil {
+		if err := s.approve(ctx, st, mode); err != nil {
 			return fail(err)
 		}
 		return s.work.Do(ctx, st)
@@ -56,7 +56,7 @@ func (s *Server) computer(ctx context.Context, name string, args map[string]any)
 // approve asks the user what i-mux itself asks about a step; one it does
 // not ask about, and nobody was asked about, waits Pause, so that Esc can
 // stop it.
-func (s *Server) approve(ctx context.Context, st Step, auto bool) error {
+func (s *Server) approve(ctx context.Context, st Step, mode Mode) error {
 	why := ""
 	switch {
 	case Commands(s.work.Win):
@@ -64,17 +64,24 @@ func (s *Server) approve(ctx context.Context, st Step, auto bool) error {
 	case st.Tool != "scroll" && (st.Final || Final(st.What+" "+st.Combo.String())),
 		st.Combo.Key == "backspace" && len(st.Combo.Mods) > 0: // macOS' "move to trash"
 		why = i18n.T("commander.why_final")
-	case s.work.steps >= MaxSteps:
+	case mode != ModeAsk && s.work.steps >= MaxSteps:
 		why = i18n.T("commander.why_steps", s.work.steps)
 	}
-	if why != "" {
-		if err := s.confirm(ctx, clean(s.work.Win.Name(), false)+"\n"+describeStep(st), why); err != nil {
+	what := clean(s.work.Win.Name(), false) + "\n" + describeStep(st)
+	if why != "" || mode == ModeAsk {
+		var err error
+		if why != "" {
+			err = s.confirm(ctx, what, why)
+		} else {
+			err = s.approveCall(ctx, what)
+		}
+		if err != nil {
 			return err
 		}
 		s.work.steps = 0
 		return nil
 	}
-	if !auto {
+	if mode == ModeAsked {
 		return nil
 	}
 	select {
