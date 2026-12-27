@@ -1043,6 +1043,21 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M206: The Commander on the whole screen (added 2026-12-27, at the owner's request)
+
+The owner: "let there be something like Everything at the top, so that I can have it click on
+anything on the screen, and open apps too, open or not". D231.
+
+- [ ] **T206.1 The screen and the programs of each system** · M · D231
+  - AC: the windows drawn on the screen front to back, a picture of the screen, the installed
+    programs and starting one, on macOS, Windows (WSL) and X11. Tests: the real ones on CI's
+    machines, as far as each has a desktop.
+- [ ] **T206.2 Everything in the box, and `open_app`** · M · D231 · after T206.1
+  - AC: the box starts with Everything; a click goes anywhere but to i-mux's terminal and a password
+    manager, which is black in the picture; what is asked stays asked; a screen that changed since the
+    picture takes no click; the user's hands stop it in Auto. Tests: each refusal, the black part,
+    a changed screen, a menu left open in Auto, the watch, and the whole way in e2e.
+
 ## M205: The Commander and a locked screen (added 2026-12-27, at the owner's report)
 
 The owner, from the phone: "I tried, it did not work, another window stayed in front". D230.
