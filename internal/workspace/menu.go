@@ -146,6 +146,9 @@ func (w *WS) PaneMenu(p *Pane, client string) *Menu {
 	if it, ok := w.autoItem(p, client); ok {
 		m.Items = append(m.Items, it) // D225
 	}
+	if it, ok := w.watchItem(p, client); ok {
+		m.Items = append(m.Items, it) // D227
+	}
 	if it, ok := w.pluginsItem(p, client); ok {
 		m.Items = append(m.Items, it) // D190
 	}

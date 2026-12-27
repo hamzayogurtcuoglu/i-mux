@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // mac is macOS' desktop: CoreGraphics from JXA, System Events, and
@@ -316,6 +317,19 @@ function run(argv) {
 func (m *mac) Scroll(ctx context.Context, x, y, n int) error {
 	_, err := m.osa(ctx, "JavaScript", macScrollJS, strconv.Itoa(x), strconv.Itoa(y), strconv.Itoa(n))
 	return err
+}
+
+// macIdleJS is the seconds since the last event of a keyboard or a mouse
+// (1: the hardware's state; ~0: any event).
+const macIdleJS = `ObjC.import('CoreGraphics');
+function run() { return String($.CGEventSourceSecondsSinceLastEventType(1, 0xFFFFFFFF)); }`
+
+func (m *mac) Idle(ctx context.Context) (time.Duration, error) {
+	s, err := m.osa(ctx, "JavaScript", macIdleJS)
+	if err != nil {
+		return 0, err
+	}
+	return idleOf(s, time.Second)
 }
 
 func (m *mac) Close() error { return nil }

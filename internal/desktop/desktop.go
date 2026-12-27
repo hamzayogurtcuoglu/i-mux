@@ -16,7 +16,9 @@ import (
 	"os/exec"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/clipimage"
 )
@@ -87,6 +89,9 @@ type Desktop interface {
 	Key(ctx context.Context, c Combo) error
 	// Scroll turns the wheel at (x, y): n notches, down when positive.
 	Scroll(ctx context.Context, x, y, n int) error
+	// Idle is how long nobody has touched the keyboard or the mouse, this
+	// program's own input included; an error when the system cannot tell.
+	Idle(ctx context.Context) (time.Duration, error)
 	Close() error
 }
 
@@ -186,6 +191,15 @@ func shotOf(b []byte, w Window) (Shot, error) {
 		sc = float64(pw) / float64(w.W)
 	}
 	return Shot{PNG: b, Win: w, Scale: sc}, nil
+}
+
+// idleOf reads a system's idle time, a number of units.
+func idleOf(s string, unit time.Duration) (time.Duration, error) {
+	f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+	if err != nil || f < 0 {
+		return 0, fmt.Errorf("the idle time %q", s)
+	}
+	return time.Duration(f * float64(unit)), nil
 }
 
 // find is the window with id in ws.

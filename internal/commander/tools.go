@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -186,7 +187,7 @@ const (
 
 // allowed are the tools Claude Code runs without its question: those that
 // only look, and those i-mux itself asks the user about every time.
-var allowed = []string{"list_agents", "read_agent", "show_agent", "screenshot", "choose_window", ActClose}
+var allowed = []string{"list_agents", "read_agent", "show_agent", "screenshot", "choose_window", "stop_watching", ActClose}
 
 // Server is the Commander's tools for one pane.
 type Server struct {
@@ -204,6 +205,13 @@ type Server struct {
 	work *Worker // the window chosen, nil before
 	// Settle and FrontWait are the Worker's.
 	Settle, FrontWait time.Duration
+
+	// Watching (D227): nil Waker, no watch. Look is the time between two
+	// looks, HandsWait how long a step waits for the user's hands to rest.
+	Waker           Waker
+	Look, HandsWait time.Duration
+	eye             atomic.Pointer[watcher]   // the watch, nil none
+	acted           atomic.Pointer[time.Time] // when the last step ended
 }
 
 // Answer is what a tool gives back.
@@ -245,7 +253,7 @@ func (s *Server) Call(ctx context.Context, name string, args map[string]any) Ans
 			n, a.Pane, a.Who(), stateText(a), clean(text, true))}
 	case ActSend, ActKeys, ActNew, ActClose, ActEnv:
 		return s.act(ctx, name, args)
-	case "choose_window", "screenshot", "click", "type", "key", "scroll":
+	case "choose_window", "screenshot", "click", "type", "key", "scroll", "watch_window", "stop_watching":
 		return s.computer(ctx, name, args)
 	}
 	return Answer{Text: "no tool " + name, Err: true}

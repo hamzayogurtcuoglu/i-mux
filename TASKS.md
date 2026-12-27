@@ -1047,13 +1047,13 @@ slow (about a second).
 
 The owner: "when something comes from WhatsApp or elsewhere, answer it". D227.
 
-- [ ] **T201.1 Watch a window** · L · D227
+- [x] **T201.1 Watch a window** · L · D227
   - AC: `watch_window` and `stop_watching`; a change of the part that stays wakes the Commander
     once, a small one or one that goes on moving does not; a change while it works wakes it after;
     nothing is typed over a half-typed line, a question or a working Commander; it ends as D227
     says, the label and the menu row with it. Tests: each of them with the fake desktop; e2e: a
     message comes, the Commander is woken and answers in Auto.
-- [ ] **T201.2 Not over the user's hands** · M · D227
+- [x] **T201.2 Not over the user's hands** · M · D227
   - AC: with a watch on a step waits for the user's hands to rest, on macOS and Windows, on X11
     with `xprintidle`; the Commander's own input does not count; given up, it is woken again.
     Tests: the wait, giving up, no way to tell; each system's answer read.

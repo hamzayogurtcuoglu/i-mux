@@ -11,8 +11,10 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Fake is a desktop in a folder, for the tests (IMUX_DESKTOP_FAKE): its
@@ -68,6 +70,18 @@ func (f *Fake) Shot(ctx context.Context, id string) (Shot, error) {
 		img.Pix[i] = 200
 	}
 	img.Set(0, 0, color.Black)
+	// The file lines says how many lines of text the window shows, each a
+	// band of black (a message comes: one more).
+	if b, err := os.ReadFile(filepath.Join(f.Dir, "lines")); err == nil {
+		n, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+		for l := range n {
+			for y := 10 + 20*l; y < min(20+20*l, max(ph, 1)); y++ {
+				for x := range max(pw, 1) / 2 {
+					img.SetGray(x, y, color.Gray{})
+				}
+			}
+		}
+	}
 	var b bytes.Buffer
 	if err := png.Encode(&b, img); err != nil {
 		return Shot{}, err
@@ -107,6 +121,15 @@ func (f *Fake) Key(_ context.Context, c Combo) error { return f.log("key %s", c)
 
 func (f *Fake) Scroll(_ context.Context, x, y, n int) error {
 	return f.log("scroll %d %d %d", x, y, n)
+}
+
+// Idle is the file idle's seconds; without it an hour.
+func (f *Fake) Idle(context.Context) (time.Duration, error) {
+	b, err := os.ReadFile(filepath.Join(f.Dir, "idle"))
+	if err != nil {
+		return time.Hour, nil
+	}
+	return time.ParseDuration(strings.TrimSpace(string(b)) + "s")
 }
 
 func (f *Fake) Close() error { return nil }

@@ -795,6 +795,8 @@ var en = map[string]string{
 	"commander.old_codex":              "Codex %s cannot be kept to the Commander's tools: update it to %s or newer (npm i -g @openai/codex), then try again.",
 	"commander.which":                  "🎙️ Commander: which agent?",
 	"commander.auto":                   "Auto",
+	"commander.unwatch":                "👁 Stop watching %s",
+	"commander.do_watch":               "👁 watch the window and wake me when it changes",
 	"commander.auto_on":                "🎙️ Auto (goes on by itself): on",
 	"commander.auto_off":               "🎙️ Auto (goes on by itself): off",
 	"commander.no_auto":                "Auto is for a Commander; in Claude Code switch it with Shift+Tab.",

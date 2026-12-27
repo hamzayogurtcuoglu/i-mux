@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // x11 is an X11 desktop: xdotool and ImageMagick's import. Values go to
@@ -166,6 +167,15 @@ func (d *x11) Scroll(ctx context.Context, x, y, n int) error {
 	}
 	_, err := d.run(ctx, "xdotool", "mousemove", strconv.Itoa(x), strconv.Itoa(y), "click", "--repeat", strconv.Itoa(max(n, 1)), btn)
 	return err
+}
+
+// Idle asks xprintidle, which not every system has.
+func (d *x11) Idle(ctx context.Context) (time.Duration, error) {
+	s, err := d.run(ctx, "xprintidle")
+	if err != nil {
+		return 0, err
+	}
+	return idleOf(s, time.Millisecond)
 }
 
 func (d *x11) Close() error { return nil }

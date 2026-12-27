@@ -328,6 +328,24 @@ macOS the terminal needs Screen Recording and Accessibility permission (System S
 & Security); on Linux it needs X11 with `xdotool` and ImageMagick (Wayland lets no program drive
 another's window).
 
+**Answering when a message comes.** Turn Auto on, then say "when Ada writes on WhatsApp, answer her
+in my style". The Commander opens the chat and i-mux watches its messages (every 5 seconds, without
+the window coming to the front); when something new shows, i-mux types a line starting `[i-mux]`
+into the Commander, which looks and answers. Waiting uses none of your plan's limit, each answer
+does. It works for any window: Slack, a mail inbox, a build's page. While it is on, the pane's label
+shows **👁** and the program. It ends after 8 hours unless you say another time (24 at most), when
+the window is closed, after 30 changes in an hour, by telling it, or in the pane's menu, **👁 Stop
+watching**.
+
+- The computer has to stay awake and unlocked, the Commander open, and the chat's window open on
+  your desktop: a minimized one, or one on another desktop, is not watched until it is back.
+- To answer, the window comes to the front for a moment. It waits until your keyboard and mouse have
+  rested for 3 seconds, so that nothing you type lands in the chat (on Linux with `xprintidle`
+  installed; without it, it does not wait).
+- With a line half typed in the Commander's pane, i-mux waits until you send or clear it.
+- It leaves to you anything about money, a promise, a meeting or a private matter, and what it is
+  not sure of. It can be wrong: nobody reads an answer before it goes out.
+
 **Manual and Auto.** It always opens in Manual. Looking (the agents' list and screens, a picture
 of the window) is not asked in either.
 

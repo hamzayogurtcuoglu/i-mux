@@ -31,6 +31,16 @@ func (s *Server) computer(ctx context.Context, name string, args map[string]any)
 	case name == "choose_window":
 		why, _ := args["why"].(string)
 		return s.choose(ctx, clean(why, false))
+	case name == "stop_watching":
+		return s.endWatch()
+	case name == "watch_window":
+		mode := s.User.Mode(ctx)
+		if mode == ModeAsk {
+			if err := s.approveCall(ctx, i18n.T("commander.do_watch")); err != nil {
+				return fail(err)
+			}
+		}
+		return s.watch(ctx, args)
 	case name != "screenshot":
 		// The mode is told for each acting call: read it even when the
 		// call is refused.
@@ -45,6 +55,10 @@ func (s *Server) computer(ctx context.Context, name string, args map[string]any)
 		if err := s.approve(ctx, st, mode); err != nil {
 			return fail(err)
 		}
+		if err := s.waitHands(ctx); err != nil {
+			return fail(err)
+		}
+		defer func() { now := time.Now(); s.acted.Store(&now) }()
 		return s.work.Do(ctx, st)
 	}
 	if s.work == nil {
@@ -161,12 +175,22 @@ func (s *Server) choose(ctx context.Context, why string) Answer {
 	if home == w.ID {
 		return Answer{Text: "That window is the terminal i-mux runs in: you cannot work in it.", Err: true}
 	}
-	s.work = &Worker{Desk: s.desk, Win: w, Home: home, Settle: s.Settle, FrontWait: s.FrontWait}
-	return Answer{Text: fmt.Sprintf("The user picked the window %q. Take a screenshot of it.", clean(w.Name(), false))}
+	s.work = &Worker{Desk: s.desk, Win: w, Home: home, Settle: s.Settle, FrontWait: s.FrontWait, Saw: func(sh desktop.Shot) {
+		if k := s.eye.Load(); k != nil {
+			k.saw(sh)
+		}
+	}}
+	over := ""
+	if k := s.eye.Load(); k != nil && k.win.ID != w.ID {
+		s.unwatch()
+		over = fmt.Sprintf(" %s is not watched any more.", k.name)
+	}
+	return Answer{Text: fmt.Sprintf("The user picked the window %q. Take a screenshot of it.%s", clean(w.Name(), false), over)}
 }
 
 // close lets the desktop go.
 func (s *Server) close() {
+	s.unwatch()
 	if s.desk != nil {
 		_ = s.desk.Close()
 		s.desk, s.work = nil, nil
@@ -247,6 +271,8 @@ type Worker struct {
 	// FrontWait is how long the window gets to come to the front: another
 	// desktop slides in first (D223).
 	FrontWait time.Duration
+	// Saw is told each picture the model gets; nil for nobody.
+	Saw func(desktop.Shot)
 }
 
 // Check reads a call: the step, or why it is refused.
@@ -302,6 +328,9 @@ func (k *Worker) Check(tool string, args map[string]any) (Step, error) {
 		s.Text = strings.ReplaceAll(clean(v, true), "\t", " ")
 		if s.Text == "" {
 			return s, errors.New("the text is empty")
+		}
+		if strings.HasSuffix(strings.TrimRight(v, " \t\r"), "\n") {
+			s.Text += "\n" // clean trims it: the Enter that sends the text
 		}
 		if len([]rune(s.Text)) > MaxType {
 			return s, fmt.Errorf("the text is too long (at most %d characters)", MaxType)
@@ -391,6 +420,9 @@ func (k *Worker) shot(ctx context.Context, lead string) Answer {
 		return Answer{Err: lead == "", Text: lead + "No picture of the window: " + err.Error()}
 	}
 	k.last = &sh
+	if k.Saw != nil {
+		k.Saw(sh)
+	}
 	pw, ph := int(float64(sh.Win.W)*sh.Scale), int(float64(sh.Win.H)*sh.Scale)
 	return Answer{Text: fmt.Sprintf("%sThe window %q, a picture %dx%d pixels: give points in it.", lead, k.Win.Name(), pw, ph), PNG: sh.PNG}
 }

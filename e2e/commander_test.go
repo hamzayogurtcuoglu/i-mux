@@ -274,6 +274,76 @@ func TestCommanderComputer(t *testing.T) {
 	}
 }
 
+// TestCommanderWatches (T201.1): the Commander watches a chat; a message
+// comes, i-mux types a line into its pane, and in Auto it answers; the
+// menu's row ends the watch. With a half-typed line there i-mux waits.
+func TestCommanderWatches(t *testing.T) {
+	deskDir := t.TempDir()
+	put := func(name, s string) { testutil.WriteFile(t, filepath.Join(deskDir, name), []byte(s)) }
+	put("windows.json", `[{"id":"9","app":"Terminal","title":"imux","x":0,"y":0,"w":800,"h":600},{"id":"5","app":"WhatsApp","title":"Ada","x":0,"y":0,"w":640,"h":480}]`)
+	put("lines", "2")
+	t.Setenv("IMUX_DESKTOP_FAKE", deskDir)
+	h := newH(t, "[workspace]\nsidebar = false\nagent_bar = false\ntabs = false\n")
+	testutil.WriteFile(t, filepath.Join(h.Log, "claude.commander"), nil)
+	h.startSession("codex")
+	h.run("codex", 1)
+	c, _ := h.attach(140, 40)
+	time.Sleep(500 * time.Millisecond)
+	k := openCommander(h, c)
+	mark := c.Mark()
+	k.call("choose_window", `{"why":"answer Ada"}`)
+	k.asked(mark, "WhatsApp — Ada", true)
+	k.answer("WhatsApp — Ada")
+	k.call("screenshot", `{}`)
+	k.answer(`"type":"image"`)
+	k.call("watch_window", `{"x":0,"y":0,"width":600,"height":400}`)
+	k.answer(`"isError":false`)
+	if got := h.paneOpt(k.pane, "#{@imux_label}"); got != "🎙️ Commander · Claude · 👁 WhatsApp" {
+		t.Errorf("the label %q", got)
+	}
+	woken := func() int {
+		return strings.Count(h.stdinOf("claude", 1), "[i-mux] The part of WhatsApp you watch changed")
+	}
+	time.Sleep(4 * time.Second)
+	if woken() != 0 {
+		t.Fatalf("woken by nothing: %q", h.stdinOf("claude", 1))
+	}
+	// A line the user has half typed there is left alone.
+	c.Write("half")
+	time.Sleep(time.Second)
+	put("lines", "3")
+	time.Sleep(6 * time.Second)
+	if woken() != 0 {
+		t.Fatalf("typed over the user's line: %q", h.stdinOf("claude", 1))
+	}
+	c.Write("\x7f\x7f\x7f\x7f")
+	h.waitFor("the Commander woken", 40*time.Second, func() bool { return woken() == 1 })
+	k.call("screenshot", `{}`)
+	k.answer(`"type":"image"`)
+	cmd := exec.Command(h.Bin, "__hook", "claude")
+	cmd.Env = append(os.Environ(), "IMUX_PANE="+k.pane)
+	cmd.Stdin = strings.NewReader(`{"hook_event_name":"PreToolUse","permission_mode":"auto","tool_name":"mcp__commander__type"}`)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("__hook: %v %s", err, out)
+	}
+	k.call("type", `{"text":"hi Ada\n","what":"the message box","effect":"message"}`)
+	k.answer(`"isError":false`)
+	if b, _ := os.ReadFile(filepath.Join(deskDir, "actions.log")); !strings.Contains(string(b), `type "hi Ada\n"`) {
+		t.Errorf("the answer:\n%s", b)
+	}
+	if o, e, err := h.imuxEnv(h.inside(k.pane), "__commander-watch", "off", "--pane", k.pane); err != nil {
+		t.Fatalf("__commander-watch: %v %s%s", err, o, e)
+	}
+	if got := h.paneOpt(k.pane, "#{@imux_label}"); got != "🎙️ Commander · Claude" {
+		t.Errorf("not watching, the label is %q", got)
+	}
+	put("lines", "5")
+	time.Sleep(6 * time.Second)
+	if woken() != 1 {
+		t.Errorf("woken %d times after the watch ended", woken())
+	}
+}
+
 // TestCommanderCodex (T199.1, T199.2): Codex as the Commander: locked, its
 // tools' server in its pane though Codex gives it little of the
 // environment; i-mux asks before each step until Auto is chosen, still asks

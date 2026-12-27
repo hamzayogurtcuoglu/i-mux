@@ -165,6 +165,20 @@ func TestWorkerAway(t *testing.T) {
 	}
 }
 
+// TestTypeEnter: a line break at the end of the text is the Enter that
+// sends it; blanks around the text go.
+func TestTypeEnter(t *testing.T) {
+	k, _ := desk(t)
+	for text, want := range map[string]string{"hi": "hi", "hi\n": "hi\n", " hi \r\n": "hi\n", "a\nb\n\n": "a\nb\n"} {
+		if s, err := k.Check("type", map[string]any{"text": text, "what": "the box"}); err != nil || s.Text != want {
+			t.Errorf("%q: %q, %v; want %q", text, s.Text, err, want)
+		}
+	}
+	if _, err := k.Check("type", map[string]any{"text": " \n", "what": "the box"}); err == nil {
+		t.Error("an empty text")
+	}
+}
+
 func TestDescribeStep(t *testing.T) {
 	i18n.SetLocale("en")
 	for _, c := range []struct {

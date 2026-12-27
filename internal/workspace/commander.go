@@ -13,6 +13,7 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/agenthook"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/commander"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/handoff/clean"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/launch"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/mcpconf"
@@ -32,6 +33,10 @@ const OptCommanderMode = "@imux_commander_mode"
 // OptCommanderAuto is "1" on a Commander that goes on by itself (D225): one
 // whose CLI does not ask, so i-mux does. Unset at every start.
 const OptCommanderAuto = "@imux_commander_auto"
+
+// OptCommanderWatch is the program a Commander watches (D227). Its server
+// sets it and ends the watch once it is gone. Unset at every start.
+const OptCommanderWatch = "@imux_commander_watch"
 
 // CanCommand reports whether agent id can be the Commander: a CLI that can
 // be kept from its own shell and files.
@@ -213,17 +218,53 @@ func writeIfChanged(file string, b []byte) error {
 // runLabel is the pane label of run te.
 func (w *WS) runLabel(te TrailEntry) string {
 	if te.Commander {
-		return commanderLabel(te.Agent, false)
+		return commanderLabel(te.Agent, false, "")
 	}
 	return w.Label(te.Agent)
 }
 
-func commanderLabel(id session.AgentID, auto bool) string {
+// commanderLabel is a Commander's label; watch is the program it watches.
+func commanderLabel(id session.AgentID, auto bool, watch string) string {
 	l := sidebar.CommanderMark + " Commander · " + session.ShortName(id)
 	if auto {
 		l += " · " + i18n.T("commander.auto")
 	}
+	if watch != "" {
+		l += " · 👁 " + clean.OneLine(watch, 24)
+	}
 	return l
+}
+
+// CommanderWatch is the program pane's Commander watches (D227), "" none.
+func (w *WS) CommanderWatch(ctx context.Context, pane string) (string, error) {
+	out, err := w.T.Run(ctx, engine.Cmd{"show-options", "-pqv", "-t", pane, OptCommanderWatch})
+	return strings.TrimSpace(out), err
+}
+
+// SetCommanderWatch marks Commander p as watching the program name, "" not
+// any more, and says so on its label.
+func (w *WS) SetCommanderWatch(ctx context.Context, p *Pane, name string) error {
+	if !p.IsCommander() {
+		return nil
+	}
+	opt := engine.Cmd{"set-option", "-p", "-q", "-u", "-t", p.ID, OptCommanderWatch}
+	if name != "" {
+		opt = engine.Cmd{"set-option", "-p", "-q", "-t", p.ID, OptCommanderWatch, clean.OneLine(name, 60)}
+	}
+	_, err := w.T.Run(ctx, opt, engine.Cmd{"set-option", "-p", "-t", p.ID, OptLabel, commanderLabel(p.Agent, w.CommanderAuto(ctx, p.ID), name)})
+	return err
+}
+
+// watchItem is the menus' row that ends Commander p's watch.
+func (w *WS) watchItem(p *Pane, client string) (MenuItem, bool) {
+	if !p.IsCommander() {
+		return MenuItem{}, false
+	}
+	name, err := w.CommanderWatch(context.Background(), p.ID)
+	if err != nil || name == "" {
+		return MenuItem{}, false
+	}
+	return MenuItem{Name: i18n.T("commander.unwatch", clean.OneLine(name, 24)), Key: "w", Cmd: w.ui(append([]string{"__commander-watch", "off"}, uiTarget(p.ID, client)...)...)}, true
 }
 
 // CommanderAuto reports whether i-mux lets pane's Commander go on by itself.
@@ -238,11 +279,12 @@ func (w *WS) SetCommanderAuto(ctx context.Context, p *Pane, on bool) error {
 	if !p.IsCommander() || p.AsksItself() {
 		return errors.New(i18n.T("commander.no_auto"))
 	}
+	watch, _ := w.CommanderWatch(ctx, p.ID)
 	opt := engine.Cmd{"set-option", "-p", "-q", "-u", "-t", p.ID, OptCommanderAuto}
 	if on {
 		opt = engine.Cmd{"set-option", "-p", "-q", "-t", p.ID, OptCommanderAuto, "1"}
 	}
-	_, err := w.T.Run(ctx, opt, engine.Cmd{"set-option", "-p", "-t", p.ID, OptLabel, commanderLabel(p.Agent, on)})
+	_, err := w.T.Run(ctx, opt, engine.Cmd{"set-option", "-p", "-t", p.ID, OptLabel, commanderLabel(p.Agent, on, watch)})
 	return err
 }
 

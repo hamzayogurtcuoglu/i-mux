@@ -449,7 +449,7 @@ func TestMCPProtocol(t *testing.T) {
 			t.Errorf("%v requires %v", n, req)
 		}
 	}
-	if want := []string{"list_agents", "read_agent", "show_agent", ActSend, ActKeys, ActNew, ActClose, ActEnv, "choose_window", "screenshot", "click", "type", "key", "scroll"}; !slices.Equal(names, want) {
+	if want := []string{"list_agents", "read_agent", "show_agent", ActSend, ActKeys, ActNew, ActClose, ActEnv, "choose_window", "screenshot", "click", "type", "key", "scroll", "watch_window", "stop_watching"}; !slices.Equal(names, want) {
 		t.Errorf("tools %v, want %v", names, want)
 	}
 	for _, a := range allowed {
@@ -523,7 +523,7 @@ func TestArgsAreLockedDown(t *testing.T) {
 		}
 	}
 	from, to := slices.Index(a, "--allowedTools"), slices.Index(a, "--append-system-prompt")
-	if want := []string{"mcp__commander__list_agents", "mcp__commander__read_agent", "mcp__commander__show_agent", "mcp__commander__screenshot", "mcp__commander__choose_window", "mcp__commander__close_agent"}; from < 0 || to < from || !slices.Equal(a[from+1:to], want) {
+	if want := []string{"mcp__commander__list_agents", "mcp__commander__read_agent", "mcp__commander__show_agent", "mcp__commander__screenshot", "mcp__commander__choose_window", "mcp__commander__stop_watching", "mcp__commander__close_agent"}; from < 0 || to < from || !slices.Equal(a[from+1:to], want) {
 		t.Errorf("allowed %q", a)
 	}
 	for _, bad := range []string{"--dangerously-skip-permissions", "bypassPermissions", "--add-dir", "--resume", "mcp__commander__*", "mcp__commander\x00"} {
@@ -683,7 +683,7 @@ func TestAsksAboutSteps(t *testing.T) {
 					f.answer = pickThen(c.win, yes)
 				}
 				s := server(f)
-				d := windows(t, s, twoWindows)
+				d := windows(t, s, strings.Replace(twoWindows, `"w":2560,"h":1440`, `"w":320,"h":180`, 1)) // small: many pictures
 				if a := s.Call(ctx, "choose_window", nil); a.Err {
 					t.Fatal(a.Text)
 				}

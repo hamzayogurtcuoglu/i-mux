@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -40,6 +41,12 @@ func init() {
 		Args:   "on|off --pane P [--client C]",
 		Hidden: true,
 		Run:    runCommanderAuto,
+	})
+	register(&command{
+		Name:   "__commander-watch",
+		Args:   "off --pane P [--client C]",
+		Hidden: true,
+		Run:    runCommanderWatch,
 	})
 	register(&command{
 		Name:   "__commander-mcp",
@@ -129,12 +136,48 @@ func runCommanderAuto(e *Env, args []string) error {
 	return nil
 }
 
+// runCommanderWatch ends a Commander's watch (D227): its menu's row. Its
+// server sees the mark gone.
+func runCommanderWatch(e *Env, args []string) error {
+	fs := newFlags(e, "__commander-watch")
+	paneF := fs.String("pane", "", "the Commander's pane")
+	clientF := fs.String("client", "", "the client to show messages on")
+	pos, err := parseFlags(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 1 || pos[0] != "off" {
+		return &UsageError{Msg: i18n.T("cli.usage", "__commander-watch off --pane P")}
+	}
+	pane, err := targetPane(*paneF)
+	if err != nil {
+		return err
+	}
+	w, _, err := newWorkspace(e, false)
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	p, err := w.PaneTarget(ctx, pane)
+	if err == nil {
+		err = w.SetCommanderWatch(ctx, p, "")
+	}
+	if err != nil {
+		w.Message(ctx, *clientF, pane, err.Error())
+	}
+	return err
+}
+
 // How a computer step is paced: the time Esc has to stop one nobody was
 // asked about, what the window gets to react, and to come to the front.
 const (
 	commanderPause  = 1500 * time.Millisecond
 	commanderSettle = 500 * time.Millisecond
 	commanderFront  = 2 * time.Second
+	// A watched window is looked at this often, and a step waits this long
+	// for the user's hands to rest (D227).
+	commanderLook  = 5 * time.Second
+	commanderHands = 2 * time.Minute
 )
 
 // runCommanderMCP is the Commander's tools as an MCP server on stdin and
@@ -161,6 +204,10 @@ func runCommanderMCP(e *Env, args []string) error {
 	s := &commander.Server{
 		Backend: k, User: k, Pane: pane, Open: desktop.Open,
 		Pause: commanderPause, Settle: commanderSettle, FrontWait: commanderFront,
+		Waker: k, Look: commanderLook, HandsWait: commanderHands,
+	}
+	if os.Getenv("IMUX_DESKTOP_FAKE") != "" { // the tests'
+		s.Look = time.Second
 	}
 	return s.Serve(context.Background(), version.Version, e.Stdin, e.Stdout)
 }
@@ -263,6 +310,54 @@ type commanderBackend struct {
 	mu     sync.Mutex
 	cached []commander.Agent
 	at     time.Time
+
+	restMu sync.Mutex
+	rest   string // the pane's cursor column since its last turn ended, "" while it works
+}
+
+// Ready reports whether a line can be typed into the Commander's pane: it
+// rests, asks nothing, and the cursor is where its last turn left it, so
+// the user has no half-typed line there.
+func (k *commanderBackend) Ready(ctx context.Context) bool {
+	k.restMu.Lock()
+	defer k.restMu.Unlock()
+	k.forget()
+	as, err := k.Agents(ctx)
+	i := slices.IndexFunc(as, func(a commander.Agent) bool { return a.Pane == k.pane })
+	if err != nil || i < 0 || as[i].State != commander.StateIdle || as[i].Limit != "" || k.Asking(ctx, k.pane) {
+		k.rest = ""
+		return false
+	}
+	col, err := k.w.T.Run(ctx, engine.Cmd{"display-message", "-p", "-t", k.pane, "c#{cursor_x}"})
+	if err != nil {
+		return false
+	}
+	if k.rest == "" { // the turn just ended: the next look tells
+		k.rest = strings.TrimSpace(col)
+		return false
+	}
+	return strings.TrimSpace(col) == k.rest
+}
+
+// Wake types text into the Commander's own pane.
+func (k *commanderBackend) Wake(ctx context.Context, text string) error {
+	k.restMu.Lock()
+	k.rest = ""
+	k.restMu.Unlock()
+	return k.w.Paste(ctx, k.pane, text, true)
+}
+
+func (k *commanderBackend) SetWatch(ctx context.Context, name string) error {
+	p, err := k.w.Pane(ctx, k.pane)
+	if err != nil {
+		return err
+	}
+	return k.w.SetCommanderWatch(ctx, p, name)
+}
+
+func (k *commanderBackend) Watching(ctx context.Context) bool {
+	name, err := k.w.CommanderWatch(ctx, k.pane)
+	return err != nil || name != "" // an engine that does not answer is no end
 }
 
 func newCommanderBackend(w *workspace.WS, cfg *config.Config, pane string) *commanderBackend {

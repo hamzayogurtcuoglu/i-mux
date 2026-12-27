@@ -6,6 +6,21 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.122.0] - 2026-12-27
+
+### Added
+
+- The Commander can answer when a message comes: with Auto on, "when Ada writes on WhatsApp, answer
+  her in my style". i-mux watches the part of the window with the messages, without the model, and
+  wakes the Commander when it changes. It works for any window. The pane's label shows 👁 while it
+  watches; the pane's menu, or telling it, ends it. A step then waits until your keyboard and mouse
+  have rested, and nothing is typed over a line you are writing in the Commander.
+
+### Fixed
+
+- The Commander typed a text without the Enter at its end, so a message stayed unsent in its box
+  until a second step.
+
 ## [0.121.0] - 2026-12-27
 
 ### Changed

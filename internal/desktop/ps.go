@@ -160,6 +160,15 @@ public static class ImuxDesk {
 		BringWindowToTop(h);
 	}
 
+	[StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+	[DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO i);
+	public static string Idle() {
+		var i = new LASTINPUTINFO();
+		i.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO));
+		if (!GetLastInputInfo(ref i)) throw new Exception("Windows does not tell the last input");
+		return unchecked((uint)Environment.TickCount - i.dwTime).ToString();
+	}
+
 	public static string Front() { return GetForegroundWindow().ToInt64().ToString(); }
 
 	public static void Click(int x, int y, bool right, bool dbl) {
@@ -456,6 +465,14 @@ func (p *ps) Key(ctx context.Context, c Combo) error {
 func (p *ps) Scroll(ctx context.Context, x, y, n int) error {
 	_, err := p.call(ctx, fmt.Sprintf("[ImuxDesk]::Scroll(%d, %d, %d)", x, y, n))
 	return err
+}
+
+func (p *ps) Idle(ctx context.Context) (time.Duration, error) {
+	s, err := p.call(ctx, "[ImuxDesk]::Idle()")
+	if err != nil {
+		return 0, err
+	}
+	return idleOf(s, time.Millisecond)
 }
 
 func (p *ps) Close() error {

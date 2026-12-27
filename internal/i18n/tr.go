@@ -796,6 +796,8 @@ var tr = map[string]string{
 	"commander.old_codex":              "Codex %s yalnız Commander'ın araçlarında tutulamıyor: %s ya da yenisine güncelle (npm i -g @openai/codex), sonra yeniden dene.",
 	"commander.which":                  "🎙️ Commander: hangi agent?",
 	"commander.auto":                   "Oto",
+	"commander.unwatch":                "👁 %s izlenmesin",
+	"commander.do_watch":               "👁 pencereyi izle, değişince uyandır",
 	"commander.auto_on":                "🎙️ Oto (kendi devam eder): açık",
 	"commander.auto_off":               "🎙️ Oto (kendi devam eder): kapalı",
 	"commander.no_auto":                "Oto bir Commander içindir; Claude Code'da Shift+Tab ile değiştir.",

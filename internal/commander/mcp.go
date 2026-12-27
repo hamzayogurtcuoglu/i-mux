@@ -277,4 +277,19 @@ var toolList = []map[string]any{
 			"what": whatProp,
 		}),
 	},
+	{
+		"name": "watch_window",
+		"description": "Have i-mux watch a part of the window the user picked, e.g. a chat's messages, and wake you with a line starting [i-mux] when it changes: for \"answer when they write\". " +
+			"Waiting costs the user nothing. Leave out what changes by itself (a clock, \"typing…\", an animation). One watch at a time; it goes on after each wake.",
+		"inputSchema": obj([]string{"x", "y", "width", "height"}, map[string]any{
+			"x": prop("integer", "The part's left, in pixels of the latest picture."), "y": prop("integer", "Its top."),
+			"width": prop("integer", "Its width."), "height": prop("integer", "Its height."),
+			"hours": map[string]any{"type": "number", "exclusiveMinimum": 0, "maximum": 24, "description": "How long to watch, in hours (default 8)."},
+		}),
+	},
+	{
+		"name":        "stop_watching",
+		"description": "End the watch of watch_window.",
+		"inputSchema": obj(nil, map[string]any{}),
+	},
 }
