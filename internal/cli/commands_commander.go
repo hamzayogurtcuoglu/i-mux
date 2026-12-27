@@ -237,8 +237,10 @@ func (k *commanderBackend) Mode(ctx context.Context) commander.Mode {
 	switch k.w.TakeCommanderMode(ctx, k.pane) {
 	case "default", "manual", "acceptEdits", "plan":
 		return commander.ModeAsked
+	case "auto":
+		return commander.ModeAuto
 	}
-	return commander.ModeAuto
+	return commander.ModeUnknown
 }
 
 // GoAuto turns the Commander's Auto on.

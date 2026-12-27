@@ -311,7 +311,7 @@ func (s *Server) act(ctx context.Context, kind string, args map[string]any) Answ
 
 	who := clean(a.Who(), false)
 	// Text typed at a question can answer it as a key does.
-	answers := mode == ModeAuto && (kind == ActKeys || kind == ActSend) && (a.State == StateWaiting || s.Backend.Asking(ctx, a.Pane))
+	answers := (mode == ModeAuto || mode == ModeUnknown) && (kind == ActKeys || kind == ActSend) && (a.State == StateWaiting || s.Backend.Asking(ctx, a.Pane))
 	switch {
 	case kind == ActClose:
 		err = s.confirm(ctx, i18n.T("commander.do_close", who), i18n.T("commander.why_close"))

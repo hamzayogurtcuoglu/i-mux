@@ -6,6 +6,21 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.121.0] - 2026-12-27
+
+### Changed
+
+- In Auto the Commander sends the messages you ask for without i-mux asking about each one: an
+  answer in a chat, a mail, a comment. It still asks before it buys, pays, deletes, installs, signs
+  in, submits a form, shares files or changes a permission, and before every step in a terminal, a
+  code editor or the system's settings. In Manual, and when the mode is not known, messages are
+  asked as before.
+
+### Fixed
+
+- The Commander took a message field named "mesaj giriş alanı" for signing in, and asked before
+  typing in it.
+
 ## [0.120.0] - 2026-12-27
 
 ### Added

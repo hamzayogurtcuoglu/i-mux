@@ -1047,7 +1047,7 @@ slow (about a second).
 
 The owner: "write by itself, in Auto it still asks me". D226.
 
-- [ ] **T200.1 A message goes on in Auto** · S · D226
+- [x] **T200.1 A message goes on in Auto** · S · D226
   - AC: with Auto known, a step that sends a message is not asked and waits 1.5 s; one that buys,
     pays, deletes, installs, signs in or allows is, whatever it says of itself; with the mode not
     known and in Manual as before. Tests: each effect in each mode, both languages' words, a

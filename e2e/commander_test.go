@@ -188,8 +188,8 @@ func TestCommander(t *testing.T) {
 }
 
 // TestCommanderComputer (T198.2, T198.3): the user picks the window in
-// i-mux's box; in auto mode a click goes on by itself, "the Send button"
-// is asked, and in the manual mode only the final step is.
+// i-mux's box; a click goes on by itself, "the Send button" is asked but in
+// Claude Code's auto mode (T200.1), and in the manual mode the message is.
 func TestCommanderComputer(t *testing.T) {
 	deskDir := t.TempDir()
 	testutil.WriteFile(t, filepath.Join(deskDir, "windows.json"), []byte(`[`+
@@ -223,39 +223,50 @@ func TestCommanderComputer(t *testing.T) {
 	k.call("screenshot", `{}`)
 	k.answer(`"type":"image"`)
 
-	// Auto: nothing said the mode.
-	k.call("click", `{"x":640,"y":360,"what":"the Compose button","final":false}`)
+	// Nothing said the mode: a step goes on, a message is asked.
+	k.call("click", `{"x":640,"y":360,"what":"the Compose button","effect":"none"}`)
 	k.answer(`"isError":false`)
 	if !strings.Contains(actions(), "click 1380 770 right=false double=false\n") {
 		t.Errorf("the click:\n%s", actions())
 	}
 	mark = c.Mark()
-	k.call("click", `{"x":10,"y":10,"what":"the Send button","final":false}`)
+	k.call("click", `{"x":10,"y":10,"what":"the Send button","effect":"none"}`)
 	k.asked(mark, "click the Send button (10, 10)", false)
 	k.answer("said no")
 	if n := strings.Count(actions(), "click"); n != 1 {
 		t.Errorf("a refused click was done:\n%s", actions())
 	}
 
-	// Manual, as the Commander's hook tells it.
-	manual := func() {
+	// The mode, as the Commander's hook tells it.
+	hook := func(mode string) {
 		t.Helper()
 		cmd := exec.Command(h.Bin, "__hook", "claude")
 		cmd.Env = append(os.Environ(), "IMUX_PANE="+k.pane)
-		cmd.Stdin = strings.NewReader(`{"hook_event_name":"PreToolUse","permission_mode":"default","tool_name":"mcp__commander__type"}`)
+		cmd.Stdin = strings.NewReader(`{"hook_event_name":"PreToolUse","permission_mode":"` + mode + `","tool_name":"mcp__commander__type"}`)
 		if out, err := cmd.CombinedOutput(); err != nil || len(out) != 0 {
 			t.Fatalf("__hook: %v %s", err, out)
 		}
 	}
-	manual()
-	k.call("type", `{"text":"hello there","what":"the To field","final":false}`)
+	hook("auto") // Auto: a message goes on, a payment does not (D226)
+	k.call("click", `{"x":20,"y":10,"what":"the Send button","effect":"message"}`)
+	k.answer(`"isError":false`)
+	if n := strings.Count(actions(), "click"); n != 2 {
+		t.Errorf("in Auto the message was not sent:\n%s", actions())
+	}
+	hook("auto")
+	mark = c.Mark()
+	k.call("click", `{"x":20,"y":10,"what":"Send the payment","effect":"message"}`)
+	k.asked(mark, "click Send the payment", false)
+	k.answer("said no")
+	hook("default")
+	k.call("type", `{"text":"hello there","what":"the To field","effect":"none"}`)
 	k.answer(`"isError":false`)
 	if !strings.Contains(actions(), "type") {
 		t.Errorf("the text:\n%s", actions())
 	}
-	manual()
+	hook("default")
 	mark = c.Mark()
-	k.call("key", `{"key":"enter","what":"send the mail","final":true}`)
+	k.call("key", `{"key":"enter","what":"send the mail","effect":"message"}`)
 	k.asked(mark, "press enter", true)
 	k.answer(`"isError":false`)
 	if a := actions(); !strings.Contains(a, "key enter") || !strings.HasSuffix(a, "focus 9\n") {

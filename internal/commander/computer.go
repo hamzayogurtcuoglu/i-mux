@@ -61,8 +61,7 @@ func (s *Server) approve(ctx context.Context, st Step, mode Mode) error {
 	switch {
 	case Commands(s.work.Win):
 		why = i18n.T("commander.why_commands")
-	case st.Tool != "scroll" && (st.Final || Final(st.What+" "+st.Combo.String())),
-		st.Combo.Key == "backspace" && len(st.Combo.Mods) > 0: // macOS' "move to trash"
+	case st.Final(), (mode == ModeUnknown || mode == ModeAsked) && st.Message():
 		why = i18n.T("commander.why_final")
 	case mode != ModeAsk && s.work.steps >= MaxSteps:
 		why = i18n.T("commander.why_steps", s.work.steps)
@@ -209,8 +208,28 @@ type Step struct {
 	Double bool
 	Text   string
 	Combo  desktop.Combo
-	N      int  // scroll: notches, down when positive
-	Final  bool // cannot be undone, as the model says; a call that does not say is
+	N      int    // scroll: notches, down when positive
+	Effect string // what it does, as the model says: EffectNone, EffectMessage, else it cannot be undone
+}
+
+// A step's effect, as the model says it (D226); a call that does not say is
+// EffectFinal.
+const (
+	EffectNone    = "none"
+	EffectMessage = "message"
+	EffectFinal   = "final"
+)
+
+// Final reports a step that cannot be undone, as the model or its words say.
+func (s Step) Final() bool {
+	return s.Tool != "scroll" && (s.Effect != EffectNone && s.Effect != EffectMessage || Final(s.What+" "+s.Combo.String()) ||
+		s.Combo.Key == "backspace" && len(s.Combo.Mods) > 0) // macOS' "move to trash"
+}
+
+// Message reports a step that sends a message, as the model or its words
+// say.
+func (s Step) Message() bool {
+	return s.Tool != "scroll" && (s.Effect == EffectMessage || Message(s.What))
 }
 
 // Look reports a step that only looks (runs without asking).
@@ -234,7 +253,7 @@ type Worker struct {
 func (k *Worker) Check(tool string, args map[string]any) (Step, error) {
 	str := func(n string) string { v, _ := args[n].(string); return strings.TrimSpace(v) }
 	num := func(n string) (int, bool) { v, ok := args[n].(float64); return int(v), ok }
-	s := Step{Tool: tool, What: clean(str("what"), false), Final: args["final"] != false}
+	s := Step{Tool: tool, What: clean(str("what"), false), Effect: str("effect")}
 	if s.Look() {
 		return s, nil
 	}

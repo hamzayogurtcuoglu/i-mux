@@ -33,6 +33,7 @@ type fake struct {
 	mu     sync.Mutex
 	manual bool
 	each   bool // ModeAsk, until GoAuto
+	unsaid bool // ModeUnknown
 	asked  []Question
 	// answer is the user's; nil says no to everything.
 	answer func(ctx context.Context, q Question) (int, error)
@@ -95,6 +96,8 @@ func (f *fake) Mode(context.Context) Mode {
 		return ModeAsk
 	case f.manual:
 		return ModeAsked
+	case f.unsaid:
+		return ModeUnknown
 	}
 	return ModeAuto
 }
@@ -308,16 +311,21 @@ func TestAsksAboutAgents(t *testing.T) {
 
 func TestFinalWords(t *testing.T) {
 	for _, w := range []string{
-		"the Send button", "Submit order", "Post", "Buy now", "Pay €20", "Delete forever", "Install", "Sign in with Google", "LOG IN", "Allow access", "Place order", "delete", "Uninstall app", "Share…",
-		"Gönder düğmesi", "GÖNDER", "gonder", "Sil", "SİL", "Satın Al", "satin al", "Ödeme yap", "Siparişi onayla", "İzin ver", "Yükle", "Giriş yap", "Kaydol", "Paylaş", "Kaldır", "Öde", "Üye ol", "Kabul ediyorum", "Go\u0308nder",
+		"Submit order", "Send the payment", "Send money", "Buy now", "Pay €20", "Delete forever", "Install", "Sign in with Google", "LOG IN", "Allow access", "Place order", "delete", "Uninstall app", "Share…",
+		"Para gönder", "Sil", "SİL", "Satın Al", "satin al", "Ödeme yap", "Siparişi onayla", "İzin ver", "Yükle", "Giriş yap", "Kaydol", "Paylaş", "Kaldır", "Öde", "Üye ol", "Kabul ediyorum", "Giriş", "Giriş düğmesi", "O\u0308de",
 	} {
 		if !Final(w) {
 			t.Errorf("Final(%q) = false", w)
 		}
 	}
-	for _, w := range []string{"", "the search box", "the Compose button", "Inbox", "address bar", "arama kutusu", "Ayrıntılar", "gelen kutusu", "next page", "sonraki sayfa", "the postal code field"} {
-		if Final(w) {
-			t.Errorf("Final(%q) = true", w)
+	for _, w := range []string{"", "the search box", "the Compose button", "Inbox", "address bar", "arama kutusu", "Ayrıntılar", "gelen kutusu", "next page", "sonraki sayfa", "the postal code field", "mesaj giriş alanı", "Mesaj girişi", "metin giriş kutusu"} {
+		if Final(w) || Message(w) {
+			t.Errorf("Final(%q) = %v, Message = %v", w, Final(w), Message(w))
+		}
+	}
+	for _, w := range []string{"the Send button", "Post", "Reply", "Gönder düğmesi", "GÖNDER", "gonder", "Go\u0308nder", "Oğuz'a mesajı gönder", "Yanıtla"} {
+		if !Message(w) || Final(w) {
+			t.Errorf("Message(%q) = %v, Final = %v", w, Message(w), Final(w))
 		}
 	}
 }
@@ -437,7 +445,7 @@ func TestMCPProtocol(t *testing.T) {
 		tool := tl.(map[string]any)
 		names = append(names, tool["name"].(string))
 		req, _ := tool["inputSchema"].(map[string]any)["required"].([]any)
-		if n := tool["name"]; (n == "click" || n == "type" || n == "key") != slices.Contains(req, any("final")) {
+		if n := tool["name"]; (n == "click" || n == "type" || n == "key") != slices.Contains(req, any("effect")) {
 			t.Errorf("%v requires %v", n, req)
 		}
 	}
@@ -634,37 +642,42 @@ func TestChooseWindow(t *testing.T) {
 	}
 }
 
-// TestAsksAboutSteps: what i-mux asks in every mode, a no or nobody there
-// being nothing done.
+// TestAsksAboutSteps: what i-mux asks in every mode, and about a message
+// unless the mode is known to be Auto (D226), a no or nobody there being
+// nothing done.
 func TestAsksAboutSteps(t *testing.T) {
 	i18n.SetLocale("en")
 	ctx := context.Background()
 	const chrome, code = 0, 1
+	const never, unlessAuto, always = "never", "unless Auto", "always"
 	for _, c := range []struct {
 		win  int
 		tool string
 		args map[string]any
-		asks bool
+		asks string
 		did  string
 	}{
-		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox", "final": false}, false, "click"},
-		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox", "final": true}, true, "click"},
-		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox"}, true, "click"}, // it does not say
-		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox", "final": "false"}, true, "click"},
-		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "the Send button", "final": false}, true, "click"},
-		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Gönder", "final": false}, true, "click"},
-		{chrome, "type", map[string]any{"text": "delete it", "what": "the search box", "final": false}, false, "type"},
-		{chrome, "key", map[string]any{"key": "enter", "what": "the search box", "final": false}, false, "key enter"},
-		{chrome, "key", map[string]any{"key": "delete", "what": "the mail", "final": false}, true, "key delete"},
-		{chrome, "key", map[string]any{"key": "cmd+backspace", "what": "the file", "final": false}, true, "key cmd+backspace"},
-		{chrome, "scroll", map[string]any{"x": 1.0, "y": 1.0, "what": "sent mail", "direction": "down"}, false, "scroll"},
-		{code, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox", "final": false}, true, "click"},
-		{code, "scroll", map[string]any{"x": 1.0, "y": 1.0, "what": "list", "direction": "down"}, true, "scroll"},
+		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox", "effect": "none"}, never, "click"},
+		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox", "effect": "final"}, always, "click"},
+		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox"}, always, "click"}, // it does not say
+		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox", "effect": "nothing"}, always, "click"},
+		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "the Send button", "effect": "none"}, unlessAuto, "click"},
+		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Gönder", "effect": "message"}, unlessAuto, "click"},
+		{chrome, "key", map[string]any{"key": "enter", "what": "the chat with Ada", "effect": "message"}, unlessAuto, "key enter"},
+		{chrome, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Send the payment", "effect": "message"}, always, "click"},
+		{chrome, "type", map[string]any{"text": "delete it", "what": "the search box", "effect": "none"}, never, "type"},
+		{chrome, "key", map[string]any{"key": "enter", "what": "the search box", "effect": "none"}, never, "key enter"},
+		{chrome, "key", map[string]any{"key": "delete", "what": "the mail", "effect": "none"}, always, "key delete"},
+		{chrome, "key", map[string]any{"key": "cmd+backspace", "what": "the file", "effect": "none"}, always, "key cmd+backspace"},
+		{chrome, "scroll", map[string]any{"x": 1.0, "y": 1.0, "what": "sent mail", "direction": "down"}, never, "scroll"},
+		{code, "click", map[string]any{"x": 1.0, "y": 1.0, "what": "Inbox", "effect": "none"}, always, "click"},
+		{code, "scroll", map[string]any{"x": 1.0, "y": 1.0, "what": "list", "direction": "down"}, always, "scroll"},
 	} {
-		for _, manual := range []bool{false, true} {
+		for _, mode := range []Mode{ModeUnknown, ModeAuto, ModeAsked} {
+			asks := c.asks == always || c.asks == unlessAuto && mode != ModeAuto
 			for _, ok := range []bool{false, true} {
 				f := newFake()
-				f.manual = manual
+				f.manual, f.unsaid = mode == ModeAsked, mode == ModeUnknown
 				f.answer = pickThen(c.win, nil)
 				if ok {
 					f.answer = pickThen(c.win, yes)
@@ -678,16 +691,16 @@ func TestAsksAboutSteps(t *testing.T) {
 				clearActions(d)
 				f.asked = nil
 				a := s.Call(ctx, c.tool, c.args)
-				if (len(f.asked) == 1) != c.asks {
-					t.Errorf("%s %v manual %v: asked %v", c.tool, c.args, manual, f.asked)
+				if (len(f.asked) == 1) != asks {
+					t.Errorf("%s %v mode %v: asked %v", c.tool, c.args, mode, f.asked)
 				}
-				if c.asks && len(f.asked) == 1 {
+				if asks && len(f.asked) == 1 {
 					if what, _ := c.args["what"].(string); !strings.Contains(strings.Join(f.asked[0].Text, "\n"), what) || len(f.asked[0].Text) < 3 {
 						t.Errorf("%s: the box says %q", c.tool, f.asked[0].Text)
 					}
 				}
-				if done := strings.Contains(did(d), "\n"+c.did); done != (ok || !c.asks) || a.Err == done {
-					t.Errorf("%s %v manual %v yes %v: %q did\n%s", c.tool, c.args, manual, ok, a.Text, did(d))
+				if done := strings.Contains(did(d), "\n"+c.did); done != (ok || !asks) || a.Err == done {
+					t.Errorf("%s %v mode %v yes %v: %q did\n%s", c.tool, c.args, mode, ok, a.Text, did(d))
 				}
 			}
 		}
@@ -709,26 +722,29 @@ func TestAutoPause(t *testing.T) {
 	step := func(what string) Answer {
 		ctx, cancel := context.WithTimeout(bg, 100*time.Millisecond)
 		defer cancel()
-		return s.Call(ctx, "type", map[string]any{"text": "x", "what": what, "final": false})
+		return s.Call(ctx, "type", map[string]any{"text": "x", "what": what, "effect": "none"})
 	}
 	if a := step("the search box"); !a.Err || strings.Contains(did(d), "type") {
 		t.Errorf("a step stopped in its pause: %q\n%s", a.Text, did(d))
 	}
+	if a := step("Send"); !a.Err || strings.Contains(did(d), "type") {
+		t.Errorf("a message stopped in its pause: %q\n%s", a.Text, did(d))
+	}
 	s.Pause = 30 * time.Millisecond
 	at := time.Now()
-	if a := s.Call(bg, "type", map[string]any{"text": "x", "what": "box", "final": false}); a.Err || time.Since(at) < s.Pause {
+	if a := s.Call(bg, "type", map[string]any{"text": "x", "what": "box", "effect": "none"}); a.Err || time.Since(at) < s.Pause {
 		t.Errorf("auto: %q after %v", a.Text, time.Since(at))
 	}
 	s.Pause = time.Hour
-	if a := s.Call(bg, "type", map[string]any{"text": "x", "what": "the Send button", "final": false}); a.Err {
+	if a := s.Call(bg, "type", map[string]any{"text": "x", "what": "the Buy button", "effect": "none"}); a.Err {
 		t.Errorf("asked about: %q", a.Text)
 	}
 	f.manual = true
-	if a := s.Call(bg, "type", map[string]any{"text": "x", "what": "box", "final": false}); a.Err {
+	if a := s.Call(bg, "type", map[string]any{"text": "x", "what": "box", "effect": "none"}); a.Err {
 		t.Errorf("manual: %q", a.Text)
 	}
 	f.asked, s.work.steps = nil, MaxSteps
-	if a := s.Call(bg, "type", map[string]any{"text": "x", "what": "box", "final": false}); a.Err || len(f.asked) != 1 || !strings.Contains(strings.Join(f.asked[0].Text, " "), "50 steps") || s.work.steps != 1 {
+	if a := s.Call(bg, "type", map[string]any{"text": "x", "what": "box", "effect": "none"}); a.Err || len(f.asked) != 1 || !strings.Contains(strings.Join(f.asked[0].Text, " "), "50 steps") || s.work.steps != 1 {
 		t.Errorf("after the most steps: %q, asked %v, steps %d", a.Text, f.asked, s.work.steps)
 	}
 }

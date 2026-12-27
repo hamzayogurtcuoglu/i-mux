@@ -16,7 +16,8 @@ import (
 // What i-mux itself asks the user, whatever the CLI's mode (D224): the
 // model reads pages and screens that can try to fool it, and in its auto
 // mode nobody reads each step first, so what cannot be undone waits for a
-// box the model cannot answer.
+// box the model cannot answer. A message the user asked for is not asked in
+// Auto (D226).
 
 // AskWait is how long a question waits for the user.
 const AskWait = 10 * time.Minute
@@ -47,9 +48,12 @@ type User interface {
 type Mode int
 
 const (
-	// ModeAuto: nobody was asked, and i-mux asks only what it always does.
-	// A mode that is not known is this one.
-	ModeAuto Mode = iota
+	// ModeUnknown: nothing told the mode. Nobody may have been asked, nor
+	// chosen Auto: i-mux asks what it does in ModeAuto, and messages too.
+	ModeUnknown Mode = iota
+	// ModeAuto: the user chose not to be asked; i-mux asks only what it
+	// always does.
+	ModeAuto
 	// ModeAsked: the CLI has asked the user (Claude Code's manual mode).
 	ModeAsked
 	// ModeAsk: the CLI does not ask; i-mux does, once for every call (D225).
@@ -127,31 +131,51 @@ func wrap(s string, w, n int) []string {
 	return out
 }
 
-// Words of steps that send, buy, delete, install, sign in or allow, in
-// English and Turkish, folded (fold): a word that starts with one of
-// finalStarts, is one of finalWords, or one of finalPhrases in the text.
+// Words of steps that buy, delete, install, sign in or allow, in English
+// and Turkish, folded (fold): a word that starts with one of finalStarts, is
+// one of finalWords, or one of finalPhrases in the text; those of a step
+// that sends a message are apart (D226). fieldPhrases name a text field.
 var (
+	messageStarts = []string{"send", "reply", "tweet", "gonder", "yanitla", "cevapla"}
+	messageWords  = []string{"post", "posting", "forward", "ilet"}
+	fieldPhrases  = []string{"mesaj giris", "metin giris", "yazi giris", "giris alani", "giris kutusu"}
+
 	finalStarts = []string{
-		"send", "submit", "publish", "shar", "reply", "tweet", "upload", "invit", "purchas", "payment", "paying", "checkout", "donat", "transfer", "withdraw",
+		"submit", "publish", "shar", "upload", "invit", "purchas", "payment", "paying", "checkout", "donat", "transfer", "withdraw",
 		"delet", "remov", "eras", "discard", "trash", "wipe", "uninstall", "install", "deploy", "merg", "signin", "signup", "login", "authori", "allow", "grant",
 		"permi", "accept", "agree", "approv", "confirm", "subscrib", "unsubscrib", "reserv",
-		"gonder", "paylas", "yayinla", "yanitla", "cevapla", "yukle", "davet", "satin", "siparis", "odeme", "odeyin", "bagis", "havale",
+		"paylas", "yayinla", "yukle", "davet", "satin", "siparis", "odeme", "odeyin", "bagis", "havale",
 		"sil", "kaldir", "bosalt", "sifirla", "kurulum", "giris", "oturum", "kaydol", "yetki", "izin", "izn", "kabul", "onay", "abone", "rezerv",
 	}
-	finalWords   = []string{"post", "posting", "buy", "buying", "order", "pay", "book", "reset", "forward", "ode", "ilet", "kur", "cop", "cope"}
+	finalWords   = []string{"buy", "buying", "order", "pay", "money", "para", "book", "reset", "ode", "kur", "cop", "cope"}
 	finalPhrases = []string{"sign in", "sign up", "log in", "check out", "place order", "kayit ol", "uye ol", "satin al"}
 )
 
 // Final reports whether a step's words say it cannot be undone.
 func Final(what string) bool {
-	words := strings.FieldsFunc(fold(what), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-	for _, w := range words {
-		if slices.Contains(finalWords, w) || slices.ContainsFunc(finalStarts, func(p string) bool { return strings.HasPrefix(w, p) }) {
-			return true
-		}
+	line := foldWords(what)
+	for _, p := range fieldPhrases {
+		line = strings.ReplaceAll(line, " "+p, " ")
 	}
-	line := " " + strings.Join(words, " ") + " "
-	return slices.ContainsFunc(finalPhrases, func(p string) bool { return strings.Contains(line, " "+p+" ") })
+	return says(line, finalStarts, finalWords) ||
+		slices.ContainsFunc(finalPhrases, func(p string) bool { return strings.Contains(line, " "+p+" ") })
+}
+
+// Message reports whether a step's words say it sends a message.
+func Message(what string) bool { return says(foldWords(what), messageStarts, messageWords) }
+
+// foldWords is s's words, folded, each between blanks.
+func foldWords(s string) string {
+	words := strings.FieldsFunc(fold(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	return " " + strings.Join(words, " ") + " "
+}
+
+// says reports whether a word of line starts with one of starts or is one
+// of whole.
+func says(line string, starts, whole []string) bool {
+	return slices.ContainsFunc(strings.Fields(line), func(w string) bool {
+		return slices.Contains(whole, w) || slices.ContainsFunc(starts, func(p string) bool { return strings.HasPrefix(w, p) })
+	})
 }
 
 // fold is s in small letters without Turkish's own (ı, ş, ğ, ü, ö, ç),

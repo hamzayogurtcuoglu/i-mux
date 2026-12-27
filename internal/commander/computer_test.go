@@ -201,7 +201,7 @@ func TestAskModeComputer(t *testing.T) {
 	if len(f.asked) != 0 {
 		t.Fatalf("a picture was asked: %+v", f.asked)
 	}
-	field := map[string]any{"text": "hi", "what": "the To field", "final": false}
+	field := map[string]any{"text": "hi", "what": "the To field", "effect": "none"}
 	if a := s.Call(ctx, "type", field); !a.Err || strings.Contains(did(d), "type") || len(f.asked) != 1 || len(f.asked[0].Choices) != 2 {
 		t.Errorf("no: %q asked %+v\n%s", a.Text, f.asked, did(d))
 	}
@@ -210,14 +210,20 @@ func TestAskModeComputer(t *testing.T) {
 	if a := s.Call(ctx, "type", field); a.Err || !strings.Contains(did(d), "type") || len(f.asked) != 2 || len(f.asked[1].Choices) != 2 {
 		t.Errorf("yes: %q asked %+v", a.Text, f.asked)
 	}
-	if a := s.Call(ctx, "key", map[string]any{"key": "enter", "what": "send the mail", "final": true}); a.Err || len(f.asked) != 3 || len(f.asked[2].Choices) != 1 {
+	if a := s.Call(ctx, "key", map[string]any{"key": "enter", "what": "pay", "effect": "final"}); a.Err || len(f.asked) != 3 || len(f.asked[2].Choices) != 1 {
 		t.Errorf("final: %q asked %+v", a.Text, f.asked)
 	}
+	message := map[string]any{"key": "enter", "what": "send the mail", "effect": "message"}
+	if a := s.Call(ctx, "key", message); a.Err || len(f.asked) != 4 || len(f.asked[3].Choices) != 2 { // Auto covers it
+		t.Errorf("message: %q asked %+v", a.Text, f.asked)
+	}
 	f.answer = func(context.Context, Question) (int, error) { return 1, nil }
+	s.Call(ctx, "key", message)
 	for range 2 {
 		s.Call(ctx, "type", field)
+		s.Call(ctx, "key", message)
 	}
-	if len(f.asked) != 4 || f.each {
+	if len(f.asked) != 5 || f.each {
 		t.Errorf("Auto: asked %d times", len(f.asked))
 	}
 }

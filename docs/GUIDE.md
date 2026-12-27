@@ -334,7 +334,8 @@ of the window) is not asked in either.
 - **Manual**: every step that does something is asked first, with its text word for word. In
   Claude Code, Claude Code itself asks. For the other CLIs i-mux asks, in a box: **No**, **Yes, do
   it**, or **Yes, and go on by itself (Auto)**.
-- **Auto**: it goes on without asking. A step on your computer waits a second and a half first, so
+- **Auto**: it goes on without asking, a message you asked it to send included ("answer Ada in my
+  style" in WhatsApp). A step on your computer waits a second and a half first, so
   **Esc** can stop it. In Claude Code it is its own auto mode (where your plan and model have it):
   **Shift+Tab** switches, and the line under its input shows it. For the other CLIs choose it in the
   box, or in the pane's menu, **🎙️ Auto (goes on by itself)**, which also turns it off; the pane's
@@ -344,8 +345,9 @@ In both, i-mux itself asks, in a box that starts on **No** (↑↓ choose, Enter
 what you happen to be typing does not answer it), before the Commander
 
 - closes an agent;
-- sends, posts, submits, buys, pays, deletes, installs, signs in or changes a permission in a
-  window (in Claude Code's Manual such a step may be asked twice, by Claude Code and by i-mux);
+- submits a form, buys, pays, deletes, installs, signs in, shares files or changes a permission in
+  a window (in Claude Code's Manual such a step, or sending a message, may be asked twice, by
+  Claude Code and by i-mux);
 - does anything in a window that can run commands or change the system: a terminal, a code
   editor, System Settings, Registry Editor, Task Manager;
 
@@ -354,7 +356,8 @@ computer. No answer within ten minutes, or no terminal open, is a no. The box sh
 terminal: the phone cannot answer it.
 
 What a step does is told by the Commander, and by words i-mux knows in English and Turkish: both
-can miss one, and a page can try to mislead it. In Auto, stay and watch.
+can miss one, and a page or a message can try to mislead it. In Auto nobody reads a message before
+it goes out: stay and watch.
 
 **What keeps it to these tools** is each CLI's own way: i-mux starts it with its own tools and your
 other MCP servers turned off, and without the arguments your `config.toml` gives that CLI.

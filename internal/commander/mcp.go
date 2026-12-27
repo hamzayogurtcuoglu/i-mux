@@ -182,8 +182,13 @@ func obj(required []string, props map[string]any) map[string]any {
 var agentProp = prop("string", "The agent, as list_agents writes it: pane and name, e.g. \"%2 codex (api)\".")
 
 var (
-	whatProp  = prop("string", "What you act on, as the user sees it (\"the Save button\", \"the search box\"): the user reads it to approve the step.")
-	finalProp = prop("boolean", "true when this step sends or posts to other people, submits, buys, orders, pays, deletes, installs, signs in, or changes a permission or a setting; true when in doubt. i-mux then asks the user.")
+	whatProp   = prop("string", "What you act on, as the user sees it (\"the Save button\", \"the search box\"): the user reads it to approve the step.")
+	effectProp = map[string]any{
+		"type": "string", "enum": []string{EffectNone, EffectMessage, EffectFinal},
+		"description": "What the step does. \"message\": it sends or posts a message, a reply or a comment the user asked for (Enter in a chat, a Send button). " +
+			"\"final\": it submits a form, buys, orders, pays, deletes, installs, signs in, shares or uploads files, or changes a permission or a setting; also when in doubt. " +
+			"\"none\": anything else. i-mux asks the user about a final step always, about a message unless they chose Auto.",
+	}
 )
 
 // toolList is tools/list's answer.
@@ -248,20 +253,20 @@ var toolList = []map[string]any{
 	{
 		"name":        "click",
 		"description": "Click at a point of the latest picture; returns a new picture.",
-		"inputSchema": obj([]string{"x", "y", "what", "final"}, map[string]any{
-			"x": prop("integer", "Pixels from the picture's left."), "y": prop("integer", "Pixels from the picture's top."), "what": whatProp, "final": finalProp,
+		"inputSchema": obj([]string{"x", "y", "what", "effect"}, map[string]any{
+			"x": prop("integer", "Pixels from the picture's left."), "y": prop("integer", "Pixels from the picture's top."), "what": whatProp, "effect": effectProp,
 			"button": map[string]any{"type": "string", "enum": []string{"left", "right"}}, "double": prop("boolean", "A double click."),
 		}),
 	},
 	{
 		"name":        "type",
 		"description": "Type text where the window's focus is (click the field first); returns a new picture. Never passwords, payment details or codes.",
-		"inputSchema": obj([]string{"text", "what", "final"}, map[string]any{"text": prop("string", "The text, at most 2000 characters; a line break presses Enter."), "what": whatProp, "final": finalProp}),
+		"inputSchema": obj([]string{"text", "what", "effect"}, map[string]any{"text": prop("string", "The text, at most 2000 characters; a line break presses Enter."), "what": whatProp, "effect": effectProp}),
 	},
 	{
 		"name":        "key",
 		"description": "Press a key or a combination: Enter, Tab, Escape, Backspace, Delete, Up, Down, Left, Right, Home, End, PageUp, PageDown, Space, F1-F12, or ctrl/shift/alt/cmd with a letter, a digit or one of those (\"ctrl+s\"); returns a new picture.",
-		"inputSchema": obj([]string{"key", "what", "final"}, map[string]any{"key": prop("string", "The key, e.g. \"enter\" or \"ctrl+l\"."), "what": whatProp, "final": finalProp}),
+		"inputSchema": obj([]string{"key", "what", "effect"}, map[string]any{"key": prop("string", "The key, e.g. \"enter\" or \"ctrl+l\"."), "what": whatProp, "effect": effectProp}),
 	},
 	{
 		"name":        "scroll",
