@@ -1043,6 +1043,15 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M205: The Commander and a locked screen (added 2026-12-27, at the owner's report)
+
+The owner, from the phone: "I tried, it did not work, another window stayed in front". D230.
+
+- [ ] **T205.1 A locked screen is said** · S · D230
+  - AC: with the screen locked `choose_window` opens no box, a step is not asked and nothing is
+    pressed, also when it locks while the user is asked; the answer says the screen is locked and
+    nothing else. Tests: each of them with the fake desktop; the real question on macOS and Windows.
+
 ## M204: The Commander from the phone (added 2026-12-27, at the owner's request)
 
 The owner: "let me open it on the phone too, but no security hole, everything cryptographic". D229.
