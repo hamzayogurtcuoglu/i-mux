@@ -485,11 +485,14 @@ func TestRunWindowDeflateReconnect(t *testing.T) {
 	waitFor(t, "the window", func() bool { return strings.Contains(term.shown(), shown) })
 	typeKeys(t, term, "ab", 20*time.Millisecond)
 	waitFor(t, "typing", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.typed) == 2 })
+	c.mu.Lock()
+	next := slices.Max(c.seqs) + 1 // two keys may have gone in one message
+	c.mu.Unlock()
 	c.msgs <- peer.Message{T: "drop"}
 	waitFor(t, "the window again", func() bool { return strings.Count(term.shown(), shown) == 2 })
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if len(c.opts) != 2 || !c.opts[1].Deflate || c.opts[1].Seq != 3 {
-		t.Errorf("opened again with %+v, want deflate and the count going on at 3", c.opts)
+	if len(c.opts) != 2 || !c.opts[1].Deflate || c.opts[1].Seq != next {
+		t.Errorf("opened again with %+v, want deflate and the count going on at %d", c.opts, next)
 	}
 }
