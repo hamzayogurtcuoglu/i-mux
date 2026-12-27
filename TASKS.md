@@ -1043,6 +1043,16 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M200: Auto sends messages without asking (added 2026-12-27, at the owner's report)
+
+The owner: "write by itself, in Auto it still asks me". D226.
+
+- [ ] **T200.1 A message goes on in Auto** · S · D226
+  - AC: with Auto known, a step that sends a message is not asked and waits 1.5 s; one that buys,
+    pays, deletes, installs, signs in or allows is, whatever it says of itself; with the mode not
+    known and in Manual as before. Tests: each effect in each mode, both languages' words, a
+    message field named "giriş"; e2e: Claude Code's hook saying auto, and Codex's Auto.
+
 ## M199: Every CLI can be the Commander (added 2026-12-27, at the owner's request)
 
 The owner: "all of them can be it, why should it not be the Commander". D225.
