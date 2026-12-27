@@ -57,6 +57,10 @@ public static class ImuxDesk {
 	[DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
 	[DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int s);
 	[StructLayout(LayoutKind.Sequential)] struct WINDOWPLACEMENT { public int length, flags, showCmd, minX, minY, maxX, maxY; public RECT normal; }
+	[StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int size; public RECT all, work; public uint flags; }
+	[DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+	[DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO i);
+	[DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int n);
 	[DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT p);
 	[ComImport, Guid("a5cd92ff-29be-454c-8d04-d82879fb3f1b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 	public interface IVirtualDesktopManager {
@@ -125,20 +129,60 @@ public static class ImuxDesk {
 				IntPtr dc = g.GetHdc();
 				try { PrintWindow(h, dc, 2); } finally { g.ReleaseHdc(dc); }
 			}
-			Bitmap pic = bmp;
-			if (w > maxW) {
-				int nh = Math.Max(1, ht * maxW / w);
-				pic = new Bitmap(maxW, nh);
-				using (var g2 = Graphics.FromImage(pic)) {
-					g2.InterpolationMode = InterpolationMode.HighQualityBicubic;
-					g2.DrawImage(bmp, 0, 0, maxW, nh);
-				}
+			return Told(bmp, r.Left, r.Top, maxW);
+		}
+	}
+
+	// Told is a picture as the Go side reads it, at most maxW wide.
+	static string Told(Bitmap bmp, int left, int top, int maxW) {
+		int w = bmp.Width, ht = bmp.Height;
+		Bitmap pic = bmp;
+		if (w > maxW) {
+			int nh = Math.Max(1, ht * maxW / w);
+			pic = new Bitmap(maxW, nh);
+			using (var g2 = Graphics.FromImage(pic)) {
+				g2.InterpolationMode = InterpolationMode.HighQualityBicubic;
+				g2.DrawImage(bmp, 0, 0, maxW, nh);
 			}
-			using (var ms = new MemoryStream()) {
-				pic.Save(ms, ImageFormat.Png);
-				if (pic != bmp) pic.Dispose();
-				return r.Left + "\t" + r.Top + "\t" + w + "\t" + ht + "\t" + Convert.ToBase64String(ms.ToArray());
-			}
+		}
+		using (var ms = new MemoryStream()) {
+			pic.Save(ms, ImageFormat.Png);
+			if (pic != bmp) pic.Dispose();
+			return left + "\t" + top + "\t" + w + "\t" + ht + "\t" + Convert.ToBase64String(ms.ToArray());
+		}
+	}
+
+	// Stack is what is drawn on the screen, front to back, as Windows writes
+	// it (over in place of away), after a line for the screen. A window that
+	// lets clicks through takes none.
+	public static string Stack() {
+		var mi = new MONITORINFO();
+		mi.size = Marshal.SizeOf(typeof(MONITORINFO));
+		if (!GetMonitorInfo(MonitorFromWindow(GetForegroundWindow(), 1), ref mi)) throw new Exception("Windows tells of no screen");
+		var sb = new StringBuilder();
+		sb.Append("0\tscreen\t").Append(mi.all.Left).Append('\t').Append(mi.all.Top).Append('\t').Append(mi.all.Right - mi.all.Left).Append('\t').Append(mi.all.Bottom - mi.all.Top).Append("\t0\t\n");
+		EnumWindows(delegate(IntPtr h, IntPtr l) {
+			if (!IsWindowVisible(h) || GetAncestor(h, 2) != h || IsIconic(h) || Cloaked(h)) return true;
+			int ex = GetWindowLong(h, -20);
+			RECT r;
+			if ((ex & 0x20) != 0 || !GetWindowRect(h, out r) || r.Right <= r.Left || r.Bottom <= r.Top) return true;
+			var t = new StringBuilder(512);
+			GetWindowText(h, t, 512);
+			uint pid;
+			GetWindowThreadProcessId(h, out pid);
+			string app = "";
+			try { app = Process.GetProcessById((int)pid).ProcessName; } catch (Exception) {}
+			sb.Append(h.ToInt64()).Append('\t').Append(Flat(app)).Append('\t').Append(r.Left).Append('\t').Append(r.Top).Append('\t')
+				.Append(r.Right - r.Left).Append('\t').Append(r.Bottom - r.Top).Append('\t').Append((ex & 0x80008) != 0 ? 1 : 0).Append('\t').Append(Flat(t.ToString())).Append('\n');
+			return true;
+		}, IntPtr.Zero);
+		return sb.ToString();
+	}
+
+	public static string ShotScreen(int x, int y, int w, int h, int maxW) {
+		using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppRgb)) {
+			using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(x, y, 0, 0, new Size(w, h));
+			return Told(bmp, x, y, maxW);
 		}
 	}
 
@@ -235,7 +279,7 @@ while ($true) {
 	if ($l -eq $null) { break }
 	try {
 		$c = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($l))
-		$r = [string](Invoke-Expression $c)
+		$r = '' + (Invoke-Expression $c) # a command that says nothing gives no string
 		[Console]::Out.WriteLine('OK ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($r)))
 	} catch {
 		$e = $_.Exception
@@ -421,11 +465,17 @@ func (p *ps) Shot(ctx context.Context, id string) (Shot, error) {
 	if err != nil {
 		return Shot{}, err
 	}
+	return parseShot(s, id)
+}
+
+// parseShot reads the helper's picture.
+func parseShot(s, id string) (Shot, error) {
 	f := strings.SplitN(strings.TrimSpace(s), "\t", 5)
 	if len(f) != 5 {
 		return Shot{}, errors.New("no picture of the window")
 	}
 	var n [4]int
+	var err error
 	for i := range n {
 		if n[i], err = strconv.Atoi(f[i]); err != nil {
 			return Shot{}, err
@@ -436,6 +486,58 @@ func (p *ps) Shot(ctx context.Context, id string) (Shot, error) {
 		return Shot{}, err
 	}
 	return shotOf(b, Window{ID: id, X: n[0], Y: n[1], W: n[2], H: n[3]})
+}
+
+func (p *ps) Stack(ctx context.Context) ([]Window, Window, error) {
+	s, err := p.call(ctx, "[ImuxDesk]::Stack()")
+	if err != nil {
+		return nil, Window{}, err
+	}
+	return parseStack(s)
+}
+
+// parseStack reads the helper's stack: the screen's line, then the windows.
+func parseStack(s string) ([]Window, Window, error) {
+	ws := parseWindows(s)
+	if len(ws) == 0 || ws[0].App != "screen" || ws[0].ID != "0" {
+		return nil, Window{}, errors.New("Windows tells of no screen")
+	}
+	scr := Window{ID: "screen", X: ws[0].X, Y: ws[0].Y, W: ws[0].W, H: ws[0].H}
+	ws = ws[1:]
+	for i := range ws {
+		ws[i].Over, ws[i].Away = ws[i].Away, false
+	}
+	return ws, scr, nil
+}
+
+func (p *ps) ShotScreen(ctx context.Context, w Window) (Shot, error) {
+	s, err := p.call(ctx, fmt.Sprintf("[ImuxDesk]::ShotScreen(%d, %d, %d, %d, %d)", w.X, w.Y, w.W, w.H, MaxScreen))
+	if err != nil {
+		return Shot{}, err
+	}
+	return parseShot(s, w.ID)
+}
+
+func (p *ps) Apps(ctx context.Context) ([]App, error) {
+	s, err := p.call(ctx, "(Get-StartApps | ForEach-Object { $_.Name + [char]9 + $_.AppID }) -join [char]10")
+	if err != nil {
+		return nil, err
+	}
+	var out []App
+	for _, l := range strings.Split(s, "\n") {
+		if name, id, ok := strings.Cut(strings.TrimRight(l, "\r"), "\t"); ok && id != "" {
+			out = append(out, App{ID: id, Name: clean(name)})
+		}
+	}
+	return out, nil
+}
+
+func (p *ps) Launch(ctx context.Context, a App) error {
+	if a.ID == "" || strings.Contains(a.ID, `"`) {
+		return errors.New("not a program of the Start menu")
+	}
+	_, err := p.call(ctx, "Start-Process explorer.exe -ArgumentList ("+psString(`"shell:AppsFolder\`+a.ID+`"`)+")")
+	return err
 }
 
 func (p *ps) Focus(ctx context.Context, id string) error {

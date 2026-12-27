@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -119,28 +120,114 @@ func (m *mac) Shot(ctx context.Context, id string) (Shot, error) {
 	if err != nil {
 		return Shot{}, err
 	}
+	return m.capture(ctx, w.Window, MaxWidth, "-o", "-l"+id)
+}
+
+// capture is a picture of w, as screencapture's args say.
+func (m *mac) capture(ctx context.Context, w Window, most int, args ...string) (Shot, error) {
 	dir, err := os.MkdirTemp("", "imux-shot-")
 	if err != nil {
 		return Shot{}, err
 	}
 	defer os.RemoveAll(dir)
 	f := filepath.Join(dir, "w.png")
-	if out, err := exec.CommandContext(ctx, "screencapture", "-x", "-o", "-t", "png", "-l"+id, f).CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(ctx, "screencapture", append(append([]string{"-x", "-t", "png"}, args...), f)...).CombinedOutput(); err != nil {
 		if len(out) == 0 {
 			return Shot{}, errMacPermission
 		}
 		return Shot{}, errors.New(strings.TrimSpace(string(out)))
 	}
 	// A Retina picture has two pixels a point: back to points, at most
-	// MaxWidth.
-	if tw := min(w.W, MaxWidth); tw > 0 {
+	// most.
+	if tw := min(w.W, most); tw > 0 {
 		_ = exec.CommandContext(ctx, "sips", "--resampleWidth", strconv.Itoa(tw), f).Run()
 	}
 	b, err := os.ReadFile(f)
 	if err != nil {
 		return Shot{}, err
 	}
-	return shotOf(b, w.Window)
+	return shotOf(b, w)
+}
+
+// macStackJS lists what is drawn on the screen, front to back, and the
+// screens, the main one first. What the window server draws itself (the menu
+// bar's back, the pointer) and what is under the ordinary windows (the
+// desktop) are left out. AppKit measures from the main screen's bottom.
+const macStackJS = `ObjC.import('CoreGraphics');
+ObjC.import('AppKit');
+function run() {
+	var ws = [], screens = [], all = $.NSScreen.screens;
+	(ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1 | 16, 0))) || []).forEach(function (w) {
+		var b = w.kCGWindowBounds || {};
+		if (w.kCGWindowLayer < 0 || w.kCGWindowOwnerName === 'Window Server' || !(w.kCGWindowAlpha > 0)) return;
+		ws.push({id: String(w.kCGWindowNumber), app: w.kCGWindowOwnerName || '', title: w.kCGWindowName || '', over: w.kCGWindowLayer > 0 || w.kCGWindowAlpha < 1,
+			x: Math.round(b.X || 0), y: Math.round(b.Y || 0), w: Math.round(b.Width || 0), h: Math.round(b.Height || 0)});
+	});
+	for (var i = 0, top = 0; i < all.count; i++) {
+		var f = all.objectAtIndex(i).frame;
+		if (i === 0) top = f.size.height;
+		screens.push({id: 'screen', x: f.origin.x, y: top - f.origin.y - f.size.height, w: f.size.width, h: f.size.height});
+	}
+	return JSON.stringify({windows: ws, screens: screens});
+}`
+
+func (m *mac) Stack(ctx context.Context) ([]Window, Window, error) {
+	s, err := m.osa(ctx, "JavaScript", macStackJS)
+	if err != nil {
+		return nil, Window{}, err
+	}
+	var r struct{ Windows, Screens []Window }
+	if err := json.Unmarshal([]byte(s), &r); err != nil {
+		return nil, Window{}, err
+	}
+	for i, w := range r.Windows {
+		r.Windows[i].App, r.Windows[i].Title = clean(w.App), clean(w.Title)
+	}
+	scr, err := screenOf(r.Windows, r.Screens)
+	return r.Windows, scr, err
+}
+
+func (m *mac) ShotScreen(ctx context.Context, w Window) (Shot, error) {
+	return m.capture(ctx, w, MaxScreen, fmt.Sprintf("-R%d,%d,%d,%d", w.X, w.Y, w.W, w.H))
+}
+
+// macAppsJS lists the programs in the folders argv.
+const macAppsJS = `ObjC.import('Foundation');
+function run(argv) {
+	var fm = $.NSFileManager.defaultManager, out = [];
+	argv.forEach(function (d) {
+		(ObjC.deepUnwrap(fm.contentsOfDirectoryAtPathError(d, null)) || []).forEach(function (n) {
+			if (!/\.app$/.test(n)) return;
+			out.push({id: d + '/' + n, name: n.slice(0, -4), alt: (ObjC.unwrap(fm.displayNameAtPath(d + '/' + n)) || '').replace(/\.app$/, '')});
+		});
+	});
+	return JSON.stringify(out);
+}`
+
+func (m *mac) Apps(ctx context.Context) ([]App, error) {
+	dirs := []string{
+		"/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
+		"/System/Cryptexes/App/System/Applications", "/System/Library/CoreServices", // Safari; Finder
+	}
+	if h, err := os.UserHomeDir(); err == nil {
+		dirs = append(dirs, filepath.Join(h, "Applications"))
+	}
+	s, err := m.osa(ctx, "JavaScript", macAppsJS, dirs...)
+	if err != nil {
+		return nil, err
+	}
+	var as []App
+	return as, json.Unmarshal([]byte(s), &as)
+}
+
+func (m *mac) Launch(ctx context.Context, a App) error {
+	if !filepath.IsAbs(a.ID) {
+		return errors.New("not a program's folder")
+	}
+	if out, err := exec.CommandContext(ctx, "open", a.ID).CombinedOutput(); err != nil {
+		return errors.New(strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
 // macFocusJS brings a window to the front: argv is its process, title and

@@ -196,11 +196,31 @@ var (
 		"terminal", "iterm", "warp", "kitty", "alacritty", "wezterm", "ghostty", "konsole", "xterm", "tilix", "terminator", "tabby", "conhost", "powershell", "putty", "mobaxterm", "ptyxis", "guake", "yakuake", "terminology", "rxvt", "retro-term", "termius", "securecrt",
 		"visual studio", "vscod", "cursor", "windsurf", "sublime", "intellij", "idea", "pycharm", "goland", "webstorm", "phpstorm", "rubymine", "clion", "rider", "datagrip", "android studio", "xcode",
 		"emacs", "neovide", "gvim", "macvim", "jupyter", "notepad++", "script editor", "automator", "betik duzenleyici",
-		"system settings", "system preferences", "systemsettings", "sistem ayarlari", "sistem tercihleri", "control-center", "control panel", "denetim masasi",
+		"system settings", "system preferences", "systemsettings", "systemproperties", "sistem ayarlari", "sistem tercihleri", "control-center", "control panel", "denetim masasi",
 		"registry editor", "regedit", "kayit defteri", "task manager", "taskmgr", "gorev yoneticisi", "activity monitor", "etkinlik monitoru", "disk utility", "disk izlencesi", "system monitor", "gparted", "mmc",
+		// The systems' own questions for a password or a permission.
+		"securityagent", "coreautha", "usernotificationcenter", "universalaccessauthwarn", "consent", "credentialuibroker", "polkit",
 	}
 	commandNames = []string{"code", "code - oss", "codium", "cmd", "pwsh", "zed", "hyper", "st", "foot", "rio", "vim", "nvim", "settings", "ayarlar", "shortcuts", "kestirmeler", "control", "wt", "nova", "kate", "geany"}
 )
+
+// launchers are the programs in which a text typed can start another one:
+// a search of the system's, File Explorer's address bar.
+var launchers = []string{"explorer", "searchhost", "searchapp", "searchui", "startmenuexperiencehost", "spotlight", "raycast", "alfred", "krunner", "plasmashell", "gnome-shell", "rofi", "ulauncher", "albert"}
+
+// starts reports whether w is a launcher's.
+func starts(w desktop.Window) bool { return slices.Contains(launchers, nameKey(w.App)) }
+
+// nameKey is a program's name to compare: without case, marks and ".exe".
+func nameKey(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Cf, r) { // WhatsApp's name starts with one
+			return -1
+		}
+		return r
+	}, s)
+	return strings.TrimSuffix(strings.TrimSpace(fold(s)), ".exe")
+}
 
 // Commands reports whether window w runs commands or changes the system.
 func Commands(w desktop.Window) bool {

@@ -89,6 +89,16 @@ func (k *commander) answer(want string) {
 // first the first choice.
 func (k *commander) asked(mark int, want string, yes bool) {
 	k.h.t.Helper()
+	n := 0
+	if yes {
+		n = 1
+	}
+	k.pick(mark, want, n)
+}
+
+// pick is asked with the nth choice under No; 0 is No.
+func (k *commander) pick(mark int, want string, n int) {
+	k.h.t.Helper()
 	k.c.waitScreenAfter(k.h, mark, want, 15*time.Second)
 	time.Sleep(700 * time.Millisecond)
 	k.c.Write("ok jk\r")
@@ -96,7 +106,7 @@ func (k *commander) asked(mark int, want string, yes bool) {
 	if a := k.answered(); a != "" {
 		k.h.t.Fatalf("answered before the user did: %s", a)
 	}
-	if yes {
+	for range n {
 		k.c.Write("\x1b[B")
 		time.Sleep(150 * time.Millisecond)
 	}
@@ -212,7 +222,7 @@ func TestCommanderComputer(t *testing.T) {
 
 	mark := c.Mark()
 	k.call("choose_window", `{"why":"write a mail"}`)
-	k.asked(mark, "chrome — Mail", true)
+	k.pick(mark, "chrome — Mail", 2) // under Everything
 	k.answer("chrome — Mail")
 	if scr := stripANSI(c.Output()[mark:]); strings.Contains(scr, "Vault") || strings.Contains(scr, "Terminal — imux") || !strings.Contains(scr, "notes — todo · not on screen") || !strings.Contains(scr, "write a mail") {
 		t.Errorf("the window box:\n%s", scr)
@@ -274,6 +284,40 @@ func TestCommanderComputer(t *testing.T) {
 	}
 }
 
+// TestCommanderEverything (T206.2): Everything is the first in the box; the
+// Commander opens a program that is not open and types into it, and cannot
+// click the terminal i-mux runs in.
+func TestCommanderEverything(t *testing.T) {
+	deskDir := t.TempDir()
+	put := func(name, s string) { testutil.WriteFile(t, filepath.Join(deskDir, name), []byte(s)) }
+	put("windows.json", `[{"id":"9","app":"Terminal","title":"imux","x":0,"y":0,"w":800,"h":600}]`)
+	put("apps.json", `[{"id":"/a/Notes.app","name":"Notes"}]`)
+	t.Setenv("IMUX_DESKTOP_FAKE", deskDir)
+	h := newH(t, "[workspace]\nsidebar = false\nagent_bar = false\ntabs = false\n")
+	testutil.WriteFile(t, filepath.Join(h.Log, "claude.commander"), nil)
+	h.startSession("codex")
+	h.run("codex", 1)
+	c, _ := h.attach(140, 40)
+	time.Sleep(500 * time.Millisecond)
+	k := openCommander(h, c)
+	mark := c.Mark()
+	k.call("choose_window", `{"why":"write a note"}`)
+	k.pick(mark, "Everything: the whole screen", 1)
+	k.answer("picked Everything")
+	k.call("screenshot", `{}`)
+	k.answer(`"type":"image"`)
+	k.call("click", `{"x":100,"y":100,"what":"Yes, do it","effect":"none"}`)
+	k.answer("terminal i-mux runs in")
+	k.call("open_app", `{"name":"notes"}`)
+	k.answer("in front is")
+	k.call("type", `{"text":"milk","what":"the note","effect":"none"}`)
+	k.answer(`"isError":false`)
+	b, _ := os.ReadFile(filepath.Join(deskDir, "actions.log"))
+	if a := string(b); strings.Contains(a, "click") || !strings.Contains(a, "launch /a/Notes.app\n") || !strings.Contains(a, `type "milk"`) || !strings.HasSuffix(a, "focus 9\n") {
+		t.Errorf("what was done:\n%s", a)
+	}
+}
+
 // TestCommanderWatches (T201.1): the Commander watches a chat; a message
 // comes, i-mux types a line into its pane, and in Auto it answers; the
 // menu's row ends the watch. With a half-typed line there i-mux waits.
@@ -292,7 +336,7 @@ func TestCommanderWatches(t *testing.T) {
 	k := openCommander(h, c)
 	mark := c.Mark()
 	k.call("choose_window", `{"why":"answer Ada"}`)
-	k.asked(mark, "WhatsApp — Ada", true)
+	k.pick(mark, "WhatsApp — Ada", 2) // under Everything
 	k.answer("WhatsApp — Ada")
 	k.call("screenshot", `{}`)
 	k.answer(`"type":"image"`)

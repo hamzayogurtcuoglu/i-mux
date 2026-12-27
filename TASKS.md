@@ -1048,11 +1048,11 @@ slow (about a second).
 The owner: "let there be something like Everything at the top, so that I can have it click on
 anything on the screen, and open apps too, open or not". D231.
 
-- [ ] **T206.1 The screen and the programs of each system** · M · D231
+- [x] **T206.1 The screen and the programs of each system** · M · D231
   - AC: the windows drawn on the screen front to back, a picture of the screen, the installed
     programs and starting one, on macOS, Windows (WSL) and X11. Tests: the real ones on CI's
     machines, as far as each has a desktop.
-- [ ] **T206.2 Everything in the box, and `open_app`** · M · D231 · after T206.1
+- [x] **T206.2 Everything in the box, and `open_app`** · M · D231 · after T206.1
   - AC: the box starts with Everything; a click goes anywhere but to i-mux's terminal and a password
     manager, which is black in the picture; what is asked stays asked; a screen that changed since the
     picture takes no click; the user's hands stop it in Auto. Tests: each refusal, the black part,

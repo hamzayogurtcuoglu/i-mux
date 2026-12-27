@@ -37,6 +37,16 @@ type Window struct {
 	// Away is a window that is not on screen: minimized, or on another
 	// desktop (D223).
 	Away bool `json:"away,omitempty"`
+	// Over is a window of Stack's above the ordinary ones, or one that may
+	// be seen through: a menu, the Dock, a banner. What is under it may show.
+	Over bool `json:"over,omitempty"`
+}
+
+// App is an installed program: the system's id of it, and its names.
+type App struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Alt  string `json:"alt,omitempty"` // in the user's language, or its file's
 }
 
 // Name is how the user knows the window: "Chrome — Inbox".
@@ -53,8 +63,11 @@ func (w Window) Name() string {
 // Inside reports whether the screen point (x, y) is in the window.
 func (w Window) Inside(x, y int) bool { return x >= w.X && y >= w.Y && x < w.X+w.W && y < w.Y+w.H }
 
-// MaxWidth is the widest picture of a window.
-const MaxWidth = 1280
+// MaxWidth is the widest picture of a window, MaxScreen of the screen.
+const (
+	MaxWidth  = 1280
+	MaxScreen = 1568
+)
 
 // Shot is a picture of a window.
 type Shot struct {
@@ -79,6 +92,14 @@ type Desktop interface {
 	// Shot takes a picture of the window, at most MaxWidth wide; it may
 	// fail for one that is not on screen.
 	Shot(ctx context.Context, id string) (Shot, error)
+	// Stack is what is drawn on the screen, front to back, and the screen
+	// the window in front is on (D231). It leaves out what takes no click.
+	Stack(ctx context.Context) (ws []Window, screen Window, err error)
+	// ShotScreen takes a picture of Stack's screen, at most MaxScreen wide.
+	ShotScreen(ctx context.Context, screen Window) (Shot, error)
+	// Apps are the installed programs; Launch starts one of them.
+	Apps(ctx context.Context) ([]App, error)
+	Launch(ctx context.Context, a App) error
 	// Focus brings the window to the front: restored when minimized, on
 	// its own desktop.
 	Focus(ctx context.Context, id string) error
@@ -173,6 +194,26 @@ func Choosable(ws []Window, home string) []Window {
 		return 1
 	})
 	return out
+}
+
+// screenOf is the one of screens the first ordinary window of ws is on, the
+// first when none is.
+func screenOf(ws, screens []Window) (Window, error) {
+	if len(screens) == 0 {
+		return Window{}, errors.New("the system tells of no screen")
+	}
+	for _, w := range ws {
+		if w.Over {
+			continue
+		}
+		for _, s := range screens {
+			if s.Inside(w.X+w.W/2, w.Y+w.H/2) {
+				return s, nil
+			}
+		}
+		break
+	}
+	return screens[0], nil
 }
 
 // pngWidth is a PNG's width.

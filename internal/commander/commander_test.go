@@ -452,7 +452,7 @@ func TestMCPProtocol(t *testing.T) {
 			t.Errorf("%v requires %v", n, req)
 		}
 	}
-	if want := []string{"list_agents", "read_agent", "show_agent", ActSend, ActKeys, ActNew, ActClose, ActEnv, "choose_window", "screenshot", "click", "type", "key", "scroll", "watch_window", "stop_watching"}; !slices.Equal(names, want) {
+	if want := []string{"list_agents", "read_agent", "show_agent", ActSend, ActKeys, ActNew, ActClose, ActEnv, "choose_window", "screenshot", "click", "type", "key", "scroll", "open_app", "watch_window", "stop_watching"}; !slices.Equal(names, want) {
 		t.Errorf("tools %v, want %v", names, want)
 	}
 	for _, a := range allowed {
@@ -574,11 +574,11 @@ func windows(t *testing.T, s *Server, ws string) *desktop.Fake {
 
 const twoWindows = `[{"id":"9","app":"Terminal","title":"imux","x":0,"y":0,"w":800,"h":600},{"id":"5","app":"chrome","title":"Mail","x":100,"y":50,"w":2560,"h":1440},{"id":"6","app":"Code","title":"x.go","x":0,"y":0,"w":900,"h":600},{"id":"3","app":"1Password","title":"Vault","x":0,"y":0,"w":800,"h":600}]`
 
-// pickThen answers the window box with n and the rest with then.
+// pickThen answers the window box with the window n (-1: Everything) and the rest with then.
 func pickThen(n int, then func(context.Context, Question) (int, error)) func(context.Context, Question) (int, error) {
 	return func(ctx context.Context, q Question) (int, error) {
 		if strings.HasPrefix(q.Title, "🖥️") {
-			return n, nil
+			return n + 1, nil // the first is Everything
 		}
 		if then == nil {
 			return -1, nil
@@ -604,7 +604,7 @@ func TestChooseWindow(t *testing.T) {
 	if !a.Err || strings.Contains(a.Text, "Mail") || strings.Contains(a.Text, "x.go") || s.work != nil {
 		t.Errorf("no window picked: %q", a.Text)
 	}
-	if q := f.asked[0]; !slices.Equal(q.Choices, []string{"chrome — Mail", "Code — x.go"}) || !slices.Equal(q.Text, []string{"read your mail"}) || q.No == "" {
+	if q := f.asked[0]; !slices.Equal(q.Choices, []string{"🖥️ Everything: the whole screen and every app", "chrome — Mail", "Code — x.go"}) || !slices.Equal(q.Text, []string{"read your mail"}) || q.No == "" {
 		t.Errorf("the box %+v", q)
 	}
 	f.answer = pickThen(0, nil)
@@ -628,9 +628,9 @@ func TestChooseWindow(t *testing.T) {
 		if n++; n < 3 {
 			return len(q.Choices) - 1, nil
 		}
-		return 1, nil
+		return 2, nil
 	}
-	if a = s.Call(ctx, "choose_window", nil); a.Err || !strings.Contains(a.Text, `"app — b"`) || len(f.asked) != 3 || len(f.asked[1].Choices) != 3 {
+	if a = s.Call(ctx, "choose_window", nil); a.Err || !strings.Contains(a.Text, `"app — b"`) || len(f.asked) != 3 || len(f.asked[1].Choices) != 4 {
 		t.Errorf("pages: %q, asked %d", a.Text, len(f.asked))
 	}
 	// The terminal itself, not known to be one: refused once it is picked.

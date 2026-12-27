@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 
 // The computer (D221, D224): one window, which the user picks in a box of
 // i-mux's; pictures of it and input into it, nothing else on the desktop.
+// Or everything on the screen (D231): whole.go.
 
 // MaxSteps is how many steps are done before i-mux asks the user whether to
 // go on.
@@ -23,7 +25,7 @@ const MaxType = 2000
 
 // pickPage is how many windows the box lists at once: a longer one does
 // not open on a small terminal.
-const pickPage = 12
+const pickPage = 11 // and Everything
 
 // errLocked is what the Commander is told while the screen is locked (D230).
 var errLocked = errors.New("The computer's screen is locked: no window can be seen or worked in until the user unlocks it. Nothing was done. Tell them just that: unlock the computer, then ask again; no window has to be closed, moved or picked again. Your tools for the agents still work") //nolint:staticcheck // said to the model as it is
@@ -67,6 +69,12 @@ func (s *Server) computer(ctx context.Context, name string, args map[string]any)
 		if err := locked(ctx, s.work.Desk); err != nil { // not asked for nothing
 			return fail(err)
 		}
+		if name == "open_app" {
+			if err := s.work.findApp(ctx, &st); err != nil {
+				return fail(err)
+			}
+		}
+		s.work.Keep = s.keepsFront(ctx, mode)
 		if err := s.approve(ctx, st, mode); err != nil {
 			return fail(err)
 		}
@@ -88,15 +96,20 @@ func (s *Server) computer(ctx context.Context, name string, args map[string]any)
 func (s *Server) approve(ctx context.Context, st Step, mode Mode) error {
 	why := ""
 	switch {
-	case Commands(s.work.Win):
+	case slices.ContainsFunc(st.On, Commands):
 		why = i18n.T("commander.why_commands")
+	case st.Tool == "type" && slices.ContainsFunc(st.On, starts):
+		why = i18n.T("commander.why_starts")
 	case st.Final(), (mode == ModeUnknown || mode == ModeAsked) && st.Message():
 		why = i18n.T("commander.why_final")
 	case mode != ModeAsk && s.work.steps >= MaxSteps:
 		why = i18n.T("commander.why_steps", s.work.steps)
 	}
-	what := clean(s.work.Win.Name(), false) + "\n" + describeStep(st)
+	what := s.work.where(st) + "\n" + describeStep(st)
 	if why != "" || mode == ModeAsk {
+		if s.work.Keep && !s.User.Away() { // i-mux asks in the terminal
+			s.work.home(ctx)
+		}
 		var err error
 		if why != "" {
 			err = s.confirm(ctx, what, why)
@@ -150,13 +163,14 @@ func (s *Server) choose(ctx context.Context, why string) Answer {
 		}
 	}
 	wins := desktop.Choosable(all, home)
-	if len(wins) == 0 {
-		return Answer{Text: "The user has no window to work in: ask them to open the program first (password managers and the terminal are left out).", Err: true}
-	}
+	const everything = -2
 	pick := -1
-	for from := 0; pick < 0; {
+	for from := 0; pick == -1; {
 		page := wins[from:min(from+pickPage, len(wins))]
-		q := Question{Title: "🖥️ " + i18n.T("commander.pick_title"), Text: wrap(why, 64, 3), No: i18n.T("commander.pick_none")}
+		q := Question{
+			Title: "🖥️ " + i18n.T("commander.pick_title"), Text: wrap(why, 64, 3), No: i18n.T("commander.pick_none"),
+			Choices: []string{"🖥️ " + i18n.T("commander.everything")},
+		}
 		for _, w := range page {
 			name := []rune(clean(w.Name(), false))
 			if len(name) > 60 {
@@ -178,13 +192,18 @@ func (s *Server) choose(ctx context.Context, why string) Answer {
 			return fail(ctx.Err())
 		case n < 0:
 			return Answer{Text: "The user picked no window. Ask them what they want instead.", Err: true}
-		case n < len(page):
-			pick = from + n
+		case n == 0:
+			pick = everything
+		case n <= len(page):
+			pick = from + n - 1
 		default:
 			if from += pickPage; from >= len(wins) {
 				from = 0
 			}
 		}
+	}
+	if pick == everything {
+		return s.chooseAll(ctx, all)
 	}
 	w := wins[pick]
 	// They picked it in the terminal, which is the window in front now, and
@@ -194,11 +213,7 @@ func (s *Server) choose(ctx context.Context, why string) Answer {
 	if home == w.ID && (!s.User.Away() || Commands(w)) {
 		return Answer{Text: "That window is the terminal i-mux runs in: you cannot work in it.", Err: true}
 	}
-	s.work = &Worker{Desk: s.desk, Win: w, Home: home, Settle: s.Settle, FrontWait: s.FrontWait, Saw: func(sh desktop.Shot) {
-		if k := s.eye.Load(); k != nil {
-			k.saw(sh)
-		}
-	}}
+	s.work = &Worker{Desk: s.desk, Win: w, Home: home, Settle: s.Settle, FrontWait: s.FrontWait, Saw: s.saw}
 	over := ""
 	if k := s.eye.Load(); k != nil && k.win.ID != w.ID {
 		s.unwatch()
@@ -219,6 +234,8 @@ func (s *Server) close() {
 // describeStep is a step as the user approves it.
 func describeStep(s Step) string {
 	switch s.Tool {
+	case "open_app":
+		return "🚀 " + i18n.T("commander.step_open", s.What)
 	case "click":
 		k := "commander.step_click"
 		switch {
@@ -251,8 +268,12 @@ type Step struct {
 	Double bool
 	Text   string
 	Combo  desktop.Combo
-	N      int    // scroll: notches, down when positive
-	Effect string // what it does, as the model says: EffectNone, EffectMessage, else it cannot be undone
+	N      int // scroll: notches, down when positive
+	// On are the windows the step goes to: the one chosen, or those it
+	// hits on the whole screen (D231).
+	On     []desktop.Window
+	App    desktop.App // open_app: the program, unless it has a window, On
+	Effect string      // what it does, as the model says: EffectNone, EffectMessage, else it cannot be undone
 }
 
 // A step's effect, as the model says it (D226); a call that does not say is
@@ -291,14 +312,32 @@ type Worker struct {
 	// desktop slides in first (D223).
 	FrontWait time.Duration
 	// Saw is told each picture the model gets; nil for nobody.
-	Saw func(desktop.Shot)
+	Saw func(context.Context, desktop.Shot)
+
+	// Whole is everything on the screen, not one window (D231): Win is then
+	// the one in front in the latest picture, "" none, stack all that it
+	// showed. HomeApp is the terminal's program. Keep leaves the window in
+	// front after a step.
+	Whole, Keep bool
+	HomeApp     string
+	stack       []desktop.Window
 }
 
 // Check reads a call: the step, or why it is refused.
 func (k *Worker) Check(tool string, args map[string]any) (Step, error) {
 	str := func(n string) string { v, _ := args[n].(string); return strings.TrimSpace(v) }
 	num := func(n string) (int, bool) { v, ok := args[n].(float64); return int(v), ok }
-	s := Step{Tool: tool, What: clean(str("what"), false), Effect: str("effect")}
+	s := Step{Tool: tool, What: clean(str("what"), false), Effect: str("effect"), On: []desktop.Window{k.Win}}
+	if tool == "open_app" {
+		s.What, s.Effect, s.On = clean(str("name"), false), EffectNone, nil
+		if !k.Whole {
+			return s, errors.New("the user picked one window only: to open a program, call choose_window and ask them to pick Everything")
+		}
+		if s.What == "" || len([]rune(s.What)) > 100 {
+			return s, errors.New("name the program")
+		}
+		return s, nil
+	}
 	if s.Look() {
 		return s, nil
 	}
@@ -319,12 +358,31 @@ func (k *Worker) Check(tool string, args map[string]any) (Step, error) {
 			return fmt.Errorf("the point must be inside the latest picture (0-%d, 0-%d)", pw-1, ph-1)
 		}
 		s.X, s.Y = x, y
+		if k.Whole {
+			sx, sy := k.last.Screen(x, y)
+			s.On = hits(k.stack, k.last.Win, sx, sy)
+			return k.open(s.On)
+		}
 		return nil
+	}
+	keys := func() error {
+		if !k.Whole {
+			return nil
+		}
+		if k.last == nil {
+			return errors.New("take a screenshot first")
+		}
+		if k.Win.ID == "" {
+			return errors.New("no window of the user's is in front to type into: click one, or open_app, first")
+		}
+		s.On = typesInto(k.stack, k.Win)
+		return k.open(s.On)
 	}
 	switch tool {
 	case "click":
 		s.Right, s.Double = str("button") == "right", args["double"] == true
-		return s, point()
+		err := point()
+		return s, err
 	case "scroll":
 		n, ok := num("amount")
 		if !ok {
@@ -341,7 +399,8 @@ func (k *Worker) Check(tool string, args map[string]any) (Step, error) {
 		default:
 			return s, errors.New("direction is up or down")
 		}
-		return s, point()
+		err := point()
+		return s, err
 	case "type":
 		v, _ := args["text"].(string)
 		s.Text = strings.ReplaceAll(clean(v, true), "\t", " ")
@@ -354,10 +413,14 @@ func (k *Worker) Check(tool string, args map[string]any) (Step, error) {
 		if len([]rune(s.Text)) > MaxType {
 			return s, fmt.Errorf("the text is too long (at most %d characters)", MaxType)
 		}
-		return s, nil
+		err := keys()
+		return s, err
 	case "key":
 		c, err := desktop.ParseKey(str("key"))
 		s.Combo = c
+		if err == nil {
+			err = keys()
+		}
 		return s, err
 	}
 	return s, errors.New("no tool " + tool)
@@ -368,6 +431,9 @@ func (k *Worker) Check(tool string, args map[string]any) (Step, error) {
 func (k *Worker) Do(ctx context.Context, s Step) Answer {
 	if err := locked(ctx, k.Desk); err != nil {
 		return fail(err)
+	}
+	if k.Whole {
+		return k.doWhole(ctx, s)
 	}
 	if s.Look() {
 		if a := k.shot(ctx, ""); !a.Err {
@@ -405,23 +471,27 @@ func (k *Worker) Do(ctx context.Context, s Step) Answer {
 	if err := locked(ctx, k.Desk); err != nil {
 		return fail(err)
 	}
-	var err error
-	switch s.Tool {
-	case "click":
-		err = k.Desk.Click(ctx, x, y, s.Right, s.Double)
-	case "scroll":
-		err = k.Desk.Scroll(ctx, x, y, s.N)
-	case "type":
-		err = k.Desk.Type(ctx, s.Text)
-	case "key":
-		err = k.Desk.Key(ctx, s.Combo)
-	}
-	if err != nil {
+	if err := k.input(ctx, s, x, y); err != nil {
 		return fail(err)
 	}
 	k.steps++
 	time.Sleep(k.Settle)
 	return k.shot(ctx, "Done. ")
+}
+
+// input does the step's click or keys, at the screen's point (x, y).
+func (k *Worker) input(ctx context.Context, s Step, x, y int) error {
+	switch s.Tool {
+	case "click":
+		return k.Desk.Click(ctx, x, y, s.Right, s.Double)
+	case "scroll":
+		return k.Desk.Scroll(ctx, x, y, s.N)
+	case "type":
+		return k.Desk.Type(ctx, s.Text)
+	case "key":
+		return k.Desk.Key(ctx, s.Combo)
+	}
+	return errors.New("no tool " + s.Tool)
 }
 
 // front brings the chosen window to the front, or says why nothing was done.
@@ -447,7 +517,7 @@ func (k *Worker) shot(ctx context.Context, lead string) Answer {
 	}
 	k.last = &sh
 	if k.Saw != nil {
-		k.Saw(sh)
+		k.Saw(ctx, sh)
 	}
 	pw, ph := int(float64(sh.Win.W)*sh.Scale), int(float64(sh.Win.H)*sh.Scale)
 	return Answer{Text: fmt.Sprintf("%sThe window %q, a picture %dx%d pixels: give points in it.", lead, k.Win.Name(), pw, ph), PNG: sh.PNG}

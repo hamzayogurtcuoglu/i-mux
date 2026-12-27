@@ -253,7 +253,7 @@ func (s *Server) Call(ctx context.Context, name string, args map[string]any) Ans
 			n, a.Pane, a.Who(), stateText(a), clean(text, true))}
 	case ActSend, ActKeys, ActNew, ActClose, ActEnv:
 		return s.act(ctx, name, args)
-	case "choose_window", "screenshot", "click", "type", "key", "scroll", "watch_window", "stop_watching":
+	case "choose_window", "screenshot", "click", "type", "key", "scroll", "open_app", "watch_window", "stop_watching":
 		return s.computer(ctx, name, args)
 	}
 	return Answer{Text: "no tool " + name, Err: true}

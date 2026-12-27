@@ -6,6 +6,19 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **🖥️ Everything** at the top of the Commander's window box, on the phone too: it sees the whole
+  screen, clicks anywhere on it, and opens programs that are not open. The terminal i-mux runs in and
+  password managers stay closed to it (the latter black in its pictures), what cannot be undone is
+  still asked, and in Auto your own hand on the mouse or the keyboard stops it. On Linux it needs
+  `xprop` too.
+
+### Changed
+
+- The Commander asks before it types where text can start a program (File Explorer, the Start menu's
+  search, Spotlight), and for each step in the system's own password and permission windows.
+
 ### Fixed
 
 - With the computer's screen locked the Commander said that another window was in front, and what it

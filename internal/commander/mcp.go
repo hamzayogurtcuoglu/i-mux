@@ -142,7 +142,7 @@ func (s *Server) call(ctx context.Context, m message) (any, *rpcError) {
 }
 
 // instructions is what initialize tells the CLI about the tools.
-const instructions = "The tools of i-mux's Commander: look at the user's coding agents and act on them, and work in the one window of their computer the user picks."
+const instructions = "The tools of i-mux's Commander: look at the user's coding agents and act on them, and work in what the user picks on their computer: one window, or everything on the screen."
 
 func (s *Server) handle(version string, m message) (any, *rpcError) {
 	switch m.Method {
@@ -242,12 +242,12 @@ var toolList = []map[string]any{
 	},
 	{
 		"name":        "choose_window",
-		"description": "Have the user pick one of their open windows to work in, in a box of i-mux's. The other computer tools work in that window until this is called again.",
+		"description": "Have the user pick what to work in, in a box of i-mux's: one of their open windows, or Everything (the whole screen and every program, open or not). The other computer tools work in that until this is called again.",
 		"inputSchema": obj([]string{"why"}, map[string]any{"why": prop("string", "What you will do in the window, in the user's language: the box shows it.")}),
 	},
 	{
 		"name":        "screenshot",
-		"description": "Take a picture of the window the user picked. Coordinates of the other tools are pixels of the latest picture.",
+		"description": "Take a picture of the window the user picked, or of the screen when they picked Everything. Coordinates of the other tools are pixels of the latest picture.",
 		"inputSchema": obj(nil, map[string]any{}),
 	},
 	{
@@ -276,6 +276,12 @@ var toolList = []map[string]any{
 			"direction": map[string]any{"type": "string", "enum": []string{"up", "down"}}, "amount": map[string]any{"type": "integer", "minimum": 1, "maximum": 10, "description": "Notches, 1-10 (default 3)."},
 			"what": whatProp,
 		}),
+	},
+	{
+		"name": "open_app",
+		"description": "Open an installed program by its name (\"Telegram\", \"Notes\"), or bring its window to the front when it is open; returns a new picture. " +
+			"Only when the user picked Everything.",
+		"inputSchema": obj([]string{"name"}, map[string]any{"name": prop("string", "The program's name, as the user knows it.")}),
 	},
 	{
 		"name": "watch_window",

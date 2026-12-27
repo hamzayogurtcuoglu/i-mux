@@ -39,6 +39,9 @@ const (
 // errHands is a step not done, for the user's hands were on the computer.
 var errHands = errors.New("the user is using the computer: nothing was done. End your turn now; i-mux wakes you again when they pause")
 
+// errBusy is the same without a watch, on the whole screen.
+var errBusy = errors.New("the user is using the computer: nothing was done. Stop here, say what is left to do, and go on when they tell you to")
+
 // Waker is what a watch needs of the Commander's own pane.
 type Waker interface {
 	// Ready reports whether a line can be typed into the pane now: the
@@ -56,6 +59,7 @@ type Waker interface {
 type watcher struct {
 	win   desktop.Window
 	name  string
+	whole bool // chosen on the whole screen: open_app brings it to the front
 	until time.Time
 	stop  context.CancelFunc
 	done  chan struct{}
@@ -124,6 +128,22 @@ func (w *watcher) saw(sh desktop.Shot) {
 	w.mu.Unlock()
 }
 
+// saw tells the watch of a picture the model was given: on the whole screen
+// one of the window watched is taken for it.
+func (s *Server) saw(ctx context.Context, sh desktop.Shot) {
+	k := s.eye.Load()
+	if k == nil {
+		return
+	}
+	if k.whole {
+		var err error
+		if sh, err = s.desk.Shot(ctx, k.win.ID); err != nil {
+			return
+		}
+	}
+	k.saw(sh)
+}
+
 // watch is the watch_window tool.
 func (s *Server) watch(ctx context.Context, args map[string]any) Answer {
 	bad := func(format string, a ...any) Answer { return Answer{Text: fmt.Sprintf(format, a...), Err: true} }
@@ -138,6 +158,7 @@ func (s *Server) watch(ctx context.Context, args map[string]any) Answer {
 	if last == nil {
 		return bad("take a screenshot first")
 	}
+	win := s.work.Win
 	pw, ph := float64(last.Win.W)*last.Scale, float64(last.Win.H)*last.Scale
 	x, y, w, h := num("x"), num("y"), num("width"), num("height")
 	if x < 0 || y < 0 || w < minPart || h < minPart || x+w > pw+1 || y+h > ph+1 {
@@ -150,15 +171,22 @@ func (s *Server) watch(ctx context.Context, args map[string]any) Answer {
 	if d < time.Minute || d > maxWatch {
 		return bad("hours is at most %d", int(maxWatch.Hours()))
 	}
+	part := [4]float64{x / pw, y / ph, w / pw, h / ph}
+	if s.work.Whole {
+		var err error
+		if win, last, part, err = s.work.partOf(ctx, part); err != nil {
+			return fail(err)
+		}
+	}
 	if last.Win.Away {
 		return bad("the window is not on screen: it can be watched only while it is open on the user's desktop")
 	}
 	s.unwatch()
-	name := s.work.Win.App
+	name := win.App
 	if name == "" {
-		name = s.work.Win.Title
+		name = win.Title
 	}
-	k := &watcher{win: s.work.Win, name: clean(name, false), until: time.Now().Add(d), part: [4]float64{x / pw, y / ph, w / pw, h / ph}, done: make(chan struct{})}
+	k := &watcher{win: win, whole: s.work.Whole, name: clean(name, false), until: time.Now().Add(d), part: part, done: make(chan struct{})}
 	k.saw(*last)
 	if k.seen == nil {
 		return bad("the latest picture could not be read: take a screenshot again")
@@ -256,7 +284,11 @@ func (s *Server) lookOn(ctx context.Context, k *watcher) string {
 		if !s.Waker.Ready(ctx) {
 			continue // since: what changed is still to be told
 		}
-		if err := s.Waker.Wake(ctx, fmt.Sprintf("[i-mux] The part of %s you watch changed. Take a screenshot and look. Something new from the person or the chat the user named: do what the user asked for. Nothing new for you: end your turn with one short line.", k.name)); err != nil {
+		find := ""
+		if k.whole {
+			find = " (open_app brings it to the front)"
+		}
+		if err := s.Waker.Wake(ctx, fmt.Sprintf("[i-mux] The part of %s you watch changed. Take a screenshot%s and look. Something new from the person or the chat the user named: do what the user asked for. Nothing new for you: end your turn with one short line.", k.name, find)); err != nil {
 			continue
 		}
 		k.mu.Lock()
@@ -332,12 +364,13 @@ func (s *Server) rested(ctx context.Context) (d time.Duration, ok bool) {
 	return d, true
 }
 
-// waitHands waits, while a watch is on, until the user's hands rest: they
+// waitHands waits, while a watch is on or the program stays in front of the
+// terminal (D231: the user's hands stop it then, not Esc), until the user's hands rest: they
 // may not be looking, and what they type would go to the window a step
 // brings to the front.
 func (s *Server) waitHands(ctx context.Context) error {
 	k := s.eye.Load()
-	if k == nil {
+	if k == nil && !s.work.Keep {
 		return nil
 	}
 	for end := time.Now().Add(s.HandsWait); ; {
@@ -346,6 +379,9 @@ func (s *Server) waitHands(ctx context.Context) error {
 			return nil
 		}
 		if time.Now().After(end) {
+			if k == nil {
+				return errBusy
+			}
 			k.mu.Lock()
 			k.again = true
 			k.mu.Unlock()

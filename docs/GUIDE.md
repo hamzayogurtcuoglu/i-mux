@@ -348,12 +348,28 @@ Commander.
 **On your computer.** Ask for something in a window ("search for flights to Izmir in Chrome",
 "reply to the last mail with thanks") and i-mux lists your open windows, minimized ones and those
 on another desktop too, marked "not on screen" (this terminal and password managers left out):
-you choose one, and the Commander sees and works in that window only. The terminal comes back to
-the front after each step. It is told never to type passwords, payment details or codes: do those
+you choose one, and the Commander sees and works in that window only, or **🖥️ Everything**, the
+first in the list (below). The terminal comes back to the front after each step. It is told never to type passwords, payment details or codes: do those
 yourself. The model you use must read pictures. On Windows and WSL it uses Windows itself; on
 macOS the terminal needs Screen Recording and Accessibility permission (System Settings → Privacy
 & Security); on Linux it needs X11 with `xdotool` and ImageMagick (Wayland lets no program drive
 another's window).
+
+**🖥️ Everything** gives it the whole screen: it can click anything on it, the Dock or the taskbar
+too, go from one program to another, and open one that is not open ("open Notes and write down the
+flight we found"). Pictures of the screen go to the model, with whatever is open on it: close what it
+should not see.
+
+- The terminal i-mux runs in takes no click or key of the Commander's: it could answer i-mux's own
+  questions there. A password manager is black in the picture and closed to it.
+- What is asked is the same as in one window (below), and text typed into Spotlight, the Start menu's
+  search or File Explorer too, as it can start a program.
+- In Auto, and when you answer on the phone, the program stays in front between steps, so Esc does
+  not reach the Commander: **move the mouse or press a key instead**. It waits until you have not
+  touched them for 3 seconds, and gives up after 2 minutes; in the terminal, Esc stops it for good.
+- In Manual the terminal comes back after each step, which closes an open menu.
+- With more than one screen it sees the one the window in front is on (on Linux, all as one). Linux
+  needs `xprop` too (`x11-utils`), and `gio` or `gtk-launch` to open programs.
 
 **Answering when a message comes.** Turn Auto on, then say "when Ada writes on WhatsApp, answer her
 in my style". The Commander opens the chat and i-mux watches its messages (every 5 seconds, without
@@ -394,7 +410,9 @@ what you happen to be typing does not answer it), before the Commander
   a window (in Claude Code's Manual such a step, or sending a message, may be asked twice, by
   Claude Code and by i-mux);
 - does anything in a window that can run commands or change the system: a terminal, a code
-  editor, System Settings, Registry Editor, Task Manager;
+  editor, System Settings, Registry Editor, Task Manager, the system's password and permission
+  windows;
+- types where text can start a program: File Explorer, the Start menu's search, Spotlight;
 
 and in Auto also before it answers another agent's question, and after every 50 steps on your
 computer. No answer within ten minutes, or nowhere to ask (no terminal open and no phone that may

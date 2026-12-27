@@ -90,6 +90,77 @@ func (f *Fake) Shot(ctx context.Context, id string) (Shot, error) {
 	return shotOf(b.Bytes(), w)
 }
 
+// Stack is windows.json without those away, the one in front first, on a
+// screen of 1200x800.
+func (f *Fake) Stack(ctx context.Context) ([]Window, Window, error) {
+	all, err := f.Windows(ctx)
+	if err != nil {
+		return nil, Window{}, err
+	}
+	front, _ := f.Front(ctx)
+	var over, first, rest []Window
+	for _, w := range all {
+		switch {
+		case w.ID == front:
+			w.Away = false
+			first = append(first, w)
+		case w.Away:
+		case w.Over:
+			over = append(over, w)
+		default:
+			rest = append(rest, w)
+		}
+	}
+	return append(append(over, first...), rest...), Window{ID: "screen", W: 1200, H: 800}, nil
+}
+
+func (f *Fake) ShotScreen(_ context.Context, screen Window) (Shot, error) {
+	img := image.NewGray(image.Rect(0, 0, screen.W, screen.H))
+	for i := range img.Pix {
+		img.Pix[i] = 200
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		return Shot{}, err
+	}
+	_ = f.log("shot screen")
+	return shotOf(b.Bytes(), screen)
+}
+
+// Apps is apps.json.
+func (f *Fake) Apps(context.Context) ([]App, error) {
+	b, err := os.ReadFile(filepath.Join(f.Dir, "apps.json"))
+	if err != nil {
+		return nil, err
+	}
+	var as []App
+	return as, json.Unmarshal(b, &as)
+}
+
+// Launch opens a window of the program in front, unless there is a file
+// slow.
+func (f *Fake) Launch(ctx context.Context, a App) error {
+	if err := f.log("launch %s", a.ID); err != nil {
+		return err
+	}
+	ws, err := f.Windows(ctx)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(filepath.Join(f.Dir, "slow")); err == nil {
+		return nil
+	}
+	id := strconv.Itoa(100 + len(ws))
+	b, err := json.Marshal(append(ws, Window{ID: id, App: a.Name, X: 300, Y: 200, W: 600, H: 400}))
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(f.Dir, "windows.json"), b, 0o600); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(f.Dir, "front"), []byte(id), 0o600)
+}
+
 func (f *Fake) Focus(_ context.Context, id string) error {
 	if err := f.log("focus %s", id); err != nil {
 		return err
