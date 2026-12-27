@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.126.0] - 2026-12-27
+
 ### Changed
 
 - In Auto the window the Commander works in stays in front: the terminal no longer comes back
