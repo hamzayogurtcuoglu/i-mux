@@ -332,4 +332,17 @@ func (m *mac) Idle(ctx context.Context) (time.Duration, error) {
 	return idleOf(s, time.Second)
 }
 
+// macLockedJS is 1 when the user's session is locked; it has the key only
+// then.
+const macLockedJS = `ObjC.import('CoreGraphics');
+function run() {
+	var d = ObjC.deepUnwrap(ObjC.castRefToObject($.CGSessionCopyCurrentDictionary()));
+	return d && d.CGSSessionScreenIsLocked ? '1' : '0';
+}`
+
+func (m *mac) Locked(ctx context.Context) (bool, error) {
+	s, err := m.osa(ctx, "JavaScript", macLockedJS)
+	return s == "1", err
+}
+
 func (m *mac) Close() error { return nil }

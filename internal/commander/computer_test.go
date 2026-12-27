@@ -241,3 +241,53 @@ func TestAskModeComputer(t *testing.T) {
 		t.Errorf("Auto: asked %d times", len(f.asked))
 	}
 }
+
+// TestLockedScreen (D230): with the screen locked no window is offered, no
+// step asked and nothing pressed, also when it locks while the user is
+// asked; the model is told so, and not of windows in front.
+func TestLockedScreen(t *testing.T) {
+	ctx := context.Background()
+	k, d := desk(t)
+	f := newFake()
+	s := server(f)
+	s.work, s.desk, f.each, f.answer = k, d, true, yes
+	if a := s.Call(ctx, "screenshot", nil); a.Err {
+		t.Fatal(a.Text)
+	}
+	lock := filepath.Join(d.Dir, "locked")
+	set := func(on bool) {
+		t.Helper()
+		_ = os.Remove(lock)
+		if on {
+			if err := os.WriteFile(lock, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	check := func(what string, a Answer, asked int) {
+		t.Helper()
+		if !a.Err || !strings.Contains(a.Text, "screen is locked") || strings.Contains(a.Text, "Another window") || a.PNG != nil {
+			t.Errorf("%s: %+v", what, a)
+		}
+		if got := did(d); strings.Contains(got, "type") || strings.Contains(got, "click") || strings.Contains(got, "focus 5") || strings.Contains(got, "shot") {
+			t.Errorf("%s did\n%s", what, got)
+		}
+		if len(f.asked) != asked {
+			t.Errorf("%s: asked %d times, want %d", what, len(f.asked), asked)
+		}
+	}
+	field := map[string]any{"text": "hi", "what": "the message box", "effect": "none"}
+	set(true)
+	clearActions(d)
+	check("choose_window", s.Call(ctx, "choose_window", nil), 0)
+	check("screenshot", s.Call(ctx, "screenshot", nil), 0)
+	check("type", s.Call(ctx, "type", field), 0)
+	set(false)
+	f.answer = func(context.Context, Question) (int, error) { set(true); return 0, nil }
+	check("locked while asked", s.Call(ctx, "type", field), 1)
+	set(false)
+	f.answer = yes
+	if a := s.Call(ctx, "type", field); a.Err || !strings.Contains(did(d), "type") {
+		t.Errorf("unlocked: %+v", a)
+	}
+}

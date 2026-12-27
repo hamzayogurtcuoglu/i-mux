@@ -42,4 +42,9 @@ func TestIdleHere(t *testing.T) {
 	} else {
 		t.Log(idle)
 	}
+	if locked, err := d.Locked(ctx); err != nil {
+		t.Errorf("Locked: %v", err)
+	} else {
+		t.Log("locked", locked)
+	}
 }

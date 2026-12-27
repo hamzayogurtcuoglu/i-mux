@@ -169,6 +169,17 @@ public static class ImuxDesk {
 		return unchecked((uint)Environment.TickCount - i.dwTime).ToString();
 	}
 
+	[DllImport("user32.dll", SetLastError = true)] static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
+	[DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr d);
+	// The lock screen and an administrator's question have a desktop of their
+	// own, which no program of the user's may open.
+	public static string Locked() {
+		IntPtr d = OpenInputDesktop(0, false, 0x0001);
+		if (d == IntPtr.Zero) return Marshal.GetLastWin32Error() == 5 ? "1" : "0";
+		CloseDesktop(d);
+		return "0";
+	}
+
 	public static string Front() { return GetForegroundWindow().ToInt64().ToString(); }
 
 	public static void Click(int x, int y, bool right, bool dbl) {
@@ -473,6 +484,11 @@ func (p *ps) Idle(ctx context.Context) (time.Duration, error) {
 		return 0, err
 	}
 	return idleOf(s, time.Millisecond)
+}
+
+func (p *ps) Locked(ctx context.Context) (bool, error) {
+	s, err := p.call(ctx, "[ImuxDesk]::Locked()")
+	return strings.TrimSpace(s) == "1", err
 }
 
 func (p *ps) Close() error {

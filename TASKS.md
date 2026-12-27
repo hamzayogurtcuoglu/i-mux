@@ -1047,7 +1047,7 @@ slow (about a second).
 
 The owner, from the phone: "I tried, it did not work, another window stayed in front". D230.
 
-- [ ] **T205.1 A locked screen is said** · S · D230
+- [x] **T205.1 A locked screen is said** · S · D230
   - AC: with the screen locked `choose_window` opens no box, a step is not asked and nothing is
     pressed, also when it locks while the user is asked; the answer says the screen is locked and
     nothing else. Tests: each of them with the fake desktop; the real question on macOS and Windows.

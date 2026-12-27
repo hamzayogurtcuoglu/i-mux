@@ -92,6 +92,10 @@ type Desktop interface {
 	// Idle is how long nobody has touched the keyboard or the mouse, this
 	// program's own input included; an error when the system cannot tell.
 	Idle(ctx context.Context) (time.Duration, error)
+	// Locked reports whether the screen is locked: no window can be seen
+	// then, and input goes to the lock screen (D230). An error when the
+	// system cannot tell.
+	Locked(ctx context.Context) (bool, error)
 	Close() error
 }
 

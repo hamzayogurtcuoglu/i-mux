@@ -6,6 +6,12 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- With the computer's screen locked the Commander said that another window was in front, and what it
+  typed could have gone to the lock screen. It says that the screen is locked, and does nothing in a
+  window until you unlock it.
+
 ## [0.124.0] - 2026-12-27
 
 ### Added

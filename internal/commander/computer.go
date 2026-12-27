@@ -25,6 +25,18 @@ const MaxType = 2000
 // not open on a small terminal.
 const pickPage = 12
 
+// errLocked is what the Commander is told while the screen is locked (D230).
+var errLocked = errors.New("The computer's screen is locked: no window can be seen or worked in until the user unlocks it. Nothing was done. Tell them just that: unlock the computer, then ask again; no window has to be closed, moved or picked again. Your tools for the agents still work") //nolint:staticcheck // said to the model as it is
+
+// locked is errLocked when the desktop's screen is; a system that cannot
+// tell is taken for unlocked.
+func locked(ctx context.Context, d desktop.Desktop) error {
+	if is, err := d.Locked(ctx); err == nil && is {
+		return errLocked
+	}
+	return nil
+}
+
 // computer runs a computer tool.
 func (s *Server) computer(ctx context.Context, name string, args map[string]any) Answer {
 	switch {
@@ -50,6 +62,9 @@ func (s *Server) computer(ctx context.Context, name string, args map[string]any)
 		}
 		st, err := s.work.Check(name, args)
 		if err != nil {
+			return fail(err)
+		}
+		if err := locked(ctx, s.work.Desk); err != nil { // not asked for nothing
 			return fail(err)
 		}
 		if err := s.approve(ctx, st, mode); err != nil {
@@ -117,6 +132,9 @@ func (s *Server) choose(ctx context.Context, why string) Answer {
 			return fail(err)
 		}
 		s.desk = d
+	}
+	if err := locked(ctx, s.desk); err != nil {
+		return fail(err)
 	}
 	all, err := s.desk.Windows(ctx)
 	if err != nil {
@@ -348,6 +366,9 @@ func (k *Worker) Check(tool string, args map[string]any) (Step, error) {
 // Do does a checked step: a picture at once; an action (approved) in the
 // chosen window only, then a new picture and the terminal back in front.
 func (k *Worker) Do(ctx context.Context, s Step) Answer {
+	if err := locked(ctx, k.Desk); err != nil {
+		return fail(err)
+	}
 	if s.Look() {
 		if a := k.shot(ctx, ""); !a.Err {
 			return a
@@ -378,6 +399,10 @@ func (k *Worker) Do(ctx context.Context, s Step) Answer {
 		}
 	}
 	if err := ctx.Err(); err != nil {
+		return fail(err)
+	}
+	// Right before the input: it would go to the lock screen (D230).
+	if err := locked(ctx, k.Desk); err != nil {
 		return fail(err)
 	}
 	var err error

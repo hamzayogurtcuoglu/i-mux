@@ -426,7 +426,8 @@ which phone gave it. With no terminal open it waits for the phone, up to 10 minu
   question, without it.
 - A phone that only watches is not shown the question, and a guest does not see the Commander at
   all.
-- The computer has to be awake and unlocked for it to work in a window.
+- The computer has to be awake and unlocked for it to work in a window: a locked one lets no
+  program see or use another's windows, and the Commander tells you so.
 
 The CLI must be installed and signed in. The first time it may ask whether you trust the folder it
 runs in, `~/.imux/commander`: it is i-mux's own. `[commander] model` picks Claude Code's model (the

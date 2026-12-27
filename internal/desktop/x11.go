@@ -178,4 +178,14 @@ func (d *x11) Idle(ctx context.Context) (time.Duration, error) {
 	return idleOf(s, time.Millisecond)
 }
 
+// Locked asks systemd's session, where there is one.
+func (d *x11) Locked(ctx context.Context) (bool, error) {
+	id := os.Getenv("XDG_SESSION_ID")
+	if id == "" {
+		return false, errors.New("the session is not known")
+	}
+	s, err := d.run(ctx, "loginctl", "show-session", id, "--property=LockedHint", "--value")
+	return s == "yes", err
+}
+
 func (d *x11) Close() error { return nil }

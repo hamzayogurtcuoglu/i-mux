@@ -132,4 +132,10 @@ func (f *Fake) Idle(context.Context) (time.Duration, error) {
 	return time.ParseDuration(strings.TrimSpace(string(b)) + "s")
 }
 
+// Locked is whether there is a file locked.
+func (f *Fake) Locked(context.Context) (bool, error) {
+	_, err := os.Stat(filepath.Join(f.Dir, "locked"))
+	return err == nil, nil
+}
+
 func (f *Fake) Close() error { return nil }
