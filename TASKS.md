@@ -1043,6 +1043,18 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M208: Selecting text freezes Claude on Windows (added 2026-12-28, at a user's report)
+
+A user on Windows: "when I select with the cursor like this the screen freezes, it never comes back,
+Esc does not help either". D234.
+
+- [ ] **T208.1 The engine that ends a wrapped copy on Windows** · S · D234
+  - Pin i-mux-core's C12.22.
+  - AC: an agent that copies as Claude Code does (a plain OSC 52, then tmux's passthrough) goes on
+    drawing and its copy is in the paste buffer, in e2e on macOS, Linux and Windows; Claude Code
+    itself, on a pretend API, goes on drawing and typing after a selection on Windows builds 20348
+    and 26100.
+
 ## M207: The Commander without the back and forth (added 2026-12-27, at the owner's request)
 
 Goal: in Auto the program worked in stays in front until the Commander is done, and the phone's **+** has
