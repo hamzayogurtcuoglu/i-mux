@@ -6,6 +6,24 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.127.0] - 2026-12-29
+
+### Added
+
+- The Commander can do up to eight steps in your window in one go, such as click, type, Enter, and
+  no longer has to think before each. i-mux looks in between in its place, and stops when another
+  window comes to the front, the window moves or changes its title, the place of a click looks
+  different, typed text shows nowhere, or you take the mouse. What cannot be undone is never among
+  them, and is asked as before.
+
+### Changed
+
+- The Commander's single steps are faster too: measured on macOS, a click takes about 0.7 s in i-mux
+  instead of 2.7 s. In Auto only a message still waits a second and a half before it goes (moving the
+  mouse or a key stops the others); macOS is asked through one helper that stays open; and the picture
+  after a step is taken when the window has come to rest, not always after half a second.
+- After your yes in i-mux's box a step goes on at once; it waited three seconds for your hands.
+
 ## [0.126.6] - 2026-12-29
 
 ### Fixed
