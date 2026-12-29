@@ -6,6 +6,23 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The Commander on Windows and WSL:
+  - After a step stopped with Esc, or one Windows did not answer, every later step in a window failed
+    until the Commander was opened again. The next step works.
+  - Text could go to the window's menu instead of the window, and run what is in it.
+  - With the mouse's buttons swapped in Windows, a click was the other button.
+  - At a screen scale such as 125 % or 150 %, clicks in older programs missed, and on two monitors with
+    different scales in any program.
+  - Visual Studio, Android Studio, Git Bash, ConEmu and every console window are always asked about,
+    in Auto too, like the other programs that run commands.
+
+### Changed
+
+- The Commander does not press Ctrl+Escape, Alt+Tab or Alt+Escape: they reach outside the window, as
+  the Windows key does, which it never pressed.
+
 ## [0.126.3] - 2026-12-29
 
 ### Fixed

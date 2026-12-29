@@ -40,6 +40,10 @@ public static class ImuxDesk {
 	[StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public INPUTUNION u; }
 	delegate bool EnumProc(IntPtr h, IntPtr l);
 	[DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+	[DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+	[DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+	[DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+	[DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr m, int type, out uint x, out uint y);
 	[DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
 	[DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
 	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
@@ -68,7 +72,12 @@ public static class ImuxDesk {
 	}
 	static IVirtualDesktopManager desktops;
 
-	static ImuxDesk() { SetProcessDPIAware(); }
+	// Per monitor: aware of the system's scale only, a window on a monitor with
+	// another one is told in coordinates its picture and the mouse do not have.
+	static ImuxDesk() {
+		SetProcessDPIAware();
+		try { SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) {} // before Windows 10 1607
+	}
 
 	static IntPtr H(string id) { return new IntPtr(long.Parse(id)); }
 	static bool Cloaked(IntPtr h) {
@@ -86,6 +95,21 @@ public static class ImuxDesk {
 		} catch (Exception) { return false; }
 	}
 	static string Flat(string s) { return s.Replace("\t", " ").Replace("\r", " ").Replace("\n", " "); }
+
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+	// App is the program of a window. A console's window goes by whatever runs
+	// in it (python, wsl), which would hide that it is a terminal.
+	static string App(IntPtr h) {
+		uint pid;
+		GetWindowThreadProcessId(h, out pid);
+		string app = "";
+		try { using (var p = Process.GetProcessById((int)pid)) app = p.ProcessName; } catch (Exception) {}
+		var c = new StringBuilder(64);
+		GetClassName(h, c, 64);
+		string a = app.ToLowerInvariant();
+		if (c.ToString() == "ConsoleWindowClass" && a != "cmd" && a != "powershell" && a != "pwsh" && a != "conhost") app += " (conhost)";
+		return app;
+	}
 
 	public static string Windows() {
 		var sb = new StringBuilder();
@@ -105,11 +129,7 @@ public static class ImuxDesk {
 				p.length = Marshal.SizeOf(typeof(WINDOWPLACEMENT));
 				if (GetWindowPlacement(h, ref p)) r = p.normal; // the size it is restored to
 			}
-			uint pid;
-			GetWindowThreadProcessId(h, out pid);
-			string app = "";
-			try { app = Process.GetProcessById((int)pid).ProcessName; } catch (Exception) {}
-			sb.Append(h.ToInt64()).Append('\t').Append(Flat(app)).Append('\t').Append(r.Left).Append('\t').Append(r.Top).Append('\t')
+			sb.Append(h.ToInt64()).Append('\t').Append(Flat(App(h))).Append('\t').Append(r.Left).Append('\t').Append(r.Top).Append('\t')
 				.Append(r.Right - r.Left).Append('\t').Append(r.Bottom - r.Top).Append('\t').Append(away ? 1 : 0).Append('\t').Append(Flat(t.ToString())).Append('\n');
 			return true;
 		}, IntPtr.Zero);
@@ -124,21 +144,32 @@ public static class ImuxDesk {
 		if (!GetWindowRect(h, out r)) throw new Exception("the window is not there any more");
 		int w = r.Right - r.Left, ht = r.Bottom - r.Top;
 		if (w <= 0 || ht <= 0) throw new Exception("the window has no size");
-		using (var bmp = new Bitmap(w, ht, PixelFormat.Format32bppArgb)) {
+		double drawn = Drawn(h);
+		using (var bmp = new Bitmap(Math.Max(1, (int)(w * drawn)), Math.Max(1, (int)(ht * drawn)), PixelFormat.Format32bppArgb)) {
 			using (var g = Graphics.FromImage(bmp)) {
 				IntPtr dc = g.GetHdc();
 				try { PrintWindow(h, dc, 2); } finally { g.ReleaseHdc(dc); }
 			}
-			return Told(bmp, r.Left, r.Top, maxW);
+			return Told(bmp, r.Left, r.Top, w, ht, maxW);
 		}
 	}
 
-	// Told is a picture as the Go side reads it, at most maxW wide.
-	static string Told(Bitmap bmp, int left, int top, int maxW) {
-		int w = bmp.Width, ht = bmp.Height;
+	// Drawn is the size a window draws itself in, of the one it has on the
+	// screen: Windows stretches one that does not know its monitor's scale.
+	static double Drawn(IntPtr h) {
+		try {
+			uint own = GetDpiForWindow(h), x, y;
+			if (own == 0 || GetDpiForMonitor(MonitorFromWindow(h, 2), 0, out x, out y) != 0 || x == 0) return 1;
+			return (double)own / x;
+		} catch (EntryPointNotFoundException) { return 1; } // before Windows 10 1607
+	}
+
+	// Told is a picture of what is w by ht at (left, top) on the screen, as
+	// the Go side reads it, at most maxW wide.
+	static string Told(Bitmap bmp, int left, int top, int w, int ht, int maxW) {
 		Bitmap pic = bmp;
-		if (w > maxW) {
-			int nh = Math.Max(1, ht * maxW / w);
+		if (bmp.Width > maxW) {
+			int nh = Math.Max(1, bmp.Height * maxW / bmp.Width);
 			pic = new Bitmap(maxW, nh);
 			using (var g2 = Graphics.FromImage(pic)) {
 				g2.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -168,11 +199,7 @@ public static class ImuxDesk {
 			if ((ex & 0x20) != 0 || !GetWindowRect(h, out r) || r.Right <= r.Left || r.Bottom <= r.Top) return true;
 			var t = new StringBuilder(512);
 			GetWindowText(h, t, 512);
-			uint pid;
-			GetWindowThreadProcessId(h, out pid);
-			string app = "";
-			try { app = Process.GetProcessById((int)pid).ProcessName; } catch (Exception) {}
-			sb.Append(h.ToInt64()).Append('\t').Append(Flat(app)).Append('\t').Append(r.Left).Append('\t').Append(r.Top).Append('\t')
+			sb.Append(h.ToInt64()).Append('\t').Append(Flat(App(h))).Append('\t').Append(r.Left).Append('\t').Append(r.Top).Append('\t')
 				.Append(r.Right - r.Left).Append('\t').Append(r.Bottom - r.Top).Append('\t').Append((ex & 0x80008) != 0 ? 1 : 0).Append('\t').Append(Flat(t.ToString())).Append('\n');
 			return true;
 		}, IntPtr.Zero);
@@ -182,7 +209,7 @@ public static class ImuxDesk {
 	public static string ShotScreen(int x, int y, int w, int h, int maxW) {
 		using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppRgb)) {
 			using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(x, y, 0, 0, new Size(w, h));
-			return Told(bmp, x, y, maxW);
+			return Told(bmp, x, y, w, h, maxW);
 		}
 	}
 
@@ -197,8 +224,11 @@ public static class ImuxDesk {
 	public static void Focus(string id) {
 		IntPtr h = H(id);
 		if (IsIconic(h)) ShowWindow(h, 9);
+		if (GetForegroundWindow() == h) return;
+		// Only who gave the last input may set the foreground: a mouse that does
+		// not move. An Alt press would open the menu of the window in front.
 		var l = new List<INPUT>();
-		l.Add(KeyIn(0x12, 0, 0)); l.Add(KeyIn(0x12, 0, 2)); // an Alt press lets this process set the foreground
+		l.Add(MouseIn(0, 0));
 		Send(l);
 		SetForegroundWindow(h);
 		BringWindowToTop(h);
@@ -228,6 +258,7 @@ public static class ImuxDesk {
 
 	public static void Click(int x, int y, bool right, bool dbl) {
 		SetCursorPos(x, y);
+		if (GetSystemMetrics(23) != 0) right = !right; // the buttons are swapped: what is sent is the mouse's own
 		uint down = right ? 0x0008u : 0x0002u, up = right ? 0x0010u : 0x0004u;
 		var l = new List<INPUT>();
 		for (int k = 0; k < (dbl ? 2 : 1); k++) { l.Add(MouseIn(down, 0)); l.Add(MouseIn(up, 0)); }
@@ -299,18 +330,48 @@ func encodedCommand(script string) string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
-// ps is Windows' desktop: one PowerShell process with the helper.
+// psBoot reads psLoop from its first line and runs it: a command line holds
+// 32,767 characters, and the script is nearly that long encoded.
+const psBoot = `Invoke-Expression ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadLine())))`
+
+// psWait is how long the helper has to answer.
+var psWait = 30 * time.Second
+
+// ps is Windows' desktop: a PowerShell process with the helper. One that
+// ended, or did not answer, is replaced at the next call.
 type ps struct {
+	bin    string
+	mu     sync.Mutex // held during a call
+	h      *psHelper  // nil: none runs
+	closed bool
+}
+
+// psHelper is one PowerShell process.
+type psHelper struct {
 	cmd    *exec.Cmd
 	in     io.WriteCloser
 	out    *bufio.Reader
 	cancel context.CancelFunc
-	mu     sync.Mutex
+	busy   chan psAnswer // the answer to come of a call nobody waits for any more
+}
+
+type psAnswer struct {
+	s     string
+	err   error
+	ended bool // no answer: the process is gone or out of step
 }
 
 func startPS(ctx context.Context, bin string) (*ps, error) {
+	h, err := startHelper(ctx, bin)
+	if err != nil {
+		return nil, err
+	}
+	return &ps{bin: bin, h: h}, nil
+}
+
+func startHelper(ctx context.Context, bin string) (*psHelper, error) {
 	pctx, cancel := context.WithCancel(context.Background())
-	c := exec.CommandContext(pctx, bin, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedCommand(psLoop))
+	c := exec.CommandContext(pctx, bin, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedCommand(psBoot))
 	in, err := c.StdinPipe()
 	if err != nil {
 		cancel()
@@ -325,11 +386,13 @@ func startPS(ctx context.Context, bin string) (*ps, error) {
 		cancel()
 		return nil, err
 	}
-	p := &ps{cmd: c, in: in, out: bufio.NewReaderSize(out, 1<<20), cancel: cancel}
+	h := &psHelper{cmd: c, in: in, out: bufio.NewReaderSize(out, 1<<20), cancel: cancel}
 	ready := make(chan error, 1)
 	go func() {
+		// A write that fails is told by the read: the process has ended.
+		_, _ = io.WriteString(in, base64.StdEncoding.EncodeToString([]byte(psLoop))+"\n")
 		for {
-			l, err := p.out.ReadString('\n')
+			l, err := h.out.ReadString('\n')
 			if err != nil {
 				ready <- errors.New("Windows PowerShell ended before it was ready")
 				return
@@ -341,66 +404,118 @@ func startPS(ctx context.Context, bin string) (*ps, error) {
 		}
 	}()
 	select {
-	case err := <-ready:
-		if err != nil {
-			_ = p.Close()
-			return nil, err
-		}
+	case err = <-ready:
 	case <-time.After(60 * time.Second):
-		_ = p.Close()
-		return nil, errors.New("Windows PowerShell did not start in time")
+		err = errors.New("Windows PowerShell did not start in time")
 	case <-ctx.Done():
-		_ = p.Close()
-		return nil, ctx.Err()
+		err = ctx.Err()
 	}
-	return p, nil
+	if err != nil {
+		h.end()
+		return nil, err
+	}
+	return h, nil
 }
 
-// call runs a PowerShell statement in the helper's process.
+func (h *psHelper) end() {
+	_ = h.in.Close()
+	h.cancel()
+	_ = h.cmd.Wait()
+}
+
+// answer reads the answer to one statement.
+func (h *psHelper) answer() psAnswer {
+	for {
+		l, err := h.out.ReadString('\n')
+		if err != nil {
+			return psAnswer{err: errors.New("Windows PowerShell ended"), ended: true}
+		}
+		kind, data, _ := strings.Cut(strings.TrimSpace(l), " ")
+		if kind != "OK" && kind != "ERR" {
+			continue
+		}
+		b, err := base64.StdEncoding.DecodeString(data)
+		switch {
+		case err != nil:
+			return psAnswer{err: err, ended: true}
+		case kind == "ERR":
+			return psAnswer{err: errors.New(string(b))}
+		}
+		return psAnswer{s: string(b)}
+	}
+}
+
+// stop ends the helper; the next call starts another.
+func (p *ps) stop() {
+	if p.h != nil {
+		p.h.end()
+		p.h = nil
+	}
+}
+
+// ready has a helper with nothing left to answer.
+func (p *ps) ready(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if p.closed {
+		return errors.New("the desktop was closed")
+	}
+	if p.h != nil && p.h.busy != nil {
+		select {
+		case a := <-p.h.busy:
+			p.h.busy = nil
+			if a.ended {
+				p.stop()
+			}
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(psWait):
+			p.stop()
+		}
+	}
+	if p.h == nil {
+		h, err := startHelper(ctx, p.bin)
+		if err != nil {
+			return err
+		}
+		p.h = h
+	}
+	return nil
+}
+
+// call runs a PowerShell statement in the helper's process. A call that is
+// cancelled (the user's Esc) leaves its answer for the next one to skip.
 func (p *ps) call(ctx context.Context, stmt string) (string, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if _, err := io.WriteString(p.in, base64.StdEncoding.EncodeToString([]byte(stmt))+"\n"); err != nil {
-		return "", err
-	}
-	type res struct {
-		s   string
-		err error
-	}
-	ch := make(chan res, 1)
-	go func() {
-		for {
-			l, err := p.out.ReadString('\n')
-			if err != nil {
-				ch <- res{"", errors.New("Windows PowerShell ended")}
-				return
-			}
-			l = strings.TrimSpace(l)
-			kind, data, _ := strings.Cut(l, " ")
-			if kind != "OK" && kind != "ERR" {
-				continue
-			}
-			b, derr := base64.StdEncoding.DecodeString(data)
-			if derr != nil {
-				ch <- res{"", derr}
-				return
-			}
-			if kind == "ERR" {
-				ch <- res{"", errors.New(string(b))}
-				return
-			}
-			ch <- res{string(b), nil}
-			return
+	line := base64.StdEncoding.EncodeToString([]byte(stmt)) + "\n"
+	for again := true; ; again = false {
+		if err := p.ready(ctx); err != nil {
+			return "", err
 		}
-	}()
+		_, err := io.WriteString(p.h.in, line)
+		if err == nil {
+			break
+		}
+		p.stop() // it had ended before it read the statement
+		if !again {
+			return "", err
+		}
+	}
+	h, ch := p.h, make(chan psAnswer, 1)
+	go func() { ch <- h.answer() }()
 	select {
-	case r := <-ch:
-		return r.s, r.err
+	case a := <-ch:
+		if a.ended {
+			p.stop()
+		}
+		return a.s, a.err
 	case <-ctx.Done():
-		_ = p.Close() // a reply that never came: the process cannot be trusted to be in step
+		h.busy = ch
 		return "", ctx.Err()
-	case <-time.After(30 * time.Second):
-		_ = p.Close()
+	case <-time.After(psWait):
+		p.stop()
 		return "", errors.New("Windows PowerShell did not answer")
 	}
 }
@@ -594,13 +709,10 @@ func (p *ps) Locked(ctx context.Context) (bool, error) {
 }
 
 func (p *ps) Close() error {
-	if p.in != nil {
-		_ = p.in.Close()
-	}
-	p.cancel()
-	if p.cmd != nil {
-		_ = p.cmd.Wait()
-	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.closed = true
+	p.stop()
 	return nil
 }
 

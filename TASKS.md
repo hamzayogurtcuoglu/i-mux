@@ -1047,18 +1047,18 @@ slow (about a second).
 
 "Look at the Commander's Windows code too, and fix what is wrong." D237.
 
-- [ ] **T211.1 A stopped step does not end the helper** · S · D237
+- [x] **T211.1 A stopped step does not end the helper** · S · D237
   - AC: after a call stopped in the middle the next one gets its own answer from the same helper; a
     helper that ended or hangs is replaced; the command line is short. With a stand-in for
     PowerShell on macOS and Linux, with the real one in CI on Windows.
-- [ ] **T211.2 Text goes to the window, not to its menu** · S · D237
+- [x] **T211.2 Text goes to the window, not to its menu** · S · D237
   - AC: a window brought to the front twice, then typed into, has the text, in CI on Windows.
-- [ ] **T211.3 Clicks land where the picture shows** · S · D237
+- [x] **T211.3 Clicks land where the picture shows** · S · D237
   - Swapped buttons; a window drawn at another scale than its monitor's.
   - AC: left and right are what they say with the buttons swapped, in CI on Windows; at 150 %, with a
     helper from before and after the change, clicks at two corners of a panel reach it, in a program
     that scales itself and one that does not (tried on both builds).
-- [ ] **T211.4 What is asked and refused goes by Windows' names** · XS · D237
+- [x] **T211.4 What is asked and refused goes by Windows' names** · XS · D237
   - AC: `devenv`, `studio64`, `mintty`, ConEmu and any console window are asked; Ctrl+Escape, Alt+Tab
     and Alt+Escape are refused.
 
