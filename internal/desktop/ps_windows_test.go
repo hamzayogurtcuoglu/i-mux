@@ -150,3 +150,44 @@ func TestDesktopHere(t *testing.T) {
 		}
 	}
 }
+
+// Windows' own Settings is told by its app's id, not by a title in the
+// user's language, minimized too (T213.1). It opens Settings: CI only.
+func TestSettingsHere(t *testing.T) {
+	if os.Getenv("CI") == "" {
+		t.Skip("opens Settings: CI only")
+	}
+	ctx, stop := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer stop()
+	p, err := startPS(ctx, "powershell.exe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if err := exec.Command("cmd.exe", "/c", "start", "ms-settings:").Run(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = exec.Command("taskkill.exe", "/f", "/im", "SystemSettings.exe").Run() }()
+	// settings waits for its window, on screen or away.
+	settings := func(away bool) Window {
+		var ws []Window
+		for limit := time.Now().Add(40 * time.Second); time.Now().Before(limit); time.Sleep(200 * time.Millisecond) {
+			if ws, err = p.Windows(ctx); err != nil {
+				t.Fatal(err)
+			}
+			for _, w := range ws {
+				if w.App == "ApplicationFrameHost (SystemSettings)" && w.Away == away {
+					return w
+				}
+			}
+		}
+		t.Fatalf("no window of Settings, away %v, in %+v", away, ws)
+		return Window{}
+	}
+	id, err := strconv.ParseUint(settings(false).ID, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, _ = windows.NewLazySystemDLL("user32.dll").NewProc("ShowWindow").Call(uintptr(id), 6) // minimize
+	settings(true)
+}

@@ -97,8 +97,34 @@ public static class ImuxDesk {
 	static string Flat(string s) { return s.Replace("\t", " ").Replace("\r", " ").Replace("\n", " "); }
 
 	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+	[StructLayout(LayoutKind.Sequential, Pack = 4)] struct PROPERTYKEY { public Guid fmt; public uint pid; }
+	[StructLayout(LayoutKind.Sequential)] struct PROPVARIANT { public ushort vt, r1, r2, r3; public IntPtr p, q; }
+	[ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+	interface IPropertyStore {
+		[PreserveSig] int GetCount(out uint n);
+		[PreserveSig] int GetAt(uint i, out PROPERTYKEY k);
+		[PreserveSig] int GetValue(ref PROPERTYKEY k, out PROPVARIANT v);
+	}
+	[DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, out IPropertyStore s);
+	[DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT v);
+	// AppID is the id of a window's app, "" when it says none: the same in
+	// every language, minimized too.
+	static string AppID(IntPtr h) {
+		var iid = typeof(IPropertyStore).GUID;
+		IPropertyStore s;
+		if (SHGetPropertyStoreForWindow(h, ref iid, out s) != 0 || s == null) return "";
+		try {
+			var k = new PROPERTYKEY { fmt = new Guid("9f4c2855-9f79-4b39-a8d0-e1d42de1d5f3"), pid = 5 };
+			PROPVARIANT v;
+			if (s.GetValue(ref k, out v) != 0) return "";
+			string id = v.vt == 31 ? Marshal.PtrToStringUni(v.p) : "";
+			PropVariantClear(ref v);
+			return id ?? "";
+		} finally { Marshal.ReleaseComObject(s); }
+	}
 	// App is the program of a window. A console's window goes by whatever runs
-	// in it (python, wsl), which would hide that it is a terminal.
+	// in it (python, wsl), which would hide that it is a terminal; Windows' own
+	// Settings by the host of the store's apps, with a title in the user's language.
 	static string App(IntPtr h) {
 		uint pid;
 		GetWindowThreadProcessId(h, out pid);
@@ -108,6 +134,7 @@ public static class ImuxDesk {
 		GetClassName(h, c, 64);
 		string a = app.ToLowerInvariant();
 		if (c.ToString() == "ConsoleWindowClass" && a != "cmd" && a != "powershell" && a != "pwsh" && a != "conhost") app += " (conhost)";
+		if (a == "applicationframehost" && AppID(h).StartsWith("windows.immersivecontrolpanel", StringComparison.OrdinalIgnoreCase)) app += " (SystemSettings)";
 		return app;
 	}
 

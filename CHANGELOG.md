@@ -6,6 +6,11 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The Commander on Windows and WSL always asks before it works in Windows' own Settings, whatever
+  language Windows is in, in Auto too. It knew the window by its English or Turkish title only.
+
 ## [0.126.5] - 2026-12-29
 
 ### Fixed

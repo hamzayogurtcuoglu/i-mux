@@ -361,6 +361,7 @@ func TestCommandWindows(t *testing.T) {
 		{App: "Task Manager"},
 		{App: "ApplicationFrameHost", Title: "Settings"},
 		{App: "ApplicationFrameHost", Title: "Ayarlar"},
+		{App: "ApplicationFrameHost (SystemSettings)", Title: "Einstellungen"}, // T213.1
 		{App: "gnome-control-center"},
 		{App: "Xcode"},
 		{Title: "Görev Yöneticisi"},
