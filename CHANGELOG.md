@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.126.6] - 2026-12-29
+
 ### Fixed
 
 - The Commander on Windows and WSL always asks before it works in Windows' own Settings, whatever
