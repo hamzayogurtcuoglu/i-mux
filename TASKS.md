@@ -1043,6 +1043,24 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M214: A faster Commander on the computer (added 2026-12-29, at the owner's request)
+
+"How could we speed this Commander up?" "Do all of it." D240.
+
+- [ ] **T214.1 No waits that nobody needs** · S · D240 (2, 3, 5)
+  - AC: in Auto, with the hands told, a step does not wait `Pause`, a message does; without them, or
+    with the terminal in front, every step does. A click takes no picture before it, and still does
+    nothing in a window that moved. The picture after a step waits for the window to rest: one that
+    reacts late is seen as it became, one that never rests ends the wait.
+- [ ] **T214.2 One helper on macOS** · M · D240 (4)
+  - AC: the desktop test in CI (typing, keys, clicks, which window is in front as apps come and go)
+    passes through it; a stopped call ends the typing; a helper that ended, hangs or lacks a
+    permission is replaced; its memory does not grow without end.
+- [ ] **T214.3 Several steps in one call** · M · D240 (1)
+  - AC: `do_steps` clicks, types and presses Enter in one call, in one window and in Everything; it
+    stops with a picture and the reason for each case of D240, and before a step that cannot be
+    undone; each step is asked as it is alone; e2e.
+
 ## M213: Windows' Settings in every language (added 2026-12-29, at the owner's request)
 
 - [x] **T213.1 Settings is known by its app's id** · XS · D239
