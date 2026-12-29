@@ -6,6 +6,26 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.126.5] - 2026-12-29
+
+### Fixed
+
+- The Commander on macOS:
+  - An emoji, é or — in its text came out as "a", and so did ğ and ş on a US keyboard layout, and all
+    Latin text on one without Latin letters. On such a layout a shortcut such as Cmd+S was Cmd+A.
+  - A text that starts with a dash was not typed, and a click on a screen left of the main one failed.
+  - When the app in front had no window left, what was typed, and Cmd+Q, went to that app and not to
+    the window you picked.
+  - Terminals, System Settings, password managers and the like are known by their file too, so also
+    when macOS shows their names in a language other than English or Turkish.
+  - Apple's Passwords app is closed to it, like the other password managers.
+  - A click without the Accessibility permission, or the whole screen's picture without Screen
+    Recording, says which permission is missing.
+
+### Changed
+
+- The Commander does not press Cmd+Space, Cmd+Tab, Cmd+Shift+Q (log out) or Ctrl+Cmd+Q (lock).
+
 ## [0.126.4] - 2026-12-29
 
 ### Fixed

@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -15,7 +16,7 @@ func TestParseKey(t *testing.T) {
 	for in, want := range map[string]string{
 		"Enter": "enter", "return": "enter", "ctrl+s": "ctrl+s", "Ctrl + L": "ctrl+l", "shift+tab": "shift+tab",
 		"cmd+shift+t": "cmd+shift+t", "alt+f4": "alt+f4", "pgdn": "pagedown", "command+c": "cmd+c", "F12": "f12", "ctrl+alt+t": "ctrl+alt+t",
-		"shift+escape": "shift+escape", "ctrl+tab": "ctrl+tab",
+		"shift+escape": "shift+escape", "ctrl+tab": "ctrl+tab", "ctrl+space": "ctrl+space", "cmd+q": "cmd+q",
 	} {
 		c, err := ParseKey(in)
 		if err != nil || c.String() != want {
@@ -27,6 +28,8 @@ func TestParseKey(t *testing.T) {
 		"ctrl+ctrl+s", "f13", "ctrl+é", "print", "capslock", "ctrl+s+x", "enter; rm -rf /",
 		// The Windows key by another name (T211.4).
 		"ctrl+esc", "ctrl+shift+escape", "cmd+escape", "alt+tab", "alt+shift+tab", "alt+escape",
+		// Spotlight, the app switcher, log out, lock the screen (T212.4).
+		"cmd+space", "cmd+alt+space", "cmd+tab", "cmd+shift+tab", "cmd+shift+q", "cmd+alt+shift+q", "ctrl+cmd+q",
 	} {
 		if c, err := ParseKey(bad); err == nil {
 			t.Errorf("ParseKey(%q) = %q, want refused", bad, c)
@@ -57,11 +60,11 @@ func TestSystemsKeys(t *testing.T) {
 	if got := x11Key(Combo{Key: "f5"}); got != "F5" {
 		t.Errorf("x11Key = %s", got)
 	}
-	s := macKeyScript(Combo{Mods: []string{"cmd", "shift"}, Key: "t"})
+	s := macKeyScript(Combo{Mods: []string{"cmd", "shift"}, Key: "t"}, false)
 	if !strings.Contains(s, "keystroke (item 1 of argv) using {command down, shift down}") {
 		t.Errorf("mac letter: %s", s)
 	}
-	if s := macKeyScript(Combo{Key: "enter"}); !strings.Contains(s, "key code ((item 1 of argv) as integer)") || strings.Contains(s, "using") {
+	if s := macKeyScript(Combo{Key: "enter"}, true); !strings.Contains(s, "key code ((item 1 of argv) as integer)") || strings.Contains(s, "using") {
 		t.Errorf("mac named: %s", s)
 	}
 }
@@ -112,6 +115,8 @@ func TestChoosable(t *testing.T) {
 		{ID: "5", App: "tool", Title: "tip", W: 20, H: 20},
 		{ID: "6", App: "", Title: "", W: 800, H: 600},
 		{ID: "7", App: "Finder", Title: "", W: 800, H: 600},
+		{ID: "9", App: "Parolalar", Prog: "Passwords", Title: "Parolalar", W: 800, H: 600},
+		{ID: "10", App: "Anahtar Zinciri Erişimi", Prog: "Keychain Access", Title: "login", W: 800, H: 600},
 	}
 	var ids []string
 	for _, w := range Choosable(ws, "1") {
@@ -131,6 +136,16 @@ func TestMacFront(t *testing.T) {
 	full := win("5", "Mail", 7, 0, 0, 1470, 923)
 	away := full
 	away.Away = true
+	// The active app has the keys, whatever lies on top (T212.2).
+	front := []macWindow{full, win("9", "term", 1, 0, 0, 800, 600), win("6", "", 1, 0, 0, 800, 40)}
+	for pid, want := range map[int]string{7: "5", 1: "9", 3: "", 0: "5"} {
+		if got, _ := macFront(front, pid); got != want {
+			t.Errorf("front with process %d active is %q, want %q", pid, got, want)
+		}
+	}
+	if got, _ := macFront([]macWindow{away, win("9", "term", 1, 0, 0, 800, 600)}, 7); got != "" {
+		t.Errorf("front with the active app's window away is %q", got)
+	}
 	for name, c := range map[string]struct {
 		ws   []macWindow
 		want string // "/5": or the app's window 5, if it has the keys
@@ -147,7 +162,7 @@ func TestMacFront(t *testing.T) {
 		"all away":          {[]macWindow{away}, ""},
 		"window under away": {[]macWindow{win("6", "", 7, 0, 0, 1470, 52), away}, "6"},
 	} {
-		got, under := macFront(c.ws)
+		got, under := macFront(c.ws, 0)
 		if under != nil {
 			got += "/" + under.ID
 		}
@@ -206,5 +221,13 @@ func TestComboCheck(t *testing.T) {
 		if c.check() == nil {
 			t.Errorf("%q passed", c)
 		}
+	}
+}
+
+// A value that starts with a dash is no option of osascript's (T212.1).
+func TestOsaArgs(t *testing.T) {
+	want := []string{"-l", "JavaScript", "-e", "x", "--", "- milk", "-30"}
+	if got := osaArgs("JavaScript", "x", "- milk", "-30"); !slices.Equal(got, want) {
+		t.Errorf("osaArgs = %q", got)
 	}
 }

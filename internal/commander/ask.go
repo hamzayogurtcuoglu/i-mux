@@ -209,7 +209,9 @@ var (
 var launchers = []string{"explorer", "searchhost", "searchapp", "searchui", "startmenuexperiencehost", "spotlight", "raycast", "alfred", "krunner", "plasmashell", "gnome-shell", "rofi", "ulauncher", "albert"}
 
 // starts reports whether w is a launcher's.
-func starts(w desktop.Window) bool { return slices.Contains(launchers, nameKey(w.App)) }
+func starts(w desktop.Window) bool {
+	return slices.Contains(launchers, nameKey(w.App)) || slices.Contains(launchers, nameKey(w.Prog))
+}
 
 // nameKey is a program's name to compare: without case, marks and ".exe".
 func nameKey(s string) string {
@@ -229,5 +231,5 @@ func Commands(w desktop.Window) bool {
 		return slices.Contains(commandNames, n) || slices.ContainsFunc(commandApps, func(p string) bool { return strings.Contains(n, p) })
 	}
 	// Windows runs its store apps, Settings too, in one host program.
-	return is(w.App) || (w.App == "" || strings.Contains(fold(w.App), "applicationframehost")) && is(w.Title)
+	return is(w.App) || is(w.Prog) || (w.App == "" || strings.Contains(fold(w.App), "applicationframehost")) && is(w.Title)
 }

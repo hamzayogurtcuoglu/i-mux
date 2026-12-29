@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,12 +26,17 @@ type mac struct{}
 var errMacPermission = errors.New("macOS refused: allow your terminal in System Settings → Privacy & Security → Screen Recording and Accessibility, then try again")
 
 func (m *mac) osa(ctx context.Context, lang, script string, args ...string) (string, error) {
-	a := []string{"-l", lang, "-e", script}
-	out, err := exec.CommandContext(ctx, "osascript", append(a, args...)...).CombinedOutput()
+	c := exec.CommandContext(ctx, "osascript", osaArgs(lang, script, args...)...)
+	var warned bytes.Buffer // apart: a warning is no part of the answer
+	c.Stderr = &warned
+	out, err := c.Output()
 	if err != nil {
-		msg := strings.TrimSpace(string(out))
-		if strings.Contains(msg, "not allowed") || strings.Contains(msg, "-1743") || strings.Contains(msg, "-25211") || strings.Contains(msg, "assistive") {
-			return "", errMacPermission
+		msg := strings.TrimSpace(warned.String())
+		// By their numbers too: the words are in the user's language.
+		for _, no := range []string{"not allowed", "assistive", "(-1743)", "(-25211)", "(1002)"} {
+			if strings.Contains(msg, no) {
+				return "", errMacPermission
+			}
 		}
 		if msg == "" {
 			msg = err.Error()
@@ -39,19 +46,39 @@ func (m *mac) osa(ctx context.Context, lang, script string, args ...string) (str
 	return strings.TrimSpace(string(out)), nil
 }
 
+// osaArgs are osascript's: after "--" a value that starts with a dash ("- milk",
+// a point left of the main screen) is no option.
+func osaArgs(lang, script string, args ...string) []string {
+	return append([]string{"-l", lang, "-e", script, "--"}, args...)
+}
+
+// macProgJS is a function: the file name of a process's program, which macOS
+// does not translate as it does the name it gives a window's owner.
+const macProgJS = `
+var progs = {};
+function prog(pid) {
+	if (!(pid in progs)) {
+		var a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(pid), u = a.isNil() ? a : a.bundleURL;
+		if (!a.isNil() && u.isNil()) u = a.executableURL;
+		progs[pid] = u.isNil() ? '' : (ObjC.unwrap(u.lastPathComponent) || '').replace(/\.app$/, '');
+	}
+	return progs[pid];
+}`
+
 // macWindowsJS lists the windows on screen, front to back, then the others
 // (D223): in the Dock, hidden, or on another Space. An app keeps hidden
 // helper windows too: one off the screen counts when it has a title, a
-// window's size and a regular app (one with a Dock icon).
+// window's size and a regular app (one with a Dock icon). active is the
+// process that takes the keys.
 const macWindowsJS = `ObjC.import('CoreGraphics');
-ObjC.import('AppKit');
+ObjC.import('AppKit');` + macProgJS + `
 function run(argv) {
 	function list(opt) { return ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(opt, 0))) || []; }
 	var out = [], seen = {}, regular = {};
 	function add(w, away) {
 		var b = w.kCGWindowBounds || {};
 		seen[w.kCGWindowNumber] = true;
-		out.push({id: String(w.kCGWindowNumber), app: w.kCGWindowOwnerName || '', title: w.kCGWindowName || '', pid: w.kCGWindowOwnerPID || 0, away: away,
+		out.push({id: String(w.kCGWindowNumber), app: w.kCGWindowOwnerName || '', prog: prog(w.kCGWindowOwnerPID || 0), title: w.kCGWindowName || '', pid: w.kCGWindowOwnerPID || 0, away: away,
 			x: Math.round(b.X || 0), y: Math.round(b.Y || 0), w: Math.round(b.Width || 0), h: Math.round(b.Height || 0)});
 	}
 	function isRegular(pid) {
@@ -68,7 +95,8 @@ function run(argv) {
 		if (!(b.Width >= 100 && b.Height >= 100) || !isRegular(w.kCGWindowOwnerPID)) return;
 		add(w, true);
 	});
-	return JSON.stringify(out);
+	var f = $.NSWorkspace.sharedWorkspace.frontmostApplication;
+	return JSON.stringify({active: f.isNil() ? 0 : Number(f.processIdentifier), windows: out});
 }`
 
 type macWindow struct {
@@ -76,23 +104,27 @@ type macWindow struct {
 	PID int `json:"pid"`
 }
 
-func (m *mac) list(ctx context.Context) ([]macWindow, error) {
+// list is the windows, and the process that takes the keys, 0 unknown.
+func (m *mac) list(ctx context.Context) (ws []macWindow, active int, err error) {
 	s, err := m.osa(ctx, "JavaScript", macWindowsJS)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	var ws []macWindow
-	if err := json.Unmarshal([]byte(s), &ws); err != nil {
-		return nil, err
+	var r struct {
+		Active  int
+		Windows []macWindow
 	}
-	for i := range ws {
-		ws[i].App, ws[i].Title = clean(ws[i].App), clean(ws[i].Title)
+	if err := json.Unmarshal([]byte(s), &r); err != nil {
+		return nil, 0, err
 	}
-	return ws, nil
+	for i, w := range r.Windows {
+		r.Windows[i].App, r.Windows[i].Title = clean(w.App), clean(w.Title)
+	}
+	return r.Windows, r.Active, nil
 }
 
 func (m *mac) Windows(ctx context.Context) ([]Window, error) {
-	ws, err := m.list(ctx)
+	ws, _, err := m.list(ctx)
 	out := make([]Window, 0, len(ws))
 	for _, w := range ws {
 		out = append(out, w.Window)
@@ -101,7 +133,7 @@ func (m *mac) Windows(ctx context.Context) ([]Window, error) {
 }
 
 func (m *mac) window(ctx context.Context, id string) (macWindow, error) {
-	ws, err := m.list(ctx)
+	ws, _, err := m.list(ctx)
 	if err != nil {
 		return macWindow{}, err
 	}
@@ -156,18 +188,21 @@ func (m *mac) capture(ctx context.Context, w Window, most int, args ...string) (
 // desktop) are left out. AppKit measures from the main screen's bottom.
 const macStackJS = `ObjC.import('CoreGraphics');
 ObjC.import('AppKit');
+ObjC.bindFunction('CGPreflightScreenCaptureAccess', ['bool', []]);` + macProgJS + `
 function run() {
+	// Else there are no titles, and a picture of the wallpaper only.
+	if (!$.CGPreflightScreenCaptureAccess()) throw new Error('not allowed to see the screen');
 	var ws = [], screens = [], all = $.NSScreen.screens;
 	(ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1 | 16, 0))) || []).forEach(function (w) {
 		var b = w.kCGWindowBounds || {};
 		if (w.kCGWindowLayer < 0 || w.kCGWindowOwnerName === 'Window Server' || !(w.kCGWindowAlpha > 0)) return;
-		ws.push({id: String(w.kCGWindowNumber), app: w.kCGWindowOwnerName || '', title: w.kCGWindowName || '', over: w.kCGWindowLayer > 0 || w.kCGWindowAlpha < 1,
+		ws.push({id: String(w.kCGWindowNumber), app: w.kCGWindowOwnerName || '', prog: prog(w.kCGWindowOwnerPID || 0), title: w.kCGWindowName || '', over: w.kCGWindowLayer > 0 || w.kCGWindowAlpha < 1,
 			x: Math.round(b.X || 0), y: Math.round(b.Y || 0), w: Math.round(b.Width || 0), h: Math.round(b.Height || 0)});
 	});
 	for (var i = 0, top = 0; i < all.count; i++) {
 		var f = all.objectAtIndex(i).frame;
 		if (i === 0) top = f.size.height;
-		screens.push({id: 'screen', x: f.origin.x, y: top - f.origin.y - f.size.height, w: f.size.width, h: f.size.height});
+		screens.push({id: 'screen', x: Math.round(f.origin.x), y: Math.round(top - f.origin.y - f.size.height), w: Math.round(f.size.width), h: Math.round(f.size.height)});
 	}
 	return JSON.stringify({windows: ws, screens: screens});
 }`
@@ -274,11 +309,11 @@ func (m *mac) Focus(ctx context.Context, id string) error {
 }
 
 func (m *mac) Front(ctx context.Context) (string, error) {
-	ws, err := m.list(ctx)
+	ws, active, err := m.list(ctx)
 	if err != nil {
 		return "", err
 	}
-	front, under := macFront(ws)
+	front, under := macFront(ws, active)
 	if under == nil {
 		return front, nil
 	}
@@ -311,13 +346,19 @@ func macKeyIn(answer string, w Window) bool {
 	return true
 }
 
-// macFront is the window in front, of a list front to back. A full-screen
+// macFront is the window in front, of a list front to back: the first of the
+// process active's, none when it shows none. An app stays active after its
+// last window closed, and the keys go to it, not to the window seen on top.
+// A full-screen
 // app's toolbar is a window of its own, without a title, along the top of
 // the app's window: the window under it is the one in front. Another small
 // one without a title may be a bubble (a word suggested while typing, D232),
 // which takes no keys, or a question, which does: under is then the app's
 // window it lies on, in front if that has the keys.
-func macFront(ws []macWindow) (front string, under *macWindow) {
+func macFront(ws []macWindow, active int) (front string, under *macWindow) {
+	if active != 0 {
+		ws = slices.DeleteFunc(slices.Clone(ws), func(w macWindow) bool { return w.PID != active || w.Away })
+	}
 	if len(ws) == 0 || ws[0].Away {
 		return "", nil
 	}
@@ -342,19 +383,27 @@ func macFront(ws []macWindow) (front string, under *macWindow) {
 	return f.ID, nil
 }
 
-const macClickJS = `ObjC.import('CoreGraphics');
-function run(argv) {
+// macPostJS is a function that fails when macOS would drop the events
+// posted, which it does without a word.
+const macPostJS = `ObjC.import('CoreGraphics');
+ObjC.bindFunction('CGPreflightPostEventAccess', ['bool', []]);
+function may() { if (!$.CGPreflightPostEventAccess()) throw new Error('not allowed to post events'); }
+function post(e) { $.CGEventPost(0, e); }
+`
+
+const macClickJS = macPostJS + `function run(argv) {
+	may();
 	var p = $.CGPointMake(parseFloat(argv[0]), parseFloat(argv[1]));
 	var right = argv[2] === '1', n = argv[3] === '1' ? 2 : 1;
 	var down = right ? 3 : 1, up = right ? 4 : 2, btn = right ? 1 : 0;
-	$.CGEventPost(0, $.CGEventCreateMouseEvent(null, 5, p, 0));
+	post($.CGEventCreateMouseEvent(null, 5, p, 0));
 	for (var k = 1; k <= n; k++) {
 		var d = $.CGEventCreateMouseEvent(null, down, p, btn);
 		$.CGEventSetIntegerValueField(d, 1, k);
-		$.CGEventPost(0, d);
+		post(d);
 		var u = $.CGEventCreateMouseEvent(null, up, p, btn);
 		$.CGEventSetIntegerValueField(u, 1, k);
-		$.CGEventPost(0, u);
+		post(u);
 	}
 	return '';
 }`
@@ -371,27 +420,34 @@ func (m *mac) Click(ctx context.Context, x, y int, right, double bool) error {
 	return err
 }
 
-const macTypeAS = `on run argv
-	tell application "System Events" to keystroke (item 1 of argv)
-end run`
-
-const macReturnAS = `tell application "System Events" to key code 36`
+// macTypeJS types argv's text, each character by itself and not by a key:
+// System Events' keystroke types an "a" for what the keyboard's layout does
+// not have (an emoji, “ ”, —).
+const macTypeJS = macPostJS + `ObjC.import('Foundation');
+ObjC.bindFunction('CGEventKeyboardSetUnicodeString', ['void', ['void *', 'unsigned long', 'void *']]);
+function key(code, s) {
+	[true, false].forEach(function (down) {
+		var e = $.CGEventCreateKeyboardEvent(null, code, down);
+		if (s) $.CGEventKeyboardSetUnicodeString(e, s.length, s.dataUsingEncoding($.NSUTF16LittleEndianStringEncoding).bytes);
+		post(e);
+	});
+}
+function run(argv) {
+	may();
+	var s = $(argv[0]);
+	for (var i = 0, n = 1; i < Number(s.length); n++) {
+		var r = s.rangeOfComposedCharacterSequenceAtIndex(i), c = s.substringWithRange(r);
+		if (ObjC.unwrap(c) === '\n') key(36); else key(0, c);
+		i = Number(r.location) + Number(r.length);
+		if (n % 10 === 0) delay(0.01); // the window reads them meanwhile
+	}
+	delay(0.05);
+	return '';
+}`
 
 func (m *mac) Type(ctx context.Context, text string) error {
-	for i, line := range strings.Split(strings.ReplaceAll(text, "\r", ""), "\n") {
-		if i > 0 {
-			if _, err := m.osa(ctx, "AppleScript", macReturnAS); err != nil {
-				return err
-			}
-		}
-		if line == "" {
-			continue
-		}
-		if _, err := m.osa(ctx, "AppleScript", macTypeAS, line); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err := m.osa(ctx, "JavaScript", macTypeJS, strings.ReplaceAll(text, "\r", ""))
+	return err
 }
 
 // macKeyCodes are macOS' key codes of the named keys.
@@ -401,15 +457,25 @@ var macKeyCodes = map[string]int{
 	"f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100, "f9": 101, "f10": 109, "f11": 103, "f12": 111,
 }
 
+// macLetterCodes are the key codes of a to z where a Latin keyboard has them.
+var macLetterCodes = [26]int{0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6}
+
+// macLatinJS is 1 when the keyboard's layout has Latin letters.
+const macLatinJS = `ObjC.import('Carbon');
+function run() {
+	var l = $.TISCopyCurrentKeyboardLayoutInputSource();
+	return ObjC.unwrap(ObjC.castRefToObject($.TISGetInputSourceProperty(l, $.kTISPropertyInputSourceIsASCIICapable))) ? '1' : '0';
+}`
+
 // macKeyScript is the AppleScript that presses c: its modifiers are words
-// from a fixed list, the key an argument.
-func macKeyScript(c Combo) string {
+// from a fixed list, the key an argument, a key code when code.
+func macKeyScript(c Combo, code bool) string {
 	var using []string
 	for _, m := range c.Mods {
 		using = append(using, map[string]string{"ctrl": "control down", "shift": "shift down", "alt": "option down", "cmd": "command down"}[m])
 	}
 	press := "keystroke (item 1 of argv)"
-	if _, ok := macKeyCodes[c.Key]; ok {
+	if code {
 		press = "key code ((item 1 of argv) as integer)"
 	}
 	if len(using) > 0 {
@@ -423,18 +489,26 @@ func (m *mac) Key(ctx context.Context, c Combo) error {
 		return err
 	}
 	arg := c.Key
-	if code, ok := macKeyCodes[c.Key]; ok {
-		arg = strconv.Itoa(code)
+	no, code := macKeyCodes[c.Key]
+	if !code && len(c.Key) == 1 && c.Key[0] >= 'a' && c.Key[0] <= 'z' {
+		// keystroke presses A for a letter the layout does not have (Russian):
+		// there macOS reads a shortcut by the Latin keyboard's place.
+		if latin, err := m.osa(ctx, "JavaScript", macLatinJS); err == nil && latin == "0" {
+			no, code = macLetterCodes[c.Key[0]-'a'], true
+		}
 	}
-	_, err := m.osa(ctx, "AppleScript", macKeyScript(c), arg)
+	if code {
+		arg = strconv.Itoa(no)
+	}
+	_, err := m.osa(ctx, "AppleScript", macKeyScript(c, code), arg)
 	return err
 }
 
-const macScrollJS = `ObjC.import('CoreGraphics');
-function run(argv) {
+const macScrollJS = macPostJS + `function run(argv) {
+	may();
 	var p = $.CGPointMake(parseFloat(argv[0]), parseFloat(argv[1]));
-	$.CGEventPost(0, $.CGEventCreateMouseEvent(null, 5, p, 0));
-	$.CGEventPost(0, $.CGEventCreateScrollWheelEvent2(null, 1, 1, -3 * parseInt(argv[2], 10), 0, 0));
+	post($.CGEventCreateMouseEvent(null, 5, p, 0));
+	post($.CGEventCreateScrollWheelEvent2(null, 1, 1, -3 * parseInt(argv[2], 10), 0, 0));
 	return '';
 }`
 

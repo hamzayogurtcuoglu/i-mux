@@ -355,6 +355,9 @@ func TestCommandWindows(t *testing.T) {
 		{App: "mintty"},
 		{App: "ConEmu64"},
 		{App: "python (conhost)"},
+		// A name macOS translates (T212.3).
+		{App: "Терминал", Prog: "Terminal"},
+		{App: "System\u00adeinstellungen", Prog: "System Settings"},
 		{App: "Task Manager"},
 		{App: "ApplicationFrameHost", Title: "Settings"},
 		{App: "ApplicationFrameHost", Title: "Ayarlar"},

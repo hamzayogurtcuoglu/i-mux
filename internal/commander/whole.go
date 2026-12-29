@@ -325,7 +325,7 @@ func (k *Worker) findApp(ctx context.Context, s *Step) error {
 		}
 		return fmt.Errorf("no program %q is installed here: ask the user, or look for a website instead", s.What)
 	}
-	if desktop.Private(desktop.Window{App: a.Name + " " + a.Alt}) {
+	if desktop.Private(desktop.Window{App: a.Name + " " + a.Alt, Prog: a.Name}) {
 		return errPrivate
 	}
 	if k.HomeApp != "" && (nameKey(a.Name) == nameKey(k.HomeApp) || nameKey(a.Alt) == nameKey(k.HomeApp)) {
@@ -368,7 +368,7 @@ func (k *Worker) windowOf(ctx context.Context, name string) (desktop.Window, boo
 	n := nameKey(name)
 	ws := desktop.Choosable(all, k.Home)
 	for _, is := range []func(w desktop.Window) bool{
-		func(w desktop.Window) bool { return nameKey(w.App) == n },
+		func(w desktop.Window) bool { return nameKey(w.App) == n || nameKey(w.Prog) == n },
 		func(w desktop.Window) bool {
 			t := nameKey(w.Title)
 			return strings.HasSuffix(t, " - "+n) || t == n && strings.Contains(nameKey(w.App), "applicationframehost")

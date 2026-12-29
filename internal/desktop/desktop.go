@@ -25,8 +25,11 @@ import (
 
 // Window is a window of the desktop.
 type Window struct {
-	ID    string `json:"id"`  // the system's id: an HWND, a CGWindowID, an X window
-	App   string `json:"app"` // its program
+	ID  string `json:"id"`  // the system's id: an HWND, a CGWindowID, an X window
+	App string `json:"app"` // its program
+	// Prog is the program's file on macOS, where App may be in the user's
+	// language: "Terminal" for "Терминал".
+	Prog  string `json:"prog,omitempty"`
 	Title string `json:"title"`
 	// Where it is on the screen, in the units the system's input takes
 	// (pixels; points on macOS).
@@ -165,7 +168,10 @@ func Open(ctx context.Context) (Desktop, error) {
 
 // Private reports a window not to offer: a password manager's.
 func Private(w Window) bool {
-	s := strings.ToLower(w.App + " " + w.Title)
+	if strings.EqualFold(w.App, "passwords") || w.Prog == "Passwords" { // Apple's
+		return true
+	}
+	s := strings.ToLower(w.App + " " + w.Prog + " " + w.Title)
 	for _, p := range []string{"1password", "bitwarden", "keepass", "keychain access", "lastpass", "dashlane", "enpass", "nordpass", "proton pass"} {
 		if strings.Contains(s, p) {
 			return true
