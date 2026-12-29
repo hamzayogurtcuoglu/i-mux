@@ -162,6 +162,22 @@ func (fr *fakeRelay) kick(room string) {
 	}
 }
 
+// joined waits for the room's computer: it says "connected" at the relay's
+// answer, a moment before the relay has the room.
+func (fr *fakeRelay) joined(room string) {
+	fr.t.Helper()
+	for i := 0; i < 300; i++ {
+		fr.mu.Lock()
+		cc := fr.rooms[room]
+		fr.mu.Unlock()
+		if cc != nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	fr.t.Fatal("the computer did not join its room")
+}
+
 func (fr *fakeRelay) count() int {
 	fr.mu.Lock()
 	defer fr.mu.Unlock()
@@ -380,6 +396,7 @@ func TestRunRelay(t *testing.T) {
 	go func() { RunRelay(ctx, st, h, "v9.9.9", nil); close(done) }()
 	defer func() { cancel(); close(s.Done); <-done }()
 	waitState(t, st, "connected")
+	fr.joined(r.Room)
 	fr.mu.Lock()
 	ua := fr.agents[0]
 	fr.mu.Unlock()
@@ -456,6 +473,7 @@ func TestRunRelay(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	waitState(t, st, "connected")
+	fr.joined(r.Room)
 	if resp, err := http.Get(base + "/"); err != nil || resp.StatusCode != http.StatusGone {
 		t.Errorf("after coming back: %v %v", resp, err)
 	} else {
@@ -479,6 +497,7 @@ func TestRunRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitState(t, st, "connected")
+	fr.joined(r.Room)
 
 	// No relay any more: the connection ends.
 	if err := st.ClearRelay(); err != nil {
@@ -515,6 +534,7 @@ func TestRelayRoomKey(t *testing.T) {
 	go func() { RunRelay(ctx, st, s.Handler(), "v9.9.9", nil); close(done) }()
 	defer func() { cancel(); close(s.Done); <-done }()
 	waitState(t, st, "connected")
+	fr.joined(st.Relay().Room)
 	r := st.Relay()
 	if r.Room != old.Room || !validRoomKey(r.RoomKey) {
 		t.Fatalf("the old room's key: %+v", r)
@@ -549,4 +569,5 @@ func TestRelayRoomKey(t *testing.T) {
 		t.Errorf("set up again, the same room: %+v", r2)
 	}
 	waitState(t, st, "connected")
+	fr.joined(st.Relay().Room)
 }
