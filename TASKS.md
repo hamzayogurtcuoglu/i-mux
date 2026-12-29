@@ -1043,6 +1043,12 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M213: Windows' Settings in every language (added 2026-12-29, at the owner's request)
+
+- [ ] **T213.1 Settings is known by its app's id** · XS · D239
+  - AC: a Settings window titled "Einstellungen" is always asked about; in CI on Windows the window of
+    Settings is told as `SystemSettings`, on screen and minimized.
+
 ## M212: The Commander's macOS code (added 2026-12-29, at the owner's request)
 
 "Look at the Commander's Mac code too, and fix what is wrong." D238.
