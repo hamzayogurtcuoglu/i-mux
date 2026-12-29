@@ -89,13 +89,13 @@ func TestPSReplaced(t *testing.T) {
 		t.Fatal("no error from a helper that ended")
 	}
 	says(t, p, "again")
-	old := psWait
-	psWait = 200 * time.Millisecond
-	t.Cleanup(func() { psWait = old })
+	old := helperWait
+	helperWait = 200 * time.Millisecond
+	t.Cleanup(func() { helperWait = old })
 	if _, err := p.call(context.Background(), "hang"); err == nil || !strings.Contains(err.Error(), "did not answer") {
 		t.Fatalf("a helper that hangs: %v", err)
 	}
-	psWait = old
+	helperWait = old
 	says(t, p, "once more")
 	// Ended between two calls: the statement goes to the next helper.
 	_ = p.h.cmd.Process.Kill()

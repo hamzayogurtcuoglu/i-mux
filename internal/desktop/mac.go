@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"os/exec"
@@ -19,8 +20,96 @@ import (
 // mac is macOS' desktop: CoreGraphics from JXA, System Events, and
 // screencapture. The terminal needs Screen Recording (pictures, titles)
 // and Accessibility (input) permission. Every value goes to osascript as an
-// argument, never into a script's text.
-type mac struct{}
+// argument, or to the helper as data, never into a script's text.
+type mac struct{ helper }
+
+// newMac is macOS' desktop, whose helper starts with the first call: an
+// osascript that stays open (D240). A program started for each question took
+// 65 to 120 ms of its own. JXA frees nothing while it runs, so it is
+// replaced now and then.
+func newMac() *mac {
+	return &mac{helper{
+		name: "macOS' osascript", ends: true, most: 400,
+		cmd: func(ctx context.Context) *exec.Cmd {
+			return exec.CommandContext(ctx, "osascript", osaArgs("JavaScript", macLoop())...)
+		},
+	}}
+}
+
+// macScripts are what the helper does, by name: each a script with a
+// function run, as osascript has it.
+var macScripts = map[string]string{
+	"windows": macWindowsJS, "stack": macStackJS, "apps": macAppsJS, "focus": macFocusJS, "key": macKeyJS,
+	"click": macClickJS, "type": macTypeJS, "scroll": macScrollJS, "idle": macIdleJS, "locked": macLockedJS,
+}
+
+// macLoop is the helper's script. Each call runs its script anew, so that
+// nothing is remembered of the last one, but for what the scripts import:
+// that takes 4 MB each time. Before a call the run loop turns, by which
+// AppKit hears that another app came to the front.
+func macLoop() string {
+	var does strings.Builder
+	head := []string{"ObjC.import('Foundation');"}
+	for _, n := range slices.Sorted(maps.Keys(macScripts)) {
+		does.WriteString(n + ": function () {\n")
+		for l := range strings.Lines(macScripts[n]) {
+			if l = strings.TrimRight(l, "\n"); strings.HasPrefix(l, "ObjC.import(") || strings.HasPrefix(l, "ObjC.bindFunction(") {
+				if !slices.Contains(head, l) {
+					head = append(head, l)
+				}
+				continue
+			}
+			does.WriteString(l + "\n")
+		}
+		does.WriteString("return run;\n},\n")
+	}
+	return strings.Join(head, "\n") + "\nvar does = {\n" + does.String() + macLoopJS
+}
+
+const macLoopJS = `};
+var input = $.NSFileHandle.fileHandleWithStandardInput, output = $.NSFileHandle.fileHandleWithStandardOutput;
+function say(s) { output.writeData($(s + '\n').dataUsingEncoding($.NSUTF8StringEncoding)); }
+function b64(s) { return ObjC.unwrap($(String(s)).dataUsingEncoding($.NSUTF8StringEncoding).base64EncodedStringWithOptions(0)); }
+function text(d) { return ObjC.unwrap($.NSString.alloc.initWithDataEncoding(d, $.NSUTF8StringEncoding)); }
+function loop() {
+	var got = '';
+	say('READY');
+	while (true) {
+		var at;
+		while ((at = got.indexOf('\n')) < 0) {
+			var d = input.availableData;
+			if (Number(d.length) === 0) return;
+			got += text(d);
+		}
+		var line = got.slice(0, at), told;
+		got = got.slice(at + 1);
+		try {
+			var call = JSON.parse(text($.NSData.alloc.initWithBase64EncodedStringOptions(line, 0)));
+			$.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0));
+			told = 'OK ' + b64(does[call[0]]()(call.slice(1)));
+		} catch (e) {
+			told = 'ERR ' + b64(e.message + (e.errorNumber ? ' (' + e.errorNumber + ')' : ''));
+		}
+		say(told);
+	}
+}
+loop();`
+
+// ask has the helper run one of macScripts.
+func (m *mac) ask(ctx context.Context, name string, args ...string) (string, error) {
+	b, err := json.Marshal(append([]string{name}, args...))
+	if err != nil {
+		return "", err
+	}
+	s, err := m.call(ctx, string(b))
+	if err != nil {
+		if err = macError(err.Error(), err); errors.Is(err, errMacPermission) {
+			m.again() // macOS tells a program once whether it may
+		}
+		return "", err
+	}
+	return strings.TrimSpace(s), nil
+}
 
 // errMacPermission says what macOS asks first.
 var errMacPermission = errors.New("macOS refused: allow your terminal in System Settings → Privacy & Security → Screen Recording and Accessibility, then try again")
@@ -31,19 +120,23 @@ func (m *mac) osa(ctx context.Context, lang, script string, args ...string) (str
 	c.Stderr = &warned
 	out, err := c.Output()
 	if err != nil {
-		msg := strings.TrimSpace(warned.String())
-		// By their numbers too: the words are in the user's language.
-		for _, no := range []string{"not allowed", "assistive", "(-1743)", "(-25211)", "(1002)"} {
-			if strings.Contains(msg, no) {
-				return "", errMacPermission
-			}
-		}
-		if msg == "" {
-			msg = err.Error()
-		}
-		return "", errors.New(msg)
+		return "", macError(strings.TrimSpace(warned.String()), err)
 	}
 	return strings.TrimSpace(string(out)), nil
+}
+
+// macError is what a script said went wrong, or else err.
+func macError(msg string, err error) error {
+	// By their numbers too: the words are in the user's language.
+	for _, no := range []string{"not allowed", "assistive", "(-1743)", "(-25211)", "(1002)"} {
+		if strings.Contains(msg, no) {
+			return errMacPermission
+		}
+	}
+	if msg == "" || msg == err.Error() {
+		return err
+	}
+	return errors.New(msg)
 }
 
 // osaArgs are osascript's: after "--" a value that starts with a dash ("- milk",
@@ -106,7 +199,7 @@ type macWindow struct {
 
 // list is the windows, and the process that takes the keys, 0 unknown.
 func (m *mac) list(ctx context.Context) (ws []macWindow, active int, err error) {
-	s, err := m.osa(ctx, "JavaScript", macWindowsJS)
+	s, err := m.ask(ctx, "windows")
 	if err != nil {
 		return nil, 0, err
 	}
@@ -145,6 +238,11 @@ func (m *mac) window(ctx context.Context, id string) (macWindow, error) {
 	return macWindow{}, errors.New("the window is not there any more")
 }
 
+func (m *mac) Place(ctx context.Context, id string) (Window, error) {
+	w, err := m.window(ctx, id)
+	return w.Window, err
+}
+
 func (m *mac) Shot(ctx context.Context, id string) (Shot, error) {
 	if err := checkID(id); err != nil {
 		return Shot{}, err
@@ -163,8 +261,9 @@ func (m *mac) capture(ctx context.Context, w Window, most int, args ...string) (
 		return Shot{}, err
 	}
 	defer os.RemoveAll(dir)
-	f := filepath.Join(dir, "w.png")
-	if out, err := exec.CommandContext(ctx, "screencapture", append(append([]string{"-x", "-t", "png"}, args...), f)...).CombinedOutput(); err != nil {
+	// Through TIFF: screencapture takes 150 ms longer to write a PNG.
+	raw, f := filepath.Join(dir, "w.tiff"), filepath.Join(dir, "w.png")
+	if out, err := exec.CommandContext(ctx, "screencapture", append(append([]string{"-x", "-t", "tiff"}, args...), raw)...).CombinedOutput(); err != nil {
 		if len(out) == 0 {
 			return Shot{}, errMacPermission
 		}
@@ -172,8 +271,8 @@ func (m *mac) capture(ctx context.Context, w Window, most int, args ...string) (
 	}
 	// A Retina picture has two pixels a point: back to points, at most
 	// most.
-	if tw := min(w.W, most); tw > 0 {
-		_ = exec.CommandContext(ctx, "sips", "--resampleWidth", strconv.Itoa(tw), f).Run()
+	if out, err := exec.CommandContext(ctx, "sips", "-s", "format", "png", "--resampleWidth", strconv.Itoa(max(min(w.W, most), 1)), raw, "--out", f).CombinedOutput(); err != nil {
+		return Shot{}, fmt.Errorf("the picture: %w %s", err, clean(string(out)))
 	}
 	b, err := os.ReadFile(f)
 	if err != nil {
@@ -185,30 +284,41 @@ func (m *mac) capture(ctx context.Context, w Window, most int, args ...string) (
 // macStackJS lists what is drawn on the screen, front to back, and the
 // screens, the main one first. What the window server draws itself (the menu
 // bar's back, the pointer) and what is under the ordinary windows (the
-// desktop) are left out. AppKit measures from the main screen's bottom.
+// desktop) are left out. Not AppKit's list of screens: a program that stays
+// open is not told there of one plugged in.
 const macStackJS = `ObjC.import('CoreGraphics');
 ObjC.import('AppKit');
-ObjC.bindFunction('CGPreflightScreenCaptureAccess', ['bool', []]);` + macProgJS + `
+ObjC.bindFunction('CGPreflightScreenCaptureAccess', ['bool', []]);
+ObjC.bindFunction('CGGetActiveDisplayList', ['int', ['unsigned int', 'void *', 'void *']]);` + macProgJS + `
+function ints(data) {
+	var out = [], bits = 0, n = 0;
+	ObjC.unwrap(data.base64EncodedStringWithOptions(0)).replace(/=/g, '').split('').forEach(function (c) {
+		bits = (bits << 6 | 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.indexOf(c)) & 0xffff;
+		if ((n += 6) >= 8) out.push(bits >> (n -= 8) & 255);
+	});
+	return out.map(function (b, i) { return i % 4 ? 0 : (b | out[i + 1] << 8 | out[i + 2] << 16 | out[i + 3] << 24) >>> 0; })
+		.filter(function (b, i) { return i % 4 === 0; });
+}
 function run() {
 	// Else there are no titles, and a picture of the wallpaper only.
 	if (!$.CGPreflightScreenCaptureAccess()) throw new Error('not allowed to see the screen');
-	var ws = [], screens = [], all = $.NSScreen.screens;
+	var ws = [], ids = $.NSMutableData.dataWithLength(4 * 32), count = $.NSMutableData.dataWithLength(4);
 	(ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1 | 16, 0))) || []).forEach(function (w) {
 		var b = w.kCGWindowBounds || {};
 		if (w.kCGWindowLayer < 0 || w.kCGWindowOwnerName === 'Window Server' || !(w.kCGWindowAlpha > 0)) return;
 		ws.push({id: String(w.kCGWindowNumber), app: w.kCGWindowOwnerName || '', prog: prog(w.kCGWindowOwnerPID || 0), title: w.kCGWindowName || '', over: w.kCGWindowLayer > 0 || w.kCGWindowAlpha < 1,
 			x: Math.round(b.X || 0), y: Math.round(b.Y || 0), w: Math.round(b.Width || 0), h: Math.round(b.Height || 0)});
 	});
-	for (var i = 0, top = 0; i < all.count; i++) {
-		var f = all.objectAtIndex(i).frame;
-		if (i === 0) top = f.size.height;
-		screens.push({id: 'screen', x: Math.round(f.origin.x), y: Math.round(top - f.origin.y - f.size.height), w: Math.round(f.size.width), h: Math.round(f.size.height)});
-	}
+	if ($.CGGetActiveDisplayList(32, ids.mutableBytes, count.mutableBytes) !== 0) throw new Error('the screens are not told');
+	var screens = ints(ids).slice(0, ints(count)[0]).map(function (id) {
+		var b = $.CGDisplayBounds(id);
+		return {id: 'screen', x: Math.round(b.origin.x), y: Math.round(b.origin.y), w: Math.round(b.size.width), h: Math.round(b.size.height)};
+	});
 	return JSON.stringify({windows: ws, screens: screens});
 }`
 
 func (m *mac) Stack(ctx context.Context) ([]Window, Window, error) {
-	s, err := m.osa(ctx, "JavaScript", macStackJS)
+	s, err := m.ask(ctx, "stack")
 	if err != nil {
 		return nil, Window{}, err
 	}
@@ -248,7 +358,7 @@ func (m *mac) Apps(ctx context.Context) ([]App, error) {
 	if h, err := os.UserHomeDir(); err == nil {
 		dirs = append(dirs, filepath.Join(h, "Applications"))
 	}
-	s, err := m.osa(ctx, "JavaScript", macAppsJS, dirs...)
+	s, err := m.ask(ctx, "apps", dirs...)
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +413,7 @@ func (m *mac) Focus(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	_, err = m.osa(ctx, "JavaScript", macFocusJS, strconv.Itoa(w.PID), w.Title,
+	_, err = m.ask(ctx, "focus", strconv.Itoa(w.PID), w.Title,
 		strconv.Itoa(w.X), strconv.Itoa(w.Y), strconv.Itoa(w.W), strconv.Itoa(w.H))
 	return err
 }
@@ -317,7 +427,7 @@ func (m *mac) Front(ctx context.Context) (string, error) {
 	if under == nil {
 		return front, nil
 	}
-	b, err := m.osa(ctx, "JavaScript", macKeyJS, strconv.Itoa(under.PID))
+	b, err := m.ask(ctx, "key", strconv.Itoa(under.PID))
 	if err == nil && macKeyIn(b, under.Window) {
 		return under.ID, nil
 	}
@@ -416,7 +526,7 @@ func flag(b bool) string {
 }
 
 func (m *mac) Click(ctx context.Context, x, y int, right, double bool) error {
-	_, err := m.osa(ctx, "JavaScript", macClickJS, strconv.Itoa(x), strconv.Itoa(y), flag(right), flag(double))
+	_, err := m.ask(ctx, "click", strconv.Itoa(x), strconv.Itoa(y), flag(right), flag(double))
 	return err
 }
 
@@ -446,7 +556,7 @@ function run(argv) {
 }`
 
 func (m *mac) Type(ctx context.Context, text string) error {
-	_, err := m.osa(ctx, "JavaScript", macTypeJS, strings.ReplaceAll(text, "\r", ""))
+	_, err := m.ask(ctx, "type", strings.ReplaceAll(text, "\r", ""))
 	return err
 }
 
@@ -513,7 +623,7 @@ const macScrollJS = macPostJS + `function run(argv) {
 }`
 
 func (m *mac) Scroll(ctx context.Context, x, y, n int) error {
-	_, err := m.osa(ctx, "JavaScript", macScrollJS, strconv.Itoa(x), strconv.Itoa(y), strconv.Itoa(n))
+	_, err := m.ask(ctx, "scroll", strconv.Itoa(x), strconv.Itoa(y), strconv.Itoa(n))
 	return err
 }
 
@@ -523,7 +633,7 @@ const macIdleJS = `ObjC.import('CoreGraphics');
 function run() { return String($.CGEventSourceSecondsSinceLastEventType(1, 0xFFFFFFFF)); }`
 
 func (m *mac) Idle(ctx context.Context) (time.Duration, error) {
-	s, err := m.osa(ctx, "JavaScript", macIdleJS)
+	s, err := m.ask(ctx, "idle")
 	if err != nil {
 		return 0, err
 	}
@@ -539,8 +649,6 @@ function run() {
 }`
 
 func (m *mac) Locked(ctx context.Context) (bool, error) {
-	s, err := m.osa(ctx, "JavaScript", macLockedJS)
+	s, err := m.ask(ctx, "locked")
 	return s == "1", err
 }
-
-func (m *mac) Close() error { return nil }

@@ -1,18 +1,15 @@
 package desktop
 
 import (
-	"bufio"
 	"context"
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"io"
 	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf16"
 )
@@ -361,190 +358,17 @@ func encodedCommand(script string) string {
 // 32,767 characters, and the script is nearly that long encoded.
 const psBoot = `Invoke-Expression ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadLine())))`
 
-// psWait is how long the helper has to answer.
-var psWait = 30 * time.Second
-
-// ps is Windows' desktop: a PowerShell process with the helper. One that
-// ended, or did not answer, is replaced at the next call.
-type ps struct {
-	bin    string
-	mu     sync.Mutex // held during a call
-	h      *psHelper  // nil: none runs
-	closed bool
-}
-
-// psHelper is one PowerShell process.
-type psHelper struct {
-	cmd    *exec.Cmd
-	in     io.WriteCloser
-	out    *bufio.Reader
-	cancel context.CancelFunc
-	busy   chan psAnswer // the answer to come of a call nobody waits for any more
-}
-
-type psAnswer struct {
-	s     string
-	err   error
-	ended bool // no answer: the process is gone or out of step
-}
+// ps is Windows' desktop: a PowerShell process with the helper.
+type ps struct{ helper }
 
 func startPS(ctx context.Context, bin string) (*ps, error) {
-	h, err := startHelper(ctx, bin)
-	if err != nil {
-		return nil, err
-	}
-	return &ps{bin: bin, h: h}, nil
-}
-
-func startHelper(ctx context.Context, bin string) (*psHelper, error) {
-	pctx, cancel := context.WithCancel(context.Background())
-	c := exec.CommandContext(pctx, bin, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedCommand(psBoot))
-	in, err := c.StdinPipe()
-	if err != nil {
-		cancel()
-		return nil, err
-	}
-	out, err := c.StdoutPipe()
-	if err != nil {
-		cancel()
-		return nil, err
-	}
-	if err := c.Start(); err != nil {
-		cancel()
-		return nil, err
-	}
-	h := &psHelper{cmd: c, in: in, out: bufio.NewReaderSize(out, 1<<20), cancel: cancel}
-	ready := make(chan error, 1)
-	go func() {
-		// A write that fails is told by the read: the process has ended.
-		_, _ = io.WriteString(in, base64.StdEncoding.EncodeToString([]byte(psLoop))+"\n")
-		for {
-			l, err := h.out.ReadString('\n')
-			if err != nil {
-				ready <- errors.New("Windows PowerShell ended before it was ready")
-				return
-			}
-			if strings.TrimSpace(l) == "READY" {
-				ready <- nil
-				return
-			}
-		}
-	}()
-	select {
-	case err = <-ready:
-	case <-time.After(60 * time.Second):
-		err = errors.New("Windows PowerShell did not start in time")
-	case <-ctx.Done():
-		err = ctx.Err()
-	}
-	if err != nil {
-		h.end()
-		return nil, err
-	}
-	return h, nil
-}
-
-func (h *psHelper) end() {
-	_ = h.in.Close()
-	h.cancel()
-	_ = h.cmd.Wait()
-}
-
-// answer reads the answer to one statement.
-func (h *psHelper) answer() psAnswer {
-	for {
-		l, err := h.out.ReadString('\n')
-		if err != nil {
-			return psAnswer{err: errors.New("Windows PowerShell ended"), ended: true}
-		}
-		kind, data, _ := strings.Cut(strings.TrimSpace(l), " ")
-		if kind != "OK" && kind != "ERR" {
-			continue
-		}
-		b, err := base64.StdEncoding.DecodeString(data)
-		switch {
-		case err != nil:
-			return psAnswer{err: err, ended: true}
-		case kind == "ERR":
-			return psAnswer{err: errors.New(string(b))}
-		}
-		return psAnswer{s: string(b)}
-	}
-}
-
-// stop ends the helper; the next call starts another.
-func (p *ps) stop() {
-	if p.h != nil {
-		p.h.end()
-		p.h = nil
-	}
-}
-
-// ready has a helper with nothing left to answer.
-func (p *ps) ready(ctx context.Context) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if p.closed {
-		return errors.New("the desktop was closed")
-	}
-	if p.h != nil && p.h.busy != nil {
-		select {
-		case a := <-p.h.busy:
-			p.h.busy = nil
-			if a.ended {
-				p.stop()
-			}
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(psWait):
-			p.stop()
-		}
-	}
-	if p.h == nil {
-		h, err := startHelper(ctx, p.bin)
-		if err != nil {
-			return err
-		}
-		p.h = h
-	}
-	return nil
-}
-
-// call runs a PowerShell statement in the helper's process. A call that is
-// cancelled (the user's Esc) leaves its answer for the next one to skip.
-func (p *ps) call(ctx context.Context, stmt string) (string, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	line := base64.StdEncoding.EncodeToString([]byte(stmt)) + "\n"
-	for again := true; ; again = false {
-		if err := p.ready(ctx); err != nil {
-			return "", err
-		}
-		_, err := io.WriteString(p.h.in, line)
-		if err == nil {
-			break
-		}
-		p.stop() // it had ended before it read the statement
-		if !again {
-			return "", err
-		}
-	}
-	h, ch := p.h, make(chan psAnswer, 1)
-	go func() { ch <- h.answer() }()
-	select {
-	case a := <-ch:
-		if a.ended {
-			p.stop()
-		}
-		return a.s, a.err
-	case <-ctx.Done():
-		h.busy = ch
-		return "", ctx.Err()
-	case <-time.After(psWait):
-		p.stop()
-		return "", errors.New("Windows PowerShell did not answer")
-	}
+	p := &ps{helper{
+		name: "Windows PowerShell", boot: base64.StdEncoding.EncodeToString([]byte(psLoop)),
+		cmd: func(ctx context.Context) *exec.Cmd {
+			return exec.CommandContext(ctx, bin, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedCommand(psBoot))
+		},
+	}}
+	return p, p.start(ctx)
 }
 
 var idRe = regexp.MustCompile(`^[0-9]{1,20}$`)
@@ -652,6 +476,14 @@ func parseStack(s string) ([]Window, Window, error) {
 	return ws, scr, nil
 }
 
+func (p *ps) Place(ctx context.Context, id string) (Window, error) {
+	ws, err := p.Windows(ctx)
+	if err != nil {
+		return Window{}, err
+	}
+	return find(ws, id)
+}
+
 func (p *ps) ShotScreen(ctx context.Context, w Window) (Shot, error) {
 	s, err := p.call(ctx, fmt.Sprintf("[ImuxDesk]::ShotScreen(%d, %d, %d, %d, %d)", w.X, w.Y, w.W, w.H, MaxScreen))
 	if err != nil {
@@ -733,14 +565,6 @@ func (p *ps) Idle(ctx context.Context) (time.Duration, error) {
 func (p *ps) Locked(ctx context.Context) (bool, error) {
 	s, err := p.call(ctx, "[ImuxDesk]::Locked()")
 	return strings.TrimSpace(s) == "1", err
-}
-
-func (p *ps) Close() error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.closed = true
-	p.stop()
-	return nil
 }
 
 // virtualKey is Windows' virtual-key code of a key, and whether it is an

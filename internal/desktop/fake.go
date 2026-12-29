@@ -20,11 +20,14 @@ import (
 // Fake is a desktop in a folder, for the tests (IMUX_DESKTOP_FAKE): its
 // windows are windows.json, the one in front the file front (else the
 // first), a picture is a plain image of the window's size, and every
-// action is a line of actions.log. A window that is away has no picture
+// action is a line of actions.log. What is typed blackens a picture's last
+// rows, unless there is a file blind. A window that is away has no picture
 // until it is in front.
 type Fake struct {
 	Dir string
 	mu  sync.Mutex
+
+	typed int // characters
 }
 
 func (f *Fake) log(format string, a ...any) error {
@@ -48,7 +51,8 @@ func (f *Fake) Windows(context.Context) ([]Window, error) {
 	return ws, json.Unmarshal(b, &ws)
 }
 
-func (f *Fake) window(ctx context.Context, id string) (Window, error) {
+// Place is the window in windows.json.
+func (f *Fake) Place(ctx context.Context, id string) (Window, error) {
 	ws, err := f.Windows(ctx)
 	if err != nil {
 		return Window{}, err
@@ -57,7 +61,7 @@ func (f *Fake) window(ctx context.Context, id string) (Window, error) {
 }
 
 func (f *Fake) Shot(ctx context.Context, id string) (Shot, error) {
-	w, err := f.window(ctx, id)
+	w, err := f.Place(ctx, id)
 	if err != nil {
 		return Shot{}, err
 	}
@@ -82,6 +86,7 @@ func (f *Fake) Shot(ctx context.Context, id string) (Shot, error) {
 			}
 		}
 	}
+	f.ink(img)
 	var b bytes.Buffer
 	if err := png.Encode(&b, img); err != nil {
 		return Shot{}, err
@@ -119,6 +124,7 @@ func (f *Fake) ShotScreen(_ context.Context, screen Window) (Shot, error) {
 	for i := range img.Pix {
 		img.Pix[i] = 200
 	}
+	f.ink(img)
 	var b bytes.Buffer
 	if err := png.Encode(&b, img); err != nil {
 		return Shot{}, err
@@ -186,7 +192,24 @@ func (f *Fake) Click(_ context.Context, x, y int, right, double bool) error {
 	return f.log("click %d %d right=%v double=%v", x, y, right, double)
 }
 
-func (f *Fake) Type(_ context.Context, text string) error { return f.log("type %q", text) }
+func (f *Fake) Type(_ context.Context, text string) error {
+	f.mu.Lock()
+	f.typed += len([]rune(text))
+	f.mu.Unlock()
+	return f.log("type %q", text)
+}
+
+// ink draws what was typed: a few points for each letter.
+func (f *Fake) ink(img *image.Gray) {
+	if _, err := os.Stat(filepath.Join(f.Dir, "blind")); err == nil {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range min(20*f.typed, len(img.Pix)/4) {
+		img.Pix[len(img.Pix)-1-i] = 0
+	}
+}
 
 func (f *Fake) Key(_ context.Context, c Combo) error { return f.log("key %s", c) }
 

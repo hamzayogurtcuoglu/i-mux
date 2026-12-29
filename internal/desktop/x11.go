@@ -64,6 +64,8 @@ func (d *x11) window(ctx context.Context, id string) (Window, error) {
 	return w, nil
 }
 
+func (d *x11) Place(ctx context.Context, id string) (Window, error) { return d.window(ctx, id) }
+
 func (d *x11) Windows(ctx context.Context) ([]Window, error) {
 	// None found is an error with nothing written.
 	s, _ := d.run(ctx, "xdotool", "search", "--onlyvisible", "--name", ".")

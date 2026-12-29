@@ -92,6 +92,8 @@ func (s Shot) Screen(x, y int) (int, int) {
 type Desktop interface {
 	// Windows are the open windows, those not on screen too (Away).
 	Windows(ctx context.Context) ([]Window, error)
+	// Place is the window as it is now: where, how large, its title.
+	Place(ctx context.Context, id string) (Window, error)
 	// Shot takes a picture of the window, at most MaxWidth wide; it may
 	// fail for one that is not on screen.
 	Shot(ctx context.Context, id string) (Shot, error)
@@ -152,7 +154,7 @@ func Open(ctx context.Context) (Desktop, error) {
 		}
 		return startPS(ctx, "powershell.exe")
 	case runtime.GOOS == "darwin":
-		return &mac{}, nil
+		return newMac(), nil
 	case runtime.GOOS == "linux" && os.Getenv("DISPLAY") != "":
 		for _, t := range []string{"xdotool", "import"} {
 			if !look(t) {

@@ -74,7 +74,8 @@ func TestDesktopHere(t *testing.T) {
 	if out, err := exec.Command("clang", "-fobjc-arc", "-framework", "Cocoa", "-framework", "Carbon", src, "-o", bin).CombinedOutput(); err != nil {
 		t.Fatalf("the test's app: %v\n%s", err, out)
 	}
-	m := &mac{}
+	m := newMac()
+	defer m.Close()
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -147,6 +148,19 @@ func TestDesktopHere(t *testing.T) {
 	until(log+".text", text)
 	must(m.Key(ctx, Combo{Mods: []string{"cmd"}, Key: "s"}))
 	until(log, "cmd+s")
+
+	// A stopped call stops the typing (T214.2).
+	short, end := context.WithTimeout(ctx, 500*time.Millisecond)
+	if err := m.Type(short, strings.Repeat("x", 2000)); err == nil {
+		t.Error("2000 letters in half a second")
+	}
+	end()
+	time.Sleep(time.Second)
+	got, _ := os.ReadFile(log + ".text")
+	time.Sleep(time.Second)
+	if later, _ := os.ReadFile(log + ".text"); len(later) != len(got) || len(got) > len(text)+1900 {
+		t.Errorf("stopped, it typed on: %d characters, then %d", len(got)-len(text), len(later)-len(text))
+	}
 
 	// A click on what the picture shows.
 	sh, err := m.Shot(ctx, w.ID)
