@@ -6,6 +6,15 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.126.3] - 2026-12-29
+
+### Fixed
+
+- Resizing the window just as an agent ended could give its pane's size to a pane opened after it,
+  whose text then broke at the wrong column. Close i-mux fully and start it again after the update.
+- On Windows, i-mux waited for ever when its engine did not start. It says so after 5 seconds, as on
+  macOS and Linux.
+
 ## [0.126.2] - 2026-12-29
 
 ### Fixed
