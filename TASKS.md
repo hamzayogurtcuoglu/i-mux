@@ -1043,6 +1043,24 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M212: The Commander's macOS code (added 2026-12-29, at the owner's request)
+
+"Look at the Commander's Mac code too, and fix what is wrong." D238.
+
+- [ ] **T212.1 What is typed is what comes out** · S · D238
+  - AC: Turkish, Russian, “ ”, — and an emoji, after a dash, reach a window on a Russian keyboard
+    layout, Cmd+S is Cmd+S there, and a click left of the main screen is no error, in CI on macOS;
+    2,465 bytes in one go come out equal (tried on macOS 15 and 26).
+- [ ] **T212.2 The keys go to the window in front** · S · D238
+  - AC: with an app without a window active, no window is in front, and the chosen one is brought there
+    before a step, in CI on macOS.
+- [ ] **T212.3 A program is known in every language** · XS · D238
+  - AC: Terminal named "Терминал" is asked about, Passwords and Keychain Access are not offered under
+    a translated name.
+- [ ] **T212.4 A missing permission is said, and keys that leave the window are refused** · XS · D238
+  - AC: Cmd+Space, Cmd+Tab, Cmd+Shift+Q and Ctrl+Cmd+Q are refused; a click without the permission
+    fails with where to allow it (read, not tried: CI's Macs have it).
+
 ## M211: The Commander's Windows code (added 2026-12-29, at the owner's request)
 
 "Look at the Commander's Windows code too, and fix what is wrong." D237.
