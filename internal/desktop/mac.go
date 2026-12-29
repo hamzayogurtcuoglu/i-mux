@@ -422,7 +422,7 @@ func (m *mac) Click(ctx context.Context, x, y int, right, double bool) error {
 
 // macTypeJS types argv's text, each character by itself and not by a key:
 // System Events' keystroke types an "a" for what the keyboard's layout does
-// not have (an emoji, “ ”, —).
+// not have (an emoji, é).
 const macTypeJS = macPostJS + `ObjC.import('Foundation');
 ObjC.bindFunction('CGEventKeyboardSetUnicodeString', ['void', ['void *', 'unsigned long', 'void *']]);
 function key(code, s) {

@@ -11,7 +11,7 @@ All notable changes to i-mux are listed here. The format follows
 ### Fixed
 
 - The Commander on macOS:
-  - An emoji, é or — in its text came out as "a", and so did ğ and ş on a US keyboard layout, and all
+  - An emoji or é in its text came out as "a", and so did ğ and ş on a US keyboard layout, and all
     Latin text on one without Latin letters. On such a layout a shortcut such as Cmd+S was Cmd+A.
   - A text that starts with a dash was not typed, and a click on a screen left of the main one failed.
   - When the app in front had no window left, what was typed, and Cmd+Q, went to that app and not to
