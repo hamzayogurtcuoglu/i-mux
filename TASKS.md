@@ -1048,7 +1048,7 @@ slow (about a second).
 A user on Windows: "when I select with the cursor like this the screen freezes, it never comes back,
 Esc does not help either". D234.
 
-- [ ] **T208.1 The engine that ends a wrapped copy on Windows** · S · D234
+- [x] **T208.1 The engine that ends a wrapped copy on Windows** · S · D234
   - Pin i-mux-core's C12.22.
   - AC: an agent that copies as Claude Code does (a plain OSC 52, then tmux's passthrough) goes on
     drawing and its copy is in the paste buffer, in e2e on macOS, Linux and Windows; Claude Code

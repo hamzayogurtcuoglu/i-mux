@@ -6,6 +6,14 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.126.1] - 2026-12-29
+
+### Fixed
+
+- On Windows, selecting text with the mouse in Claude Code froze its pane: nothing it drew afterwards
+  showed, and Esc did not help. The pane goes on, and the selection is copied. Close i-mux fully and
+  start it again after the update: a pane that is already open keeps the old engine.
+
 ## [0.126.0] - 2026-12-27
 
 ### Changed
