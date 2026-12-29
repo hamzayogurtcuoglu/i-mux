@@ -95,14 +95,14 @@ func TestWorkerDo(t *testing.T) {
 		t.Errorf("click %+v", a)
 	}
 	// The picture is half size: its 640,360 is the screen's 100+1280, 50+720.
-	if want := "focus 5\nshot 5\nclick 1380 770 right=false double=false\nshot 5\nfocus 9\n"; did(d) != want {
+	if want := "focus 5\nclick 1380 770 right=false double=false\nshot 5\nfocus 9\n"; did(d) != want {
 		t.Errorf("click did\n%s\nwant\n%s", did(d), want)
 	}
 	clearActions(d)
 	k.Do(ctx, Step{Tool: "type", What: "box", Text: "hi"})
 	k.Do(ctx, Step{Tool: "key", What: "box", Combo: desktop.Combo{Mods: []string{"ctrl"}, Key: "s"}})
 	k.Do(ctx, Step{Tool: "scroll", What: "list", X: 0, Y: 0, N: -2})
-	if want := "focus 5\ntype \"hi\"\nshot 5\nfocus 9\nfocus 5\nkey ctrl+s\nshot 5\nfocus 9\nfocus 5\nshot 5\nscroll 100 50 -2\nshot 5\nfocus 9\n"; did(d) != want {
+	if want := "focus 5\ntype \"hi\"\nshot 5\nfocus 9\nfocus 5\nkey ctrl+s\nshot 5\nfocus 9\nfocus 5\nscroll 100 50 -2\nshot 5\nfocus 9\n"; did(d) != want {
 		t.Errorf("steps did\n%s\nwant\n%s", did(d), want)
 	}
 	if k.steps != 4 {

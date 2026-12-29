@@ -376,7 +376,7 @@ func (k *watcher) mayWake(now time.Time) bool {
 
 // rested is how long the user has not touched the keyboard or the mouse;
 // ok is false when the system cannot tell. The Commander's own input is not
-// the user's.
+// the user's, nor is their yes to a step (touched).
 func (s *Server) rested(ctx context.Context) (d time.Duration, ok bool) {
 	d, err := s.desk.Idle(ctx)
 	if err != nil {
@@ -386,6 +386,12 @@ func (s *Server) rested(ctx context.Context) (d time.Duration, ok bool) {
 		return handsRest, true
 	}
 	return d, true
+}
+
+// handsTold reports whether the system tells how long the user's hands rest.
+func (s *Server) handsTold(ctx context.Context) bool {
+	_, ok := s.rested(ctx)
+	return ok
 }
 
 // waitHands waits, while a watch is on or the program stays in front of the

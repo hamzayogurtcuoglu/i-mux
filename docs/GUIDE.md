@@ -401,8 +401,11 @@ of the window) is not asked in either.
   Claude Code, Claude Code itself asks. For the other CLIs i-mux asks, in a box: **No**, **Yes, do
   it**, or **Yes, and go on by itself (Auto)**.
 - **Auto**: it goes on without asking, a message you asked it to send included ("answer Ada in my
-  style" in WhatsApp). A step on your computer waits a second and a half first, so that you can
-  stop it (above). In Claude Code it is its own auto mode (where your plan and model have it):
+  style" in WhatsApp). On your computer a message waits a second and a half first, so that you can
+  stop it (above); other steps go on at once (on Linux without `xprintidle` every step waits). It
+  can do up to eight steps in one go, such as click, type, Enter: i-mux checks between them that
+  the right window is still in front and unchanged and stops if not, and what cannot be undone is
+  never among them. In Claude Code it is its own auto mode (where your plan and model have it):
   **Shift+Tab** switches, and the line under its input shows it. For the other CLIs choose it in the
   box, or in the pane's menu, **🎙️ Auto (goes on by itself)**, which also turns it off; the pane's
   label shows **Auto**. Their own modes change nothing here.

@@ -268,10 +268,18 @@ func TestCommanderComputer(t *testing.T) {
 	k.call("click", `{"x":20,"y":10,"what":"Send the payment","effect":"message"}`)
 	k.asked(mark, "click Send the payment", false)
 	k.answer("said no")
+	// Three steps in one call (T214.3), the message among them.
+	hook("auto")
+	k.call("do_steps", `{"steps":[{"tool":"click","x":30,"y":10,"what":"the message box","effect":"none"},`+
+		`{"tool":"type","text":"in one go","what":"the message box","effect":"none"},{"tool":"key","key":"enter","what":"the message box","effect":"message"}]}`)
+	k.answer("All 3 steps were done")
+	if a := actions(); !strings.Contains(a, `type "in one go"`) || !strings.Contains(a, "key enter\n") || strings.Contains(a[strings.LastIndex(a, "click"):], "focus") {
+		t.Errorf("three steps in one:\n%s", a)
+	}
 	hook("default")
 	k.call("type", `{"text":"hello there","what":"the To field","effect":"none"}`)
 	k.answer(`"isError":false`)
-	if !strings.Contains(actions(), "type") {
+	if !strings.Contains(actions(), `type "hello there"`) {
 		t.Errorf("the text:\n%s", actions())
 	}
 	hook("default")
@@ -279,7 +287,7 @@ func TestCommanderComputer(t *testing.T) {
 	k.call("key", `{"key":"enter","what":"send the mail","effect":"message"}`)
 	k.asked(mark, "press enter", true)
 	k.answer(`"isError":false`)
-	if a := actions(); !strings.Contains(a, "key enter") || !strings.HasSuffix(a, "focus 9\n") {
+	if a := actions(); strings.Count(a, "key enter") != 2 || !strings.HasSuffix(a, "focus 9\n") {
 		t.Errorf("the approved key, and the terminal in front again:\n%s", a)
 	}
 }

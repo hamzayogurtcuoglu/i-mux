@@ -39,7 +39,7 @@ func (s *Server) chooseAll(ctx context.Context, all []desktop.Window) Answer {
 	if _, _, err := s.desk.Stack(ctx); err != nil {
 		return fail(err)
 	}
-	k := &Worker{Desk: s.desk, Whole: true, Settle: s.Settle, FrontWait: s.FrontWait, Saw: s.saw}
+	k := &Worker{Desk: s.desk, Whole: true, Settle: s.Settle, FrontWait: s.FrontWait, Saw: s.saw, Acted: s.touched}
 	// Picked in the terminal, that is in front now; on the phone it may be
 	// any program, and is the terminal only if it is one.
 	if id, err := s.desk.Front(ctx); err == nil {
@@ -60,15 +60,8 @@ func (s *Server) chooseAll(ctx context.Context, all []desktop.Window) Answer {
 
 // keepsFront reports whether the program stays in front after a step (D231,
 // D232): nobody is asked in the terminal, and the user's hands can stop it.
-func (s *Server) keepsFront(ctx context.Context, mode Mode) bool {
-	if s.User.Away() {
-		return true
-	}
-	if mode != ModeAuto {
-		return false
-	}
-	_, ok := s.rested(ctx)
-	return ok
+func (s *Server) keepsFront(mode Mode, hands bool) bool {
+	return s.User.Away() || mode == ModeAuto && hands
 }
 
 // hits are the windows a click at the screen's point (x, y) can reach: what
@@ -175,8 +168,18 @@ func (k *Worker) doWhole(ctx context.Context, s Step) Answer {
 		return fail(err)
 	}
 	k.steps++
-	time.Sleep(k.Settle)
-	return k.picture(ctx, "Done. ")
+	return k.settledPicture(ctx)
+}
+
+// settledPicture is the screen after a step, once it rests.
+func (k *Worker) settledPicture(ctx context.Context) Answer {
+	var c scene
+	_, err := k.settled(ctx, func() (desktop.Shot, error) {
+		var err error
+		c, err = k.scene(ctx)
+		return c.sh, err
+	})
+	return k.showScene(ctx, c, err, "Done. ")
 }
 
 func windowIn(ws []desktop.Window, id string) desktop.Window {
@@ -192,7 +195,7 @@ func (k *Worker) fromHome(ctx context.Context) {
 	if id, err := k.Desk.Front(ctx); err != nil || id != k.Home || k.Home == "" || k.Win.ID == "" {
 		return
 	}
-	if k.Desk.Focus(ctx, k.Win.ID) != nil {
+	if k.focus(ctx, k.Win.ID) != nil {
 		return // closed: the picture tells
 	}
 	k.waitFront(ctx, k.FrontWait, func(id string) bool { return id == k.Win.ID })
@@ -210,18 +213,22 @@ func (k *Worker) waitFront(ctx context.Context, most time.Duration, is func(id s
 	}
 }
 
-// picture is the screen as the model may see it, password managers black.
-func (k *Worker) picture(ctx context.Context, lead string) Answer {
-	bad := func(err error) Answer {
-		return Answer{Err: lead == "", Text: lead + "No picture of the screen: " + err.Error()}
-	}
+// scene is the screen at one moment, as the model may see it: password
+// managers black. ws is all that it showed, front the window in front.
+type scene struct {
+	sh    desktop.Shot
+	ws    []desktop.Window
+	front string
+}
+
+func (k *Worker) scene(ctx context.Context) (scene, error) {
 	before, scr, err := k.Desk.Stack(ctx)
 	if err != nil {
-		return bad(err)
+		return scene{}, err
 	}
 	sh, err := k.Desk.ShotScreen(ctx, scr)
 	if err != nil {
-		return bad(err)
+		return scene{}, err
 	}
 	// Again: one may have opened meanwhile.
 	ws, now, err := k.Desk.Stack(ctx)
@@ -232,29 +239,41 @@ func (k *Worker) picture(ctx context.Context, lead string) Answer {
 		sh.PNG, err = hide(sh, before, ws)
 	}
 	if err != nil {
-		return bad(err)
+		return scene{}, err
 	}
-	k.last, k.stack = &sh, ws
 	front, _ := k.Desk.Front(ctx)
-	if front == k.Home && k.Home != "" {
-		k.Win = windowIn(ws, k.Win.ID)
+	return scene{sh, ws, front}, nil
+}
+
+func (k *Worker) picture(ctx context.Context, lead string) Answer {
+	c, err := k.scene(ctx)
+	return k.showScene(ctx, c, err, lead)
+}
+
+// showScene gives the model a picture of the screen.
+func (k *Worker) showScene(ctx context.Context, c scene, err error, lead string) Answer {
+	if err != nil {
+		return Answer{Err: lead == "", Text: lead + "No picture of the screen: " + err.Error()}
+	}
+	k.last, k.stack, k.top = &c.sh, c.ws, c.front
+	home := c.front == k.Home && k.Home != ""
+	if home {
+		k.Win = windowIn(c.ws, k.Win.ID)
 	} else {
-		k.Win = windowIn(ws, front)
+		k.Win = windowIn(c.ws, c.front)
 	}
 	if k.Saw != nil {
-		k.Saw(ctx, sh)
+		k.Saw(ctx, c.sh)
 	}
-	in := "no window is in front"
-	switch {
-	case front == k.Home && k.Home != "":
-		in = "in front is the terminal i-mux runs in, closed to you: click another window or call open_app"
+	switch k.front = "no window is in front"; {
+	case home:
+		k.front = "in front is the terminal i-mux runs in, closed to you: click another window or call open_app"
 	case desktop.Private(k.Win):
-		in = "in front is a password manager, closed to you"
+		k.front = "in front is a password manager, closed to you"
 	case k.Win.ID != "":
-		in = fmt.Sprintf("in front is %q", clean(k.Win.Name(), false))
+		k.front = fmt.Sprintf("in front is %q", clean(k.Win.Name(), false))
 	}
-	pw, ph := int(float64(sh.Win.W)*sh.Scale), int(float64(sh.Win.H)*sh.Scale)
-	return Answer{Text: fmt.Sprintf("%sThe screen, a picture %dx%d pixels: give points in it; %s.", lead, pw, ph, in), PNG: sh.PNG}
+	return Answer{Text: lead + k.about(), PNG: c.sh.PNG}
 }
 
 // hide is the picture with each password manager's window black, where no
@@ -389,7 +408,7 @@ func (k *Worker) openApp(ctx context.Context, s Step) Answer {
 	}
 	if len(s.On) > 0 {
 		id := s.On[0].ID
-		if err := k.Desk.Focus(ctx, id); err != nil {
+		if err := k.focus(ctx, id); err != nil {
 			return fail(err)
 		}
 		if !k.waitFront(ctx, k.FrontWait, func(f string) bool { return f == id }) {
@@ -398,7 +417,9 @@ func (k *Worker) openApp(ctx context.Context, s Step) Answer {
 			return a
 		}
 	} else {
-		if err := k.Desk.Launch(ctx, s.App); err != nil {
+		err := k.Desk.Launch(ctx, s.App)
+		k.acted()
+		if err != nil {
 			return fail(err)
 		}
 		asked := ""
@@ -406,7 +427,7 @@ func (k *Worker) openApp(ctx context.Context, s Step) Answer {
 			w, ok := k.windowOf(ctx, s.App.Name)
 			if ok && w.ID != f && w.ID != asked { // opened behind the others
 				asked = w.ID
-				_ = k.Desk.Focus(ctx, w.ID)
+				_ = k.focus(ctx, w.ID)
 				return false
 			}
 			return ok && w.ID == f || !ok && f != "" && f != before && f != k.Home
@@ -415,8 +436,7 @@ func (k *Worker) openApp(ctx context.Context, s Step) Answer {
 		}
 	}
 	k.steps++
-	time.Sleep(k.Settle)
-	return k.picture(ctx, "Done. ")
+	return k.settledPicture(ctx)
 }
 
 // partOf is the window under the middle of a part of the latest picture,

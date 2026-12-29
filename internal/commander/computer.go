@@ -55,6 +55,8 @@ func (s *Server) computer(ctx context.Context, name string, args map[string]any)
 			}
 		}
 		return s.watch(ctx, args)
+	case name == "do_steps":
+		return s.doSteps(ctx, args)
 	case name != "screenshot":
 		// The mode is told for each acting call: read it even when the
 		// call is refused.
@@ -66,34 +68,47 @@ func (s *Server) computer(ctx context.Context, name string, args map[string]any)
 		if err != nil {
 			return fail(err)
 		}
-		if err := locked(ctx, s.work.Desk); err != nil { // not asked for nothing
-			return fail(err)
-		}
-		if name == "open_app" {
-			if err := s.work.findApp(ctx, &st); err != nil {
-				return fail(err)
-			}
-		}
-		s.work.Keep = s.keepsFront(ctx, mode)
-		if err := s.approve(ctx, st, mode); err != nil {
-			return fail(err)
-		}
-		if err := s.waitHands(ctx); err != nil {
-			return fail(err)
-		}
-		defer func() { now := time.Now(); s.acted.Store(&now) }()
-		return s.work.Do(ctx, st)
+		hands := s.handsTold(ctx)
+		s.work.Keep = s.keepsFront(mode, hands)
+		return s.step(ctx, st, mode, hands)
 	}
 	if s.work == nil {
-		return Answer{Text: "no window yet: call choose_window first, the user picks it", Err: true}
+		return fail(errNoWindow)
 	}
 	return s.work.Do(ctx, Step{Tool: name})
 }
 
-// approve asks the user what i-mux itself asks about a step; one it does
-// not ask about, and nobody was asked about, waits Pause, so that they
-// can stop it.
-func (s *Server) approve(ctx context.Context, st Step, mode Mode) error {
+var errNoWindow = errors.New("no window yet: call choose_window first, the user picks it")
+
+// step has a checked step approved and does it; hands says that the system
+// tells whether the user's rest.
+func (s *Server) step(ctx context.Context, st Step, mode Mode, hands bool) Answer {
+	if err := locked(ctx, s.work.Desk); err != nil { // not asked for nothing
+		return fail(err)
+	}
+	if st.Tool == "open_app" {
+		if err := s.work.findApp(ctx, &st); err != nil {
+			return fail(err)
+		}
+	}
+	if err := s.approve(ctx, st, mode, hands); err != nil {
+		return fail(err)
+	}
+	if err := s.waitHands(ctx); err != nil {
+		return fail(err)
+	}
+	return s.work.Do(ctx, st)
+}
+
+// touched notes an input that is not the user's hands at work: a step's, or
+// their yes to one.
+func (s *Server) touched() { now := time.Now(); s.acted.Store(&now) }
+
+// approve asks the user what i-mux itself asks about a step. One it does
+// not ask about, and nobody was asked about, waits Pause, so that they can
+// stop it: always when it sends a message, else only where their hands do
+// not stop it (D240).
+func (s *Server) approve(ctx context.Context, st Step, mode Mode, hands bool) error {
 	why := ""
 	switch {
 	case slices.ContainsFunc(st.On, Commands):
@@ -119,10 +134,13 @@ func (s *Server) approve(ctx context.Context, st Step, mode Mode) error {
 		if err != nil {
 			return err
 		}
+		if !s.User.Away() { // a yes on the phone says nothing of who is at the computer
+			s.touched()
+		}
 		s.work.steps = 0
 		return nil
 	}
-	if mode == ModeAsked {
+	if mode == ModeAsked || s.work.Keep && hands && !st.Message() {
 		return nil
 	}
 	select {
@@ -213,7 +231,7 @@ func (s *Server) choose(ctx context.Context, why string) Answer {
 	if home == w.ID && (!s.User.Away() || Commands(w)) {
 		return Answer{Text: "That window is the terminal i-mux runs in: you cannot work in it.", Err: true}
 	}
-	s.work = &Worker{Desk: s.desk, Win: w, Home: home, Settle: s.Settle, FrontWait: s.FrontWait, Saw: s.saw}
+	s.work = &Worker{Desk: s.desk, Win: w, Home: home, Settle: s.Settle, FrontWait: s.FrontWait, Saw: s.saw, Acted: s.touched}
 	over := ""
 	if k := s.eye.Load(); k != nil && k.win.ID != w.ID {
 		s.unwatch()
@@ -306,13 +324,16 @@ type Worker struct {
 	Home  string // the terminal's window, brought back after a step unless Keep; "" none
 	last  *desktop.Shot
 	steps int
-	// Settle is how long the window gets to react before its picture.
+	// Settle is how long the window gets to react before its picture, when
+	// it does not show sooner that it did (settled).
 	Settle time.Duration
 	// FrontWait is how long the window gets to come to the front: another
 	// desktop slides in first (D223).
 	FrontWait time.Duration
 	// Saw is told each picture the model gets; nil for nobody.
 	Saw func(context.Context, desktop.Shot)
+	// Acted is called after each input; nil for nobody.
+	Acted func()
 
 	// Whole is everything on the screen, not one window (D231): Win is then
 	// the one in front in the latest picture, "" none, stack all that it
@@ -322,10 +343,21 @@ type Worker struct {
 	Keep    bool
 	HomeApp string
 	stack   []desktop.Window
+	front   string // what is in front in the latest picture, for the model
+	top     string // the window in front after the latest step
 }
 
 // Check reads a call: the step, or why it is refused.
 func (k *Worker) Check(tool string, args map[string]any) (Step, error) {
+	s, err := k.read(tool, args)
+	if err == nil {
+		err = k.aim(&s)
+	}
+	return s, err
+}
+
+// read is the call as it is written, whatever is on the screen.
+func (k *Worker) read(tool string, args map[string]any) (Step, error) {
 	str := func(n string) string { v, _ := args[n].(string); return strings.TrimSpace(v) }
 	num := func(n string) (int, bool) { v, ok := args[n].(float64); return int(v), ok }
 	s := Step{Tool: tool, What: clean(str("what"), false), Effect: str("effect"), On: []desktop.Window{k.Win}}
@@ -348,42 +380,18 @@ func (k *Worker) Check(tool string, args map[string]any) (Step, error) {
 	if s.What == "" {
 		return s, errors.New("say what you act on (what), for the user to approve")
 	}
-	point := func() error {
-		if k.last == nil {
-			return errors.New("take a screenshot first")
-		}
+	if s.pointed() {
 		x, okx := num("x")
 		y, oky := num("y")
-		pw, ph := int(float64(k.last.Win.W)*k.last.Scale), int(float64(k.last.Win.H)*k.last.Scale)
-		if !okx || !oky || x < 0 || y < 0 || x >= pw || y >= ph {
-			return fmt.Errorf("the point must be inside the latest picture (0-%d, 0-%d)", pw-1, ph-1)
+		if !okx || !oky || x < 0 || y < 0 {
+			return s, errors.New("give the point in the latest picture (x, y)")
 		}
 		s.X, s.Y = x, y
-		if k.Whole {
-			sx, sy := k.last.Screen(x, y)
-			s.On = hits(k.stack, k.last.Win, sx, sy)
-			return k.open(s.On)
-		}
-		return nil
-	}
-	keys := func() error {
-		if !k.Whole {
-			return nil
-		}
-		if k.last == nil {
-			return errors.New("take a screenshot first")
-		}
-		if k.Win.ID == "" {
-			return errors.New("no window of the user's is in front to type into: click one, or open_app, first")
-		}
-		s.On = typesInto(k.stack, k.Win)
-		return k.open(s.On)
 	}
 	switch tool {
 	case "click":
 		s.Right, s.Double = str("button") == "right", args["double"] == true
-		err := point()
-		return s, err
+		return s, nil
 	case "scroll":
 		n, ok := num("amount")
 		if !ok {
@@ -400,8 +408,7 @@ func (k *Worker) Check(tool string, args map[string]any) (Step, error) {
 		default:
 			return s, errors.New("direction is up or down")
 		}
-		err := point()
-		return s, err
+		return s, nil
 	case "type":
 		v, _ := args["text"].(string)
 		s.Text = strings.ReplaceAll(clean(v, true), "\t", " ")
@@ -414,17 +421,50 @@ func (k *Worker) Check(tool string, args map[string]any) (Step, error) {
 		if len([]rune(s.Text)) > MaxType {
 			return s, fmt.Errorf("the text is too long (at most %d characters)", MaxType)
 		}
-		err := keys()
-		return s, err
+		return s, nil
 	case "key":
 		c, err := desktop.ParseKey(str("key"))
 		s.Combo = c
-		if err == nil {
-			err = keys()
-		}
 		return s, err
 	}
 	return s, errors.New("no tool " + tool)
+}
+
+// pointed reports a step at a point of the picture.
+func (s Step) pointed() bool { return s.Tool == "click" || s.Tool == "scroll" }
+
+// aim finds in the latest picture what the step goes to, or says why it may
+// not.
+func (k *Worker) aim(s *Step) error {
+	switch {
+	case s.pointed():
+		if k.last == nil {
+			return errors.New("take a screenshot first")
+		}
+		if pw, ph := size(*k.last); s.X >= pw || s.Y >= ph {
+			return fmt.Errorf("the point must be inside the latest picture (0-%d, 0-%d)", pw-1, ph-1)
+		}
+		if k.Whole {
+			x, y := k.last.Screen(s.X, s.Y)
+			s.On = hits(k.stack, k.last.Win, x, y)
+			return k.open(s.On)
+		}
+	case k.Whole && (s.Tool == "type" || s.Tool == "key"):
+		if k.last == nil {
+			return errors.New("take a screenshot first")
+		}
+		if k.Win.ID == "" {
+			return errors.New("no window of the user's is in front to type into: click one, or open_app, first")
+		}
+		s.On = typesInto(k.stack, k.Win)
+		return k.open(s.On)
+	}
+	return nil
+}
+
+// size is a picture's, in its pixels.
+func size(sh desktop.Shot) (w, h int) {
+	return int(float64(sh.Win.W) * sh.Scale), int(float64(sh.Win.H) * sh.Scale)
 }
 
 // Do does a checked step: a picture at once; an action (approved) in the
@@ -446,7 +486,7 @@ func (k *Worker) Do(ctx context.Context, s Step) Answer {
 	if !k.Keep {
 		defer k.home(context.WithoutCancel(ctx)) // a step stopped half way too
 	}
-	if err := k.front(ctx); err != nil {
+	if err := k.toFront(ctx); err != nil {
 		return fail(err)
 	}
 	if s.Look() {
@@ -454,14 +494,15 @@ func (k *Worker) Do(ctx context.Context, s Step) Answer {
 		return k.shot(ctx, "")
 	}
 	var x, y int
-	if s.Tool == "click" || s.Tool == "scroll" {
-		now, err := k.Desk.Shot(ctx, k.Win.ID)
+	if s.pointed() {
+		now, err := k.Desk.Place(ctx, k.Win.ID)
 		if err != nil {
 			return Answer{Text: err.Error() + ". Nothing was done.", Err: true}
 		}
-		if now.Win.X != k.last.Win.X || now.Win.Y != k.last.Win.Y || now.Win.W != k.last.Win.W || now.Win.H != k.last.Win.H {
-			k.last = &now
-			return Answer{Text: "The window moved or changed size since your last picture: nothing was done. Here is a new one.", Err: true, PNG: now.PNG}
+		if moved(now, k.last.Win) {
+			a := k.shot(ctx, "The window moved or changed size since your last picture: nothing was done. Here is a new one. ")
+			a.Err = true
+			return a
 		}
 		x, y = k.last.Screen(s.X, s.Y)
 		if !k.last.Win.Inside(x, y) {
@@ -479,12 +520,17 @@ func (k *Worker) Do(ctx context.Context, s Step) Answer {
 		return fail(err)
 	}
 	k.steps++
-	time.Sleep(k.Settle)
-	return k.shot(ctx, "Done. ")
+	sh, err := k.settled(ctx, func() (desktop.Shot, error) { return k.Desk.Shot(ctx, k.Win.ID) })
+	k.top, _ = k.Desk.Front(ctx)
+	return k.show(ctx, sh, err, "Done. ")
 }
+
+// moved reports whether a window is not where, or as large as, it was.
+func moved(a, b desktop.Window) bool { return a.X != b.X || a.Y != b.Y || a.W != b.W || a.H != b.H }
 
 // input does the step's click or keys, at the screen's point (x, y).
 func (k *Worker) input(ctx context.Context, s Step, x, y int) error {
+	defer k.acted()
 	switch s.Tool {
 	case "click":
 		return k.Desk.Click(ctx, x, y, s.Right, s.Double)
@@ -498,12 +544,12 @@ func (k *Worker) input(ctx context.Context, s Step, x, y int) error {
 	return errors.New("no tool " + s.Tool)
 }
 
-// front brings the chosen window to the front, or says why nothing was done.
-func (k *Worker) front(ctx context.Context) error {
+// toFront brings the chosen window to the front, or says why nothing was done.
+func (k *Worker) toFront(ctx context.Context) error {
 	if id, err := k.Desk.Front(ctx); err == nil && id == k.Win.ID {
 		return nil // focusing it again closes its menus
 	}
-	if err := k.Desk.Focus(ctx, k.Win.ID); err != nil {
+	if err := k.focus(ctx, k.Win.ID); err != nil {
 		return fmt.Errorf("The window could not be brought to the front: %w. Nothing was done.", err) //nolint:staticcheck // said to Claude as it is
 	}
 	time.Sleep(k.Settle / 2)
@@ -517,8 +563,25 @@ func (k *Worker) front(ctx context.Context) error {
 	}
 }
 
+func (k *Worker) acted() {
+	if k.Acted != nil {
+		k.Acted()
+	}
+}
+
+// focus brings a window to the front, which on Windows takes an input.
+func (k *Worker) focus(ctx context.Context, id string) error {
+	defer k.acted()
+	return k.Desk.Focus(ctx, id)
+}
+
 func (k *Worker) shot(ctx context.Context, lead string) Answer {
 	sh, err := k.Desk.Shot(ctx, k.Win.ID)
+	return k.show(ctx, sh, err, lead)
+}
+
+// show gives the model a picture of the window.
+func (k *Worker) show(ctx context.Context, sh desktop.Shot, err error, lead string) Answer {
 	if err != nil {
 		return Answer{Err: lead == "", Text: lead + "No picture of the window: " + err.Error()}
 	}
@@ -526,12 +589,20 @@ func (k *Worker) shot(ctx context.Context, lead string) Answer {
 	if k.Saw != nil {
 		k.Saw(ctx, sh)
 	}
-	pw, ph := int(float64(sh.Win.W)*sh.Scale), int(float64(sh.Win.H)*sh.Scale)
-	return Answer{Text: fmt.Sprintf("%sThe window %q, a picture %dx%d pixels: give points in it.", lead, k.Win.Name(), pw, ph), PNG: sh.PNG}
+	return Answer{Text: lead + k.about(), PNG: sh.PNG}
+}
+
+// about is the latest picture in words.
+func (k *Worker) about() string {
+	w, h := size(*k.last)
+	if k.Whole {
+		return fmt.Sprintf("The screen, a picture %dx%d pixels: give points in it; %s.", w, h, k.front)
+	}
+	return fmt.Sprintf("The window %q, a picture %dx%d pixels: give points in it.", k.Win.Name(), w, h)
 }
 
 func (k *Worker) home(ctx context.Context) {
 	if k.Home != "" && k.Home != "0" && k.Home != k.Win.ID {
-		_ = k.Desk.Focus(ctx, k.Home)
+		_ = k.focus(ctx, k.Home)
 	}
 }

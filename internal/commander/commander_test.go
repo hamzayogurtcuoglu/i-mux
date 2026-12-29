@@ -462,7 +462,7 @@ func TestMCPProtocol(t *testing.T) {
 			t.Errorf("%v requires %v", n, req)
 		}
 	}
-	if want := []string{"list_agents", "read_agent", "show_agent", ActSend, ActKeys, ActNew, ActClose, ActEnv, "choose_window", "screenshot", "click", "type", "key", "scroll", "open_app", "watch_window", "stop_watching"}; !slices.Equal(names, want) {
+	if want := []string{"list_agents", "read_agent", "show_agent", ActSend, ActKeys, ActNew, ActClose, ActEnv, "choose_window", "screenshot", "click", "type", "key", "scroll", "do_steps", "open_app", "watch_window", "stop_watching"}; !slices.Equal(names, want) {
 		t.Errorf("tools %v, want %v", names, want)
 	}
 	for _, a := range allowed {
@@ -726,9 +726,11 @@ func TestAsksAboutSteps(t *testing.T) {
 	}
 }
 
-// TestAutoPause: in auto mode a step nobody was asked about waits, and Esc
-// stops it there; the manual mode does not wait, nor a step just asked
-// about. After MaxSteps i-mux asks whether to go on.
+// TestAutoPause: in auto mode a message nobody was asked about waits, and Esc
+// stops it there; any other step waits only where the system does not tell
+// of the user's hands, which stop it elsewhere (D240). The manual mode does
+// not wait, nor a step just asked about. After MaxSteps i-mux asks whether
+// to go on.
 func TestAutoPause(t *testing.T) {
 	i18n.SetLocale("en")
 	f := newFake()
@@ -743,6 +745,14 @@ func TestAutoPause(t *testing.T) {
 		defer cancel()
 		return s.Call(ctx, "type", map[string]any{"text": "x", "what": what, "effect": "none"})
 	}
+	if a := step("the search box"); a.Err || !strings.Contains(did(d), "type") {
+		t.Errorf("a step waited: %q\n%s", a.Text, did(d))
+	}
+	clearActions(d)
+	if a := step("Send"); !a.Err || strings.Contains(did(d), "type") {
+		t.Errorf("a message stopped in its pause: %q\n%s", a.Text, did(d))
+	}
+	put(t, d, "idle", "not told")
 	if a := step("the search box"); !a.Err || strings.Contains(did(d), "type") {
 		t.Errorf("a step stopped in its pause: %q\n%s", a.Text, did(d))
 	}

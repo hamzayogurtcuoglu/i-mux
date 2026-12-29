@@ -138,7 +138,9 @@ func (s *Server) call(ctx context.Context, m message) (any, *rpcError) {
 	if len(a.PNG) > 0 {
 		content = append(content, map[string]any{"type": "image", "data": base64.StdEncoding.EncodeToString(a.PNG), "mimeType": "image/png"})
 	}
-	return map[string]any{"content": content, "isError": a.Err}, nil
+	// Claude's API takes text only in an error: a refusal that shows how
+	// things are now goes as an answer, or its picture would be lost.
+	return map[string]any{"content": content, "isError": a.Err && len(a.PNG) == 0}, nil
 }
 
 // instructions is what initialize tells the CLI about the tools.
@@ -276,6 +278,25 @@ var toolList = []map[string]any{
 			"direction": map[string]any{"type": "string", "enum": []string{"up", "down"}}, "amount": map[string]any{"type": "integer", "minimum": 1, "maximum": 10, "description": "Notches, 1-10 (default 3)."},
 			"what": whatProp,
 		}),
+	},
+	{
+		"name": "do_steps",
+		"description": "Do 2 to 8 steps in a row in one call, much faster than one by one: for steps that need no look in between, such as click a field, type into it, press Enter. " +
+			"All points are pixels of the latest picture, the one you see now. Returns one new picture, after the last step. " +
+			"i-mux looks in between and stops, with a picture and the reason, when another window comes to the front, the window moves or changes its title, the place of a click looks different by then, typed text shows nowhere, or the user takes the mouse. " +
+			"A \"final\" step is not done in a list: call it by itself.",
+		"inputSchema": obj([]string{"steps"}, map[string]any{"steps": map[string]any{
+			"type": "array", "minItems": 1, "maxItems": MaxList, "description": "The steps, in order.",
+			"items": obj([]string{"tool", "what", "effect"}, map[string]any{
+				"tool": map[string]any{"type": "string", "enum": listTools, "description": "The tool, each with its own fields below."},
+				"what": whatProp, "effect": effectProp,
+				"x": prop("integer", "click, scroll: pixels from the picture's left."), "y": prop("integer", "click, scroll: pixels from the picture's top."),
+				"button": map[string]any{"type": "string", "enum": []string{"left", "right"}, "description": "click"}, "double": prop("boolean", "click: a double click."),
+				"text":      prop("string", "type: the text, at most 2000 characters; a line break presses Enter."),
+				"key":       prop("string", "key: the key, e.g. \"enter\" or \"ctrl+l\"."),
+				"direction": map[string]any{"type": "string", "enum": []string{"up", "down"}, "description": "scroll"}, "amount": prop("integer", "scroll: notches, 1-10 (default 3)."),
+			}),
+		}}),
 	},
 	{
 		"name": "open_app",

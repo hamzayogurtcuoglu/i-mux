@@ -197,7 +197,7 @@ type Server struct {
 	// Open opens the desktop, once, when a window is first chosen.
 	Open func(ctx context.Context) (desktop.Desktop, error)
 	// Pause is how long a computer step nobody was asked about waits, so
-	// the user can stop it.
+	// the user can stop it (approve).
 	Pause time.Duration
 
 	ctx  context.Context // Serve's: what outlives one call
@@ -211,7 +211,7 @@ type Server struct {
 	Waker           Waker
 	Look, HandsWait time.Duration
 	eye             atomic.Pointer[watcher]   // the watch, nil none
-	acted           atomic.Pointer[time.Time] // when the last step ended
+	acted           atomic.Pointer[time.Time] // the last input that was not their hands at work (touched)
 }
 
 // Answer is what a tool gives back.
@@ -253,7 +253,7 @@ func (s *Server) Call(ctx context.Context, name string, args map[string]any) Ans
 			n, a.Pane, a.Who(), stateText(a), clean(text, true))}
 	case ActSend, ActKeys, ActNew, ActClose, ActEnv:
 		return s.act(ctx, name, args)
-	case "choose_window", "screenshot", "click", "type", "key", "scroll", "open_app", "watch_window", "stop_watching":
+	case "choose_window", "screenshot", "click", "type", "key", "scroll", "do_steps", "open_app", "watch_window", "stop_watching":
 		return s.computer(ctx, name, args)
 	}
 	return Answer{Text: "no tool " + name, Err: true}
