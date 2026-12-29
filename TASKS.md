@@ -1043,6 +1043,16 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M209: Handles left by closed panes on older Windows (added 2026-12-29, at the owner's request)
+
+Found while checking M208: on Windows build 20348 the engine's server kept a handle for every pane
+that had closed. D235.
+
+- [ ] **T209.1 The engine that closes the console host's handle** · XS · D235
+  - Pin i-mux-core's C12.23 and C12.24.
+  - AC: the engine's `TestConPTYHandles`, `TestConPTYHandlesTogether` and `TestPipeCloseWhileConnecting`
+    pass on Windows builds 20348 and 26100; CI passes on every system.
+
 ## M208: Selecting text freezes Claude on Windows (added 2026-12-28, at a user's report)
 
 A user on Windows: "when I select with the cursor like this the screen freezes, it never comes back,
