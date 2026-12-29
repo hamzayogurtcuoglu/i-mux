@@ -243,15 +243,24 @@ func TestWorktreeEnvFromAPane(t *testing.T) {
 	if got := h.paneOpt(pane, "#{@imux_env}"); got != "" {
 		t.Fatalf("the agent beside it got @imux_env %q", got)
 	}
-	found := ""
+	found, where := "", ""
 	h.waitFor("the worktree's pane", 5*time.Second, func() bool {
 		for _, l := range strings.Split(h.mustEngine("list-panes", "-a", "-F", "#{pane_id}|#{@imux_agent}|#{@imux_env}|#{session_path}"), "\n") {
 			if f := strings.Split(l, "|"); len(f) == 4 && f[1] == "claude" && f[2] == "glm" && strings.HasSuffix(filepath.ToSlash(f[3]), "/fix-env") {
 				found = f[0]
+				where = f[3]
 			}
 		}
 		return found != ""
 	})
+	// The worktree is the test's project's, not one of the repository the tests run in (T210.2).
+	want, err := os.Stat(filepath.Join(p+".worktrees", "fix-env"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.Stat(where); err != nil || !os.SameFile(got, want) {
+		t.Fatalf("the worktree is %s, want the project's (%v)", where, err)
+	}
 }
 
 // TestEnvNewPopup (T89.7): the Env view's + opens the New environment

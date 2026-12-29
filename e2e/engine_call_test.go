@@ -18,7 +18,7 @@ func TestEngineCallTimeout(t *testing.T) {
 	}
 	t.Setenv(hangEnv, "1")
 	start := time.Now()
-	_, err = runEngine(time.Second, self, "-test.run=^$")
+	_, err = runEngine(time.Second, "", self, "-test.run=^$")
 	if err == nil || !strings.Contains(err.Error(), "no answer in 1s") {
 		t.Fatalf("a hung call: %v", err)
 	}

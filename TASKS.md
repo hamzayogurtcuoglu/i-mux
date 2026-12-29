@@ -1047,11 +1047,11 @@ slow (about a second).
 
 "Are there other bugs like this one?" Two in the engine (D236) and one in i-mux's own tests.
 
-- [ ] **T210.1 The engine that leaves ended panes alone and gives up on a start** · XS · D236
+- [x] **T210.1 The engine that leaves ended panes alone and gives up on a start** · XS · D236
   - Pin i-mux-core's C12.25 and C12.26.
   - AC: the engine's `TestResizeAfterClose`, `TestConPTYResizeAfterClose` and `TestWaitStartedLimit`
     pass on their systems; CI passes on every system.
-- [ ] **T210.2 The e2e tests stay out of the repository** · XS
+- [x] **T210.2 The e2e tests stay out of the repository** · XS
   - The harness ran the engine's commands in the test process's folder, `e2e/`, so a pane a test
     split off started there, and `TestWorktreeEnvFromAPane` made the branch and worktree `fix-env`
     of i-mux's own repository (and failed where that is none). They run in the test's project now.

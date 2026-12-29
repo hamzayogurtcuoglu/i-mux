@@ -87,7 +87,7 @@ func TestMachines(t *testing.T) {
 		return string(out)
 	}
 	remoteEngine := func(args ...string) string {
-		out, _ := runEngine(engineTimeout, h.Engine, append([]string{"-L", sock}, args...)...)
+		out, _ := runEngine(engineTimeout, h.Homes.Project, h.Engine, append([]string{"-L", sock}, args...)...)
 		return out
 	}
 	t.Cleanup(func() {
