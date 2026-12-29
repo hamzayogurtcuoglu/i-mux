@@ -32,8 +32,9 @@ var aliases = map[string]string{
 var mods = []string{"ctrl", "shift", "alt", "cmd"}
 
 // ParseKey reads a combination ("ctrl+s", "Enter", "shift+tab") and
-// refuses what is not on the list: the Windows/Super key, Ctrl+Alt+Delete,
-// a modifier alone or a key it does not know.
+// refuses what is not on the list: the Windows/Super key and what does the
+// same on Windows (Ctrl+Escape, Alt+Tab, Alt+Escape), Ctrl+Alt+Delete, a
+// modifier alone or a key it does not know.
 func ParseKey(s string) (Combo, error) {
 	parts := strings.Split(strings.ToLower(strings.ReplaceAll(strings.TrimSpace(s), " ", "")), "+")
 	var c Combo
@@ -63,6 +64,10 @@ func ParseKey(s string) (Combo, error) {
 	}
 	if slices.Contains(c.Mods, "ctrl") && slices.Contains(c.Mods, "alt") && c.Key == "delete" {
 		return Combo{}, errors.New("Ctrl+Alt+Delete is not allowed")
+	}
+	has := func(m string) bool { return slices.Contains(c.Mods, m) }
+	if c.Key == "escape" && (has("ctrl") || has("cmd") || has("alt")) || c.Key == "tab" && has("alt") {
+		return Combo{}, fmt.Errorf("%s is not allowed: it reaches outside the window", c)
 	}
 	if len(c.Mods) == 0 && len(c.Key) == 1 {
 		return Combo{}, fmt.Errorf("a single letter or digit is typed, not pressed: use type for %q", s)

@@ -15,6 +15,7 @@ func TestParseKey(t *testing.T) {
 	for in, want := range map[string]string{
 		"Enter": "enter", "return": "enter", "ctrl+s": "ctrl+s", "Ctrl + L": "ctrl+l", "shift+tab": "shift+tab",
 		"cmd+shift+t": "cmd+shift+t", "alt+f4": "alt+f4", "pgdn": "pagedown", "command+c": "cmd+c", "F12": "f12", "ctrl+alt+t": "ctrl+alt+t",
+		"shift+escape": "shift+escape", "ctrl+tab": "ctrl+tab",
 	} {
 		c, err := ParseKey(in)
 		if err != nil || c.String() != want {
@@ -24,6 +25,8 @@ func TestParseKey(t *testing.T) {
 	for _, bad := range []string{
 		"", "win", "super+l", "win+r", "ctrl+alt+delete", "ctrl+alt+del", "ctrl", "ctrl+", "ctrl++", "a", "7",
 		"ctrl+ctrl+s", "f13", "ctrl+é", "print", "capslock", "ctrl+s+x", "enter; rm -rf /",
+		// The Windows key by another name (T211.4).
+		"ctrl+esc", "ctrl+shift+escape", "cmd+escape", "alt+tab", "alt+shift+tab", "alt+escape",
 	} {
 		if c, err := ParseKey(bad); err == nil {
 			t.Errorf("ParseKey(%q) = %q, want refused", bad, c)

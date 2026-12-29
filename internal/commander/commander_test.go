@@ -349,6 +349,12 @@ func TestCommandWindows(t *testing.T) {
 		{App: "regedit"},
 		{App: "Registry Editor"},
 		{App: "Taskmgr"},
+		// As Windows names them (T211.4).
+		{App: "devenv"},
+		{App: "studio64"},
+		{App: "mintty"},
+		{App: "ConEmu64"},
+		{App: "python (conhost)"},
 		{App: "Task Manager"},
 		{App: "ApplicationFrameHost", Title: "Settings"},
 		{App: "ApplicationFrameHost", Title: "Ayarlar"},
