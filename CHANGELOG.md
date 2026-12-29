@@ -6,6 +6,14 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.126.2] - 2026-12-29
+
+### Fixed
+
+- On older Windows builds (seen on 20348) every pane and popup that had closed left a small system
+  resource open until i-mux was closed. Close i-mux fully and start it again after the update.
+- On Windows, a client that connected just as i-mux was closing could make it close something twice.
+
 ## [0.126.1] - 2026-12-29
 
 ### Fixed

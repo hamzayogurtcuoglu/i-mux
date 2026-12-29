@@ -1048,7 +1048,7 @@ slow (about a second).
 Found while checking M208: on Windows build 20348 the engine's server kept a handle for every pane
 that had closed. D235.
 
-- [ ] **T209.1 The engine that closes the console host's handle** · XS · D235
+- [x] **T209.1 The engine that closes the console host's handle** · XS · D235
   - Pin i-mux-core's C12.23 and C12.24.
   - AC: the engine's `TestConPTYHandles`, `TestConPTYHandlesTogether` and `TestPipeCloseWhileConnecting`
     pass on Windows builds 20348 and 26100; CI passes on every system.
