@@ -70,9 +70,10 @@ type sidebar struct {
 	canDown    bool   // a Downloads folder here (Download, D218)
 	lastReveal string // OptReveal as last seen
 	revealSeen bool
-	revealRow  string // a revealed path to scroll to
-	lastFrame  string // the frame last written
-	asked      string // the light or dark this sidebar last reported (D68)
+	revealRow  string   // a revealed path to scroll to
+	last       []string // the rows last written; nil: the next frame is written whole
+	mend       bool     // the next change writes the whole frame (D246)
+	asked      string   // the light or dark this sidebar last reported (D68)
 
 	emptyAt time.Time // when this sidebar last opened a "No agents" pane
 
@@ -198,7 +199,8 @@ func Run(ctx context.Context, o Options) error {
 	}
 	healWatch()
 	// The spinner of working agents turns from the cached model: no the engine
-	// exec, only while one is shown.
+	// exec, only while one is shown, by a sidebar that is shown itself (D246;
+	// a switch to it and an attach signal a redraw, which finds it Visible).
 	spin := time.NewTicker(SpinEvery)
 	defer spin.Stop()
 	fresh := time.NewTicker(FreshEvery)
@@ -220,7 +222,7 @@ func Run(ctx context.Context, o Options) error {
 			case sysx.SIGUSR1:
 				upgrade()
 			case sysx.SIGWINCH:
-				s.lastFrame = "" // the pane was resized: draw it whole
+				s.last = nil // the pane was resized: draw it whole
 				_, _ = io.WriteString(o.Out, askBackground())
 				if s.keepWidth(ctx) {
 					s.draw() // its edge dragged: the same model, wider or narrower
@@ -234,6 +236,7 @@ func Run(ctx context.Context, o Options) error {
 			continue
 		case <-tick.C:
 			upgrade()
+			s.mend = true
 			_, _ = io.WriteString(o.Out, askBackground())
 		case <-heal.C:
 			healWatch()
@@ -242,7 +245,7 @@ func Run(ctx context.Context, o Options) error {
 				continue // nobody sees it; a switch to it signals a redraw
 			}
 		case <-spin.C:
-			if s.model.Animated() {
+			if s.win.Visible && s.model.Animated() {
 				s.model.Tick++
 				s.draw()
 			}
@@ -441,7 +444,7 @@ func (s *sidebar) applyTheme(_ context.Context, w Window) {
 		a = w.Appearance
 	}
 	if theme.Set(theme.Resolve(cfg.Theme, a)) {
-		s.lastFrame = ""
+		s.last = nil
 	}
 }
 
@@ -483,14 +486,21 @@ func (s *sidebar) draw() {
 	if k := s.screen.ActionOf(it).Kind; it != NoItem && it != s.sel && k != ActCommitBox && k != ActSearchBox && k != ActPluginBox {
 		Paint(s.screen, it, hoverBg, s.win.Width) // a box keeps its field's look
 	}
-	f := Frame(s.screen, s.win.Width, s.win.Height)
-	if f == s.lastFrame {
-		// The same frame again (a refresh after a hook): writing it would
-		// make the engine draw the pane again, over an open menu too.
-		return
+	rows := frameRows(s.screen, s.win.Width, s.win.Height)
+	out := ""
+	if s.last != nil && len(rows) == len(s.last) {
+		if out = changedRows(s.last, rows); out == "" {
+			// The same frame again (a refresh after a hook): writing it would
+			// make the engine draw the pane again, over an open menu too.
+			return
+		}
 	}
-	s.lastFrame = f
-	_, _ = io.WriteString(s.o.Out, f)
+	if out == "" || s.mend {
+		// Now and then the whole, for a pane something else wrote into.
+		out, s.mend = wholeFrame(rows), false
+	}
+	s.last = rows
+	_, _ = io.WriteString(s.o.Out, out)
 }
 
 // isMenu reports actions that open a menu.

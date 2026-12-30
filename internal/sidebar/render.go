@@ -1085,20 +1085,37 @@ func (m Model) Animated() bool {
 
 // Frame turns a screen into the bytes that draw it on an h-row terminal:
 // cursor home, each line erased to its end, the rest of the screen cleared.
-func Frame(sc Screen, w, h int) string {
-	var b strings.Builder
-	b.WriteString("\x1b[H")
-	for i, l := range sc.Lines {
-		if h > 0 && i >= h {
-			break
-		}
-		if i > 0 {
-			b.WriteString("\r\n")
-		}
-		b.WriteString(paint(clip(l.Text, w)))
-		b.WriteString("\x1b[K") // the rest of the row in its background
+func Frame(sc Screen, w, h int) string { return wholeFrame(frameRows(sc, w, h)) }
+
+// frameRows is each row of a screen on an h-row terminal as it is written,
+// erased to its end.
+func frameRows(sc Screen, w, h int) []string {
+	n := len(sc.Lines)
+	if h > 0 {
+		n = min(n, h)
 	}
-	b.WriteString(paneBase + "\x1b[J")
+	rows := make([]string, n)
+	for i := range rows {
+		rows[i] = paint(clip(sc.Lines[i].Text, w)) + "\x1b[K" // the rest of the row in its background
+	}
+	return rows
+}
+
+// wholeFrame writes all rows, from no color: the last frame may have ended
+// in another theme's.
+func wholeFrame(rows []string) string {
+	return "\x1b[H" + reset + strings.Join(rows, "\r\n") + paneBase + "\x1b[J"
+}
+
+// changedRows writes the rows that differ from was, as many, each in its
+// place and from no color (D246); "" when none does.
+func changedRows(was, rows []string) string {
+	var b strings.Builder
+	for i, r := range rows {
+		if r != was[i] {
+			b.WriteString("\x1b[" + strconv.Itoa(i+1) + ";1H" + reset + r)
+		}
+	}
 	return b.String()
 }
 
