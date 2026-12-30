@@ -6,6 +6,22 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.127.3] - 2026-12-30
+
+The Commander's work on your computer under WSL, tried on a real WSL 2.
+
+### Fixed
+
+- Nothing it typed reached a Linux program's window under WSL, and it was not told. It is typed with
+  your keyboard's keys now, Turkish letters and AltGr signs too; a letter your keyboard does not have
+  (an emoji) is refused by name before anything is typed.
+- In Auto it worked in a Linux terminal's window under WSL without asking, as Windows does not tell
+  which program such a window is. Every step in one is asked now, and in remote desktops and Hyper-V's.
+- With Windows' folders not on WSL's PATH (`appendWindowsPath=false`), or drive C mounted elsewhere than
+  `/mnt/c`, it did not start. Pasting pictures finds PowerShell there too.
+- It did not start from a folder that was deleted meanwhile.
+- With WSL's interop turned off it says so, and where to turn it on.
+
 ## [0.127.2] - 2026-12-30
 
 The Commander's work on your computer on Linux (X11), tried for the first time under six window
