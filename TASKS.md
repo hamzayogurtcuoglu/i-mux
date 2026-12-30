@@ -1052,6 +1052,8 @@ D248.
   - AC: the README names the Commander and the phone among its first features, says what the
     Commander asks before and that it can be wrong, and opens with a picture that shows a handoff
     happening; both moments of it draw correctly; every link in the README leads somewhere.
+- [x] **T222.2 One README, in English** · S · D248
+  - AC: `README.tr.md` is removed, and nothing links to it.
 
 ## M221: A shorter CI (added 2026-12-30, at the owner's request)
 

@@ -22,8 +22,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#features">Features</a> ·
   <a href="#the-commander">Commander</a> ·
-  <a href="docs/GUIDE.md">User guide</a> ·
-  <a href="README.tr.md">Türkçe</a>
+  <a href="docs/GUIDE.md">User guide</a>
 </p>
 
 <p align="center">
