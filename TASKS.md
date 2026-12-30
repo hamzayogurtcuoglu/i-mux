@@ -1043,6 +1043,19 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M219: A device removed or locked in the middle of a look (added 2026-12-30, at the owner's request)
+
+A removed phone could get one more screen, when it was removed while the server read it. D245.
+
+- [ ] **T219.1 Looked up again before anything is sent** · S · D245 (1)
+  - AC: a device removed, or locked, while the engine reads gets none of it: on a stream, a poll and
+    in a command's answer; after an unlock the hello, the agents and the screen come again.
+- [ ] **T219.2 A locked device's whole window waits** · XS · D245 (2)
+  - AC: no output while locked, all of it in order after the unlock, and the stream does not spin meanwhile;
+    none after a removal whose wake has not come yet.
+- [ ] **T219.3 Notifications for the device as it is now** · XS · D245 (3)
+  - AC: removed during the look at the agents: none; locked during it: no names.
+
 ## M218: CI names the failed Windows test (added 2026-12-30, at the owner's request)
 
 A Windows e2e test failed once in v0.127.2's run, and its name is only in a log that needs a sign-in. D244.
