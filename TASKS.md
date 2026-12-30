@@ -1043,6 +1043,16 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M222: A repository people can find (added 2026-12-30, at the owner's request)
+
+The repository had no description, topics or preview image, and the README never named the Commander.
+D248.
+
+- [x] **T222.1 The README and its pictures** · S · D248
+  - AC: the README names the Commander and the phone among its first features, says what the
+    Commander asks before and that it can be wrong, and opens with a picture that shows a handoff
+    happening; both moments of it draw correctly; every link in the README leads somewhere.
+
 ## M221: A shorter CI (added 2026-12-30, at the owner's request)
 
 A push waited 11 minutes, of which `windows` took 11.3, `fuzz` 9.6, `e2e` 7.0 and 5.6. D247.

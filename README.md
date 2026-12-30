@@ -21,12 +21,13 @@
   <a href="#installation">Installation</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#features">Features</a> ·
+  <a href="#the-commander">Commander</a> ·
   <a href="docs/GUIDE.md">User guide</a> ·
   <a href="README.tr.md">Türkçe</a>
 </p>
 
 <p align="center">
-  <img src="docs/images/limit.svg" alt="Claude hits its usage limit and i-mux offers to continue in Antigravity or Codex" width="880">
+  <img src="docs/images/demo.svg" alt="Claude hits its usage limit, i-mux offers to continue in another agent, and Antigravity picks up where Claude stopped" width="880">
 </p>
 
 ## Why i-mux
@@ -51,6 +52,16 @@ and where the work stopped. No re-explaining, no copy-paste.
 ## Features
 
 <table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/icons/robot.svg" width="16" alt=""> <b>The Commander</b><br>
+      An agent that directs the others and, when you ask, works in your desktop apps. <a href="#the-commander">More</a>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/icons/remote.svg" width="16" alt=""> <b>On your phone</b><br>
+      Watch and answer your agents from anywhere, end-to-end encrypted. <a href="#-your-phone">More</a>
+    </td>
+  </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="docs/images/icons/handoff.svg" width="16" alt=""> <b>One-key handoff</b><br>
@@ -153,6 +164,27 @@ and where the work stopped. No re-explaining, no copy-paste.
     </td>
   </tr>
 </table>
+
+## The Commander
+
+Open any of the agents as the Commander and tell it what you want, typed or with your system's
+dictation:
+
+- "What are my agents doing? The api one is asking something, answer yes."
+- "Tell the Codex in web to run the tests and fix what fails."
+- "Search for flights to Izmir in Chrome."
+- "When Ada writes, answer her in my style."
+
+It reads your other agents' screens, types into them and opens new ones. On your computer it works
+in the one window you choose, or on the whole screen if you allow that.
+
+- **Manual** asks you before every step that does something. **Auto** goes on by itself.
+- In both, i-mux asks before a step it recognizes as buying, paying, deleting, installing or
+  signing in.
+- Working in your windows in Auto, it waits as soon as you move the mouse or press a key.
+
+It can make mistakes, and in Auto nobody reads a message before it goes out. It runs on macOS,
+Windows and Linux (X11). Read [the guide](docs/GUIDE.md#the-commander) before you turn Auto on.
 
 ## Installation
 
@@ -366,6 +398,11 @@ Details: [Handoff format](docs/HANDOFF.md).
 | [Plugins](docs/PLUGINS.md) | Installing plugins, and writing one |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common problems and fixes |
 | [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) | For developers |
+
+## Feedback
+
+Something broken or missing? [Open an issue](https://github.com/hamzayogurtcuoglu/i-mux/issues/new/choose).
+If i-mux saves you a session, a ⭐ helps others find it.
 
 ## <img src="docs/images/icons/law.svg" width="22" alt=""> License
 
