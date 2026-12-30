@@ -344,10 +344,17 @@ func clamp(v, lo, hi int) int { return min(max(v, lo), hi) }
 // engine's reason). The output goes before the pad is read, so it never
 // waits for that engine call (D197). mine is the stream's wake-up: a window
 // opened on a newer stream of the same name is that one's alone (its
-// output, its deflate stream). false: a send failed.
-func (s *Server) sendTerm(ctx context.Context, key string, mine chan struct{}, send func(any) bool) bool {
+// output, its deflate stream). false: a send failed, or device id was
+// removed; while it is locked, its window waits (D245).
+func (s *Server) sendTerm(ctx context.Context, id, key string, mine chan struct{}, send func(any) bool) bool {
 	t := s.termOf(key)
 	if t == nil || t.wake != mine {
+		return true
+	}
+	switch s.may(id) {
+	case http.StatusUnauthorized:
+		return false
+	case http.StatusLocked:
 		return true
 	}
 	st := t.stream()
@@ -369,6 +376,16 @@ func (s *Server) sendTerm(ctx context.Context, key string, mine chan struct{}, s
 	}
 	t.mu.Unlock()
 	for len(buf) > 0 {
+		switch s.may(id) { // since buf was taken (D245)
+		case http.StatusUnauthorized:
+			return false
+		case http.StatusLocked:
+			t.mu.Lock()
+			t.buf = append(buf, t.buf...)
+			t.padDue, t.endSent = true, false
+			t.mu.Unlock()
+			return true
+		}
 		n := min(len(buf), termChunk)
 		if !send(t.output(buf[:n])) {
 			return false

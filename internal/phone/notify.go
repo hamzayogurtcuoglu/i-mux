@@ -108,7 +108,7 @@ func (s *Server) notifyOnce(ctx context.Context, last map[string]seen) map[strin
 				if _, known := last["?"+q.ID]; !known && last != nil {
 					for _, d := range to {
 						if d.Commands() {
-							s.push(ctx, d, s.notification(d, p, a))
+							s.push(ctx, d, func(d Device) Notification { return s.notification(d, p, a) })
 						}
 					}
 				}
@@ -133,12 +133,12 @@ func (s *Server) notifyOnce(ctx context.Context, last map[string]seen) map[strin
 					hash, _ = an.PromptHash(ctx, a.Pane)
 				}
 				for _, d := range to {
-					s.push(ctx, d, s.withActions(s.notification(d, p, a), d, hash))
+					s.push(ctx, d, func(d Device) Notification { return s.withActions(s.notification(d, p, a), d, hash) })
 				}
 			case was.state == "working" && a.State != "working" && at.Sub(was.since) >= DoneAfter:
 				for _, d := range to {
 					if !d.Push.NoDone {
-						s.push(ctx, d, s.finished(d, p, a))
+						s.push(ctx, d, func(d Device) Notification { return s.finished(d, p, a) })
 					}
 				}
 			}
@@ -236,7 +236,17 @@ func (s *Server) cliName(id string) string {
 	return id
 }
 
-func (s *Server) push(ctx context.Context, d Device, n Notification) {
+// push sends d what is written for it as it is now (D245): removed, or its
+// notifications turned off, since the agents were looked at, it gets none.
+func (s *Server) push(ctx context.Context, d Device, write func(Device) Notification) {
+	switch cur, err := s.Store.Lookup(d.ID); {
+	case err != nil: // not read this time: the device as it was (D164)
+	case cur == nil || cur.Push == nil:
+		return
+	default:
+		d = *cur
+	}
+	n := write(d)
 	b, _ := json.Marshal(n)
 	c := s.PushClient
 	if c == nil {

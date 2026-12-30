@@ -1047,13 +1047,13 @@ slow (about a second).
 
 A removed phone could get one more screen, when it was removed while the server read it. D245.
 
-- [ ] **T219.1 Looked up again before anything is sent** · S · D245 (1)
+- [x] **T219.1 Looked up again before anything is sent** · S · D245 (1)
   - AC: a device removed, or locked, while the engine reads gets none of it: on a stream, a poll and
     in a command's answer; after an unlock the hello, the agents and the screen come again.
-- [ ] **T219.2 A locked device's whole window waits** · XS · D245 (2)
+- [x] **T219.2 A locked device's whole window waits** · XS · D245 (2)
   - AC: no output while locked, all of it in order after the unlock, and the stream does not spin meanwhile;
     none after a removal whose wake has not come yet.
-- [ ] **T219.3 Notifications for the device as it is now** · XS · D245 (3)
+- [x] **T219.3 Notifications for the device as it is now** · XS · D245 (3)
   - AC: removed during the look at the agents: none; locked during it: no names.
 
 ## M218: CI names the failed Windows test (added 2026-12-30, at the owner's request)

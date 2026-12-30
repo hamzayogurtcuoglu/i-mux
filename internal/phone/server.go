@@ -489,7 +489,7 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		if d.Lock != nil {
 			out["id"] = d.Lock.ID
 		}
-		s.reply(w, k, d.ID, out)
+		s.answer(w, k, d.ID, out) // a locked device's too
 		return
 	case "unlock":
 		if d.Lock == nil || c.Cred == nil || s.assert(d.ID, d.Lock, *c.Cred) != nil {
@@ -1157,9 +1157,9 @@ func (s *Server) wakeAll() {
 // idleFor is how long a stream or a poll may wait before there is
 // something to look at (T159.3): the agents' next look when due and the
 // watched screen's (not while the device is locked: nothing goes out then),
-// a whole window's pad (D178), the stream's heartbeat (beat; zero: none),
-// and AgentsEvery at most. A request, a change of the devices or a whole
-// window's output wakes it sooner.
+// a whole window's pad (D178; not while locked either), the stream's
+// heartbeat (beat; zero: none), and AgentsEvery at most. A request, a change
+// of the devices or a whole window's output wakes it sooner.
 func (s *Server) idleFor(f *feed, key string, beat time.Time) time.Duration {
 	now := s.now()
 	wait := s.agentsEvery()
@@ -1176,7 +1176,7 @@ func (s *Server) idleFor(f *feed, key string, beat time.Time) time.Duration {
 	if !beat.IsZero() {
 		wait = min(wait, beat.Sub(now))
 	}
-	if t != nil {
+	if t != nil && !f.locked {
 		if d, ok := t.padWait(now); ok {
 			wait = min(wait, d)
 		}
@@ -1258,7 +1258,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		if stream != "" && !s.sendTerm(ctx, key, termWake, send) {
+		if stream != "" && !s.sendTerm(ctx, d.ID, key, termWake, send) {
 			return
 		}
 		if now := s.now(); !now.Before(nextBeat) {
@@ -1281,7 +1281,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			case <-termWake:
 				// The whole window's output, at once, without the rest (D168);
 				// its pad may be due sooner now (D178).
-				if !s.sendTerm(ctx, key, termWake, send) {
+				if !s.sendTerm(ctx, d.ID, key, termWake, send) {
 					return
 				}
 				timer.Reset(s.idleFor(f, key, nextBeat))
@@ -1299,8 +1299,36 @@ func (s *Server) every() time.Duration {
 	return 250 * time.Millisecond
 }
 
-// reply answers a command with a sealed message: {"m": sealed}.
+// may is 0 while device id may see what was read for it, asked right before
+// that is sent (D245): 401 once it is removed, 423 while it is locked. A
+// devices file that cannot be read says nothing of it (D164).
+func (s *Server) may(id string) int {
+	switch d, err := s.Store.Lookup(id); {
+	case err != nil:
+		return 0
+	case d == nil:
+		return http.StatusUnauthorized
+	case s.isLocked(d):
+		return http.StatusLocked
+	}
+	return 0
+}
+
+// reply answers a command with what was read for it, if the device may
+// still see it (D245).
 func (s *Server) reply(w http.ResponseWriter, k Key, id string, v any) {
+	switch s.may(id) {
+	case http.StatusUnauthorized:
+		http.Error(w, "not paired", http.StatusUnauthorized)
+	case http.StatusLocked:
+		http.Error(w, "locked", http.StatusLocked)
+	default:
+		s.answer(w, k, id, v)
+	}
+}
+
+// answer answers a command with a sealed message: {"m": sealed}.
+func (s *Server) answer(w http.ResponseWriter, k Key, id string, v any) {
 	sealed, err := sealJSON(k, id, v)
 	if err != nil {
 		http.Error(w, "could not seal", http.StatusInternalServerError)
@@ -1340,11 +1368,31 @@ type feed struct {
 	mu                     sync.Mutex // one poll at a time
 }
 
-// collect is what d has not been sent yet: hello first, then the agents
+// collect is what d has not been sent yet (look), if it may still see it
+// once that has been read (D245): gone when it was removed meanwhile; locked
+// meanwhile, it is told only that, and everything again after the unlock.
+func (s *Server) collect(ctx context.Context, f *feed, d *Device) (msgs []any, gone bool) {
+	for {
+		msgs, gone = s.look(ctx, f, d)
+		if gone || len(msgs) == 0 || f.locked {
+			return msgs, gone
+		}
+		switch s.may(d.ID) {
+		case http.StatusUnauthorized:
+			return nil, true
+		case http.StatusLocked:
+			f.locked, f.hello = true, false // what was read is dropped
+		default:
+			return msgs, false
+		}
+	}
+}
+
+// look is what d has not been sent yet: hello first, then the agents
 // when they changed (looked at every AgentsEvery), then the watched screen
 // when it changed. gone reports a device removed since its stream or poll
 // began: it is sent nothing more (D164).
-func (s *Server) collect(ctx context.Context, f *feed, d *Device) (msgs []any, gone bool) {
+func (s *Server) look(ctx context.Context, f *feed, d *Device) (msgs []any, gone bool) {
 	var out []any
 	now := s.now()
 	// The device as it is now: a lock or an unlock since the stream began

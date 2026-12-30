@@ -306,13 +306,17 @@ func TestPing(t *testing.T) {
 // deflate stream are that one's.
 func TestSendTermOwnStream(t *testing.T) {
 	older, newer := make(chan struct{}, 1), make(chan struct{}, 1)
-	s := &Server{terms: map[string]*term{"k": {wake: newer, buf: []byte("for the newer"), turn: make(chan struct{})}}}
+	st := &Store{Dir: t.TempDir()}
+	if err := st.write("devices.json", []Device{{ID: "d"}}); err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{Store: st, terms: map[string]*term{"k": {wake: newer, buf: []byte("for the newer"), turn: make(chan struct{})}}}
 	var sent []any
 	send := func(m any) bool { sent = append(sent, m); return true }
-	if !s.sendTerm(context.Background(), "k", older, send) || len(sent) != 0 {
+	if !s.sendTerm(context.Background(), "d", "k", older, send) || len(sent) != 0 {
 		t.Fatalf("the older stream sent %v", sent)
 	}
-	if !s.sendTerm(context.Background(), "k", newer, send) || len(sent) != 1 {
+	if !s.sendTerm(context.Background(), "d", "k", newer, send) || len(sent) != 1 {
 		t.Fatalf("the newer stream sent %v", sent)
 	}
 }
