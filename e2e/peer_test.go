@@ -467,9 +467,10 @@ func TestLinkedProjectTabs(t *testing.T) {
 	if x-1 < num(h, barB, "#{pane_width}")+1 {
 		t.Fatalf("our tabs start at %d, over the other panel (pad %s)", x, want)
 	}
-	// Where our client is: the other project has a tab 0 too.
+	// Where our client is: the other project has a tab 0 too, and its client
+	// may be the one used last, which display-message answers for.
 	at := func() string {
-		return strings.TrimSpace(h.mustEngine("display-message", "-p", "-c", client, "#{session_name}:#{window_index} #{pane_id}"))
+		return strings.TrimSpace(h.mustEngine("list-clients", "-f", "#{==:#{client_name},"+client+"}", "-F", "#{session_name}:#{window_index} #{pane_id}"))
 	}
 	c.Click(0, x+1, 1)
 	h.waitSeen("this computer's tab", 5*time.Second, func() (bool, string) {
