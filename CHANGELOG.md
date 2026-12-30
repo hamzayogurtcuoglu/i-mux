@@ -6,6 +6,19 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.127.4] - 2026-12-30
+
+What a phone that was just removed or locked may still see.
+
+### Fixed
+
+- A phone removed on the computer at the very moment i-mux read a screen for it still got that one
+  screen before it was cut off. Whether it may see something is now checked again right before
+  anything is sent, for answers and notifications too.
+- The same for a phone that gets locked: it is told that it is locked, and nothing else.
+- A project's whole window, open on a device that gets locked, went on sending its output. It waits
+  for the unlock now, and then comes in order.
+
 ## [0.127.3] - 2026-12-30
 
 The Commander's work on your computer under WSL, tried on a real WSL 2.
