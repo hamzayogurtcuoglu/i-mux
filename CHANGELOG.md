@@ -6,6 +6,22 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.127.5] - 2026-12-30
+
+Lighter sidebars while agents work.
+
+### Changed
+
+- The sidebars of projects you are not looking at no longer turn their spinner; it turns again as soon
+  as you switch to one.
+- A sidebar writes only the rows that changed, not the whole panel 8 times a second. With five
+  projects at work, i-mux took about 3% of a processor core in place of 7% (measured on an M4).
+
+### Fixed
+
+- After changing from a theme to the terminal's own colors, the sidebar's first row kept the old
+  theme's for a moment.
+
 ## [0.127.4] - 2026-12-30
 
 What a phone that was just removed or locked may still see.
