@@ -129,6 +129,18 @@ func TestChoosable(t *testing.T) {
 
 // TestMacFront: a full-screen app's toolbar is not another window; anything
 // else without a title in front is.
+// Under WSL Linux's windows all go by the remote desktop client's name (T217.2).
+func TestPrivateWSL(t *testing.T) {
+	for title, want := range map[string]bool{"Passwords and Keys (Ubuntu)": true, "Parolalar ve Anahtarlar (Ubuntu)": true, "KeePassXC (Ubuntu)": true, "notes.txt - gedit (Ubuntu)": false} {
+		if got := Private(Window{App: "msrdc", Title: title}); got != want {
+			t.Errorf("%q is private: %v", title, got)
+		}
+	}
+	if Private(Window{App: "chrome", Title: "Passwords and keys, a guide"}) {
+		t.Error("a page's title makes a browser private")
+	}
+}
+
 func TestMacFront(t *testing.T) {
 	win := func(id, title string, pid, x, y, w, h int) macWindow {
 		return macWindow{Window: Window{ID: id, Title: title, X: x, Y: y, W: w, H: h}, PID: pid}

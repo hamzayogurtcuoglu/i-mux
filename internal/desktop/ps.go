@@ -324,7 +324,74 @@ public static class ImuxDesk {
 		Send(l);
 	}
 
+	[DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScanEx(char c, IntPtr layout);
+	[DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint code, uint type, IntPtr layout);
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ToUnicodeEx(uint vk, uint scan, byte[] state, StringBuilder s, int n, uint flags, IntPtr layout);
+	[DllImport("user32.dll")] static extern short GetKeyState(int vk);
+	// KeyOf is the key that types c, as VkKeyScanEx tells it, -1 when none
+	// does. That one may tell a key with AltGr for a letter with a key of its
+	// own (the Turkish i), which Linux has as another letter: those come first.
+	static short KeyOf(char c, IntPtr kb) {
+		if (c == '\n') return 0x0D;
+		if (c == '\t') return 0x09;
+		var s = new StringBuilder(8);
+		for (int shift = 0; shift < 2; shift++) {
+			var state = new byte[256];
+			if (shift == 1) state[0x10] = 0x80;
+			for (uint scan = 2; scan < 0x57; scan++) {
+				if (scan > 0x39 && scan < 0x56) continue; // the function keys and the keypad
+				uint vk = MapVirtualKeyEx(scan, 1, kb);
+				if (vk == 0 || vk == 0x6A || vk == 0x10 || vk == 0x11 || vk == 0x12) continue;
+				s.Length = 0;
+				if (ToUnicodeEx(vk, scan, state, s, 8, 4, kb) == 1 && s.Length > 0 && s[0] == c) return (short)(vk | (uint)(shift << 8));
+			}
+		}
+		return VkKeyScanEx(c, kb);
+	}
+	// ByKeys types with the keyboard's own keys: a remote app's window, one of
+	// Linux's under WSL, drops what is sent as Unicode. It also stops taking keys
+	// for good when they come too fast (seen at 1,000 letters a second, not at
+	// 430). Nothing is typed when a letter has no key.
+	static void ByKeys(IntPtr h, string text) {
+		uint pid;
+		IntPtr kb = GetKeyboardLayout(GetWindowThreadProcessId(h, out pid));
+		var all = new List<List<INPUT>>();
+		for (int i = 0; i < text.Length; i++) {
+			char c = text[i];
+			if (c == '\r') continue;
+			short s = KeyOf(c, kb);
+			if (s == -1) throw new Exception("this window (Linux's, or a remote one) takes only what the user's keyboard can type, and it has no key for \"" + (char.IsSurrogatePair(text, i) ? text.Substring(i, 2) : c.ToString()) + "\": nothing was typed. Write it without that");
+			var l = new List<INPUT>();
+			bool shift = (s & 0x100) != 0, gr = (s & 0x600) == 0x600; // AltGr is the right Alt
+			if (shift) l.Add(Held(0x10, 0, kb));
+			if (gr) l.Add(Held(0xA5, 1, kb));
+			l.Add(Held((ushort)(s & 0xFF), 0, kb));
+			l.Add(Held((ushort)(s & 0xFF), 2, kb));
+			if (gr) l.Add(Held(0xA5, 3, kb));
+			if (shift) l.Add(Held(0x10, 2, kb));
+			all.Add(l);
+		}
+		bool caps = (GetKeyState(0x14) & 1) != 0;
+		var lockKey = new List<INPUT> { Held(0x14, 0, kb), Held(0x14, 2, kb) };
+		if (caps) Send(lockKey);
+		try {
+			for (int i = 0; i < all.Count; i += 4) {
+				if (GetForegroundWindow() != h) throw new Exception("another window came to the front while typing: only the first " + i + " characters were typed");
+				var l = new List<INPUT>();
+				for (int k = i; k < i + 4 && k < all.Count; k++) l.AddRange(all[k]);
+				Send(l);
+				System.Threading.Thread.Sleep(15);
+			}
+		} finally { if (caps) Send(lockKey); }
+	}
+	static INPUT Held(ushort vk, uint flags, IntPtr kb) { return KeyIn(vk, (ushort)MapVirtualKeyEx(vk, 0, kb), flags); }
+
 	public static void Type(string text) {
+		IntPtr front = GetForegroundWindow();
+		var cls = new StringBuilder(64);
+		GetClassName(front, cls, 64);
+		if (cls.ToString() == "RAIL_WINDOW") { ByKeys(front, text); return; }
 		var l = new List<INPUT>();
 		foreach (char c in text) {
 			if (c == '\r') continue;
@@ -389,11 +456,14 @@ const psBoot = `Invoke-Expression ([Text.Encoding]::UTF8.GetString([Convert]::Fr
 // ps is Windows' desktop: a PowerShell process with the helper.
 type ps struct{ helper }
 
-func startPS(ctx context.Context, bin string) (*ps, error) {
+// startPS starts bin in dir, "" the folder i-mux runs in.
+func startPS(ctx context.Context, bin, dir string) (*ps, error) {
 	p := &ps{helper{
 		name: "Windows PowerShell", boot: base64.StdEncoding.EncodeToString([]byte(psLoop)),
 		cmd: func(ctx context.Context) *exec.Cmd {
-			return exec.CommandContext(ctx, bin, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedCommand(psBoot))
+			c := exec.CommandContext(ctx, bin, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedCommand(psBoot))
+			c.Dir = dir
+			return c
 		},
 	}}
 	return p, p.start(ctx)

@@ -200,6 +200,8 @@ var (
 		"registry editor", "regedit", "kayit defteri", "task manager", "taskmgr", "gorev yoneticisi", "activity monitor", "etkinlik monitoru", "disk utility", "disk izlencesi", "system monitor", "system-monitor", "systemmonitor", "taskmanager", "ksysguard", "gparted", "synaptic", "mmc",
 		// The systems' own questions for a password or a permission.
 		"securityagent", "coreautha", "usernotificationcenter", "universalaccessauthwarn", "consent", "credentialuibroker", "polkit", "gcr-prompter", "pinentry", "kdesu", "gksu",
+		// Another computer's screen, or Linux's windows under WSL: what runs in them is not told (D243).
+		"msrdc", "mstsc", "vmconnect", "wslsettings",
 	}
 	commandNames = []string{"code", "code - oss", "codium", "cmd", "pwsh", "zed", "hyper", "st", "foot", "rio", "vim", "nvim", "settings", "ayarlar", "shortcuts", "kestirmeler", "control", "wt", "nova", "kate", "geany", "kgx"}
 )

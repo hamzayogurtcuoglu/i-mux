@@ -376,6 +376,10 @@ func TestCommandWindows(t *testing.T) {
 		{App: "Xfce4-taskmanager"},
 		{App: "Gcr-prompter"},
 		{App: "Xcode"},
+		{App: "msrdc", Title: "user@pc: ~ (Ubuntu)"},
+		{App: "mstsc", Title: "server"},
+		{App: "vmconnect"},
+		{App: "wslsettings"},
 		{Title: "Görev Yöneticisi"},
 	} {
 		if !Commands(w) {

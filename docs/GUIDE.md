@@ -352,13 +352,14 @@ choose one, and the Commander sees and works in that window only, or **🖥️ E
 the list (below). In Auto, and when you answer on the phone, the window stays in front, also when
 the Commander is done, and the terminal comes back only to ask you something; in Manual it comes back
 after each step. It is told never to type passwords, payment details or codes: do those yourself.
-The model you use must read pictures. On Windows and WSL it uses Windows itself; on macOS the
-terminal needs Screen Recording and Accessibility permission (System Settings → Privacy & Security);
-on Linux it needs an X11 session with `xdotool`, ImageMagick, `xwininfo` and `xprop` (`sudo apt install
-xdotool imagemagick x11-utils x11-xserver-utils`, the last for letters your keyboard does not have).
-Wayland, which many systems start by default, lets no program drive another's window: choose "on Xorg"
-or "X11" when you log in. The newest GNOME has no such session any more; another desktop, Xfce for
-example, has.
+The model you use must read pictures. On Windows and WSL it uses Windows itself; under WSL it works
+in Linux's own windows too, where every step is asked, as Windows does not tell which program one
+is, and it can type only what your keyboard can. On macOS the terminal needs Screen Recording and
+Accessibility permission (System Settings → Privacy & Security); on Linux it needs an X11 session
+with `xdotool`, ImageMagick, `xwininfo` and `xprop` (`sudo apt install xdotool imagemagick x11-utils
+x11-xserver-utils`, the last for letters your keyboard does not have). Wayland, which many systems
+start by default, lets no program drive another's window: choose "on Xorg" or "X11" when you log in.
+The newest GNOME has no such session any more; another desktop, Xfce for example, has.
 
 With one window chosen, the Commander sees that window alone: where another one lies over it, this
 terminal kept always on top for example, it does not click, and tells you.

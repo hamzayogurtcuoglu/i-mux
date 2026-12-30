@@ -1047,12 +1047,12 @@ slow (about a second).
 
 "Look at the Commander's WSL code too, and fix what is wrong." D243.
 
-- [ ] **T217.1 Text reaches Linux's windows under WSL** · S · D243 (1)
+- [x] **T217.1 Text reaches Linux's windows under WSL** · S · D243 (1)
   - AC: in CI, on WSL 2, a text with capitals, signs, Turkish letters and two lines, and one of 2,000
     letters, reach a GTK window equal, with Caps Lock on too; one with a letter the keyboard lacks types nothing and names it.
-- [ ] **T217.2 Linux's windows and remote desktops are always asked about** · S · D243 (2)
+- [x] **T217.2 Linux's windows and remote desktops are always asked about** · S · D243 (2)
   - AC: every step in a window of `msrdc`, `mstsc`, `vmconnect` or `wslsettings` is asked in Auto too.
-- [ ] **T217.3 PowerShell starts wherever i-mux runs** · S · D243 (3, 4, 5)
+- [x] **T217.3 PowerShell starts wherever i-mux runs** · S · D243 (3, 4, 5)
   - AC: in CI, on WSL 2, the desktop opens without Windows' folders on the PATH and from a deleted
     folder; with interop off the error says how to turn it on.
 

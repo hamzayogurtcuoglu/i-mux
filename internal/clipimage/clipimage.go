@@ -113,7 +113,7 @@ func (r *Reader) Source() (string, string) {
 	case r.goos() == "windows":
 		return "powershell.exe (Windows clipboard)", ""
 	case r.WSL():
-		if _, ok := r.powershell(); ok {
+		if _, ok := r.PowerShell(); ok {
 			return "powershell.exe (Windows clipboard)", ""
 		}
 		return "", "powershell.exe is not reachable from WSL (Windows interop is off?)"
@@ -131,15 +131,36 @@ func (r *Reader) Source() (string, string) {
 	return "", "no desktop here (over SSH the clipboard is on your own computer)"
 }
 
-func (r *Reader) powershell() (string, bool) {
+// PowerShell is Windows' PowerShell under WSL: on the PATH, or on drive C
+// when Windows' folders are not on it (appendWindowsPath=false, D243).
+func (r *Reader) PowerShell() (string, bool) {
 	if p, ok := r.has("powershell.exe"); ok {
 		return p, true
 	}
-	const p = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
-	if _, err := os.Stat(p); err == nil {
-		return p, true
+	rf := r.ReadFile
+	if rf == nil {
+		rf = os.ReadFile
+	}
+	mounts, _ := rf("/proc/mounts")
+	for _, c := range append(driveC(string(mounts)), "/mnt/c") {
+		p := filepath.Join(c, "Windows/System32/WindowsPowerShell/v1.0/powershell.exe")
+		if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
+			return p, true
+		}
 	}
 	return "", false
+}
+
+// driveC is where /proc/mounts says Windows' drive C is.
+func driveC(mounts string) []string {
+	var out []string
+	for l := range strings.Lines(mounts) {
+		f := strings.Fields(l)
+		if len(f) >= 4 && (strings.HasPrefix(strings.ToUpper(f[0]), "C:") || strings.Contains(strings.ToUpper(f[3]), ";PATH=C:")) {
+			out = append(out, strings.NewReplacer(`\040`, " ", `\011`, "\t", `\134`, `\`).Replace(f[1]))
+		}
+	}
+	return out
 }
 
 // Read returns the clipboard's image as a new file in Dir, or the copied
@@ -152,7 +173,7 @@ func (r *Reader) Read(ctx context.Context) ([]string, error) {
 	case r.goos() == "windows":
 		return r.windows(ctx, "powershell.exe")
 	case r.WSL():
-		if ps, ok := r.powershell(); ok {
+		if ps, ok := r.PowerShell(); ok {
 			return r.windows(ctx, ps)
 		}
 	case r.getenv("WAYLAND_DISPLAY") != "":

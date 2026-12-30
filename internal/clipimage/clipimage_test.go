@@ -198,3 +198,34 @@ func TestWindows(t *testing.T) {
 		t.Fatalf("files: %v %v", got, err)
 	}
 }
+
+// TestPowerShellOffPath (T217.3): without Windows' folders on the PATH it is
+// found where /proc/mounts says drive C is.
+func TestPowerShellOffPath(t *testing.T) {
+	c := filepath.Join(t.TempDir(), "drive c")
+	exe := filepath.Join(c, "Windows/System32/WindowsPowerShell/v1.0/powershell.exe")
+	if err := os.MkdirAll(filepath.Dir(exe), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exe, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	at := strings.ReplaceAll(filepath.ToSlash(c), " ", `\040`)
+	for _, m := range []string{
+		`C:\134 ` + at + ` 9p rw,noatime,aname=drvfs;path=C:\;uid=0,trans=fd 0 0`, // WSL 2
+		"C: " + at + " drvfs rw,noatime 0 0",                                      // WSL 1
+		"drvfs " + at + " 9p rw,aname=drvfs;path=c:\\;uid=0 0 0",
+	} {
+		r := reader(t, "linux", map[string]string{"WSL_DISTRO_NAME": "U"}, nil, nil)
+		r.ReadFile = func(string) ([]byte, error) {
+			return []byte("none / ext4 rw 0 0\nD:\\134 /mnt/d 9p rw,aname=drvfs;path=D:\\;uid=0 0 0\n" + m + "\n"), nil
+		}
+		if p, ok := r.PowerShell(); !ok || filepath.ToSlash(p) != filepath.ToSlash(exe) {
+			t.Errorf("%s: %q, %v", m, p, ok)
+		}
+	}
+	r := reader(t, "linux", nil, []string{"powershell.exe"}, nil)
+	if p, ok := r.PowerShell(); !ok || p != "/usr/bin/powershell.exe" {
+		t.Errorf("on the PATH: %q, %v", p, ok)
+	}
+}

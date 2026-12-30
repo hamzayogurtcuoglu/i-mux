@@ -40,7 +40,7 @@ func TestDesktopHere(t *testing.T) {
 	}
 	ctx, stop := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer stop()
-	p, err := startPS(ctx, "powershell.exe")
+	p, err := startPS(ctx, "powershell.exe", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestSettingsHere(t *testing.T) {
 	}
 	ctx, stop := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer stop()
-	p, err := startPS(ctx, "powershell.exe")
+	p, err := startPS(ctx, "powershell.exe", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestControlPanelHere(t *testing.T) {
 	}
 	ctx, stop := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer stop()
-	p, err := startPS(ctx, "powershell.exe")
+	p, err := startPS(ctx, "powershell.exe", "")
 	if err != nil {
 		t.Fatal(err)
 	}

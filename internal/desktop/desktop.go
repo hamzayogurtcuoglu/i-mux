@@ -14,10 +14,12 @@ import (
 	"image/png"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/clipimage"
@@ -142,6 +144,9 @@ func (e *MissingError) Error() string {
 	return fmt.Sprintf("Computer mode needs %s here: %s", e.Tool, e.Hint)
 }
 
+// noInterop: WSL starts no program of Windows'.
+var noInterop = &MissingError{Tool: "Windows' powershell.exe", Hint: "WSL cannot start Windows' programs: in /etc/wsl.conf leave [interop] enabled and [automount] enabled on, then run wsl --shutdown in Windows"}
+
 // Open is this system's desktop: IMUX_DESKTOP_FAKE's recording fake (the
 // tests'), Windows' through PowerShell (native, or under WSL), macOS', or
 // X11's.
@@ -150,13 +155,27 @@ func Open(ctx context.Context) (Desktop, error) {
 		return &Fake{Dir: dir}, nil
 	}
 	look := func(name string) bool { _, err := exec.LookPath(name); return err == nil }
-	wsl := runtime.GOOS == "linux" && (&clipimage.Reader{GOOS: runtime.GOOS, Getenv: os.Getenv, ReadFile: os.ReadFile}).WSL()
+	win := &clipimage.Reader{}
 	switch {
-	case runtime.GOOS == "windows" || wsl:
+	case runtime.GOOS == "windows":
 		if !look("powershell.exe") {
 			return nil, &MissingError{Tool: "powershell.exe", Hint: "Windows PowerShell, which every Windows has, was not found on the PATH"}
 		}
-		return startPS(ctx, "powershell.exe")
+		return startPS(ctx, "powershell.exe", "")
+	case win.WSL():
+		bin, ok := win.PowerShell()
+		if !ok {
+			return nil, noInterop
+		}
+		// In its own folder: it does not start in a Linux one that is gone.
+		p, err := startPS(ctx, bin, filepath.Dir(bin))
+		switch {
+		case errors.Is(err, syscall.ENOEXEC):
+			return nil, noInterop
+		case err != nil:
+			return nil, err
+		}
+		return p, nil
 	case runtime.GOOS == "darwin":
 		return newMac(), nil
 	case runtime.GOOS == "linux":
@@ -201,7 +220,15 @@ func Private(w Window) bool {
 			return true
 		}
 	}
-	s := app + " " + strings.ToLower(w.Title)
+	title := strings.ToLower(w.Title)
+	if strings.Contains(app, "msrdc") { // Linux's under WSL: only its title tells it (D243)
+		for _, p := range []string{"passwords and keys", "parolalar ve anahtarlar", "kwalletmanager", "kwallet manager"} {
+			if strings.Contains(title, p) {
+				return true
+			}
+		}
+	}
+	s := app + " " + title
 	for _, p := range []string{"1password", "bitwarden", "keepass", "keychain access", "lastpass", "dashlane", "enpass", "nordpass", "proton pass"} {
 		if strings.Contains(s, p) {
 			return true

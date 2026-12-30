@@ -104,6 +104,35 @@ jobs:
           [ $ok = 0 ] || echo "::error title=The Commander's hands::$( (grep -E '^(---|FAIL|panic)|_test.go:' test.txt; tail -3 wm.txt) | cut -c1-900 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
           exit $ok
 
+  # The Commander's hands under WSL 2, in a window of Linux's own on Windows'
+  # desktop, with a Turkish keyboard: it has letters and AltGr keys an English
+  # one does not (D243).
+  wsl-desktop:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Ubuntu under WSL
+        shell: pwsh
+        run: |
+          Set-WinUserLanguageList -LanguageList tr-TR -Force
+          $env:GOOS = 'linux'; go test -c -o desk.test ./internal/desktop; if ($LASTEXITCODE) { exit 1 }
+          curl.exe -fsSL --retry 3 -o root.tar.gz https://cloud-images.ubuntu.com/wsl/releases/24.04/current/ubuntu-noble-wsl-amd64-24.04lts.rootfs.tar.gz; if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory C:\u | Out-Null; wsl --import U C:\u root.tar.gz --version 2; if ($LASTEXITCODE) { exit 1 }
+          Start-Process -WindowStyle Hidden wsl.exe -ArgumentList '-d U -- sleep 3000' # keeps it running
+          wsl -d U -- bash -c 'apt-get update && apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0'
+      - name: The Commander's hands in a Linux window
+        shell: pwsh
+        run: |
+          wsl -d U -- bash -c 'mkdir -p /root/w && cp desk.test /root/w/ && cd /root/w && CI=1 IMUX_TEST_WSL=tr ./desk.test -test.v -test.timeout 8m -test.run TestWSLHere' > test.txt 2>&1; $code = $LASTEXITCODE
+          Get-Content test.txt
+          # What failed is also said on the run's page, which needs no sign-in.
+          if ($code) { "::error title=The Commander's hands under WSL::" + (((Select-String -Path test.txt -Pattern '^(---|FAIL|panic)|_test.go:').Line | ForEach-Object { $_.Substring(0, [Math]::Min(900, $_.Length)) -replace '%', '%25' }) -join '%0A') }
+          exit $code
+
   # The e2e suite on the engine, i-mux-core (D87), built from go.mod's pin
   # by make build; no other multiplexer is installed.
   e2e:

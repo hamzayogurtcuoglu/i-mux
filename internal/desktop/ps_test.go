@@ -44,7 +44,7 @@ done
 func psOf(t *testing.T) (p *ps, starts func() int) {
 	t.Helper()
 	bin, file := fakePS(t)
-	p, err := startPS(context.Background(), bin)
+	p, err := startPS(context.Background(), bin, "")
 	if err != nil {
 		t.Fatal(err)
 	}
