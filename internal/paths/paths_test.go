@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/testutil"
 )
 
@@ -74,5 +75,26 @@ func TestShorten(t *testing.T) {
 	}
 	if got := Shorten("/home/testing"); got != "/home/testing" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+// TestWriteScratch (T223.4, D249): what is not forced to the disk is still
+// replaced whole, for the user only, and leaves no temporary file.
+func TestWriteScratch(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "sub", "a.json")
+	for _, text := range []string{"a longer first text", "second"} {
+		if err := WriteScratch(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := os.ReadFile(p); err != nil || string(b) != text {
+			t.Fatalf("%q %v", b, err)
+		}
+	}
+	if fi, err := os.Stat(p); err != nil || sysx.PermBits && fi.Mode().Perm() != FileMode {
+		t.Fatalf("%v %v", fi, err)
+	}
+	if es, err := os.ReadDir(filepath.Dir(p)); err != nil || len(es) != 1 {
+		t.Fatalf("%v %v", es, err)
 	}
 }

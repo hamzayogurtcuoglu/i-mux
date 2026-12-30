@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 )
 
 // Change is one changed file on one side (staged or not), or a conflict.
@@ -57,7 +59,7 @@ var Timeout = 10 * time.Second
 // Reads take no lock (NoLocks): the sidebar reads every few seconds, and an
 // action run meanwhile would find .git/index.lock taken.
 func git(ctx context.Context, dir string, args ...string) (string, error) {
-	out, _, err := gitOut(ctx, dir, NoLocksEnv, append(NoLocksArgs[:len(NoLocksArgs):len(NoLocksArgs)], args...)...)
+	out, _, err := gitOut(ctx, dir, true, NoLocksEnv, append(NoLocksArgs[:len(NoLocksArgs):len(NoLocksArgs)], args...)...)
 	return out, err
 }
 
@@ -72,18 +74,23 @@ var (
 	NoLocksArgs = []string{"-c", "diff.autoRefreshIndex=false", "-c", "core.quotePath=false"}
 )
 
-// gitOut runs git in dir with env added and returns its stdout and stderr;
+// gitOut runs git (a read, or an action) in dir with env added and returns its stdout and stderr;
 // on failure the error is stderr's text.
-func gitOut(ctx context.Context, dir string, env []string, args ...string) (string, string, error) {
+func gitOut(ctx context.Context, dir string, read bool, env []string, args ...string) (string, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "color.ui=false"}, args...)...)
 	if env != nil {
 		cmd.Env = append(os.Environ(), env...)
 	}
+	if read {
+		// Its limit ends git whole (D249); it holds no lock that would stay.
+		sysx.KillTreeOnCancel(cmd)
+		cmd.WaitDelay = 500 * time.Millisecond
+	}
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
-	if err := cmd.Run(); err != nil {
+	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) { // a helper it left may hold the pipes
 		msg := strings.TrimSpace(errb.String())
 		if msg == "" {
 			msg = err.Error()
@@ -108,10 +115,14 @@ func Read(ctx context.Context, dir string) (*Status, error) {
 		return nil, err
 	}
 	st := ParseStatus(out)
-	staged, _ := git(ctx, dir, "diff", "--cached", "--numstat", "-z")
-	work, _ := git(ctx, dir, "diff", "--numstat", "-z")
-	addCounts(st.Staged, ParseNumstat(staged))
-	addCounts(st.Changes, ParseNumstat(work))
+	if len(st.Staged) > 0 {
+		staged, _ := git(ctx, dir, "diff", "--cached", "--numstat", "-z")
+		addCounts(st.Staged, ParseNumstat(staged))
+	}
+	if args, ok := countArgs(st.Changes); ok {
+		work, _ := git(ctx, dir, args...)
+		addCounts(st.Changes, ParseNumstat(work))
+	}
 	if gd, err := git(ctx, dir, "rev-parse", "--absolute-git-dir"); err == nil {
 		st.Op = operation(strings.TrimSpace(gd))
 	}
@@ -119,6 +130,36 @@ func Read(ctx context.Context, dir string) (*Status, error) {
 		st.Graph, _ = Graph(ctx, dir, st.Upstream != "", GraphLimit)
 	}
 	return st, nil
+}
+
+// maxPathArgs is how many bytes of paths go on one git command line:
+// Windows takes 32,767 characters in all.
+const maxPathArgs = 16 << 10
+
+// countArgs is the git diff that counts the lines of the work tree's
+// changes cs; false when there is none to count. It names the files status
+// found: over the whole tree git reads every file its index does not know
+// any more, one after another, which took a minute for 30,000 (D249). Not
+// for a rename in the work tree (git add -N), which only the whole tree
+// shows, nor for more files than a command line takes.
+func countArgs(cs []Change) ([]string, bool) {
+	all := []string{"diff", "--numstat", "-z"}
+	args, size, whole := append(all[:3:3], "--"), 0, false
+	for _, c := range cs {
+		if c.Untracked {
+			continue
+		}
+		size += len(c.Path) + 20
+		whole = whole || c.Status == "R" || c.Status == "C" || size > maxPathArgs
+		args = append(args, ":(top,literal)"+c.Path)
+	}
+	switch {
+	case size == 0:
+		return nil, false
+	case whole:
+		return all, true
+	}
+	return args, true
 }
 
 // operation is the operation under way in the repository whose git

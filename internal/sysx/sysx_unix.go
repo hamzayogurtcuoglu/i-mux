@@ -81,6 +81,10 @@ func KillGroupOnCancel(cmd *exec.Cmd) {
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 }
 
+// KillTreeOnCancel makes cmd's context's cancel end it with every process it
+// started (D249): KillGroupOnCancel here.
+func KillTreeOnCancel(cmd *exec.Cmd) { KillGroupOnCancel(cmd) }
+
 // TermGroup asks the process group pgid (a KillGroupOnCancel command's pid)
 // to end: SIGTERM.
 func TermGroup(pgid int) error { return syscall.Kill(-pgid, syscall.SIGTERM) }

@@ -214,6 +214,7 @@ func Run(ctx context.Context, o Options) error {
 	s.keepWidth(ctx)
 	var pending []byte
 	for {
+		timed := false // a ticker's redraw, nothing happened
 		select {
 		case <-ctx.Done():
 			return nil
@@ -235,15 +236,18 @@ func Run(ctx context.Context, o Options) error {
 			s.saveWidth(ctx)
 			continue
 		case <-tick.C:
+			timed = true
 			upgrade()
 			s.mend = true
 			_, _ = io.WriteString(o.Out, askBackground())
 		case <-heal.C:
+			timed = true
 			healWatch()
 		case <-fresh.C:
 			if !s.win.Visible {
 				continue // nobody sees it; a switch to it signals a redraw
 			}
+			timed = true
 		case <-spin.C:
 			if s.win.Visible && s.model.Animated() {
 				s.model.Tick++
@@ -319,7 +323,10 @@ func Run(ctx context.Context, o Options) error {
 				continue // drawn from the model, no engine call
 			}
 		}
-		if s.redraw(ctx) {
+		s.o.Source.Timed = timed
+		done := s.redraw(ctx)
+		s.o.Source.Timed = false
+		if done {
 			return nil
 		}
 	}

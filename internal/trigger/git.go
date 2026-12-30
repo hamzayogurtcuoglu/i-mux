@@ -12,6 +12,7 @@ import (
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/auto"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitinfo"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 )
 
 // maxCommits are listed in a prompt; maxMoves of HEAD are read back.
@@ -26,6 +27,7 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, gitinfo.GitBinary, append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C", "GIT_TERMINAL_PROMPT=0")
+	sysx.KillTreeOnCancel(cmd)
 	cmd.WaitDelay = 500 * time.Millisecond
 	out, err := cmd.Output()
 	return strings.TrimSpace(string(out)), err

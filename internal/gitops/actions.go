@@ -88,7 +88,7 @@ var LockWait = 2 * time.Second
 func runEnv(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	deadline := time.Now().Add(LockWait)
 	for wait := 50 * time.Millisecond; ; wait *= 2 {
-		out, errOut, err := gitOut(ctx, dir, env, args...)
+		out, errOut, err := gitOut(ctx, dir, false, env, args...)
 		if err != nil && locked(errOut) && time.Now().Add(wait).Before(deadline) {
 			select {
 			case <-ctx.Done():

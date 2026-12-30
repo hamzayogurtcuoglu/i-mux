@@ -118,7 +118,14 @@ func EnsureDir(dir string) error {
 
 // WriteFile atomically writes data to path with FileMode: temp file in the
 // same directory, fsync, rename.
-func WriteFile(path string, data []byte) error {
+func WriteFile(path string, data []byte) error { return writeFile(path, data, true) }
+
+// WriteScratch is WriteFile for what is good for seconds only: a reader
+// sees the old file or the new one, never a part, but the data is not
+// forced to the disk (D249).
+func WriteScratch(path string, data []byte) error { return writeFile(path, data, false) }
+
+func writeFile(path string, data []byte, sync bool) error {
 	dir := filepath.Dir(path)
 	if err := EnsureDir(dir); err != nil {
 		return err
@@ -141,8 +148,10 @@ func WriteFile(path string, data []byte) error {
 	if _, err := f.Write(data); err != nil {
 		return err
 	}
-	if err := f.Sync(); err != nil {
-		return err
+	if sync {
+		if err := f.Sync(); err != nil {
+			return err
+		}
 	}
 	if err := f.Close(); err != nil {
 		return err

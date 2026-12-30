@@ -209,7 +209,7 @@ func WriteActivity(a *Activity) error {
 	if err != nil {
 		return err
 	}
-	return paths.WriteFile(paths.Activity(), b)
+	return paths.WriteScratch(paths.Activity(), b) // every few seconds, and as short-lived
 }
 
 // Panes lists every pane with its idle/busy state: from the watcher's

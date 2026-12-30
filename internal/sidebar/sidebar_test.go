@@ -1160,7 +1160,7 @@ func TestGitNumstatTakesNoLock(t *testing.T) {
 		t.Skip("this git's diff does not rewrite the index: nothing to check")
 	}
 	before = stale(2 * time.Hour)
-	if got := gitops.ParseNumstat(gitNumstat(context.Background(), dir)); !reflect.DeepEqual(got, map[string][2]int{"b.txt": {1, 0}}) {
+	if got := gitops.ParseNumstat(numstatOf(t, dir, "b.txt")); !reflect.DeepEqual(got, map[string][2]int{"b.txt": {1, 0}}) {
 		t.Fatalf("numstat %v", got)
 	}
 	if after, _ := os.Stat(index); !os.SameFile(before, after) {

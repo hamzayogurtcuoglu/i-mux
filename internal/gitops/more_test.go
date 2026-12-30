@@ -284,7 +284,7 @@ func TestOperations(t *testing.T) {
 	// Resolved and staged, Continue (as the popup runs it) finishes.
 	write(t, dir, "a.go", "both\n")
 	g(t, dir, "add", "a.go")
-	if _, _, err := gitOut(ctx, dir, []string{"GIT_EDITOR=true"}, ContinueArgs(OpRebase)...); err != nil {
+	if _, _, err := gitOut(ctx, dir, false, []string{"GIT_EDITOR=true"}, ContinueArgs(OpRebase)...); err != nil {
 		t.Fatal(err)
 	}
 	if st, _ := Read(ctx, dir); st.Op != "" || st.Graph[0].Subject != "ours" {

@@ -6,6 +6,24 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+i-mux no longer wears the computer out with git, on Windows above all.
+
+### Fixed
+
+- On Windows i-mux could take most of the processor in a big project. Where git needed longer than two
+  seconds, i-mux stopped only the program that starts git; the real one went on, and the next look
+  started another. They piled up, with nobody looking too. A git that takes too long now ends whole.
+- In such a project the panel could stand still for up to a minute. It keeps what it showed last now.
+
+### Changed
+
+- The panel asks git one question where it asked four or five, and counts the changed lines of the
+  changed files only, when one of them changed.
+- A repository that answers slowly is asked less often. Refresh and your own actions in Source Control
+  still show at once.
+- The panels of projects you are not looking at ask git nothing; another project's branch in the list
+  may be some seconds late.
+
 ## [0.127.5] - 2026-12-30
 
 Lighter sidebars while agents work.

@@ -346,7 +346,7 @@ func envTitle(title, env string) string {
 // ChangesMenu lists the target project's changed files (git status); each
 // opens its diff in a popup. nil when nothing changed.
 func (w *WS) ChangesMenu(ctx context.Context, p *Pane, client string) *Menu {
-	gi := gitinfo.Collect(ctx, p.CWD)
+	gi := gitinfo.Status(ctx, p.CWD)
 	if gi.State != gitinfo.OK {
 		return nil
 	}

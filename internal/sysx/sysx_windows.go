@@ -281,6 +281,14 @@ func KillGroupOnCancel(cmd *exec.Cmd) {
 	cmd.Cancel = func() error { return KillTree(cmd.Process.Pid) }
 }
 
+// KillTreeOnCancel makes cmd's context's cancel end it with every process it
+// started, and changes nothing else about how it runs: it shares the
+// caller's console. For git (D249): Git for Windows' git.exe on PATH only
+// starts the real one, which went on when its starter alone was ended.
+func KillTreeOnCancel(cmd *exec.Cmd) {
+	cmd.Cancel = func() error { return KillTree(cmd.Process.Pid) }
+}
+
 // TermGroup ends the process pgid (a KillGroupOnCancel command's pid) with
 // every process it started: a console program has no SIGTERM to be asked by.
 func TermGroup(pgid int) error { return KillTree(pgid) }

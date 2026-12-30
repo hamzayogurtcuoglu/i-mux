@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -144,5 +145,71 @@ func TestCollectTakesNoLock(t *testing.T) {
 	}
 	if after, _ := os.Stat(index); !os.SameFile(before, after) {
 		t.Fatal("Collect rewrote the index: it took .git/index.lock")
+	}
+}
+
+// TestStatusAsCollect (T223.2, D249): the sidebar's one git says what
+// Collect's four do, but for the diff.
+func TestStatusAsCollect(t *testing.T) {
+	needGit(t)
+	put := func(p, text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	same := func(what, dir, branch string, files int) {
+		t.Helper()
+		got, want := Status(context.Background(), dir), Collect(context.Background(), dir)
+		want.DiffStat, want.DiffTotal = nil, 0
+		if !reflect.DeepEqual(got, want) || got.State != OK || got.Branch != branch || got.StatusTotal != files {
+			t.Errorf("%s:\ngot  %+v\nwant %+v", what, got, want)
+		}
+	}
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "feat/new.thing")
+	same("empty", dir, "feat/new.thing", 0)
+	put(filepath.Join(dir, "a b.txt"), "1\n")
+	put(filepath.Join(dir, "sub", "c.txt"), "1\n")
+	same("no commits", dir, "feat/new.thing", 2)
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-q", "-m", "x")
+	same("clean", dir, "feat/new.thing", 0)
+	put(filepath.Join(dir, "sub", "c.txt"), "2\n")
+	git(t, dir, "mv", "a b.txt", "ğ.txt")
+	for i := range MaxStatusLines {
+		put(filepath.Join(dir, fmt.Sprintf("n%d", i)), "1\n")
+	}
+	same("many", dir, "feat/new.thing", MaxStatusLines+2)
+	same("a subfolder", filepath.Join(dir, "sub"), "feat/new.thing", MaxStatusLines+2)
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-q", "-m", "y")
+
+	clone := filepath.Join(t.TempDir(), "clone")
+	git(t, dir, "clone", "-q", dir, clone)
+	same("with an upstream", clone, "feat/new.thing", 0)
+	git(t, clone, "commit", "-q", "--allow-empty", "-m", "z")
+	same("ahead", clone, "feat/new.thing", 0)
+	git(t, clone, "update-ref", "-d", "refs/remotes/origin/feat/new.thing")
+	same("the upstream gone", clone, "feat/new.thing", 0)
+	git(t, clone, "config", "color.status", "always")
+	put(filepath.Join(clone, "new"), "1\n")
+	if got := Status(context.Background(), clone); got.Branch != "feat/new.thing" || len(got.Status) != 1 || got.Status[0] != "?? new" {
+		t.Errorf("colors always on: %+v", got)
+	}
+	git(t, clone, "checkout", "-q", "--detach")
+	if got := Status(context.Background(), clone); got.State != OK || got.Branch != "" {
+		t.Errorf("detached: %+v", got)
+	}
+
+	if got := Status(context.Background(), filepath.Join(dir, ".git")); got.State != NotRepo {
+		t.Errorf("inside .git: %+v", got)
+	}
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(t.TempDir()))
+	if got := Status(context.Background(), t.TempDir()); got.State != NotRepo {
+		t.Errorf("not a repository: %+v", got)
 	}
 }
