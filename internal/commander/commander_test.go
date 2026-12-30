@@ -365,6 +365,16 @@ func TestCommandWindows(t *testing.T) {
 		{App: "explorer (Control Panel)", Title: "Systemsteuerung"},            // T215.4
 		{App: "rundll32", Title: "Eigenschaften von Maus"},
 		{App: "gnome-control-center"},
+		// Linux's, by their windows' class, and by a process's name cut short (T216.3).
+		{App: "Gnome-control-center", Prog: "gnome-control-c"},
+		{App: "gnome-control-c"},
+		{App: "org.gnome.Settings"},
+		{App: "org.gnome.Console", Prog: "kgx"},
+		{App: "jetbrains-studio", Prog: "java"},
+		{App: "Gnome-system-monitor"},
+		{App: "Xfce4-settings-manager"},
+		{App: "Xfce4-taskmanager"},
+		{App: "Gcr-prompter"},
 		{App: "Xcode"},
 		{Title: "Görev Yöneticisi"},
 	} {

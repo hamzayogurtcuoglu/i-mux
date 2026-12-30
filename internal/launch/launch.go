@@ -119,7 +119,7 @@ const EnvMark = "{imux_env}"
 var markVars = map[string]bool{
 	engine.EnvSocket: true, engine.EnvPane: true,
 	"DISPLAY": true, "WAYLAND_DISPLAY": true, "XAUTHORITY": true, "DBUS_SESSION_BUS_ADDRESS": true, "WSL_DISTRO_NAME": true, "WSL_INTEROP": true,
-	"XDG_RUNTIME_DIR": true, "XDG_SESSION_TYPE": true, "XDG_CONFIG_HOME": true, "XDG_DATA_HOME": true, "XDG_STATE_HOME": true,
+	"XDG_RUNTIME_DIR": true, "XDG_SESSION_TYPE": true, "XDG_SESSION_ID": true, "XDG_CURRENT_DESKTOP": true, "XDG_DATA_DIRS": true, "XDG_CONFIG_HOME": true, "XDG_DATA_HOME": true, "XDG_STATE_HOME": true,
 	"CLAUDE_CONFIG_DIR": true, "CODEX_HOME": true, "COPILOT_HOME": true,
 }
 

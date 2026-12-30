@@ -193,20 +193,20 @@ func fold(s string) string {
 // commandNames the whole of it.
 var (
 	commandApps = []string{
-		"terminal", "iterm", "warp", "kitty", "alacritty", "wezterm", "ghostty", "konsole", "xterm", "tilix", "terminator", "tabby", "conhost", "openconsole", "powershell", "mintty", "conemu", "cmder", "putty", "mobaxterm", "ptyxis", "guake", "yakuake", "terminology", "rxvt", "retro-term", "termius", "securecrt",
+		"terminal", "iterm", "warp", "kitty", "alacritty", "wezterm", "ghostty", "konsole", "xterm", "tilix", "terminator", "tabby", "conhost", "openconsole", "powershell", "mintty", "conemu", "cmder", "putty", "mobaxterm", "ptyxis", "guake", "yakuake", "terminology", "rxvt", "retro-term", "termius", "securecrt", "gnome.console", "blackbox",
 		"visual studio", "devenv", "studio64", "vscod", "cursor", "windsurf", "sublime", "intellij", "idea", "pycharm", "goland", "webstorm", "phpstorm", "rubymine", "clion", "rider", "datagrip", "android studio", "xcode",
-		"emacs", "neovide", "gvim", "macvim", "jupyter", "notepad++", "script editor", "automator", "betik duzenleyici",
-		"system settings", "system preferences", "systemsettings", "systemproperties", "sistem ayarlari", "sistem tercihleri", "control-center", "control panel", "denetim masasi", "rundll32",
-		"registry editor", "regedit", "kayit defteri", "task manager", "taskmgr", "gorev yoneticisi", "activity monitor", "etkinlik monitoru", "disk utility", "disk izlencesi", "system monitor", "gparted", "mmc",
+		"emacs", "neovide", "gvim", "macvim", "jupyter", "jetbrains", "notepad++", "script editor", "automator", "betik duzenleyici",
+		"system settings", "system preferences", "systemsettings", "systemproperties", "sistem ayarlari", "sistem tercihleri", "control-center", "control panel", "denetim masasi", "rundll32", "gnome.settings", "gnome-control", "xfce4-settings", "cinnamon-settings", "dconf-editor",
+		"registry editor", "regedit", "kayit defteri", "task manager", "taskmgr", "gorev yoneticisi", "activity monitor", "etkinlik monitoru", "disk utility", "disk izlencesi", "system monitor", "system-monitor", "systemmonitor", "taskmanager", "ksysguard", "gparted", "synaptic", "mmc",
 		// The systems' own questions for a password or a permission.
-		"securityagent", "coreautha", "usernotificationcenter", "universalaccessauthwarn", "consent", "credentialuibroker", "polkit",
+		"securityagent", "coreautha", "usernotificationcenter", "universalaccessauthwarn", "consent", "credentialuibroker", "polkit", "gcr-prompter", "pinentry", "kdesu", "gksu",
 	}
-	commandNames = []string{"code", "code - oss", "codium", "cmd", "pwsh", "zed", "hyper", "st", "foot", "rio", "vim", "nvim", "settings", "ayarlar", "shortcuts", "kestirmeler", "control", "wt", "nova", "kate", "geany"}
+	commandNames = []string{"code", "code - oss", "codium", "cmd", "pwsh", "zed", "hyper", "st", "foot", "rio", "vim", "nvim", "settings", "ayarlar", "shortcuts", "kestirmeler", "control", "wt", "nova", "kate", "geany", "kgx"}
 )
 
 // launchers are the programs in which a text typed can start another one:
 // a search of the system's, File Explorer's address bar.
-var launchers = []string{"explorer", "searchhost", "searchapp", "searchui", "startmenuexperiencehost", "spotlight", "raycast", "alfred", "krunner", "plasmashell", "gnome-shell", "rofi", "ulauncher", "albert"}
+var launchers = []string{"explorer", "searchhost", "searchapp", "searchui", "startmenuexperiencehost", "spotlight", "raycast", "alfred", "krunner", "plasmashell", "gnome-shell", "rofi", "ulauncher", "albert", "xfce4-appfinder", "xfrun4", "gmrun", "dmenu", "kupfer", "synapse"}
 
 // starts reports whether w is a launcher's.
 func starts(w desktop.Window) bool {

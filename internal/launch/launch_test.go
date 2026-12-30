@@ -154,11 +154,11 @@ func TestExecRejectsTooLarge(t *testing.T) {
 // nothing else of the environment.
 func TestFillEnv(t *testing.T) {
 	s := &Spec{Pane: "%7", Agent: "codex", Env: map[string]string{"CODEX_HOME": `C:\x "y"`}, Args: []string{"-c", "a.env=" + EnvMark, "plain"}}
-	s.FillEnv([]string{engine.EnvPane + "=%7", "IMUX_HOME=/h", "OPENAI_API_KEY=secret", "PATH=/bin", "DISPLAY=:0"})
+	s.FillEnv([]string{engine.EnvPane + "=%7", "IMUX_HOME=/h", "OPENAI_API_KEY=secret", "PATH=/bin", "DISPLAY=:0", "XDG_SESSION_ID=3"})
 	var doc struct {
 		A struct{ Env map[string]string }
 	}
-	if _, err := toml.Decode(s.Args[1], &doc); err != nil || doc.A.Env[engine.EnvPane] != "%7" || doc.A.Env["CODEX_HOME"] != `C:\x "y"` || doc.A.Env["DISPLAY"] != ":0" || len(doc.A.Env) != 6 {
+	if _, err := toml.Decode(s.Args[1], &doc); err != nil || doc.A.Env[engine.EnvPane] != "%7" || doc.A.Env["CODEX_HOME"] != `C:\x "y"` || doc.A.Env["DISPLAY"] != ":0" || doc.A.Env["XDG_SESSION_ID"] != "3" || len(doc.A.Env) != 7 {
 		t.Errorf("table %v %v", doc, err)
 	}
 	if s.Args[0] != "-c" || s.Args[2] != "plain" {

@@ -131,7 +131,7 @@ type Desktop interface {
 
 // Why a desktop cannot be had.
 var (
-	ErrWayland   = errors.New("computer mode needs an X11 session: Wayland lets no program see another's window or press its keys")
+	ErrWayland   = errors.New("computer mode needs an X11 session (chosen when you log in; the newest GNOME has none, Xfce has): Wayland lets no program see another's window or press its keys")
 	ErrNoDesktop = errors.New("no desktop here: Computer mode works on Windows, macOS and Linux with X11")
 )
 
@@ -159,17 +159,35 @@ func Open(ctx context.Context) (Desktop, error) {
 		return startPS(ctx, "powershell.exe")
 	case runtime.GOOS == "darwin":
 		return newMac(), nil
-	case runtime.GOOS == "linux" && os.Getenv("DISPLAY") != "":
-		for _, t := range []string{"xdotool", "import"} {
-			if !look(t) {
-				return nil, &MissingError{Tool: t, Hint: "install xdotool and ImageMagick (e.g. sudo apt install xdotool imagemagick)"}
-			}
-		}
-		return &x11{}, nil
-	case runtime.GOOS == "linux" && os.Getenv("WAYLAND_DISPLAY") != "":
-		return nil, ErrWayland
+	case runtime.GOOS == "linux":
+		return openX11(os.Getenv, look)
 	}
 	return nil, ErrNoDesktop
+}
+
+// x11Tools are the programs an X11 desktop needs, and their packages.
+var x11Tools = []struct{ tool, hint string }{
+	{"xdotool", "install xdotool and ImageMagick (e.g. sudo apt install xdotool imagemagick)"},
+	{"import", "install xdotool and ImageMagick (e.g. sudo apt install xdotool imagemagick)"},
+	{"xwininfo", "it tells where a window is; install it and xprop (e.g. sudo apt install x11-utils)"},
+	{"xprop", "it tells a window's program; install it and xwininfo (e.g. sudo apt install x11-utils)"},
+}
+
+// openX11 is Linux's desktop. A Wayland session has a DISPLAY too, for old
+// programs: only their windows would be seen, and clicks go nowhere.
+func openX11(getenv func(string) string, look func(string) bool) (Desktop, error) {
+	if getenv("WAYLAND_DISPLAY") != "" || getenv("XDG_SESSION_TYPE") == "wayland" {
+		return nil, ErrWayland
+	}
+	if getenv("DISPLAY") == "" {
+		return nil, ErrNoDesktop
+	}
+	for _, t := range x11Tools {
+		if !look(t.tool) {
+			return nil, &MissingError{Tool: t.tool, Hint: t.hint}
+		}
+	}
+	return &x11{}, nil
 }
 
 // Private reports a window not to offer: a password manager's.
@@ -177,7 +195,13 @@ func Private(w Window) bool {
 	if strings.EqualFold(w.App, "passwords") || w.Prog == "Passwords" { // Apple's
 		return true
 	}
-	s := strings.ToLower(w.App + " " + w.Prog + " " + w.Title)
+	app := strings.ToLower(w.App + " " + w.Prog)
+	for _, p := range []string{"seahorse", "kwalletmanager", "gnome.world.secrets"} { // Linux's
+		if strings.Contains(app, p) {
+			return true
+		}
+	}
+	s := app + " " + strings.ToLower(w.Title)
 	for _, p := range []string{"1password", "bitwarden", "keepass", "keychain access", "lastpass", "dashlane", "enpass", "nordpass", "proton pass"} {
 		if strings.Contains(s, p) {
 			return true

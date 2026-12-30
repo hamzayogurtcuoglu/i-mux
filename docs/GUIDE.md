@@ -354,8 +354,11 @@ the Commander is done, and the terminal comes back only to ask you something; in
 after each step. It is told never to type passwords, payment details or codes: do those yourself.
 The model you use must read pictures. On Windows and WSL it uses Windows itself; on macOS the
 terminal needs Screen Recording and Accessibility permission (System Settings → Privacy & Security);
-on Linux it needs X11 with `xdotool` and ImageMagick (Wayland lets no program drive another's
-window).
+on Linux it needs an X11 session with `xdotool`, ImageMagick, `xwininfo` and `xprop` (`sudo apt install
+xdotool imagemagick x11-utils x11-xserver-utils`, the last for letters your keyboard does not have).
+Wayland, which many systems start by default, lets no program drive another's window: choose "on Xorg"
+or "X11" when you log in. The newest GNOME has no such session any more; another desktop, Xfce for
+example, has.
 
 With one window chosen, the Commander sees that window alone: where another one lies over it, this
 terminal kept always on top for example, it does not click, and tells you.
@@ -376,7 +379,7 @@ should not see.
   search or File Explorer too, as it can start a program.
 - In Manual the terminal comes back after each step, which closes an open menu.
 - With more than one screen it sees the one the window in front is on (on Linux, all as one). Linux
-  needs `xprop` too (`x11-utils`), and `gio` or `gtk-launch` to open programs.
+  needs `gio` or `gtk-launch` to open programs.
 
 **Answering when a message comes.** Turn Auto on, then say "when Ada writes on WhatsApp, answer her
 in my style". The Commander opens the chat and i-mux watches its messages (every 5 seconds, without

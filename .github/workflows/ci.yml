@@ -72,6 +72,38 @@ jobs:
           CGO_ENABLED: "1"
         run: go test -race -count=1 ./...
 
+  # The Commander's hands on a real X11 desktop (D242), under two window
+  # managers: Xfce's, and GNOME's, which draws frames its own way.
+  linux-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        wm: [xfwm4, "mutter --x11"]
+    runs-on: ubuntu-24.04 # the last whose GNOME has X11
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: A desktop
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xdotool imagemagick x11-utils x11-xserver-utils xterm dbus-x11 python3-gi gir1.2-gtk-3.0 libgl1-mesa-dri xfwm4 mutter
+      - name: The Commander's hands in a window
+        env:
+          DISPLAY: ":9"
+          IMUX_TEST_X11: "1"
+        run: |
+          Xvfb :9 -screen 0 1280x900x24 > /dev/null 2>&1 &
+          sleep 2
+          dbus-launch --exit-with-session ${{ matrix.wm }} > wm.txt 2>&1 &
+          for i in $(seq 60); do xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id' && break; sleep 0.5; done
+          go test -count=1 -v -timeout 5m -run 'TestDesktopHere|TestScreenHere' ./internal/desktop > test.txt 2>&1 && ok=0 || ok=$?
+          cat test.txt
+          # What failed is also said on the run's page, which needs no sign-in.
+          [ $ok = 0 ] || echo "::error title=The Commander's hands::$( (grep -E '^(---|FAIL|panic)|_test.go:' test.txt; tail -3 wm.txt) | cut -c1-900 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          exit $ok
+
   # The e2e suite on the engine, i-mux-core (D87), built from go.mod's pin
   # by make build; no other multiplexer is installed.
   e2e:

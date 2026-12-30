@@ -1047,14 +1047,14 @@ slow (about a second).
 
 "Look at the Commander's Linux code too, and fix what is wrong." D242.
 
-- [ ] **T216.1 Clicks and pictures are of the window's own place** · S · D242 (1, 4, 5)
+- [x] **T216.1 Clicks and pictures are of the window's own place** · S · D242 (1, 4, 5)
   - AC: in CI, under two window managers, a click on what the picture shows arrives within 2 pixels of
     it, over the screen's edges too; a window is listed once, without its frame.
-- [ ] **T216.2 What is typed is what comes out** · S · D242 (2, 3, 7)
+- [x] **T216.2 What is typed is what comes out** · S · D242 (2, 3, 7)
   - AC: in CI, Turkish and Russian text, “ ”, an emoji and line ends reach a text field equal, with Caps
     Lock on too; a window with a question of its own does not hold a step; Alt+F2
     and Ctrl+Alt+T are refused.
-- [ ] **T216.3 Programs, the lock and Wayland are known for what they are** · S · D242 (6, 8, 9, 10)
+- [x] **T216.3 Programs, the lock and Wayland are known for what they are** · S · D242 (6, 8, 9, 10)
   - AC: a window of GNOME's Settings, Console or a JetBrains editor is always asked about; a Wayland
     session with a `DISPLAY` is refused with its reason, and a missing tool by name; i3lock counts as
     locked; Codex's helper knows the session; an opened program has none of i-mux's variables.
