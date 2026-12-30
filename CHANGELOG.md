@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.127.6] - 2026-12-30
+
 i-mux no longer wears the computer out with git, on Windows above all.
 
 ### Fixed
