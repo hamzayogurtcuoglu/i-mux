@@ -6,6 +6,33 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.127.2] - 2026-12-30
+
+The Commander's work on your computer on Linux (X11), tried for the first time under six window
+managers.
+
+### Fixed
+
+- With one window chosen, every click landed too far right and down, by the window's title bar.
+- A line's end in what it types was dropped, so a message was not sent; letters your keyboard does not
+  have (ş, é, Cyrillic, emoji) were sometimes lost or, for Ü, Ö and Ç, small; Caps Lock turned the case
+  around.
+- It could wait without end for a window whose own question was open.
+- On newer GNOME a window's frame was listed beside the window, and nothing could be typed in it.
+- A window that reaches over the screen's edge was clicked in the wrong place.
+- GNOME's Settings and Console, JetBrains editors and more of Linux's terminals, settings and password
+  prompts were not among the windows in which every step is asked.
+- Alt+F2, which opens "run a command", and Ctrl+Alt combinations are refused, as the Windows key is.
+- In a Wayland session it says that it needs X11, in place of clicking into nothing.
+- A tool of the desktop's that hangs is given up after 30 seconds.
+- A locked screen is noticed in Codex too, and with i3lock, slock, xsecurelock and xtrlock.
+- A program it opens no longer takes itself for a pane of i-mux's.
+
+### Changed
+
+- On Linux `xwininfo` and `xprop` (`x11-utils`) are now needed with one window chosen too, and
+  `xmodmap` (`x11-xserver-utils`) to type letters the keyboard does not have. What is missing is named.
+
 ## [0.127.1] - 2026-12-30
 
 ### Fixed
