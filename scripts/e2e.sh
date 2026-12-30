@@ -3,10 +3,15 @@
 # round-robin into E2E_SHARDS processes run in parallel (each test already
 # has its own engine socket and home), then the latency tests alone, so a
 # loaded machine does not fail their budgets. Every test runs once.
+# E2E_PART=2/3 runs the second of three parts, each on a machine of its own
+# (CI, D247): every third test; the latency tests are in the first.
 # IMUX_E2E_BIN and IMUX_ENGINE_BIN come from the Makefile.
 set -eu
 
 shards=${E2E_SHARDS:-3}
+part=${E2E_PART:-1/1}
+parts=${part#*/}
+part=${part%/*}
 serial='TestPaneMenu|TestSessionPicker|TestHandoffPrintLargeSession'
 root=$(pwd)
 bin="$root/bin/e2e.test"
@@ -18,9 +23,15 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$root/e2e"
 i=0
 for name in $("$bin" -test.list '^Test' | grep -Ev "^($serial)\$"); do
-	echo "$name" >>"$tmp/shard$((i % shards))"
+	if [ $((i % parts)) -eq $((part - 1)) ]; then
+		echo "$name" >>"$tmp/shard$((i / parts % shards))"
+	fi
 	i=$((i + 1))
 done
+if [ ! -e "$tmp/shard0" ]; then
+	echo "e2e: no tests in part $part of $parts" >&2
+	exit 1
+fi
 
 for f in "$tmp"/shard*; do
 	re="^($(paste -sd '|' "$f"))\$"
@@ -53,6 +64,10 @@ for f in "$tmp"/shard*; do
 		echo "ok   $(basename "$f") ($n tests) $(tail -n 1 "$f.log")"
 	fi
 done
+
+if [ "$part" != 1 ]; then
+	exit "$fail"
+fi
 
 echo "--- the latency tests, alone"
 if ! "$bin" -test.run "^($serial)\$" -test.count=1 -test.timeout 10m >"$tmp/alone.log" 2>&1; then

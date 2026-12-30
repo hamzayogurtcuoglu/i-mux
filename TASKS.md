@@ -1047,7 +1047,7 @@ slow (about a second).
 
 A push waited 11 minutes, of which `windows` took 11.3, `fuzz` 9.6, `e2e` 7.0 and 5.6. D247.
 
-- [ ] **T221.1 The long jobs in parts** · S · D247
+- [x] **T221.1 The long jobs in parts** · S · D247
   - AC: on a try branch every e2e test and every fuzz target ran exactly once per system, counted against the
     list of all; a failing test in a part still fails the job and is named; the longest job takes about
     half of what it took.
