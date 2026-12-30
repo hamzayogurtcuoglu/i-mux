@@ -165,7 +165,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Unit tests
-        run: go test -count=1 ./...
+        run: go test -count=1 ./... 2>&1 | Tee-Object "$env:RUNNER_TEMP\test.txt"
       - name: Build imux and imux-core
         run: |
           go build -o bin/imux.exe ./cmd/imux
@@ -176,7 +176,13 @@ jobs:
           $env:IMUX_E2E_SCALE = "3"
           $env:IMUX_E2E_BIN = "$PWD\bin\imux.exe"
           $env:IMUX_ENGINE_BIN = "$PWD\bin\imux-core.exe"
-          go test -tags e2e -count=1 -timeout 45m ./e2e/...
+          go test -tags e2e -count=1 -timeout 45m ./e2e/... 2>&1 | Tee-Object "$env:RUNNER_TEMP\test.txt"
+      # What failed is also said on the run's page, which needs no sign-in (D244).
+      - name: What failed
+        if: failure()
+        run: |
+          $lines = (Select-String -Path "$env:RUNNER_TEMP\test.txt" -Pattern '^\s*--- FAIL|^(FAIL|panic)|_test\.go:|^\s+Test\w+.* \(\d').Line | Select-Object -First 30
+          if ($lines) { "::error title=Windows tests::" + (($lines | ForEach-Object { $_.Substring(0, [Math]::Min(900, $_.Length)) -replace '%', '%25' }) -join '%0A') }
 
   size:
     runs-on: ubuntu-latest

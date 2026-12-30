@@ -1047,7 +1047,7 @@ slow (about a second).
 
 A Windows e2e test failed once in v0.127.2's run, and its name is only in a log that needs a sign-in. D244.
 
-- [ ] **T218.1 The failed tests are named on the run's page** · XS · D244
+- [x] **T218.1 The failed tests are named on the run's page** · XS · D244
   - AC: on a try branch, a failing unit test, a failing e2e test and one that hangs until the timeout
     are each named in the `windows` job's annotation, and the job still fails; the whole suite still passes.
 
