@@ -6,6 +6,22 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.127.1] - 2026-12-30
+
+### Fixed
+
+- On macOS the Commander got stuck in the address bar of Chrome and Safari with one window chosen: the
+  list of suggestions under it, a window of its own, was taken for another window in front, and nothing
+  was typed or Enter not pressed.
+- In Claude Code's Manual the terminal could stay behind the window when the Commander looked again
+  after several steps in one go, with its next question there.
+- With one window chosen, a click no longer goes to another window that lies over that point and that
+  the Commander's picture does not show, such as i-mux's own terminal kept always on top. It is told,
+  and nothing is done. An open menu is clicked as before.
+- Windows' Control Panel is now among the windows in which every step is asked, in every language: it
+  is a folder of File Explorer's, so the firewall, user accounts and programs were worked in without
+  asking in Auto.
+
 ## [0.127.0] - 2026-12-29
 
 ### Added
