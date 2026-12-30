@@ -1043,6 +1043,26 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M223: Git does not wear the computer out (added 2026-12-30, at the owner's request)
+
+"i-mux takes a lot" on a Windows computer: gits that hit their limit went on and piled up. D249.
+
+- [ ] **T223.1 A git at its limit ends whole** · S · D249 (1)
+  - AC: unit tests on every system: a command whose child does the work leaves no process behind when its
+    context ends; the reads of gitinfo, gitops, the panel and the triggers use it.
+- [ ] **T223.2 One git a look** · M · D249 (2)
+  - AC: a panel's look at a repository runs one git, and one more only when a changed file changed; what it
+    shows (branch, files, counts, renames, a repository without commits, a detached HEAD, names with spaces
+    and quotes, a subfolder) is what the old reads gave, compared in tests with git's own answers.
+- [ ] **T223.3 Slow and unseen repositories rest** · M · D249 (3) (4)
+  - AC: unit tests with a clock: the rest after a slow look and after one at its limit, the last known state
+    kept, Refresh and actions at once, a hidden panel asks nothing, one other project a look, the longest
+    waiting first.
+- [ ] **T223.4 The activity file is not forced to the disk** · S · D249 (5)
+- [ ] **T223.5 Measured again** · S · D249
+  - AC: the measurement that showed it, on Windows, before and after: the stale repository no longer keeps
+    a core busy, no git is left behind, and the small projects start fewer processes.
+
 ## M222: A repository people can find (added 2026-12-30, at the owner's request)
 
 The repository had no description, topics or preview image, and the README never named the Commander.
