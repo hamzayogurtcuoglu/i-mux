@@ -1043,6 +1043,18 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M220: Lighter sidebars (added 2026-12-30, at the owner's request)
+
+"Where could we optimize?" "Do both." D246.
+
+- [ ] **T220.1 A hidden sidebar's spinner rests** · S · D246 (1)
+  - AC: e2e: with an agent at work in two projects only the shown project's sidebar turns; after a
+    switch, and after a detach and an attach, the shown one turns within a second or two.
+- [ ] **T220.2 Only the changed rows are written** · S · D246 (2)
+  - AC: in a real engine pane the panel drawn by its changes is the same, colors too, as drawn whole, over
+    many changes of the model; a turn of the spinner writes only its rows; a resize, a theme and the
+    first change after a `Safety` tick write the whole.
+
 ## M219: A device removed or locked in the middle of a look (added 2026-12-30, at the owner's request)
 
 A removed phone could get one more screen, when it was removed while the server read it. D245.
