@@ -15,6 +15,8 @@ import (
 
 // macTestApp is an app that writes what reaches it to its log and its text
 // beside it: a text view over a red strip, or, as "bare", no window at all.
+// Cmd+L shows a tall list over the text, as a browser does under its address:
+// a window without a title, which takes no keys.
 // As "layout" it picks the keyboard's.
 const macTestApp = `#import <Cocoa/Cocoa.h>
 #import <Carbon/Carbon.h>
@@ -47,7 +49,9 @@ int main(int c, const char **v) { @autoreleasepool {
 		[w makeKeyAndOrderFront:nil];
 		[w makeFirstResponder:t];
 	}
+	NSWindow *list = [[NSWindow alloc] initWithContentRect:NSMakeRect(130, 320, 400, 300) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
 	[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent *(NSEvent *e) {
+		if (e.modifierFlags & NSEventModifierFlagCommand && [e.characters isEqual:@"l"]) [list orderFront:nil];
 		if (e.modifierFlags & NSEventModifierFlagCommand) say([@"cmd+" stringByAppendingString:e.characters]);
 		return e;
 	}];
@@ -184,6 +188,25 @@ func TestDesktopHere(t *testing.T) {
 	if err := m.Click(ctx, -30, y, false, false); err != nil { // another screen's
 		t.Errorf("a click left of the main screen: %v", err)
 	}
+
+	// A tall list over the window, which keeps the keys (T215.1).
+	must(m.Key(ctx, Combo{Mods: []string{"cmd"}, Key: "l"}))
+	until(log, "cmd+s\nleft\nright\ncmd+l")
+	for limit := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		ws, _, err := m.list(ctx)
+		must(err)
+		if len(ws) > 0 && ws[0].PID == pid && ws[0].Title == "" && ws[0].H == 300 {
+			break
+		}
+		if time.Now().After(limit) {
+			t.Fatalf("no list in front: %+v", ws)
+		}
+	}
+	if id, err := m.Front(ctx); err != nil || id != w.ID {
+		t.Errorf("under a list, in front is %q, %v, want %q", id, err, w.ID)
+	}
+	must(m.Type(ctx, "!"))
+	until(log+".text", string(got)+"!")
 
 	// An app without a window takes the keys: the window is not in front.
 	_, bare := run("bare")

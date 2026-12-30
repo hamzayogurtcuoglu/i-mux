@@ -3,7 +3,9 @@ package commander
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"image"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -27,6 +29,18 @@ func (r *reacting) Click(ctx context.Context, x, y int, right, double bool) erro
 func (r *reacting) Type(ctx context.Context, text string) error {
 	defer r.after("type")
 	return r.Fake.Type(ctx, text)
+}
+
+// covered is a desktop where the windows over lie on all others.
+type covered struct {
+	*desktop.Fake
+	over []desktop.Window
+	err  error
+}
+
+func (c *covered) Stack(ctx context.Context) ([]desktop.Window, desktop.Window, error) {
+	ws, scr, err := c.Fake.Stack(ctx)
+	return append(slices.Clone(c.over), ws...), scr, errors.Join(err, c.err)
 }
 
 func steps(l ...map[string]any) map[string]any {
@@ -344,5 +358,74 @@ func TestRefusalWithPicture(t *testing.T) {
 	b, _ := json.Marshal(res)
 	if !strings.Contains(string(b), "moved") || !strings.Contains(string(b), `"isError":false`) || !strings.Contains(string(b), `"type":"image"`) {
 		t.Errorf("%.300s", b)
+	}
+}
+
+// TestListThenLook (T215.2): in Claude Code's Manual the terminal is in front
+// again after a list, and after a picture that follows it.
+func TestListThenLook(t *testing.T) {
+	ctx := context.Background()
+	f := newFake()
+	f.manual = true
+	s, d := everything(t, f)
+	put(t, d, "front", "5")
+	mustLook(t, s)
+	put(t, d, "front", "9")
+	if a := s.Call(ctx, "do_steps", steps(clickAt(400, 100, "the box"), enter("none"))); a.Err {
+		t.Fatal(a.Text)
+	}
+	for _, after := range []string{"the list", "a picture"} {
+		if id, _ := d.Front(ctx); id != "9" || s.work.Keep {
+			t.Errorf("after %s: %s is in front, kept %v", after, id, s.work.Keep)
+		}
+		mustLook(t, s)
+	}
+}
+
+// TestCovered (T215.3): with one window chosen, a click does not go to
+// another that lies over its point; keys do not mind.
+func TestCovered(t *testing.T) {
+	ctx := context.Background()
+	for name, c := range map[string]struct {
+		over string
+		want string // in the refusal; "" the click is done
+	}{
+		"the terminal, on top":           {`{"id":"9","app":"term","title":"imux","x":0,"y":0,"w":800,"h":600,"over":true}`, "imux"},
+		"the terminal, in order":         {`{"id":"9","app":"term","title":"imux","x":0,"y":0,"w":800,"h":600}`, "imux"},
+		"the terminal, elsewhere":        {`{"id":"9","app":"term","title":"imux","x":900,"y":0,"w":800,"h":600,"over":true}`, ""},
+		"the terminal, the same app's":   {`{"id":"9","app":"chrome","title":"imux","x":0,"y":0,"w":800,"h":600,"over":true}`, "imux"},
+		"another terminal":               {`{"id":"8","app":"iTerm2","title":"sh","x":0,"y":0,"w":800,"h":600,"over":true}`, "iTerm2"},
+		"a password manager":             {`{"id":"8","app":"1Password","title":"Vault","x":0,"y":0,"w":800,"h":600,"over":true}`, "1Password"},
+		"another program's window":       {`{"id":"8","app":"Zoom","title":"Join","x":0,"y":0,"w":800,"h":600}`, "Zoom"},
+		"its own list":                   {`{"id":"8","app":"chrome","title":"","x":120,"y":80,"w":685,"h":458}`, "of its own"},
+		"its own menu":                   {`{"id":"8","app":"chrome","title":"","x":120,"y":80,"w":300,"h":458,"over":true}`, ""},
+		"its own bubble":                 {`{"id":"8","app":"chrome","title":"","x":120,"y":80,"w":400,"h":84}`, ""},
+		"see-through, over the screen":   {`{"id":"8","app":"Dock","title":"","x":0,"y":0,"w":1200,"h":800,"over":true}`, ""},
+		"something under the terminal's": {`{"id":"8","app":"Dock","title":"","x":0,"y":0,"w":1200,"h":800,"over":true},{"id":"9","app":"term","title":"imux","x":0,"y":0,"w":800,"h":600,"over":true}`, "imux"},
+	} {
+		for _, tool := range []string{"click", "scroll"} {
+			s, _, d, _ := inOne(t)
+			over := &covered{Fake: d}
+			if err := json.Unmarshal([]byte("["+c.over+"]"), &over.over); err != nil {
+				t.Fatal(err)
+			}
+			s.work.Desk = over
+			a := s.Call(ctx, tool, map[string]any{"x": 50.0, "y": 50.0, "what": "the list", "effect": "none", "direction": "down"})
+			if c.want == "" && (a.Err || acts(d) == "") {
+				t.Errorf("%s, %s: %q, did %q", name, tool, a.Text, acts(d))
+			}
+			if c.want != "" && (!a.Err || !strings.Contains(a.Text, c.want) || !strings.Contains(a.Text, "nothing was done") || acts(d) != "") {
+				t.Errorf("%s, %s: %q, did %q", name, tool, a.Text, acts(d))
+			}
+			if a := s.Call(ctx, "key", map[string]any{"key": "escape", "what": "the list", "effect": "none"}); a.Err {
+				t.Errorf("%s: a key: %q", name, a.Text)
+			}
+		}
+	}
+	// A system that does not tell what lies on top (X11 without xprop).
+	s, _, d, _ := inOne(t)
+	s.work.Desk = &covered{Fake: d, err: errors.New("not told")}
+	if a := s.Call(ctx, "click", map[string]any{"x": 50.0, "y": 50.0, "what": "the list", "effect": "none"}); a.Err || acts(d) == "" {
+		t.Errorf("the order is not told: %q", a.Text)
 	}
 }

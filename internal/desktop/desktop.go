@@ -66,6 +66,10 @@ func (w Window) Name() string {
 // Inside reports whether the screen point (x, y) is in the window.
 func (w Window) Inside(x, y int) bool { return x >= w.X && y >= w.Y && x < w.X+w.W && y < w.Y+w.H }
 
+// Bar is the highest a toolbar or a bubble is that is a window of its own,
+// without a title.
+const Bar = 150
+
 // MaxWidth is the widest picture of a window, MaxScreen of the screen.
 const (
 	MaxWidth  = 1280

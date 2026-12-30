@@ -461,10 +461,11 @@ func macKeyIn(answer string, w Window) bool {
 // last window closed, and the keys go to it, not to the window seen on top.
 // A full-screen
 // app's toolbar is a window of its own, without a title, along the top of
-// the app's window: the window under it is the one in front. Another small
-// one without a title may be a bubble (a word suggested while typing, D232),
-// which takes no keys, or a question, which does: under is then the app's
-// window it lies on, in front if that has the keys.
+// the app's window: the window under it is the one in front. Another one
+// without a title may be a bubble (a word suggested while typing, D232) or
+// the list under a browser's address (D241), which take no keys, or a
+// question, which does: under is then the app's window it lies on, in front
+// if that has the keys.
 func macFront(ws []macWindow, active int) (front string, under *macWindow) {
 	if active != 0 {
 		ws = slices.DeleteFunc(slices.Clone(ws), func(w macWindow) bool { return w.PID != active || w.Away })
@@ -473,7 +474,7 @@ func macFront(ws []macWindow, active int) (front string, under *macWindow) {
 		return "", nil
 	}
 	f := ws[0]
-	if f.Title != "" || f.H > 150 {
+	if f.Title != "" {
 		return f.ID, nil
 	}
 	for i, w := range ws[1:] {
@@ -481,7 +482,7 @@ func macFront(ws []macWindow, active int) (front string, under *macWindow) {
 			break
 		}
 		if w.Title != "" {
-			if w.X == f.X && w.Y == f.Y && w.W == f.W && w.H > f.H {
+			if f.H <= Bar && w.X == f.X && w.Y == f.Y && w.W == f.W && w.H > f.H {
 				return w.ID, nil
 			}
 			if f.X < w.X+w.W && w.X < f.X+f.W && f.Y < w.Y+w.H && w.Y < f.Y+f.H {

@@ -63,6 +63,9 @@ func TestMacScreens(t *testing.T) {
 	ctx := context.Background()
 	m := newMac()
 	defer m.Close()
+	if is, err := m.Locked(ctx); err == nil && is {
+		t.Skip("the screen is locked: macOS tells of none while it is off")
+	}
 	s, err := m.ask(ctx, "stack")
 	if err != nil {
 		t.Skipf("no picture allowed here: %v", err)

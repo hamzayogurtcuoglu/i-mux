@@ -362,6 +362,8 @@ func TestCommandWindows(t *testing.T) {
 		{App: "ApplicationFrameHost", Title: "Settings"},
 		{App: "ApplicationFrameHost", Title: "Ayarlar"},
 		{App: "ApplicationFrameHost (SystemSettings)", Title: "Einstellungen"}, // T213.1
+		{App: "explorer (Control Panel)", Title: "Systemsteuerung"},            // T215.4
+		{App: "rundll32", Title: "Eigenschaften von Maus"},
 		{App: "gnome-control-center"},
 		{App: "Xcode"},
 		{Title: "Görev Yöneticisi"},
@@ -370,7 +372,7 @@ func TestCommandWindows(t *testing.T) {
 			t.Errorf("Commands(%q %q) = false", w.App, w.Title)
 		}
 	}
-	for _, w := range []desktop.Window{{App: "Google Chrome", Title: "Terminal tutorial"}, {App: "Notes", Title: "code"}, {App: "Safari"}, {App: "Mail"}, {App: "ApplicationFrameHost", Title: "Calculator"}, {App: "WhatsApp"}} {
+	for _, w := range []desktop.Window{{App: "Google Chrome", Title: "Terminal tutorial"}, {App: "Notes", Title: "code"}, {App: "Safari"}, {App: "Mail"}, {App: "explorer", Title: "Control Panel notes"}, {App: "ApplicationFrameHost", Title: "Calculator"}, {App: "WhatsApp"}} {
 		if Commands(w) {
 			t.Errorf("Commands(%q %q) = true", w.App, w.Title)
 		}

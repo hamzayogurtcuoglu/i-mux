@@ -169,8 +169,9 @@ func (s *Server) doSteps(ctx context.Context, args map[string]any) Answer {
 			break
 		}
 	}
-	if k.Keep && !s.keepsFront(mode, hands) {
+	if keep := s.keepsFront(mode, hands); k.Keep && !keep {
 		k.home(context.WithoutCancel(ctx))
+		k.Keep = keep // for a picture after the list, too
 	}
 	switch {
 	case done == 0 && a.Text != "", done > 0 && done < len(all) && !a.Err && len(a.PNG) == 0:

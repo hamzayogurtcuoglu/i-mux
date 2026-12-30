@@ -1047,16 +1047,16 @@ slow (about a second).
 
 "Are there other bugs?" "Fix them all, and make sure nothing breaks." D241.
 
-- [ ] **T215.1 A browser's address list is not another window** · S · D241 (1)
+- [x] **T215.1 A browser's address list is not another window** · S · D241 (1)
   - AC: on macOS a tall window without a title over the app's own is not in front while the keys go to
     the window under it, and is when they go to it; in CI, text reaches a window under such a list.
-- [ ] **T215.2 The terminal comes back after a list in Manual** · XS · D241 (2)
+- [x] **T215.2 The terminal comes back after a list in Manual** · XS · D241 (2)
   - AC: in Manual, after `do_steps` and after a picture that follows it, the terminal is in front.
-- [ ] **T215.3 A click goes to the chosen window only** · S · D241 (3)
+- [x] **T215.3 A click goes to the chosen window only** · S · D241 (3)
   - AC: a click and a scroll at a point under the terminal, another terminal, a password manager,
     another program's window or a tall list do nothing and say why; under a menu, a bubble or the
     Dock's layer, or beside the terminal, they are done; so are keys. X11 without `xprop` works.
-- [ ] **T215.4 Control Panel is always asked about** · S · D241 (4)
+- [x] **T215.4 Control Panel is always asked about** · S · D241 (4)
   - AC: in CI on Windows, Control Panel and Network Connections are told as `explorer (Control
     Panel)`, a folder as `explorer`; steps in the first are asked in Auto.
 

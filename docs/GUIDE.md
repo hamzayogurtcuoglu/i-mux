@@ -357,6 +357,9 @@ terminal needs Screen Recording and Accessibility permission (System Settings â†
 on Linux it needs X11 with `xdotool` and ImageMagick (Wayland lets no program drive another's
 window).
 
+With one window chosen, the Commander sees that window alone: where another one lies over it, this
+terminal kept always on top for example, it does not click, and tells you.
+
 **To stop it in Auto, move the mouse or press a key**: with the window in front, Esc does not reach
 the Commander. It waits until you have not touched them for 3 seconds, and gives up after 2 minutes;
 in the terminal, Esc stops it for good. (On Linux this needs `xprintidle`; without it the terminal
@@ -418,8 +421,8 @@ what you happen to be typing does not answer it), before the Commander
   a window (in Claude Code's Manual such a step, or sending a message, may be asked twice, by
   Claude Code and by i-mux);
 - does anything in a window that can run commands or change the system: a terminal, a code
-  editor, System Settings, Registry Editor, Task Manager, the system's password and permission
-  windows;
+  editor, System Settings, Control Panel, Registry Editor, Task Manager, the system's password and
+  permission windows;
 - types where text can start a program: File Explorer, the Start menu's search, Spotlight;
 
 and in Auto also before it answers another agent's question, and after every 50 steps on your

@@ -72,6 +72,9 @@ func TestScreenHere(t *testing.T) {
 		t.Errorf("Apps: %v", err)
 	}
 	t.Logf("%d programs", len(as))
+	if is, err := d.Locked(ctx); err == nil && is {
+		t.Skip("the screen is locked: macOS tells of none while it is off")
+	}
 	ws, scr, err := d.Stack(ctx)
 	if err != nil {
 		if _, x := d.(*x11); x {

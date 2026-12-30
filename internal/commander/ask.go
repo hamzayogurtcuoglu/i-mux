@@ -196,7 +196,7 @@ var (
 		"terminal", "iterm", "warp", "kitty", "alacritty", "wezterm", "ghostty", "konsole", "xterm", "tilix", "terminator", "tabby", "conhost", "openconsole", "powershell", "mintty", "conemu", "cmder", "putty", "mobaxterm", "ptyxis", "guake", "yakuake", "terminology", "rxvt", "retro-term", "termius", "securecrt",
 		"visual studio", "devenv", "studio64", "vscod", "cursor", "windsurf", "sublime", "intellij", "idea", "pycharm", "goland", "webstorm", "phpstorm", "rubymine", "clion", "rider", "datagrip", "android studio", "xcode",
 		"emacs", "neovide", "gvim", "macvim", "jupyter", "notepad++", "script editor", "automator", "betik duzenleyici",
-		"system settings", "system preferences", "systemsettings", "systemproperties", "sistem ayarlari", "sistem tercihleri", "control-center", "control panel", "denetim masasi",
+		"system settings", "system preferences", "systemsettings", "systemproperties", "sistem ayarlari", "sistem tercihleri", "control-center", "control panel", "denetim masasi", "rundll32",
 		"registry editor", "regedit", "kayit defteri", "task manager", "taskmgr", "gorev yoneticisi", "activity monitor", "etkinlik monitoru", "disk utility", "disk izlencesi", "system monitor", "gparted", "mmc",
 		// The systems' own questions for a password or a permission.
 		"securityagent", "coreautha", "usernotificationcenter", "universalaccessauthwarn", "consent", "credentialuibroker", "polkit",

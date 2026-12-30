@@ -508,6 +508,9 @@ func (k *Worker) Do(ctx context.Context, s Step) Answer {
 		if !k.last.Win.Inside(x, y) {
 			return Answer{Text: "The point is outside the window: nothing was done.", Err: true}
 		}
+		if err := k.covered(ctx, x, y); err != nil {
+			return fail(err)
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return fail(err)
@@ -527,6 +530,39 @@ func (k *Worker) Do(ctx context.Context, s Step) Answer {
 
 // moved reports whether a window is not where, or as large as, it was.
 func moved(a, b desktop.Window) bool { return a.X != b.X || a.Y != b.Y || a.W != b.W || a.H != b.H }
+
+// covered says why a step at the screen's point (x, y) would not go to the
+// chosen window (D241): another lies over it there, which its picture does
+// not show. What is above all windows and may be see-through, or is small and
+// has no title, a menu or a bubble, is passed over, but never a terminal. A
+// system that does not tell what lies on top (X11 without xprop) refuses
+// nothing.
+func (k *Worker) covered(ctx context.Context, x, y int) error {
+	ws, scr, err := k.Desk.Stack(ctx)
+	if err != nil || windowIn(ws, k.Win.ID).ID == "" {
+		return nil //nolint:nilerr // see above
+	}
+	for _, w := range ws {
+		own := w.App == k.Win.App
+		switch {
+		case !w.Inside(x, y):
+		case w.ID == k.Win.ID:
+			return nil
+		case w.ID == k.Home, desktop.Private(w), Commands(w) && !own:
+			return coveredBy(w)
+		case w.Over, w.Title == "" && w.H <= desktop.Bar, w.W >= scr.W && w.H >= scr.H:
+		case own:
+			return errors.New("A list or another window of its own lies over that point, which your picture does not show: nothing was done. Use the keys; escape closes a list") //nolint:staticcheck // said to the model as it is
+		default:
+			return coveredBy(w)
+		}
+	}
+	return nil
+}
+
+func coveredBy(w desktop.Window) error {
+	return fmt.Errorf("Another window, %q, lies over that point: nothing was done. Act elsewhere in the chosen window, or by keys, or ask the user to move the other one", clean(w.Name(), false)) //nolint:staticcheck // said to the model as it is
+}
 
 // input does the step's click or keys, at the screen's point (x, y).
 func (k *Worker) input(ctx context.Context, s Step, x, y int) error {

@@ -158,7 +158,10 @@ func TestMacFront(t *testing.T) {
 		"a popup in it":     {[]macWindow{win("6", "", 7, 200, 100, 400, 52), full}, "6/5"},
 		"beside it":         {[]macWindow{win("6", "", 7, 1500, 100, 66, 22), full}, "6"},
 		"a word suggested":  {[]macWindow{win("6", "", 7, 77, 172, 66, 22), win("8", "", 7, 69, 157, 82, 45), full}, "6/5"},
-		"a sheet over it":   {[]macWindow{win("6", "", 7, 0, 0, 1470, 600), full}, "6"},
+		"a sheet over it":   {[]macWindow{win("6", "", 7, 0, 0, 1470, 600), full}, "6/5"},
+		"a list, tall":      {[]macWindow{win("6", "", 7, 121, 72, 685, 458), full}, "6/5"},
+		"a tall one beside": {[]macWindow{win("6", "", 7, 1500, 72, 400, 458), full}, "6"},
+		"a window untitled": {[]macWindow{win("6", "", 7, 121, 72, 685, 458), win("9", "term", 1, 0, 0, 800, 600)}, "6"},
 		"all away":          {[]macWindow{away}, ""},
 		"window under away": {[]macWindow{win("6", "", 7, 0, 0, 1470, 52), away}, "6"},
 	} {

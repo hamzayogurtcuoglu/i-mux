@@ -191,3 +191,63 @@ func TestSettingsHere(t *testing.T) {
 	_, _, _ = windows.NewLazySystemDLL("user32.dll").NewProc("ShowWindow").Call(uintptr(id), 6) // minimize
 	settings(true)
 }
+
+// Control Panel is a folder of File Explorer's, told by the folder's id, not
+// by a title in the user's language (T215.4). It opens windows: CI only.
+func TestControlPanelHere(t *testing.T) {
+	if os.Getenv("CI") == "" {
+		t.Skip("opens Control Panel: CI only")
+	}
+	ctx, stop := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer stop()
+	p, err := startPS(ctx, "powershell.exe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	defer func() {
+		_, _ = p.call(ctx, "(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }")
+	}()
+	seen := map[string]bool{}
+	ws, err := p.Windows(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range ws {
+		seen[w.ID] = true
+	}
+	for _, c := range []struct{ open, app string }{
+		{t.TempDir(), "explorer"},
+		{"shell:ControlPanelFolder", "explorer (Control Panel)"},
+		{"shell:ConnectionsFolder", "explorer (Control Panel)"},
+	} {
+		if err := exec.Command("cmd.exe", "/c", "start", "explorer.exe", c.open).Run(); err != nil {
+			t.Fatal(err)
+		}
+		// A window is told as File Explorer's until its folder is there.
+		id, got := "", ""
+		for limit := time.Now().Add(30 * time.Second); time.Now().Before(limit) && got != c.app; time.Sleep(200 * time.Millisecond) {
+			if ws, err = p.Windows(ctx); err != nil {
+				t.Fatal(err)
+			}
+			for _, w := range ws {
+				if !seen[w.ID] && strings.HasPrefix(w.App, "explorer") {
+					id, got = w.ID, w.App
+				}
+			}
+		}
+		if got != c.app {
+			t.Fatalf("%s is told as %q, want %q, in %+v", c.open, got, c.app, ws)
+		}
+		seen[id] = true
+		on, _, err := p.Stack(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range on {
+			if w.ID == id && w.App != c.app {
+				t.Errorf("%s is told as %q in the stack", c.open, w.App)
+			}
+		}
+	}
+}

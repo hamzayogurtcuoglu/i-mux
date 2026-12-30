@@ -119,9 +119,34 @@ public static class ImuxDesk {
 			return id ?? "";
 		} finally { Marshal.ReleaseComObject(s); }
 	}
+	static object Of(object o, string name, params object[] args) {
+		return o.GetType().InvokeMember(name, System.Reflection.BindingFlags.GetProperty | System.Reflection.BindingFlags.InvokeMethod, null, o, args);
+	}
+	// panels are the File Explorer windows that show Control Panel, by the ids
+	// of its folders, the same in every language; null before they are asked for.
+	static HashSet<long> panels;
+	static bool Panel(IntPtr h) {
+		if (panels == null) {
+			panels = new HashSet<long>();
+			try {
+				object all = Of(Activator.CreateInstance(System.Type.GetTypeFromProgID("Shell.Application")), "Windows");
+				int n = (int)Of(all, "Count");
+				for (int i = 0; i < n; i++) {
+					try {
+						object w = Of(all, "Item", i);
+						string at = (string)Of(Of(Of(Of(w, "Document"), "Folder"), "Self"), "Path") ?? "";
+						foreach (string id in new[] { "{26EE0668-A00A-44D7-9371-BEB064C98683}", "{21EC2020-3AEA-1069-A2DD-08002B30309D}", "{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}" })
+							if (at.StartsWith("::" + id, StringComparison.OrdinalIgnoreCase)) panels.Add(Convert.ToInt64(Of(w, "HWND")));
+					} catch (Exception) {} // closed meanwhile, or not a folder's
+				}
+			} catch (Exception) {}
+		}
+		return panels.Contains(h.ToInt64());
+	}
 	// App is the program of a window. A console's window goes by whatever runs
 	// in it (python, wsl), which would hide that it is a terminal; Windows' own
-	// Settings by the host of the store's apps, with a title in the user's language.
+	// Settings by the host of the store's apps, with a title in the user's
+	// language; Control Panel by File Explorer.
 	static string App(IntPtr h) {
 		uint pid;
 		GetWindowThreadProcessId(h, out pid);
@@ -132,10 +157,12 @@ public static class ImuxDesk {
 		string a = app.ToLowerInvariant();
 		if (c.ToString() == "ConsoleWindowClass" && a != "cmd" && a != "powershell" && a != "pwsh" && a != "conhost") app += " (conhost)";
 		if (a == "applicationframehost" && AppID(h).StartsWith("windows.immersivecontrolpanel", StringComparison.OrdinalIgnoreCase)) app += " (SystemSettings)";
+		if (a == "explorer" && c.ToString() == "CabinetWClass" && Panel(h)) app += " (Control Panel)";
 		return app;
 	}
 
 	public static string Windows() {
+		panels = null;
 		var sb = new StringBuilder();
 		EnumWindows(delegate(IntPtr h, IntPtr l) {
 			if (!IsWindowVisible(h) || GetAncestor(h, 2) != h) return true;
@@ -211,6 +238,7 @@ public static class ImuxDesk {
 	// it (over in place of away), after a line for the screen. A window that
 	// lets clicks through takes none.
 	public static string Stack() {
+		panels = null;
 		var mi = new MONITORINFO();
 		mi.size = Marshal.SizeOf(typeof(MONITORINFO));
 		if (!GetMonitorInfo(MonitorFromWindow(GetForegroundWindow(), 1), ref mi)) throw new Exception("Windows tells of no screen");
