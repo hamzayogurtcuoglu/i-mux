@@ -149,7 +149,7 @@ func (w *WS) OpenPlugin(ctx context.Context, where, pane, client, cwd, title str
 			clear = append(clear, "-c", client)
 			pop = append(pop, "-c", client)
 		}
-		pop = append(pop, "-t", pane, "-EE", "-w", PluginPopup, "-h", PluginPopup, "-d", cwd, "-T", engine.EscapeFormat(" "+title+" "))
+		pop = append(pop, "-t", pane, "-EE", "-w", PluginPopup, "-h", PluginPopup, "-d", cwd, "-T", engine.BoxText(" "+title+" "))
 		return w.T.SpawnEnv([]string{engine.EnvPane + "=" + pane}, append(clear, ""), append(pop, engine.Program(prog...)...))
 	case plugin.InPane:
 		if _, err := w.T.Run(ctx, append(splitCmd(pane, cwd, true, false), engine.Program(prog...)...)); err != nil {

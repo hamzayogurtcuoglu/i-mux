@@ -1047,7 +1047,7 @@ slow (about a second).
 
 Seen while the film was recorded: a corner of the Commander's menu stayed on the screen after it closed. D252.
 
-- [ ] **T226.1 Texts measured as they are drawn** · S · D252
+- [x] **T226.1 Texts measured as they are drawn** · S · D252
   - AC: a menu whose title or row has 🎙️, or a file's name with ❤️, closes without a trace; the command behind
     a row still carries the file's name as it is; every menu and popup title goes through `engine.BoxText`.
 

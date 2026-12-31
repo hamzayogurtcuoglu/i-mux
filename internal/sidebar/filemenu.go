@@ -71,7 +71,7 @@ func FileMenuItems(self, client, pane string, st MenuState) []string {
 		return engine.RunShell(self, args...)
 	}
 	add := func(label, key, op string) {
-		items = append(items, engine.EscapeFormat(i18n.T(label)), key, cmd(op))
+		items = append(items, engine.BoxText(i18n.T(label)), key, cmd(op))
 	}
 	if st.Kind == MenuMore {
 		// The title's ⋯: its buttons that did not fit, Go to File, then
@@ -95,7 +95,7 @@ func FileMenuItems(self, client, pane string, st MenuState) []string {
 		if st.Hidden {
 			op, label = "hide-hidden", "✓ "+i18n.T("file.show_hidden")
 		}
-		return append(items, engine.EscapeFormat(label), "h", cmd(op))
+		return append(items, engine.BoxText(label), "h", cmd(op))
 	}
 	file, root := st.Kind == MenuFile, st.Kind == MenuRoot
 	if file {
@@ -137,7 +137,7 @@ func FileMenuItems(self, client, pane string, st MenuState) []string {
 		sep()
 		add("file.compare_select", "k", "compare-select")
 		if st.Compare != "" && st.Compare != st.Path {
-			items = append(items, engine.EscapeFormat(i18n.T("file.compare_with", filepath.Base(st.Compare))), "K",
+			items = append(items, engine.BoxText(i18n.T("file.compare_with", filepath.Base(st.Compare))), "K",
 				engine.RunShell(self, append(append([]string{"__file", "compare"}, st.Slot.Flag()...), clientArgs(client)...)...))
 		}
 	}
@@ -225,7 +225,7 @@ func (s *sidebar) fileMenu(ctx context.Context, client string, a Action, x, y in
 		c = append(c, "-c", client)
 	}
 	px, py := MenuAt(x, y)
-	c = append(append(c, "-T", engine.EscapeFormat(title), "-x", px, "-y", py, "--"), items...)
+	c = append(append(c, "-T", engine.BoxText(title), "-x", px, "-y", py, "--"), items...)
 	_ = s.t.ShowMenu(ctx, c)
 }
 
@@ -267,7 +267,7 @@ func HTMLMenuItems(self, client, pane string, slot engine.Slot) []string {
 		if pane != "" {
 			args = append(args, "--pane", pane)
 		}
-		items = append(items, engine.EscapeFormat(i18n.T(label)), key, engine.RunShell(self, args...))
+		items = append(items, engine.BoxText(i18n.T(label)), key, engine.RunShell(self, args...))
 	}
 	add("html.window", "w", "preview-window")
 	add("html.tab", "t", "preview-tab")
@@ -293,7 +293,7 @@ func (s *sidebar) htmlMenu(ctx context.Context, client string, a Action, x, y in
 		c = append(c, "-c", client)
 	}
 	px, py := MenuAt(x, y)
-	c = append(append(c, "-T", engine.EscapeFormat(filepath.Base(abs)), "-x", px, "-y", py, "--"), HTMLMenuItems(s.o.Self, client, s.model.Target, slot)...)
+	c = append(append(c, "-T", engine.BoxText(filepath.Base(abs)), "-x", px, "-y", py, "--"), HTMLMenuItems(s.o.Self, client, s.model.Target, slot)...)
 	_ = s.t.ShowMenu(ctx, c)
 }
 

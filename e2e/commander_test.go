@@ -31,10 +31,17 @@ func openCommander(h *H, c *Client) *commander { return openCommanderWith(h, c, 
 func openCommanderWith(h *H, c *Client, cli, key string) *commander {
 	h.t.Helper()
 	before := h.mustEngine("list-panes", "-a", "-F", "#{pane_id}")
-	c.openWith(h, keyPrefix+" ", "Commander: which agent?")
+	opened := c.openWith(h, keyPrefix+" ", "Commander: which agent?")
 	mark := c.Mark()
 	c.Write(key)
 	c.waitScreenAfter(h, mark, "As the Commander: on", 10*time.Second)
+	// A menu's icon is as wide as the engine counts it, or the menu leaves a
+	// piece of its frame behind (T226.1).
+	for _, text := range []string{"Commander: which agent?", "As the Commander: on"} {
+		if strings.Contains(stripANSI(c.Output()[opened:]), "\uFE0F "+text) {
+			h.t.Errorf("a variation selector before %q", text)
+		}
+	}
 	runs := h.runs(cli)
 	c.Write("r")
 	h.run(cli, runs+1)

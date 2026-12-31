@@ -457,6 +457,21 @@ func (s *envSpawner) SpawnEnv(_ string, args, env []string) error {
 
 // TestShowMenu: menus take the mouse and ignore the button's release
 // (-M -O), and are spawned as they are (D87: the engine's menus).
+// TestBoxText (T226.1): a menu's texts carry no variation selector, which the
+// engine counts as no cell and draws as one.
+func TestBoxText(t *testing.T) {
+	for in, want := range map[string]string{
+		"🎙️ Commander: which agent?": "🎙 Commander: which agent?",
+		"❤️ #1.md":                   "❤ ##1.md",
+		"1️⃣ first":                  "1⃣ first",
+		"👩‍💻 🇹🇷 👍🏽 plain":            "👩‍💻 🇹🇷 👍🏽 plain",
+	} {
+		if got := BoxText(in); got != want {
+			t.Errorf("BoxText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestShowMenu(t *testing.T) {
 	ctx := context.Background()
 	sp := &envSpawner{}

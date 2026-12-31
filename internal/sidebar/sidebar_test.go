@@ -1541,6 +1541,10 @@ func TestFileMenus(t *testing.T) {
 	if got := names(FileMenuItems("/bin/imux", "", "%3", st)); !strings.Contains(got, "Compare with 'b.go'") || !strings.Contains(got, "Paste") {
 		t.Errorf("with a clip and a compare: %s", got)
 	}
+	st.Compare = "/home/u/p/❤️.md" // as wide as it is drawn (T226.1)
+	if got := names(FileMenuItems("/bin/imux", "", "%3", st)); !strings.Contains(got, "Compare with '❤.md'") {
+		t.Errorf("a compare with an emoji's name: %q", got)
+	}
 	st = MenuState{Kind: MenuFolder, Path: "/home/u/p/src"}
 	if got := names(FileMenuItems("/bin/imux", "", "%3", st)); got != "New File…|New Folder…|-|Open in Terminal|Find in Folder…|-|Cut|Copy|-|Copy Path|Copy Relative Path|-|Rename…|Delete" {
 		t.Errorf("folder menu %s", got)

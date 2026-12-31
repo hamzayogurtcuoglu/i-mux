@@ -59,7 +59,7 @@ func SkillMenuItems(self, client string, st SkillMenuState) []string {
 	}
 	add := func(label, key string, op ...string) {
 		args := append(append(append([]string{"__skill"}, op...), st.Slot.Flag()...), clientArgs(client)...)
-		items = append(items, engine.EscapeFormat(i18n.T(label)), key, engine.RunShell(self, args...))
+		items = append(items, engine.BoxText(i18n.T(label)), key, engine.RunShell(self, args...))
 	}
 	if st.Root {
 		add("skills.new_button", "n", "dialog")
@@ -139,9 +139,9 @@ func (s *sidebar) skillMenu(ctx context.Context, client string, a Action, x, y i
 	}
 	if x > 0 && y > 0 {
 		px, py := MenuAt(x, y)
-		c = append(c, "-T", engine.EscapeFormat(title), "-x", px, "-y", py, "--")
+		c = append(c, "-T", engine.BoxText(title), "-x", px, "-y", py, "--")
 	} else {
-		c = append(c, "-T", engine.EscapeFormat(title), "-x", "C", "-y", "C", "--")
+		c = append(c, "-T", engine.BoxText(title), "-x", "C", "-y", "C", "--")
 	}
 	_ = s.t.ShowMenu(ctx, append(c, items...))
 }

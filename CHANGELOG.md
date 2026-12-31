@@ -6,6 +6,15 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.127.8] - 2026-12-31
+
+Menus close without leaving anything on the screen.
+
+### Fixed
+
+- The Commander's menus left a corner or an edge of their frame on the screen after they closed. So did the
+  menu of a file, a chat or a project whose name has an emoji such as ❤️.
+
 ## [0.127.7] - 2026-12-31
 
 Git gets the time it needs, and a connection that hangs does not.

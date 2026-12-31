@@ -41,7 +41,7 @@ func (m *Menu) Cmd(client, pane string) engine.Cmd {
 	}
 	// "--" ends the options: a disabled first item ("-Claude: limited …")
 	// would otherwise be parsed as flags.
-	c = append(c, "-T", engine.EscapeFormat(m.Title), "-x", "C", "-y", "C", "--")
+	c = append(c, "-T", engine.BoxText(m.Title), "-x", "C", "-y", "C", "--")
 	for i, it := range m.Items {
 		if it.Name == "" {
 			// No separator at the very start or end, and never two in a row.
@@ -51,7 +51,7 @@ func (m *Menu) Cmd(client, pane string) engine.Cmd {
 			c = append(c, "")
 			continue
 		}
-		name := engine.EscapeFormat(it.Name)
+		name := engine.BoxText(it.Name)
 		if it.Disabled {
 			name = "-" + name
 		}

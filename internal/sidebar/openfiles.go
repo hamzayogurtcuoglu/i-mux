@@ -338,7 +338,7 @@ func (s *sidebar) openMoreMenu(ctx context.Context, client string, x, y int) {
 				label = "● " + label
 			}
 			args := append([]string{"__editor-op", "show", "--pane", g.Pane}, slot.Flag()...)
-			items = append(items, engine.EscapeFormat(label), "", engine.RunShell(s.o.Self, append(args, clientArgs(client)...)...))
+			items = append(items, engine.BoxText(label), "", engine.RunShell(s.o.Self, append(args, clientArgs(client)...)...))
 		}
 	}
 	if len(items) == 0 {
@@ -357,7 +357,7 @@ func (s *sidebar) showMenu(ctx context.Context, client, title string, x, y int, 
 		c = append(c, "-c", client)
 	}
 	px, py := MenuAt(x, y)
-	c = append(append(c, "-T", engine.EscapeFormat(title), "-x", px, "-y", py, "--"), items...)
+	c = append(append(c, "-T", engine.BoxText(title), "-x", px, "-y", py, "--"), items...)
 	_ = s.t.ShowMenu(ctx, c)
 }
 
@@ -369,7 +369,7 @@ func OpenFileMenuItems(self, client, ed, from string, slot engine.Slot) []string
 	var items []string
 	add := func(label, key, op string) {
 		args := append([]string{"__editor-op", op, "--pane", ed, "--from", from}, slot.Flag()...)
-		items = append(items, engine.EscapeFormat(i18n.T(label)), key, engine.RunShell(self, append(args, clientArgs(client)...)...))
+		items = append(items, engine.BoxText(i18n.T(label)), key, engine.RunShell(self, append(args, clientArgs(client)...)...))
 	}
 	add("editor.menu_close", "c", editpane.OpClose)
 	add("editor.menu_close_others", "o", editpane.OpCloseOthers)

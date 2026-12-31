@@ -68,6 +68,18 @@ func TestPaneMenuDisplayMenuArgs(t *testing.T) {
 	}
 }
 
+// TestMenuTextWidth (T226.1): the title and the rows lose the variation
+// selector that leaves a piece of the frame behind; a row's command, which may
+// name a file, keeps it.
+func TestMenuTextWidth(t *testing.T) {
+	m := &Menu{Title: "🎙️ Commander", Items: []MenuItem{{Name: "🎙️ On", Key: "r", Cmd: "open '❤️.md'"}, {Name: "🎙️ Off", Disabled: true}}}
+	got := strings.Join(m.Cmd("", "%1"), "\x00")
+	want := "display-menu\x00-t\x00%1\x00-T\x00🎙 Commander\x00-x\x00C\x00-y\x00C\x00--\x00🎙 On\x00r\x00open '❤️.md'\x00-🎙 Off\x00\x00"
+	if got != want {
+		t.Errorf("menu\n got %q\nwant %q", got, want)
+	}
+}
+
 func TestPaneMenuLimitedCurrentAndShell(t *testing.T) {
 	w, _, _ := testWS(t)
 	now := testutil.FrozenTime

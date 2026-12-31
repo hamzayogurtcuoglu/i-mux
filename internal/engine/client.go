@@ -695,6 +695,12 @@ func isSafe(s string) bool {
 // lines, display-message): "#" starts a format, so it is doubled.
 func EscapeFormat(s string) string { return strings.ReplaceAll(s, "#", "##") }
 
+// BoxText is EscapeFormat for a menu's title and rows and a popup's title,
+// without emoji variation selectors (U+FE0F): the engine counts "🎙️" as one
+// cell when it sizes the box and draws two, and the frame, one cell too far
+// out, stayed on the screen once the box closed (D252).
+func BoxText(s string) string { return EscapeFormat(strings.ReplaceAll(s, "\uFE0F", "")) }
+
 // EscapeMessage makes text literal for display-message, which also runs it
 // through strftime: "%" is doubled as well as "#". An unknown conversion
 // such as the "%0" of a pane id is kept by version 3.4 but empties the whole
