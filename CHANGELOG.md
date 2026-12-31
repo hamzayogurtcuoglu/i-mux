@@ -6,6 +6,8 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.127.7] - 2026-12-31
+
 Git gets the time it needs, and a connection that hangs does not.
 
 ### Fixed
