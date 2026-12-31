@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/icons/handoff.svg" alt="" width="64">
+  <img src="docs/images/logo.png" alt="i-mux logo" width="104">
 </p>
 
 <h1 align="center">i-mux</h1>

@@ -1047,7 +1047,7 @@ slow (about a second).
 
 The README opened with the handoff's icon, and the owner had made a logo. D251.
 
-- [ ] **T225.1 The logo** · S · D251
+- [x] **T225.1 The logo** · S · D251
   - AC: the README's head and the picture of a shared link show the logo, readable on a light and on a
     dark page; the handoff's icon stays where the features are listed.
 - [ ] **T225.2 The film** · S · D251
