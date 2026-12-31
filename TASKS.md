@@ -1043,6 +1043,14 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M226: Menus leave nothing behind (added 2026-12-31, at the owner's request)
+
+Seen while the film was recorded: a corner of the Commander's menu stayed on the screen after it closed. D252.
+
+- [ ] **T226.1 Texts measured as they are drawn** · S · D252
+  - AC: a menu whose title or row has 🎙️, or a file's name with ❤️, closes without a trace; the command behind
+    a row still carries the file's name as it is; every menu and popup title goes through `engine.BoxText`.
+
 ## M225: A logo and a film (added 2026-12-31, at the owner's request)
 
 The README opened with the handoff's icon, and the owner had made a logo. D251.
