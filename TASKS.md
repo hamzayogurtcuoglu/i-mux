@@ -1043,6 +1043,24 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M224: Git's own time (added 2026-12-31, at the owner's request)
+
+"Any other bugs, or something to optimize?" after M223: what was found, each tried first. D250.
+
+- [ ] **T224.1 Actions get enough time** · S · D250 (1)
+  - AC: tests: a commit whose hook outlasts the reads' limit is made; an action at its own limit ends, leaves
+    no `index.lock`, and says that it was stopped; a hook's child that holds the output does not hold i-mux.
+- [ ] **T224.2 A hanging connection ends** · S · D250 (2)
+  - AC: tests: a pull and a push whose transport hangs return at the limit and leave nothing behind; a pull
+    brings files as `git pull --ff-only` does, and says the same without an upstream and when the branches
+    went apart.
+- [ ] **T224.3 No lock for what a task changed** · XS · D250 (3)
+  - AC: tests: counting it leaves git's index as it was; no read of git is left outside gitinfo, gitops and
+    the triggers.
+- [ ] **T224.4 Other CLIs end whole** · XS · D250 (4)
+- [ ] **T224.5 Less memory** · S · D250 (5)
+  - AC: measured on Windows before and after; the agent still gets its exit code, Ctrl+C and environment.
+
 ## M223: Git does not wear the computer out (added 2026-12-30, at the owner's request)
 
 "i-mux takes a lot" on a Windows computer: gits that hit their limit went on and piled up. D249.
