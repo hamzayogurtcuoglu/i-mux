@@ -1043,6 +1043,17 @@ slow (about a second).
     on reload); checked on tmux 3.2a that background updates arrive between `\e[?2026h` and
     `\e[?2026l`; the config test checks it is there once after reloads.
 
+## M225: A logo and a film (added 2026-12-31, at the owner's request)
+
+The README opened with the handoff's icon, and the owner had made a logo. D251.
+
+- [ ] **T225.1 The logo** · S · D251
+  - AC: the README's head and the picture of a shared link show the logo, readable on a light and on a
+    dark page; the handoff's icon stays where the features are listed.
+- [ ] **T225.2 The film** · S · D251
+  - AC: the README plays the film under its first lines; no video file is in the repository; `demo.svg`
+    stands where the handoff is explained.
+
 ## M224: Git's own time (added 2026-12-31, at the owner's request)
 
 "Any other bugs, or something to optimize?" after M223: what was found, each tried first. D250.
