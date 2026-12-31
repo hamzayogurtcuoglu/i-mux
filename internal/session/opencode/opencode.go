@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 )
 
 func init() {
@@ -185,6 +186,8 @@ func (p *Provider) Export(ctx context.Context, id string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, b, "session", "export", "--standalone", id)
+	sysx.KillGroupOnCancel(cmd) // with what it started (D250)
+	cmd.WaitDelay = time.Second
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -430,6 +433,8 @@ func (p *Provider) GoUsage(ctx context.Context) (*GoUsage, error) {
 	ctx, cancel := context.WithTimeout(ctx, GoTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, b, "api", "experimental.usage.limits")
+	// Only the command is ended at the limit, not what it started: that may
+	// be OpenCode's own background server, which others use (D250).
 	cmd.WaitDelay = time.Second // a child left holding stdout does not keep the panel waiting
 	out, err := cmd.Output()
 	if err != nil {

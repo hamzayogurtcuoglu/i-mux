@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"syscall"
+	"time"
 )
 
 // The signals imux's processes send each other and quit on.
@@ -84,6 +85,25 @@ func KillGroupOnCancel(cmd *exec.Cmd) {
 // KillTreeOnCancel makes cmd's context's cancel end it with every process it
 // started (D249): KillGroupOnCancel here.
 func KillTreeOnCancel(cmd *exec.Cmd) { KillGroupOnCancel(cmd) }
+
+// EndOnCancel makes cmd's context's cancel ask it to end (SIGTERM) in place
+// of killing it (D250): git then takes its lock files away. It stays in the
+// caller's process group, where it may ask at the terminal; set WaitDelay,
+// after which it is killed.
+func EndOnCancel(cmd *exec.Cmd) {
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+}
+
+// EndTreeOnCancel is EndOnCancel for cmd with everything it started, in a
+// process group of its own; what is left of it after grace is killed.
+func EndTreeOnCancel(cmd *exec.Cmd, grace time.Duration) {
+	KillGroupOnCancel(cmd)
+	cmd.Cancel = func() error {
+		pid := cmd.Process.Pid
+		time.AfterFunc(grace, func() { _ = KillGroup(pid) })
+		return TermGroup(pid)
+	}
+}
 
 // TermGroup asks the process group pgid (a KillGroupOnCancel command's pid)
 // to end: SIGTERM.

@@ -134,6 +134,10 @@ var ansiNames = map[string]int{
 	"brightwhite": 15,
 }
 
+// separators are left out of a color's name. Made once: every start of imux
+// reads some 500 colors (D250).
+var separators = strings.NewReplacer("_", "", "-", "", " ", "")
+
 // ParseColor reads a configured color: "#rgb", "#rrggbb", "rgb(r,g,b)",
 // an ANSI name, or "reset" / "default" / "none" / "transparent".
 func ParseColor(s string) (Color, error) {
@@ -142,7 +146,7 @@ func ParseColor(s string) (Color, error) {
 	case "reset", "default", "none", "transparent":
 		return Reset, nil
 	}
-	if n, ok := ansiNames[strings.NewReplacer("_", "", "-", "", " ", "").Replace(t)]; ok {
+	if n, ok := ansiNames[separators.Replace(t)]; ok {
 		return ANSI(n), nil
 	}
 	bad := fmt.Errorf("not a color: %q (#rrggbb, #rgb, rgb(r,g,b), a name such as blue, or reset)", s)

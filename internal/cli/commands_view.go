@@ -118,10 +118,8 @@ func gitDiff(path, mode string) string {
 	}
 	for _, base := range bases {
 		// No lock (gitops.NoLocks): an agent may commit meanwhile.
-		args := append(append(append([]string{}, gitops.NoLocksArgs...), "diff", "--no-color", "--no-ext-diff", "-U1000000"), base...)
-		cmd := exec.CommandContext(ctx, "git", append(args, "--", path)...)
-		cmd.Env = append(os.Environ(), gitops.NoLocksEnv...)
-		out, err := cmd.Output()
+		args := append([]string{"diff", "--no-color", "--no-ext-diff", "-U1000000"}, base...)
+		out, err := gitops.Output(ctx, "", append(args, "--", path)...)
 		if err == nil {
 			return string(out)
 		}
@@ -138,7 +136,13 @@ func compareDiff(a, b string) string {
 		{"git", "diff", "--no-index", "--no-color", "--no-ext-diff", "-U1000000", "--", a, b},
 		{"diff", "-U1000000", a, b},
 	} {
-		out, err := exec.CommandContext(ctx, argv[0], argv[1:]...).Output()
+		var out []byte
+		var err error
+		if argv[0] == "git" {
+			out, err = gitops.Output(ctx, "", argv[1:]...)
+		} else {
+			out, err = exec.CommandContext(ctx, argv[0], argv[1:]...).Output()
+		}
 		var ee *exec.ExitError
 		if err == nil || errors.As(err, &ee) && ee.ExitCode() == 1 {
 			return string(out)

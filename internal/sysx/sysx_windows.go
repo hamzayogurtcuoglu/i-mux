@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -258,6 +259,7 @@ func Exec(path string, argv, env []string) error {
 		signal.Reset(os.Interrupt)
 		return err
 	}
+	restMemory()
 	err := cmd.Wait()
 	var ee *exec.ExitError
 	switch {
@@ -268,6 +270,16 @@ func Exec(path string, argv, env []string) error {
 	}
 	os.Exit(1)
 	return nil
+}
+
+// restMemory gives this process's memory back to Windows, for one that only
+// waits from here on, beside its agent for days (D250). Without the garbage
+// collector's rounds, every two minutes, it stays given back.
+func restMemory() {
+	debug.SetGCPercent(-1)
+	debug.FreeOSMemory()
+	none := ^uintptr(0) // both sizes: all that is not in use at this moment
+	_ = windows.SetProcessWorkingSetSizeEx(windows.CurrentProcess(), none, none, 0)
 }
 
 // KillGroupOnCancel starts cmd in a process group of its own, with no
@@ -288,6 +300,13 @@ func KillGroupOnCancel(cmd *exec.Cmd) {
 func KillTreeOnCancel(cmd *exec.Cmd) {
 	cmd.Cancel = func() error { return KillTree(cmd.Process.Pid) }
 }
+
+// EndOnCancel makes cmd's context's cancel end it with every process it
+// started (D250): a console program has no SIGTERM to be asked by.
+func EndOnCancel(cmd *exec.Cmd) { KillTreeOnCancel(cmd) }
+
+// EndTreeOnCancel is EndOnCancel here: nothing is left to end after grace.
+func EndTreeOnCancel(cmd *exec.Cmd, _ time.Duration) { KillTreeOnCancel(cmd) }
 
 // TermGroup ends the process pgid (a KillGroupOnCancel command's pid) with
 // every process it started: a console program has no SIGTERM to be asked by.

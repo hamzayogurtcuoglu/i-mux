@@ -8,11 +8,9 @@ package sidebar
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -34,7 +32,6 @@ import (
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/skills"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/state"
-	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/termfont"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/textfmt"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/theme"
@@ -1111,21 +1108,16 @@ func numKey(dir string, status, paths []string) string {
 }
 
 // gitNumstat runs git diff --numstat -z HEAD for paths of dir (2 s at most),
-// taking no lock (gitops.NoLocksArgs): an action run meanwhile would find
-// it. Without paths git would compare the whole tree (D249).
+// taking no lock (gitops.Output): an action run meanwhile would find it.
+// Without paths git would compare the whole tree (D249).
 func gitNumstat(ctx context.Context, dir string, paths []string) (string, bool) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	args := append(append([]string{"--literal-pathspecs", "-C", dir}, gitops.NoLocksArgs...), "diff", "--numstat", "-z", "HEAD", "--")
-	cmd := exec.CommandContext(ctx, "git", append(args, paths...)...)
-	cmd.Env = append(os.Environ(), gitops.NoLocksEnv...)
-	sysx.KillTreeOnCancel(cmd)
-	cmd.WaitDelay = 500 * time.Millisecond
-	out, err := cmd.Output()
+	out, err := gitops.Output(ctx, dir, append([]string{"--literal-pathspecs", "diff", "--numstat", "-z", "HEAD", "--"}, paths...)...)
 	if ctx.Err() != nil {
 		return "", false
 	}
-	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+	if err != nil {
 		return "", true // no commits yet: nothing to compare with
 	}
 	return string(out), true

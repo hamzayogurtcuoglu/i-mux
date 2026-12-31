@@ -8,12 +8,12 @@ import (
 	"fmt"
 	"hash/fnv"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/engine"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/i18n"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/session"
 	"github.com/hamzayogurtcuoglu/i-mux/internal/sources"
@@ -426,10 +426,11 @@ func AnswerAfter(s *session.Session, id string) (string, bool) {
 }
 
 // diffStat is `git diff --stat` of dir against HEAD, "" outside a repository.
+// It takes no lock: the agent may be committing (D250).
 func diffStat(ctx context.Context, dir string) string {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "-C", dir, "diff", "--stat", "HEAD").Output()
+	out, err := gitops.Output(ctx, dir, "diff", "--stat", "HEAD")
 	if err != nil {
 		return ""
 	}

@@ -72,6 +72,7 @@ func listModels(ctx context.Context, cli session.AgentID, bin, pathEnv string) [
 		if pathEnv != "" {
 			cmd.Env = append(cmd.Env, "PATH="+pathEnv)
 		}
+		sysx.KillGroupOnCancel(cmd) // on Windows the CLI's npm starter is not all of it (D250)
 		cmd.WaitDelay = time.Second
 		out, _ := cmd.Output()
 		return string(out)

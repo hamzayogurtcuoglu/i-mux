@@ -148,7 +148,10 @@ func liveLatest(ctx context.Context, cfg *config.Config) (string, bool) {
 func commandOutput(ctx context.Context, argv ...string) string {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, argv[0], argv[1:]...).Output()
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	sysx.KillGroupOnCancel(cmd) // with what it started (D250)
+	cmd.WaitDelay = time.Second
+	out, err := cmd.Output()
 	if err != nil && len(out) == 0 {
 		return ""
 	}

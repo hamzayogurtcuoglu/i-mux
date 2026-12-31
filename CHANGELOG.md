@@ -6,6 +6,26 @@ All notable changes to i-mux are listed here. The format follows
 
 ## [Unreleased]
 
+Git gets the time it needs, and a connection that hangs does not.
+
+### Fixed
+
+- A commit whose hook takes longer than 10 seconds is made now; it was stopped with "signal: killed", and
+  so were a checkout or a merge of a big repository. Such an action has 10 minutes, and git takes its lock
+  files away when it is stopped.
+- A pull or push from the phone whose connection hangs ends after 90 seconds and says so. It waited as long
+  as the other side said nothing.
+- When an agent finishes a task another one gave it, i-mux counts what changed without git's lock, so an
+  agent committing at that moment is not turned away.
+- On Windows, comparing files, searching a project and asking a CLI for its models or its newest version
+  left programs running when they took too long.
+
+### Changed
+
+- On Windows the i-mux that waits beside each agent gives its memory back while it waits: 0.4 MB
+  in place of 8 (measured on Windows).
+- i-mux allocates 2 MB less each time it starts.
+
 ## [0.127.6] - 2026-12-30
 
 i-mux no longer wears the computer out with git, on Windows above all.

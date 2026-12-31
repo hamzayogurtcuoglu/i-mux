@@ -6,14 +6,13 @@ package search
 import (
 	"context"
 	"io/fs"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/folders"
+	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 )
 
 // Limits.
@@ -40,9 +39,7 @@ type Match struct {
 func Files(ctx context.Context, dir string, showHidden bool) []string {
 	gitCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(gitCtx, "git", "-C", dir, "ls-files", "-co", "--exclude-standard", "-z")
-	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0") // a read: never .git/index.lock
-	out, err := cmd.Output()
+	out, err := gitops.Output(gitCtx, dir, "ls-files", "-co", "--exclude-standard", "-z")
 	if ctx.Err() != nil {
 		return nil // stopped: no walk to do instead
 	}

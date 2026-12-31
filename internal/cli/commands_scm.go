@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -258,7 +257,7 @@ func (s *scm) menu(name string) error {
 
 // gitOutput runs a git read in dir and returns its trimmed stdout.
 func gitOutput(ctx context.Context, dir string, args ...string) (string, error) {
-	out, err := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...).Output()
+	out, err := gitops.Output(ctx, dir, args...)
 	return strings.TrimSpace(string(out)), err
 }
 

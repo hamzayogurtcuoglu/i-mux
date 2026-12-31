@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/hamzayogurtcuoglu/i-mux/internal/gitops"
 )
@@ -67,7 +66,7 @@ func gitDo(ctx context.Context, dir, act, message, branch string) (string, error
 		subject, _, _ := gitops.LastCommit(ctx, dir)
 		return subject, nil
 	case "pull":
-		return gitops.Net(ctx, dir, "pull", "--ff-only")
+		return gitops.Pull(ctx, dir)
 	case "push":
 		st, err := gitops.Read(ctx, dir)
 		if err != nil {
@@ -88,9 +87,7 @@ func gitDo(ctx context.Context, dir, act, message, branch string) (string, error
 		if !contains(bs, branch) {
 			return "", errors.New("no such branch")
 		}
-		cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		defer cancel()
-		return "", gitops.Checkout(cctx, dir, branch)
+		return "", gitops.Checkout(ctx, dir, branch)
 	}
 	return "", errors.New("no such action")
 }

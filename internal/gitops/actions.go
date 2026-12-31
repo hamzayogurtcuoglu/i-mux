@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hamzayogurtcuoglu/i-mux/internal/sysx"
 )
 
 // LogPath is the file the actions append the git commands they run to,
@@ -432,14 +434,24 @@ var NetTimeout = 90 * time.Second
 
 // Net runs a pull or a push in dir without a terminal, as the phone does
 // (D119): no password prompt (the keychain, a credential helper or an SSH
-// agent answers, or it fails), git's own words as the error.
+// agent answers, or it fails), git's own words as the error. At NetTimeout
+// it ends with everything it started, the connection it waits for too
+// (D250).
 func Net(ctx context.Context, dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, NetTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "color.ui=false"}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never")
+	sysx.EndTreeOnCancel(cmd, endDelay/2)
+	cmd.WaitDelay = endDelay
 	out, err := cmd.CombinedOutput()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil
+	}
 	text := said(string(out))
+	if e := overdue(ctx, NetTimeout); e != "" && err != nil {
+		text = strings.TrimSpace(text + "\n" + e)
+	}
 	Log(dir, args, text, err)
 	if err != nil {
 		if text == "" {
@@ -448,4 +460,23 @@ func Net(ctx context.Context, dir string, args ...string) (string, error) {
 		return text, errors.New(text)
 	}
 	return text, nil
+}
+
+// Pull brings dir's branch forward to its upstream as `git pull --ff-only`
+// does, without a terminal (Net): the fetch, which may wait for an answer
+// that never comes, is ended at NetTimeout; writing the files afterwards is
+// an action like the others, never cut there (D250).
+func Pull(ctx context.Context, dir string) (string, error) {
+	if _, err := git(ctx, dir, "rev-parse", "--verify", "--quiet", "@{upstream}"); err != nil {
+		return Net(ctx, dir, "pull", "--ff-only") // git says what is missing
+	}
+	got, err := Net(ctx, dir, "fetch")
+	if err != nil {
+		return got, err
+	}
+	out, err := run(ctx, dir, "merge", "--ff-only", "FETCH_HEAD")
+	if err != nil {
+		return err.Error(), err
+	}
+	return strings.TrimSpace(got + "\n" + said(out)), nil
 }

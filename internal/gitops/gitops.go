@@ -52,8 +52,36 @@ type Status struct {
 	Graph     []GraphRow // HEAD's and its upstream's history (HISTORY)
 }
 
-// Timeout bounds every git call.
-var Timeout = 10 * time.Second
+// Timeout bounds a read, ActionTimeout an action (D250): a commit's hooks
+// and a big checkout take their time, and one stopped in the middle is worse
+// than one that takes long.
+var (
+	Timeout       = 10 * time.Second
+	ActionTimeout = 10 * time.Minute
+)
+
+// endDelay is how long a git asked to end may take, and how long the output
+// of one that ended is waited for while a hook's child holds it.
+var endDelay = 5 * time.Second
+
+// Output runs a git read in dir ("" for the current folder) and returns its
+// stdout: without a lock (NoLocks), ended whole with ctx (D249). The error
+// is git's own (*exec.ExitError).
+func Output(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	argv := append([]string{}, NoLocksArgs...)
+	if dir != "" {
+		argv = append([]string{"-C", dir}, argv...)
+	}
+	cmd := exec.CommandContext(ctx, "git", append(argv, args...)...)
+	cmd.Env = append(os.Environ(), NoLocksEnv...)
+	sysx.KillTreeOnCancel(cmd)
+	cmd.WaitDelay = 500 * time.Millisecond
+	out, err := cmd.Output()
+	if errors.Is(err, exec.ErrWaitDelay) { // a helper it left may hold the pipes
+		err = nil
+	}
+	return out, err
+}
 
 // git runs a read in dir and returns its stdout; stderr is the error text.
 // Reads take no lock (NoLocks): the sidebar reads every few seconds, and an
@@ -77,7 +105,11 @@ var (
 // gitOut runs git (a read, or an action) in dir with env added and returns its stdout and stderr;
 // on failure the error is stderr's text.
 func gitOut(ctx context.Context, dir string, read bool, env []string, args ...string) (string, string, error) {
-	ctx, cancel := context.WithTimeout(ctx, Timeout)
+	limit := Timeout
+	if !read {
+		limit = ActionTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "color.ui=false"}, args...)...)
 	if env != nil {
@@ -87,17 +119,31 @@ func gitOut(ctx context.Context, dir string, read bool, env []string, args ...st
 		// Its limit ends git whole (D249); it holds no lock that would stay.
 		sysx.KillTreeOnCancel(cmd)
 		cmd.WaitDelay = 500 * time.Millisecond
+	} else {
+		sysx.EndOnCancel(cmd)
+		cmd.WaitDelay = endDelay
 	}
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) { // a helper it left may hold the pipes
 		msg := strings.TrimSpace(errb.String())
+		if e := overdue(ctx, limit); e != "" {
+			msg = strings.TrimSpace(msg + "\n" + e)
+		}
 		if msg == "" {
 			msg = err.Error()
 		}
 		return out.String(), errb.String(), errors.New(msg)
 	}
 	return out.String(), errb.String(), nil
+}
+
+// overdue says that a git was ended at its limit, "" when it was not.
+func overdue(ctx context.Context, limit time.Duration) string {
+	if ctx.Err() != context.DeadlineExceeded {
+		return ""
+	}
+	return "git was stopped: it had not finished after " + limit.String()
 }
 
 // Staged is the file at path as staged in its repository (the index, which

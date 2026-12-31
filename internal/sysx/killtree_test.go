@@ -31,14 +31,21 @@ func TestStarterHelper(t *testing.T) {
 	}
 }
 
-// TestKillTreeOnCancel (T223.1, D249): a command ended by its context leaves
-// nothing it started behind.
+// TestKillTreeOnCancel (T223.1, D249; T224.1, D250): a command ended by its
+// context leaves nothing it started behind.
 func TestKillTreeOnCancel(t *testing.T) {
+	t.Run("kill", func(t *testing.T) { endsWhole(t, sysx.KillTreeOnCancel) })
+	t.Run("end", func(t *testing.T) {
+		endsWhole(t, func(cmd *exec.Cmd) { sysx.EndTreeOnCancel(cmd, 200*time.Millisecond) })
+	})
+}
+
+func endsWhole(t *testing.T, onCancel func(*exec.Cmd)) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run", "^TestStarterHelper$")
 	cmd.Env = append(os.Environ(), starterEnv+"=starter")
-	sysx.KillTreeOnCancel(cmd)
+	onCancel(cmd)
 	cmd.WaitDelay = 5 * time.Second
 	out, err := cmd.StdoutPipe()
 	if err != nil {
