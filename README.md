@@ -25,9 +25,7 @@
   <a href="docs/GUIDE.md">User guide</a>
 </p>
 
-<p align="center">
-  <img src="docs/images/demo.svg" alt="Claude hits its usage limit, i-mux offers to continue in another agent, and Antigravity picks up where Claude stopped" width="880">
-</p>
+https://github.com/user-attachments/assets/b70c7fc3-7dd9-4132-8d43-0cf47d1659ea
 
 ## Why i-mux
 
@@ -37,6 +35,10 @@ you start over.
 i-mux removes that gap. Press one key and the same pane restarts with another agent. It receives
 a compact handoff: the original request, the task list, the files touched, the repository state
 and where the work stopped. No re-explaining, no copy-paste.
+
+<p align="center">
+  <img src="docs/images/demo.svg" alt="Claude hits its usage limit, i-mux offers to continue in another agent, and Antigravity picks up where Claude stopped" width="880">
+</p>
 
 ### Supported agents
 
