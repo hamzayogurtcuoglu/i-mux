@@ -27,6 +27,8 @@
 
 https://github.com/user-attachments/assets/b70c7fc3-7dd9-4132-8d43-0cf47d1659ea
 
+<p align="center"><a href="https://youtu.be/XIQaH47E46I">Watch the full film on YouTube (1:27)</a></p>
+
 ## Why i-mux
 
 AI coding agents have usage limits. When one stops mid-task, the next agent knows nothing, and

@@ -1061,6 +1061,8 @@ The README opened with the handoff's icon, and the owner had made a logo. D251.
 - [x] **T225.2 The film** · S · D251
   - AC: the README plays the film under its first lines; no video file is in the repository; `demo.svg`
     stands where the handoff is explained.
+- [x] **T225.3 The full film** · S · D251
+  - AC: a link under the README's film opens the full one, on i-mux's own YouTube channel.
 
 ## M224: Git's own time (added 2026-12-31, at the owner's request)
 
